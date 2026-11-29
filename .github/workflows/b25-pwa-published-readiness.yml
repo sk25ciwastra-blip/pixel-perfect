@@ -1,0 +1,51 @@
+name: B25 PWA Published Host Readiness (read-only)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/b25-pwa-published-readiness.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  published-assets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Inspect public PWA assets without credentials or mutations
+        env:
+          B25_PWA_PUBLISHED_URL: https://pixel-perfect-homestay-hub.lovable.app
+        shell: bash
+        run: |
+          set +e
+          node scripts/pwa-deployment-smoke.mjs "$B25_PWA_PUBLISHED_URL" > /tmp/b25-pwa-public-smoke.log 2>&1
+          result=$?
+          set -e
+          cat /tmp/b25-pwa-public-smoke.log
+          {
+            echo '## PWA published-host readiness (informational)'
+            echo ''
+            echo 'This is a **read-only**, unauthenticated HTTP check; it does not publish or edit production.'
+            echo ''
+            echo 'Target: `https://pixel-perfect-homestay-hub.lovable.app`'
+            echo ''
+            if [ "$result" -eq 0 ]; then
+              echo '**HTTP asset result: PASS** — installability and PWA live UAT still unverified.'
+            else
+              echo '**HTTP asset result: NOT PASS** — see check output for FAIL/BLOCKED and asset-level evidence.'
+              echo 'The published site might be running an older build, require access, or be unreachable.'
+            fi
+            echo ''
+            echo 'No login, booking, transactions, database, DNS or deployment actions performed.'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # Deliberately informational while release remains gated by Owner approval.
+          exit 0
