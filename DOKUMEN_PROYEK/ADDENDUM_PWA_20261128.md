@@ -57,3 +57,20 @@ Owner berkata "ok lanjut" setelah PWA read-only smoke PR #216. Target berikutnya
 - **Penting:** uji awal gagal karena simulasi offline loopback belum benar-benar memutus jalur request; runner diperbaiki agar koneksi fixture terputus secara eksplisit. Dua run gagal sebelumnya adalah masalah harness; tes final pada head PR #217 PASS. Jangan mengklaim uji browser LIVE/instalasi produksi dari hasil sintetis ini.
 - **Output:** screenshot desktop/mobile offline disimpan di artifact GitHub Actions dari workflow PR (retensi 7 hari).
 - **Tetap PENDING:** Lovable `out_of_credits`, real HTTPS published assets/manifest/service worker, installability Chrome/Edge/Android, autentikasi/role dalam PWA, domain resmi, uji instalasi akhir. Tidak ada publish/deploy, Cloud SQL, mutasi data tamu/booking/transaksi, DNS atau feature flags.
+
+## Audit HTTP host published — 29 November 2026 WIB (tanpa publish)
+
+Owner memberi perintah "ok lanjut" untuk verifikasi PWA berikutnya. Dipilih audit HTTP read-only di situs resmi yang **sebelumnya telah dipublikasikan**, tanpa mengubah status publish atau akses.
+
+- **PR #218:** https://github.com/sk25ciwastra-blip/pixel-perfect/pull/218 — **MERGED**, SHA merge `cc703bda879a3d803d14a7714e078bfcd64c14f0`.
+- **CI sebelum merge:** 16 SUCCESS, 0 FAILED. Penting: job audit publisitas bersifat **informatif**, status check hijau bukan bukti aset LIVE semuanya PASS.
+- **Workflow:** `.github/workflows/b25-pwa-published-readiness.yml`, target `https://pixel-perfect-homestay-hub.lovable.app`. Memanggil pemeriksaan GET publik yang sudah ada pada `scripts/pwa-deployment-smoke.mjs`. Tidak melakukan autentikasi, mutate, deploy, atau akses Cloud.
+- **Bukti langsung dari runner GitHub (29 Nov):**
+  - **PASS:** `/manifest.webmanifest`, valid nama brand, ID, scope, start URL, standalone.
+  - **BLOCKED (HTTP 401):** `/` halaman utama, `/pwa/icon-192.png`, `/pwa/icon-512.png`, `/pwa/icon-maskable-512.png`, `/sw.js`, `/offline.html`.
+  - **Overall HTTP smoke: BLOCKED**, bukan PASS. Ini berbeda dari 16/16 CI check yang memvalidasi workflow dan hal lain.
+  - Metadata Lovable menunjukkan `is_published=true` (versi lama telah ada), `publish_audience=custom` dengan target user, proyek `needs_attention / out_of_credits`; status audience mungkin menjelaskan HTTP 401, **belum dibuktikan** tanpa akses browser terautentikasi.
+  - Preview Lovable `id-preview--017f6e78-15f2-4d07-a38c-87cb185279bf.lovable.app` juga tidak dapat diakses oleh pemeriksa web.
+- **Tidak dilakukan:** publikasi ulang source PWA, ubah audience menjadi public, domain/DNS, SQL/RLS, pembayaran, atau transaksi.
+- **UAT instalasi PWA LIVE: BELUM PASS.** Jangan minta pengujian browser tanpa akses; verifikasi akses melalui akun Owner yang diizinkan dan status HTTP aset dengan sesi yang sesuai lebih dahulu.
+- **Pekerjaan selanjutnya yang relevan:** setelah Owner setuju terhadap perubahan rilis/publish, verifikasi apakah akses situs Custom memang memblokir SW dan ikon, pilih jalur instalasi yang mempertahankan kerahasiaan dan akses karyawan; jangan menganggap membuka akses publik sebagai satu-satunya solusi.
