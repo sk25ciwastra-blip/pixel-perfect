@@ -99,3 +99,12 @@ Owner memberi perintah "ok lanjut" untuk verifikasi PWA berikutnya. Dipilih audi
 - **PUBLIC AUDIENCE / REPUBLISH PWA: NO-GO sementara**, karena kode PWA PASS tetapi HTTP publik 401, UAT instalasi LIVE belum, dan fungsi RPC perlu ditinjau sebelum membuka URL untuk semua staf.
 - Catatan, keputusan akses dan next steps ada di [Issue #212](https://github.com/sk25ciwastra-blip/pixel-perfect/issues/212) (jangan buka issue PWA duplikat).
 - **Langkah berikutnya tunggal**: analisis dependensi/pemanggil kedua RPC dan siapkan perbaikan ACL yang least privilege sebagai patch **review-only** dengan preflight/rollback/tes isolasi, **bukan** mengubah Cloud. Cloud apply butuh backup+restore dan izin Owner yang terpisah. Setelah itu barulah putuskan audience Lovable yang tepat untuk karyawan dan terbitkan versi PWA dengan otorisasi eksplisit.
+
+## Usulan mitigasi REVIEW ONLY — Draft PR #219 (29 November 2026)
+
+- Draf [PR #219](https://github.com/sk25ciwastra-blip/pixel-perfect/pull/219) dibuat pada branch `security/pwa-internal-rpc-execute-review-20261129` untuk mempersempit izin langsung dua helper internal `SECURITY DEFINER` (`finance_training_is_restricted(uuid)` dan `resolve_housekeeping_transaction(uuid)`) yang ditemukan memiliki `anon EXECUTE` eksplisit di LIVE.
+- **PR #219 belum MERGED; hanya proposal:** `supabase/pending/20261129_pwa_rpc_internal_execute_review.sql`, `supabase/rollback/20261129_pwa_rpc_internal_execute_review.sql`, `scripts/pwa-rpc-execute-grants-pg.sh`, `.github/workflows/b25-pwa-rpc-grants-review.yml`.
+- **CI head PR #219: 16/16 SUCCESS**. Fixture PostgreSQL 17 terisolasi membuktikan direct anon/authenticated EXECUTE menjadi tertutup, wrapper `advance_room_cleaning`, `override_room_ready`, `finance_training_current_user_is_restricted` tetap dapat dipanggil authenticated di fixture, lalu rollback mengembalikan grants baseline. Fixture bukan bukti LIVE.
+- Revisi **NO-GO tetap** untuk penerapan SQL LIVE sebelum backup utuh + isolated restore + izin Owner khusus. Rollback akan mengembalikan grant anon lama sehingga bukan mitigasi permanen.
+- **Publikasi PWA belum dilakukan**, audience tetap `custom`, domain resmi belum dibeli, dan HTTP aset PWA untuk pengguna tanpa akses masih 401. Tidak ada perubahan Cloud.
+- Issue pelacakan tunggal: [#212](https://github.com/sk25ciwastra-blip/pixel-perfect/issues/212), dengan komentar hasil PR #219.
