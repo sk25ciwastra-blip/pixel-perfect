@@ -40,6 +40,24 @@ class PrivateRestoreGuardTests(unittest.TestCase):
             "whatsapp_template_versions", "whatsapp_template_audit",
         }.issubset(set(manifest["names"])))
 
+    def test_latest_live_metadata_manifest_tracks_52_tables_and_only_one_added(self):
+        # Snapshot is read-only metadata, NOT a backup; preserve historical 51-table test.
+        docs = SCRIPT.parent.parent / "DOKUMEN_PROYEK"
+        previous = tool.read_manifest(docs / "B25_LIVE_CATALOG_SNAPSHOT_20261126.json")
+        current = tool.read_manifest(docs / "B25_LIVE_CATALOG_SNAPSHOT_20261129.json")
+        self.assertEqual(current["counts"]["public_tables"], 52)
+        self.assertEqual(current["counts"]["public_rls_tables"], 52)
+        self.assertEqual(current["counts"]["public_functions"], 124)
+        self.assertEqual(current["counts"]["public_policies"], 64)
+        self.assertEqual(current["counts"]["public_indexes"], 136)
+        self.assertEqual(current["counts"]["public_triggers"], 56)
+        self.assertEqual(current["counts"]["public_fks"], 96)
+        self.assertEqual(
+            set(current["names"]) - set(previous["names"]),
+            {"guest_profile_history"},
+        )
+        self.assertEqual(set(previous["names"]) - set(current["names"]), set())
+
     def test_manifest_rejects_wrong_table_count(self):
         manifest = tool.read_manifest(self.manifest)
         self.assertEqual(manifest["names"], self.names)
