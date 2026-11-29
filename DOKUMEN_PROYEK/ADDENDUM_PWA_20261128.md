@@ -108,3 +108,16 @@ Owner memberi perintah "ok lanjut" untuk verifikasi PWA berikutnya. Dipilih audi
 - Revisi **NO-GO tetap** untuk penerapan SQL LIVE sebelum backup utuh + isolated restore + izin Owner khusus. Rollback akan mengembalikan grant anon lama sehingga bukan mitigasi permanen.
 - **Publikasi PWA belum dilakukan**, audience tetap `custom`, domain resmi belum dibeli, dan HTTP aset PWA untuk pengguna tanpa akses masih 401. Tidak ada perubahan Cloud.
 - Issue pelacakan tunggal: [#212](https://github.com/sk25ciwastra-blip/pixel-perfect/issues/212), dengan komentar hasil PR #219.
+
+## 29 November 2026 — Backup manifest LIVE terbaru dan PR #220
+
+Owner melanjutkan pekerjaan setelah PR #219 (review-only). Pekerjaan diarahkan ke **gerbang backup sebelum apply SQL Cloud**, tanpa mengulang UAT PWA PASS.
+
+- **Cloud LIVE metadata via Lovable read-only pada 29 Nov:** 52 tabel publik, seluruhnya RLS enabled; 124 functions, 64 policies, 136 indexes, 56 trigger non-internal, 96 FK. Dibanding snapshot 26 Nov (51 tabel), tambahan tepat satu: `guest_profile_history`. Tidak dilakukan SELECT isi tabel tamu ataupun mutasi SQL.
+- **Snapshot terbaru:** [B25_LIVE_CATALOG_SNAPSHOT_20261129.json](B25_LIVE_CATALOG_SNAPSHOT_20261129.json) dibuat di GitHub `main`; hanya nama tabel + hitungan katalog, **bukan backup**.
+- **Backup privat terbaru yang memiliki catatan bukti** masih arsip 25 Nov berisi 45 tabel. Terhadap snapshot 29 Nov, arsip tersebut sudah **kurang minimal 7 tabel** sehingga bukan dasar yang memadai untuk rollback LIVE saat ini. Tidak ada alat connector Lovable untuk mengekspor arsip backup fisik; **tidak mengklaim backup baru belum dibuat oleh Owner, hanya belum ada buktinya di checkpoint**.
+- **PR #220 MERGED**: https://github.com/sk25ciwastra-blip/pixel-perfect/pull/220, merge `b08ea598f2f68f97245c2ca266c079c8fba84742`; CI **16/16 SUCCESS**, termasuk `offline-safety` **10 tes PASS** (historis 51 tetap diuji + manifest 52 baru). Panduan [Restore Privat PG18](PANDUAN_RESTORE_PRIVAT_PG18_BACKUP_TERBARU_20261126.md) diperbarui agar contoh `--manifest` menunjuk snapshot 29 Nov.
+- Runner privat Windows PG18 memang membaca nama tabel dari manifest yang dipilih, **bukan mengunci jumlah 51**. Script/ZIP fixture PASS bukan keberhasilan backup nyata atau restore.
+- Pemeriksaan call graph fungsi yang akan dibatasi oleh Draft PR #219: `resolve_housekeeping_transaction` dipakai oleh dua wrapper privileged, dan helper Training dipakai oleh banyak fungsi privileged dengan owner postgres. Metadata mendukung kelanjutan review least privilege; tidak ada panggilan mutasi maupun pengujian role LIVE yang belum disetujui.
+- **PR #219 tetap DRAFT/NOT MERGED; SQL Cloud TIDAK DIUBAH.** Audience Lovable tetap Custom; source PWA bukan bukti publish terbaru.
+- **Gerbang tersisa berikutnya:** file ekspor ZIP LIVE baru dari Lovable yang mencakup setidaknya 52 tabel, identitas/hash yang diverifikasi independen, inspeksi `PGDMP` dan `pg_restore --list`, restore isolasi memakai PG18 di Windows dan pemeriksaan ACL/RLS/Auth/Storage tambahan. Jika metadata LIVE berubah sejak 29 Nov, buat snapshot lagi dan STOP pada mismatch. Hanya setelah bukti ini PASS baru Owner dapat memutuskan pelaksanaan PR #219 di Cloud, lalu kebijakan audience/publish PWA.
