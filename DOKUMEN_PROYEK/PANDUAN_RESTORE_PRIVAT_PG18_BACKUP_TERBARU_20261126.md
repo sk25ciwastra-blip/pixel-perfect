@@ -79,3 +79,27 @@ Jika timbul `LOCAL_RESTORE_FAILED_DEPENDENCIES_OR_COMPATIBILITY`, `BACKUP_TABLE_
 - **TETAP PERLU:** backup LIVE baru, uji restore terisolasi, parity RLS/ACL/Auth/Storage yang ditinjau terpisah, dan **izin Owner khusus** sebelum SQL Overtime diaktifkan.
 
 Acuan: [Gate Overtime](POIN4_OVERTIME_WHATSAPP_RELEASE_GATE_20261126.md), [Checkpoint Utama](CHECKPOINT_UTAMA_20261126.md), dan [Panduan Obrolan Baru](PANDUAN_MULAI_OBROLAN_BARU.md).
+
+
+## Cara memperoleh ekspor baru melalui Lovable Cloud (30 November 2026)
+
+Dokumentasi Lovable terbaru:
+- [Advanced settings — Export Lovable Cloud data](https://docs.lovable.dev/features/advanced-settings)
+- [Database — Backup and restore](https://docs.lovable.dev/features/database)
+
+**Tindakan Owner di UI (MCP yang tersedia tidak memiliki export/download private archive):**
+1. Buka proyek `https://lovable.dev/projects/017f6e78-15f2-4d07-a38c-87cb185279bf` dengan akun Owner.
+2. Masuk **Cloud → Overview → Advanced settings**.
+3. Di **Export project data**, pilih **Export data**; dalam kartu **Database** pilih **Export → Start export**.
+4. Ketika Lovable mengirim pemberitahuan email bahwa ekspor siap, unduh arsip dari **Cloud → Storage** ke folder privat di komputer Owner **di luar repositori**. Jangan kirim ZIP, isi data tamu, NIK, password, token atau kunci ke GitHub, ChatGPT atau CI.
+5. Catat hanya metadata: tanggal/waktu ekspor, **nama file**, ukuran, dan checksum lokal; sebelum menyatakan provenance tervalidasi dibutuhkan bukti hash independen yang tepercaya. Contoh read-only PowerShell (ganti path dengan lokasi file privat sebenarnya):
+
+```powershell
+Get-Item "D:\\B25-PRIVATE\\nama-file-ekspor" | Select-Object Name, Length, LastWriteTime
+Get-FileHash "D:\\B25-PRIVATE\\nama-file-ekspor" -Algorithm SHA256
+```
+
+6. Sebelum memakai runner privat PG18, **periksa format unduhan sebenarnya**; contoh inspeksi sebelumnya mengasumsikan ZIP berisi satu custom archive PostgreSQL. Jika format berubah atau tidak cocok dengan PGDMP/TOC, **STOP** dan perbaiki alat secara terarah; jangan memaksa restore. Periksa perubahan katalog LIVE lagi, lalu gunakan manifest paling baru, saat ini `B25_LIVE_CATALOG_SNAPSHOT_20261129.json` (52 tabel).
+7. Jangan pilih **Database → Backups → Restore to this backup** untuk uji coba. Fitur ini memulihkan database LIVE ke snapshot historis; data setelah waktu snapshot bisa hilang. Backup otomatis harian (sekitar 14 hari) berbeda dari ekspor yang dapat diunduh.
+
+**Batas fitur Lovable:** satu ekspor per 24 jam, maksimal 5 GB; ekspor berisi struktur + data database, **bukan** berkas dalam Storage bucket, edge functions, secrets, atau password user yang siap dipakai. Buat rencana cadangan Storage/Auth secara terpisah. **Tidak ada bukti ekspor/restore baru hanya karena panduan ini dibuat.**
