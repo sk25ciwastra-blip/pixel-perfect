@@ -1,5 +1,19 @@
 # Baturaden 25 Homestay — Panduan uji restore privat backup LIVE terbaru
 
+> **PEMBARUAN 29 NOVEMBER 2026 — Manifest LIVE terbaru: 52 tabel, semuanya RLS aktif.**
+> Manifest lama 26 November (51 tabel) kini bersifat HISTORIS. Baca
+> [Snapshot metadata 29 November](B25_LIVE_CATALOG_SNAPSHOT_20261129.json).
+> Perubahan tambahan adalah tabel `guest_profile_history`. Total metadata baru:
+> 124 fungsi, 64 policies, 136 indeks, 56 trigger, dan 96 FK.
+> **Ini hanya snapshot katalog, BUKAN backup/restore.** Backup ZIP terakhir yang
+> tercatat dalam checkpoint ini tetap arsip 25 November (45 tabel), sehingga
+> belum mencakup minimal tujuh tabel yang muncul kemudian.
+> Sebelum menjalankan mode `inspect` atau `restore`, pastikan ZIP privat baru
+> telah diekspor dan periksa ulang katalog LIVE agar snapshot 29 November masih
+> akurat. Jangan menurunkan syarat tabel demi meloloskan arsip lama.
+> Perintah contoh di bawah menunjuk manifest 29 November; backup fisik privat
+> dan uji isolated restore masih **BELUM PASS**.
+
 **Tanggal:** 26 November 2026 (WIB)  
 **Status:** prosedur/alat **tersedia dalam PR review**, **belum ada backup LIVE baru, belum ada restore LIVE yang PASS, dan belum ada izin aktivasi SQL Overtime**.
 
@@ -32,7 +46,7 @@ Lakukan **inspeksi saja** dulu (tidak ada database lokal yang dibuat):
 ```powershell
 py -3 scripts\b25_restore_private_windows_pg18.py `
   --backup "D:\B25-PRIVATE\backup-live-terbaru.backup.zip" `
-  --manifest "DOKUMEN_PROYEK\B25_LIVE_CATALOG_SNAPSHOT_20261126.json" `
+  --manifest "DOKUMEN_PROYEK\B25_LIVE_CATALOG_SNAPSHOT_20261129.json" `
   --postgres-bin "D:\PostgreSQL18\bin" `
   --mode inspect `
   --report "D:\B25-PRIVATE\b25-inspect-report.json"
@@ -45,7 +59,7 @@ Setelah arsip baru lolos TOC dan SHA ZIP sudah diverifikasi secara **independen*
 ```powershell
 py -3 scripts\b25_restore_private_windows_pg18.py `
   --backup "D:\B25-PRIVATE\backup-live-terbaru.backup.zip" `
-  --manifest "DOKUMEN_PROYEK\B25_LIVE_CATALOG_SNAPSHOT_20261126.json" `
+  --manifest "DOKUMEN_PROYEK\B25_LIVE_CATALOG_SNAPSHOT_20261129.json" `
   --postgres-bin "D:\PostgreSQL18\bin" `
   --mode restore `
   --ack-isolated-restore `
