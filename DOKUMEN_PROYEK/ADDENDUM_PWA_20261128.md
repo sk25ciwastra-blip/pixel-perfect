@@ -74,3 +74,28 @@ Owner memberi perintah "ok lanjut" untuk verifikasi PWA berikutnya. Dipilih audi
 - **Tidak dilakukan:** publikasi ulang source PWA, ubah audience menjadi public, domain/DNS, SQL/RLS, pembayaran, atau transaksi.
 - **UAT instalasi PWA LIVE: BELUM PASS.** Jangan minta pengujian browser tanpa akses; verifikasi akses melalui akun Owner yang diizinkan dan status HTTP aset dengan sesi yang sesuai lebih dahulu.
 - **Pekerjaan selanjutnya yang relevan:** setelah Owner setuju terhadap perubahan rilis/publish, verifikasi apakah akses situs Custom memang memblokir SW dan ikon, pilih jalur instalasi yang mempertahankan kerahasiaan dan akses karyawan; jangan menganggap membuka akses publik sebagai satu-satunya solusi.
+
+## RELEASE GATE PWA — 29 November 2026 (petang WIB)
+
+**Owner menginstruksikan "ok lanjut" sesudah PR #218; scope pekerjaan ini pemeriksaan dan dokumentasi, BUKAN izin mengubah website audience, publish, SQL Cloud atau data.**
+
+### Source/platform terverifikasi
+- GitHub `main` dan Lovable source cocok pada SHA `b7feaddd00a44dcdb98cf737b025a22936261346` saat awal pemeriksaan. Lovable `is_published=true`, `publish_audience=custom` satu target pengguna, dan `needs_attention/out_of_credits`. Source sync bukan bukti publish.
+- Workspace memberi metadata `plan=pro`. Dokumen resmi Lovable di `https://docs.lovable.dev/features/publish`: `Publish changes` menerbitkan snapshot terbaru, website-access dan editor-access terpisah, dan publish melalui dialog tidak menghabiskan kredit chat bahkan saat saldo nol. Pengaturan audience lama dapat tetap berlaku sesudah turun paket. Jangan menganggap `out_of_credits` dengan sendirinya alasan tidak boleh menekan Publish.
+- Dua gerbang akses berbeda: `Custom` membatasi pengunjung berdasarkan akun **Lovable**, sedangkan `src/routes/auth.tsx`, `src/lib/peran.tsx`, `src/routes/__root.tsx` memeriksa akun **B25/Supabase**. Akses karyawan B25 tidak otomatis memberi akses ke publish audience Lovable.
+- Hasil HTTP publik dari PR #218 tetap `BLOCKED` (401 pada root, ikon, SW, offline; manifest PASS). Mengubah domain saja tidak menghilangkan batas akses tersebut.
+
+### Database LIVE metadata (SELECT katalog only, bukan query isi data)
+- Konektor Supabase yang tersedia di akun hanya menunjukkan **Staging**; untuk membaca metadata LIVE digunakan `Lovable.query_database` pada project yang sama, **hanya SELECT** ke `pg_class`, `pg_policies` dan `pg_proc`. Tidak menjalankan RPC, DML/DDL, `SET ROLE`, akses data tamu/finance, atau memodifikasi Cloud.
+- RLS enabled pada sembilan tabel yang diperiksa: `employees`, `guest_notes`, `guests`, `operational_calendar`, `payments`, `reservation_offers`, `rooms`, `transactions`, `user_roles`. Kebijakan baca PII dan keuangan relevan ditujukan ke `authenticated` dengan `auth.uid()` dan pemeriksaan role. Izin `anon` pada sebagian tabel memang ada, tetapi RLS masih berlaku. Ini bukan bukti uji anon/role nyata dan bukan audit seluruh schema.
+- Tidak ditemukan object jenis view/matview di `public` pada query metadata.
+- **19 fungsi SECURITY DEFINER** pada schema `public` memiliki `EXECUTE` efektif untuk `anon`; banyak adalah trigger-only dan beberapa RPC menolak role tak sah dalam body. Jangan revoke massal atau menamai semuanya sebagai eksploit.
+- Dua **perbedaan ACL aktual Cloud vs migrasi source** memerlukan pemeriksaan least privilege terarah:
+  1. `finance_training_is_restricted(uuid)`: ACL LIVE `{postgres=X/postgres,anon=X/postgres,service_role=X/postgres}`, sedangkan migrasi `20261018000000_finance_training_enforcement.sql` mencatat `REVOKE ALL ... FROM PUBLIC, authenticated`. Tidak ada direct auth guard dalam definisi helper ini; belum diuji penyalahgunaan.
+  2. `resolve_housekeeping_transaction(uuid)`: ACL LIVE `{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}`, sedangkan migrasi `20261014000000_official_transaction_housekeeping_numbers.sql` mencatat `REVOKE ALL ... FROM PUBLIC` dan `GRANT EXECUTE ... TO postgres`. Fungsi read-only ini mengembalikan UUID relasi transaksi; sudah pernah ditandai untuk review dalam `CHECKPOINT_NO7I_UAT_AKSES_20261123.md`. **Bukan bukti kebocoran PII**.
+- Dokumen rujukan: `https://supabase.com/docs/guides/database/postgres/row-level-security` dan `https://supabase.com/docs/guides/api/securing-your-api`.
+
+### Release decision
+- **PUBLIC AUDIENCE / REPUBLISH PWA: NO-GO sementara**, karena kode PWA PASS tetapi HTTP publik 401, UAT instalasi LIVE belum, dan fungsi RPC perlu ditinjau sebelum membuka URL untuk semua staf.
+- Catatan, keputusan akses dan next steps ada di [Issue #212](https://github.com/sk25ciwastra-blip/pixel-perfect/issues/212) (jangan buka issue PWA duplikat).
+- **Langkah berikutnya tunggal**: analisis dependensi/pemanggil kedua RPC dan siapkan perbaikan ACL yang least privilege sebagai patch **review-only** dengan preflight/rollback/tes isolasi, **bukan** mengubah Cloud. Cloud apply butuh backup+restore dan izin Owner yang terpisah. Setelah itu barulah putuskan audience Lovable yang tepat untuk karyawan dan terbitkan versi PWA dengan otorisasi eksplisit.
