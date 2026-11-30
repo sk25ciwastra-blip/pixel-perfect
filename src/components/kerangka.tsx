@@ -8,6 +8,8 @@ import { usePeran } from "@/lib/peran";
 import { canAccessSupervisorOperationalPage } from "@/lib/supervisor-routes";
 import { setSesiKasKonteks, useSesiKasKonteks } from "@/lib/sesi-kas";
 import { useTable } from "@/lib/data-live";
+import { EmployeeAvatar } from "@/components/employee-avatar";
+import { supabase } from "@/integrations/supabase/client";
 import { LatarHeader } from "@/components/latar-header";
 import gedungSate from "@/assets/gedung-sate-malam.jpg";
 import logoBaturaden from "@/assets/logo-baturaden-25.png.asset.json";
@@ -255,6 +257,16 @@ export function MenuProfil({ ringkas }: { ringkas?: boolean }) {
   const { nama, posisi, keluar } = usePeran();
   const { isSessionHelper, isTraining, openSessions, activeSession, assistedSessionId, selectAssistedSession, loading: sesiLoading } = useSesiKasKonteks();
   const employees = useTable("employees");
+  const [loggedInUserId, setLoggedInUserId] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    void supabase.auth.getUser().then(({ data }) => { if (active) setLoggedInUserId(data.user?.id ?? null); });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (active) setLoggedInUserId(session?.user?.id ?? null);
+    });
+    return () => { active = false; listener.subscription.unsubscribe(); };
+  }, []);
+  const currentEmployee = employees.rows.find(employee => employee.user_id === loggedInUserId);
   const namaPemilik = (openedBy: string) => employees.rows.find((employee) => employee.user_id === openedBy)?.name ?? "Pemilik sesi";
   const [buka, setBuka] = useState(false);
   const [yakin, setYakin] = useState(false);
@@ -270,7 +282,8 @@ export function MenuProfil({ ringkas }: { ringkas?: boolean }) {
     <div ref={ref} className="relative shrink-0">
       <button type="button" onClick={() => setBuka((v) => !v)} aria-haspopup="menu" aria-expanded={buka} aria-label="Menu profil"
         className="flex items-center gap-2.5 rounded-full border border-gold/25 bg-background/55 py-1.5 pl-1.5 pr-3 backdrop-blur-md transition hover:border-gold/60">
-        <span className={`emas-isi grid place-items-center rounded-full font-serif font-bold ${ringkas ? "size-7 text-xs" : "size-9 text-sm"}`}>{inisial}</span>
+        <EmployeeAvatar employeeId={currentEmployee?.id} name={nama || inisial}
+          className={`emas-isi font-serif font-bold ${ringkas ? "size-7 text-xs" : "size-9 text-sm"}`} />
         {!ringkas && (
           <span className="text-left leading-tight">
             <span className="block text-sm font-semibold">{nama || "Pengguna"}</span>

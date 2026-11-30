@@ -5,6 +5,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarPlus, X, Search, CalendarDays, ArrowUpDown, User, Phone, Clock, Circle, ChevronRight, Settings2 } from 'lucide-react';
 import { Kerangka } from '@/components/kerangka';
+import { RupiahInput } from '@/components/rupiah-input';
 import { FormulirPemesanan } from '@/components/formulir-pemesanan';
 import { Button } from '@/components/ui/button';
 import { LencanaTeks } from '@/components/status-kamar';
@@ -885,14 +886,12 @@ Terima kasih.`;
                 {paymentMethods.map((method) => (
                   <label key={method} className="block text-sm">
                     Nominal {method}
-                    <input
-                      type="number"
+                    <RupiahInput
                       min="1"
                       max={selectedRemaining}
-                      step="1"
                       value={paymentAmounts[method] ?? ''}
-                      onChange={(event) =>
-                        setPaymentAmounts((current) => ({ ...current, [method]: event.target.value }))
+                      onChange={(value) =>
+                        setPaymentAmounts((current) => ({ ...current, [method]: value }))
                       }
                       className="mt-1 h-12 w-full rounded-xl border border-input bg-background px-4"
                     />

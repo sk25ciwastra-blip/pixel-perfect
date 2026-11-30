@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { BellRing } from "lucide-react";
 import { Kerangka, MenuProfil } from "@/components/kerangka";
+import { RupiahInput } from '@/components/rupiah-input';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { bacaTargetOmzet, KUNCI_TARGET_TAHAPAN, progresOmzetBonus, validasiTargetOmzet, zonaTargetOmzet, type TargetOmzetTahapan } from "@/lib/target-omzet";
@@ -663,12 +664,27 @@ function Ringkasan() {
               </div>
               <div className="hidden lg:block"><MenuProfil /></div>
             </div>
-            <form onSubmit={(e) => { e.preventDefault(); setKataCari(pencarian); }} className="flex w-full min-w-0 items-center gap-2 rounded-full border border-gold/25 bg-background/65 py-1.5 pl-4 pr-1.5 backdrop-blur-md sm:max-w-[26.5rem]">
+            <form onSubmit={(e) => { e.preventDefault(); setKataCari(pencarian); }} className="hidden sm:flex w-full min-w-0 items-center gap-2 rounded-full border border-gold/25 bg-background/65 py-1.5 pl-4 pr-1.5 backdrop-blur-md sm:max-w-[26.5rem]">
               <Search className="size-4 shrink-0 text-foreground/90" aria-hidden="true" />
               <input aria-label="Pencarian Dashboard" placeholder="Cari Transaksi dan Tamu...." value={pencarian} onChange={(e) => { setPencarian(e.target.value); if (!e.target.value.trim()) setKataCari(""); }} className="h-8 w-full min-w-0 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-gold/50" />
               <Button type="submit" size="sm" className="shrink-0 rounded-full px-4"><Search className="size-4" />Cari</Button>
             </form>
           </div>
+          {/* Sapaan */}
+          <header className="mt-3 max-w-3xl sm:mt-10">
+            <p className="mt-2 text-base text-foreground/90 sm:text-lg">{salamWaktu(jamSekarang)}, <span className="font-semibold text-gold-light">{posisi || "Pengguna"}</span></p>
+            <h1 className="mt-1 font-serif text-[2.1rem] font-bold leading-[1.05] tracking-tight sm:text-5xl 2xl:text-[3.6rem]">
+              <span className="bg-gradient-to-b from-gold-light to-gold bg-clip-text text-transparent">Dashboard Operasional</span>
+            </h1>
+            <p className="mt-3 text-sm font-medium leading-relaxed text-foreground sm:text-base"><span className="rounded bg-background/50 px-1 box-decoration-clone">Pantau kondisi kamar, kedatangan tamu, dan aktivitas hari ini dalam satu tampilan.</span></p>
+          </header>
+
+          {/* On phones the search follows the greeting and sits immediately above Quick Actions. */}
+          <div className="mt-4 sm:hidden"><form onSubmit={(e) => { e.preventDefault(); setKataCari(pencarian); }} className="flex w-full min-w-0 items-center gap-2 rounded-full border border-gold/25 bg-background/65 py-1.5 pl-4 pr-1.5 backdrop-blur-md sm:max-w-[26.5rem]">
+              <Search className="size-4 shrink-0 text-foreground/90" aria-hidden="true" />
+              <input aria-label="Pencarian Dashboard" placeholder="Cari Transaksi dan Tamu...." value={pencarian} onChange={(e) => { setPencarian(e.target.value); if (!e.target.value.trim()) setKataCari(""); }} className="h-8 w-full min-w-0 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-gold/50" />
+              <Button type="submit" size="sm" className="shrink-0 rounded-full px-4"><Search className="size-4" />Cari</Button>
+            </form></div>
           {cari && (
             <section aria-label="Hasil pencarian" className="panel-mewah mt-3 p-4">
               <div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Hasil pencarian</h2><Button variant="ghost" size="icon" aria-label="Tutup pencarian" onClick={() => { setKataCari(""); setPencarian(""); }}><X /></Button></div>
@@ -681,17 +697,9 @@ function Ringkasan() {
             </section>
           )}
 
-          {/* Sapaan */}
-          <header className="mt-6 max-w-3xl sm:mt-10">
-            <p className="mt-2 text-base text-foreground/90 sm:text-lg">{salamWaktu(jamSekarang)}, <span className="font-semibold text-gold-light">{posisi || "Pengguna"}</span></p>
-            <h1 className="mt-1 font-serif text-[2.1rem] font-bold leading-[1.05] tracking-tight sm:text-5xl 2xl:text-[3.6rem]">
-              <span className="bg-gradient-to-b from-gold-light to-gold bg-clip-text text-transparent">Dashboard Operasional</span>
-            </h1>
-            <p className="mt-3 text-sm font-medium leading-relaxed text-foreground sm:text-base"><span className="rounded bg-background/50 px-1 box-decoration-clone">Pantau kondisi kamar, kedatangan tamu, dan aktivitas hari ini dalam satu tampilan.</span></p>
-          </header>
 
           {/* KPI + Aksi Cepat */}
-          <div className="mt-7 grid grid-cols-1 items-end gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(300px,1.25fr)_repeat(3,minmax(0,1fr))]">
+          <div className="mt-4 grid grid-cols-1 items-end gap-4 sm:mt-7 sm:grid-cols-2 xl:grid-cols-[minmax(300px,1.25fr)_repeat(3,minmax(0,1fr))]">
             <section className="panel-mewah min-w-0 p-4" aria-labelledby="judul-aksi-cepat">
               <h2 id="judul-aksi-cepat" className="flex items-center gap-3 text-sm font-semibold tracking-[0.2em] text-gold"><BellRing className="size-5" strokeWidth={1.6} aria-hidden="true" />AKSI CEPAT<span className="h-px flex-1 bg-gradient-to-r from-gold/50 to-transparent" aria-hidden="true" /></h2>
               {bolehAksiTransaksi ? (
@@ -1371,16 +1379,16 @@ function TargetOmzet({ realisasi, standard, bonus, targetLegacy, onUbah }: {
             <label htmlFor="target-standard-operasional" className="block rounded-xl border border-gold/20 bg-background/35 p-3">
               <span className="block text-xs font-semibold text-gold-light">02 · Standard Operasional</span>
               <span className="mt-0.5 block text-xs text-muted-foreground">Batas omzet minimum dalam satu bulan.</span>
-              <input id="target-standard-operasional" type="number" min="1" step="1" required
-                value={isianStandard} onChange={(event) => setIsianStandard(event.target.value)}
+              <RupiahInput id="target-standard-operasional" min="1" required
+                value={isianStandard} onChange={setIsianStandard}
                 placeholder="Masukkan nominal dalam Rp"
                 className="mt-2 h-10 w-full rounded-lg border border-gold/20 bg-background px-3 text-sm tabular-nums text-foreground outline-none focus-visible:border-gold focus-visible:ring-2 focus-visible:ring-gold/30" />
             </label>
             <label htmlFor="target-bonus-omzet" className="block rounded-xl border border-gold/20 bg-background/35 p-3">
               <span className="block text-xs font-semibold text-gold-light">03 · Target Bonus</span>
               <span className="mt-0.5 block text-xs text-muted-foreground">Sasaran omzet bulanan di atas standard operasional.</span>
-              <input id="target-bonus-omzet" type="number" min="1" step="1" required
-                value={isianBonus} onChange={(event) => setIsianBonus(event.target.value)}
+              <RupiahInput id="target-bonus-omzet" min="1" required
+                value={isianBonus} onChange={setIsianBonus}
                 placeholder="Masukkan nominal dalam Rp"
                 className="mt-2 h-10 w-full rounded-lg border border-gold/20 bg-background px-3 text-sm tabular-nums text-foreground outline-none focus-visible:border-gold focus-visible:ring-2 focus-visible:ring-gold/30" />
             </label>
@@ -1505,7 +1513,7 @@ function FormulirPengeluaran({ sessionId, namaSesi, isTraining, onClose, onSaved
               </div>{!daftarSiap && !opsi.loading && <p className="ci-notice expense-notice"><Info />{pesanBelum}</p>}</section>
               <section className="ci-pane expense-payment"><h3><CreditCard />Pembayaran</h3><div className="ci-fields">
                 <label className={kelasLabel}><span className={judulLabel}>Metode Pembayaran</span><div className={`${kelasKunci} font-semibold`} aria-readonly="true">CASH</div></label>
-                <label className={kelasLabel}><span className={judulLabel}>Nominal Pengeluaran (Rp)</span><input required type="number" min="1" value={nominal} onChange={(e) => setNominal(e.target.value)} className={`mt-1 ${kelasInput}`} placeholder="Masukkan nominal pengeluaran" /></label>
+                <label className={kelasLabel}><span className={judulLabel}>Nominal Pengeluaran (Rp)</span><RupiahInput required min="1" value={nominal} onChange={setNominal} className={`mt-1 ${kelasInput}`} placeholder="Masukkan nominal pengeluaran" /></label>
               </div></section>
               <section className="ci-pane expense-summary"><h3><FileText />Ringkasan Pengeluaran</h3><div className="ci-summary"><div className="ci-total ci-expense-total"><span>Total Kas Keluar</span><span aria-readonly="true">{rupiah(Number(nominal) > 0 ? Number(nominal) : 0)}</span></div></div></section>
             </div>

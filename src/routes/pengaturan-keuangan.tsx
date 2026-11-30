@@ -1,3 +1,4 @@
+import { RupiahInput } from '@/components/rupiah-input';
 import { createFileRoute } from '@tanstack/react-router';
 import { SubPengaturan } from '@/components/pengaturan-sub';
 import { useEffect, useState } from 'react';
@@ -109,7 +110,11 @@ function HalamanPengaturanKeuangan() {
               </select>
             </label>
             <label className="block text-sm font-semibold">Nilai minimum DP {minimumDpMode === 'PERCENTAGE' ? '(%)' : '(Rp)'}
-              <input value={minimumDpValue} onChange={e => setMinimumDpValue(e.target.value)} type="number" min="0" step={minimumDpMode === 'PERCENTAGE' ? '0.01' : '1'} className="mt-1.5 h-11 w-full rounded-lg border border-input bg-background/70 px-3 text-sm" />
+              {minimumDpMode === 'PERCENTAGE' ? (
+                <input value={minimumDpValue} onChange={e => setMinimumDpValue(e.target.value)} type="number" min="0" step="0.01" className="mt-1.5 h-11 w-full rounded-lg border border-input bg-background/70 px-3 text-sm" />
+              ) : (
+                <RupiahInput value={minimumDpValue} onChange={setMinimumDpValue} min="0" className="mt-1.5 h-11 w-full rounded-lg border border-input bg-background/70 px-3 text-sm" />
+              )}
             </label>
             <div className="h-px bg-gold/20" />
             <label className="block text-sm font-semibold">Ketentuan komisi
@@ -121,7 +126,7 @@ function HalamanPengaturanKeuangan() {
               <input value={commissionRate} onChange={e => setCommissionRate(e.target.value)} type="number" min="0" max="100" step="0.01" className="mt-1.5 h-11 w-full rounded-lg border border-input bg-background/70 px-3 text-sm" />
             </label>}
             {commissionMode === 'PER_ROOM' && <label className="block text-sm font-semibold">Nominal komisi per kamar (Rp)
-              <input value={perRoomAmount} onChange={e => setPerRoomAmount(e.target.value)} type="number" min="0" step="1" className="mt-1.5 h-11 w-full rounded-lg border border-input bg-background/70 px-3 text-sm" />
+              <RupiahInput value={perRoomAmount} onChange={setPerRoomAmount} min="0" className="mt-1.5 h-11 w-full rounded-lg border border-input bg-background/70 px-3 text-sm" />
             </label>}
             <p className="flex items-start gap-2 text-xs text-muted-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-gold" />Perubahan mengikuti aturan backend resmi dan tidak mengubah transaksi yang telah ditutup.</p>
             <Button className="w-full" disabled={busy || financeSettings.loading || commissionConfigs.loading || !!financeSettings.error || !!commissionConfigs.error} onClick={() => void run(async () => {
