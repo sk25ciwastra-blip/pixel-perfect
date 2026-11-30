@@ -7,6 +7,7 @@ const client=readFileSync(new URL('../src/lib/notifikasi-web-push.ts',import.met
 const config=readFileSync(new URL('../supabase/config.toml',import.meta.url),'utf8');
 const sw=readFileSync(new URL('../public/sw.js',import.meta.url),'utf8');
 const docs=readFileSync(new URL('../DOKUMEN_PROYEK/NOTIFIKASI_PWA_PUSH_RELEASE_GATE_20261130.md',import.meta.url),'utf8');
+const preflight=readFileSync(new URL('./notifikasi-push-schema-preflight.READ_ONLY.sql',import.meta.url),'utf8');
 for(const part of [
  'create table if not exists public.b25_push_subscriptions',
  'create table if not exists public.b25_notification_jobs',
@@ -53,6 +54,14 @@ assert.ok(sw.includes('ALLOWED_NOTICE_PATHS')&&sw.includes('event.notification.c
 // Staging parity/readiness: migration must fail before DDL if critical LIVE
 // fields are missing, rather than installing broken event triggers.
 assert.ok(sql.includes("B25 PUSH BLOCKED: schema LIVE parity is missing"));
+const readonlyQuery=preflight.slice(preflight.indexOf('WITH required'));
+assert.ok(readonlyQuery.startsWith('WITH required'));
+assert.ok(!/\b(ALTER|INSERT|UPDATE|DELETE|CREATE|DROP|GRANT|TRUNCATE)\b/i.test(readonlyQuery),
+  'Read-only parity preflight must never mutate Cloud');
+const requiredColumns=[...preflight.matchAll(/\('public', '[^']+', '[^']+'\)/g)].map(x=>x[0]);
+assert.ok(requiredColumns.length >= 20);
+for(const item of requiredColumns) assert.ok(sql.includes(item),
+  'Pending migration must verify every required schema field: ' + item);
 assert.ok(sql.includes("('public', 'transactions', 'demo_archived_at')"));
 assert.ok(sql.includes("('public', 'employees', 'deleted_at')"));
 assert.ok(sql.includes("grant select, delete on public.b25_push_subscriptions to service_role"));
