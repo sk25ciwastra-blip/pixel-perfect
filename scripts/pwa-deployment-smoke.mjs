@@ -68,7 +68,7 @@ export async function auditPwa(rawUrl, options = {}) {
       manifest = JSON.parse(await manifestResponse.text());
     } catch { manifest = null; }
     const valid = manifest &&
-      manifest.name === "Baturaden 25 Homestay" &&
+      manifest.name === "Baturaden 25 Management" &&
       manifest.start_url === "/" && manifest.scope === "/" &&
       manifest.id === "/" && manifest.display === "standalone";
     findings.push(entry("Manifest PWA", valid ? "PASS" : "FAIL",
