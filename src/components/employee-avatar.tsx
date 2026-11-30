@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 
 /** One reusable avatar. Only reads photos already permitted by Supabase RLS/Storage policies. */
 export function EmployeeAvatar({ employeeId, name, className = '' }: {
-  employeeId?: string | null;
+  employeeId?: string | null | undefined;
   name: string;
   className?: string;
 }) {
