@@ -1,10 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
+import { useLayoutEffect, useRef } from 'react';
 import { UserRound, IdCard, Lock, Mail, Layers, MapPin, CalendarDays, Users, Home, Phone, Camera, ShieldCheck, Clock, BriefcaseBusiness, Info, GraduationCap } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import type { Employee } from '@/lib/data-live';
+import { getEmployeeAccountEmail } from '@/lib/employee-account.functions';
 import '@/components/detail-karyawan.css';
 
 function Panel({ titre, sousTitre, icon: Icon, children, className = '' }: { titre: string; sousTitre: string; icon: LucideIcon; children: ReactNode; className?: string }) {
@@ -16,6 +19,10 @@ function Champ({ label, value, icon: Icon, auto = false, large = false }: { labe
 const date = (value?: string | null) => value ? new Date(value).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 
 export function DetailKaryawan({ item, posisi, onClose }: { item: Employee; posisi: string; onClose: () => void }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const readAccount = useServerFn(getEmployeeAccountEmail);
+  useLayoutEffect(() => { if (scrollRef.current) scrollRef.current.scrollTop = 0; }, [item.id]);
+  const akun = useQuery({ queryKey: ['detail-email-karyawan', item.id], queryFn: () => readAccount({ data: { employeeId: item.id } }), staleTime: 60_000 });
   const profil = useQuery({ queryKey: ['detail-profil-karyawan', item.id], queryFn: async () => {
     const { data, error } = await supabase.from('employee_profiles').select('*').eq('employee_id', item.id).maybeSingle();
     if (error) throw new Error('Data profil tidak dapat dibaca dengan akses saat ini.');
@@ -27,17 +34,20 @@ export function DetailKaryawan({ item, posisi, onClose }: { item: Employee; posi
   return <div className="fk-modal" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}><section className="dk-popup" role="dialog" aria-modal="true" aria-labelledby="dk-judul" aria-describedby="dk-keterangan">
     <header className="dk-kepala"><h2 id="dk-judul">Detail Karyawan</h2><p id="dk-keterangan">Informasi lengkap, status, akses, dan riwayat karyawan</p></header>
     {profil.isPending && <p className="dk-erreur" role="status">Memuat profil karyawan…</p>}{profil.error && <p className="dk-erreur" role="alert">{profil.error.message}</p>}
-    <div className="dk-isi"><div className="dk-kolom">
+    <div className="dk-isi" ref={scrollRef}><div className="dk-kolom">
       <Panel titre="Data Akun & Akses" sousTitre="Informasi akun, posisi, dan akses sistem karyawan." icon={UserRound}><div className="dk-champs">
         <Champ label="ID Karyawan" value={item.employee_id} icon={Lock} auto /><div className="dk-champ"><span>Status Akun</span><div className="dk-valeur"><UserRound /><strong className="dk-etat" data-actif={item.active}><i />{item.active ? 'Aktif' : 'Tidak Aktif'}</strong></div></div>
-        <Champ label="Email" icon={Mail} /><Champ label="Kata Sandi Akun" value="Rahasia — tidak dapat dibaca ulang" icon={Lock} />
-        <Champ label="Peran / Jabatan" value={posisi} icon={Layers} /><p className="dk-note"><Info />Password awal hanya ditampilkan kepada Owner saat akun dibuat. Password saat ini tidak bisa dibaca oleh Owner maupun sistem. Karyawan dapat menggantinya sendiri atau menggunakan Lupa password di halaman login.</p>
+        <Champ label="Email Akun" value={akun.data?.email ?? (akun.isPending ? 'Memuat…' : '—')} icon={Mail} />
+        <Champ label="Nomor HP / WhatsApp" value={p?.phone} icon={Phone} />
+        <Champ label="Peran / Jabatan" value={posisi} icon={Layers} />
+        <Champ label="Kata Sandi Akun" value="Tersimpan aman" icon={Lock} />
+        <p className="dk-note dk-note-full"><Info />Password awal hanya tersedia saat pendaftaran. Setelah itu, karyawan dapat memakai Lupa password untuk membuat password baru.</p>
       </div></Panel>
       <Panel titre="Data Identitas Pribadi" sousTitre="Data diri karyawan untuk keperluan administrasi internal." icon={IdCard}><div className="dk-champs dk-trois">
         <Champ label="NIK (16 digit)" value={p?.nik} icon={IdCard} /><Champ label="Tempat Lahir" value={p?.birth_place} icon={MapPin} /><Champ label="Tanggal Lahir" value={date(p?.birth_date)} icon={CalendarDays} />
         <Champ label="Jenis Kelamin" value={p?.gender} icon={Users} /><Champ label="Status Pernikahan" icon={Users} /><Champ label="Agama" icon={Home} /><Champ label="Alamat Lengkap" value={p?.address} icon={Home} large />
       </div></Panel>
-      <Panel titre="Kontak & Komunikasi" sousTitre="Informasi yang dapat dihubungi dalam keperluan operasional." icon={Phone}><div className="dk-champs dk-trois"><Champ label="Nomor HP / WhatsApp" value={p?.phone} icon={Phone} /><Champ label="Email (Pribadi)" icon={Mail} /><Champ label="Kontak Darurat" value={p?.emergency_name ? `${p.emergency_name}${p.emergency_relation ? ` (${p.emergency_relation})` : ''}` : null} icon={Users} />{p?.emergency_phone && <Champ label="Nomor Kontak Darurat" value={p.emergency_phone} icon={Phone} large />}</div></Panel>
+      <Panel titre="Kontak Darurat" sousTitre="Kontak terpisah yang dihubungi ketika terjadi keadaan darurat." icon={Phone}><div className="dk-champs"><Champ label="Nama Kontak Darurat" value={p?.emergency_name} icon={Users} /><Champ label="Hubungan" value={p?.emergency_relation} icon={Users} /><Champ label="Nomor Kontak Darurat" value={p?.emergency_phone} icon={Phone} large /></div></Panel>
       <Panel titre="Informasi Kepegawaian" sousTitre="Informasi terkait kepegawaian, masa kerja, dan catatan internal." icon={BriefcaseBusiness}><div className="dk-champs dk-trois"><Champ label="Tanggal Bergabung" value={date(item.created_at)} icon={CalendarDays} /><Champ label="Tanggal Nonaktif" icon={CalendarDays} /><Champ label="Tanggal Berhenti" icon={CalendarDays} /><Champ label="Catatan / Keterangan" icon={Info} large /></div></Panel>
     </div><div className="dk-kolom">
       <Panel titre="Pas Foto Wajah" sousTitre="Foto resmi karyawan untuk keperluan sistem." icon={Camera}><div className="dk-foto"><div className="dk-portrait">{profil.data?.photoUrl ? <img src={profil.data.photoUrl} alt={`Pas foto ${item.name}`} /> : <UserRound aria-label="Foto belum tersedia" />}</div><div className="dk-photo-info"><strong>{item.name}</strong><p>{profil.data?.photoUrl ? 'Pas foto tersimpan' : 'Foto belum tersedia'}</p><p>JPG, PNG, WebP<br />Maks. 2 MB.</p><p className="dk-note"><Info />Foto resmi, rapi, dan berpakaian sopan.</p></div></div></Panel>
