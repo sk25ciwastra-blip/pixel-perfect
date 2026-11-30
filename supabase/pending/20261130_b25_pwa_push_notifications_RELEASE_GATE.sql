@@ -233,7 +233,7 @@ exception when others then
   -- closing, deposit or Housekeeping transition.
   raise warning 'B25 notification enqueue skipped for %: %', TG_TABLE_NAME, sqlerrm;
   return new;
-end $;
+end $$;
 revoke all on function b25_notice_internal.event_trigger() from public, anon, authenticated;
 
 drop trigger if exists b25_notice_transactions on public.transactions;
