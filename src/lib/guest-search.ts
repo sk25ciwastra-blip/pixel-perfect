@@ -24,7 +24,7 @@ export function findSameGuest(guests: GuestSearchRow[], phone: string) {
 export function suggestGuests(guests: GuestSearchRow[], field: GuestSearchField | null, name: string, phone: string) {
   if (field === 'name') {
     const term = name.trim().toLocaleLowerCase('id-ID');
-    return term.length < 2 ? [] : guests.filter(guest => guest.full_name.toLocaleLowerCase('id-ID').includes(term)).slice(0, 6);
+    return term.length < 1 ? [] : guests.filter(guest => guest.full_name.toLocaleLowerCase('id-ID').includes(term)).slice(0, 6);
   }
   if (field === 'phone') {
     const digits = phone.replace(/\D/g, '');
