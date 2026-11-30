@@ -27,7 +27,7 @@ export async function fetchNotificationSources(role: string): Promise<{
       .select('id,transaction_number,status,created_at,updated_at,started_at,ends_at,scheduled_check_in,checked_out_at')
       .in('status', ['booking', 'check_in']).limit(150) : Promise.resolve({ data: [], error: null }),
     operational ? supabase.from('payments')
-      .select('id,transaction_id,charge_event_id,created_at,kind,amount')
+      .select('id,transaction_id,charge_event_id,idempotency_key,created_at,kind,amount')
       .order('created_at', { ascending: false }).limit(90) : Promise.resolve({ data: [], error: null }),
     operational ? supabase.from('finance_charge_events')
       .select('id,kind,transaction_id,amount')
