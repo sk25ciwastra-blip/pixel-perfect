@@ -278,6 +278,9 @@ function HalamanKamar() {
                       {status === "siap" && housekeepingJob && (
                         <Button
                           variant="link"
+                          className="kamar-nomorator"
+                          title="Lihat Detail Housekeeping"
+                          aria-label={`Lihat Detail Housekeeping ${housekeepingJob.job_number}`}
                           onClick={event => {
                             event.stopPropagation();
                             setDetailHousekeeping({
