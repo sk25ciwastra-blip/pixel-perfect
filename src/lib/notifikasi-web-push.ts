@@ -82,7 +82,9 @@ export async function unregisterWebPushBeforeSignOut(): Promise<void> {
   try {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
-    const registration = await navigator.serviceWorker.ready;
+    // Never block logout waiting indefinitely for a worker that failed to install.
+    const registration = await navigator.serviceWorker.getRegistration('/');
+    if (!registration) return;
     const current = await registration.pushManager?.getSubscription();
     if (!current) return;
     const deleted = await table().delete().eq('user_id', user.id).eq('endpoint', current.endpoint);
