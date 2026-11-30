@@ -663,12 +663,27 @@ function Ringkasan() {
               </div>
               <div className="hidden lg:block"><MenuProfil /></div>
             </div>
-            <form onSubmit={(e) => { e.preventDefault(); setKataCari(pencarian); }} className="flex w-full min-w-0 items-center gap-2 rounded-full border border-gold/25 bg-background/65 py-1.5 pl-4 pr-1.5 backdrop-blur-md sm:max-w-[26.5rem]">
+            <form onSubmit={(e) => { e.preventDefault(); setKataCari(pencarian); }} className="hidden sm:flex w-full min-w-0 items-center gap-2 rounded-full border border-gold/25 bg-background/65 py-1.5 pl-4 pr-1.5 backdrop-blur-md sm:max-w-[26.5rem]">
               <Search className="size-4 shrink-0 text-foreground/90" aria-hidden="true" />
               <input aria-label="Pencarian Dashboard" placeholder="Cari Transaksi dan Tamu...." value={pencarian} onChange={(e) => { setPencarian(e.target.value); if (!e.target.value.trim()) setKataCari(""); }} className="h-8 w-full min-w-0 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-gold/50" />
               <Button type="submit" size="sm" className="shrink-0 rounded-full px-4"><Search className="size-4" />Cari</Button>
             </form>
           </div>
+          {/* Sapaan */}
+          <header className="mt-3 max-w-3xl sm:mt-10">
+            <p className="mt-2 text-base text-foreground/90 sm:text-lg">{salamWaktu(jamSekarang)}, <span className="font-semibold text-gold-light">{posisi || "Pengguna"}</span></p>
+            <h1 className="mt-1 font-serif text-[2.1rem] font-bold leading-[1.05] tracking-tight sm:text-5xl 2xl:text-[3.6rem]">
+              <span className="bg-gradient-to-b from-gold-light to-gold bg-clip-text text-transparent">Dashboard Operasional</span>
+            </h1>
+            <p className="mt-3 text-sm font-medium leading-relaxed text-foreground sm:text-base"><span className="rounded bg-background/50 px-1 box-decoration-clone">Pantau kondisi kamar, kedatangan tamu, dan aktivitas hari ini dalam satu tampilan.</span></p>
+          </header>
+
+          {/* On phones the search follows the greeting and sits immediately above Quick Actions. */}
+          <div className="mt-4 sm:hidden"><form onSubmit={(e) => { e.preventDefault(); setKataCari(pencarian); }} className="flex w-full min-w-0 items-center gap-2 rounded-full border border-gold/25 bg-background/65 py-1.5 pl-4 pr-1.5 backdrop-blur-md sm:max-w-[26.5rem]">
+              <Search className="size-4 shrink-0 text-foreground/90" aria-hidden="true" />
+              <input aria-label="Pencarian Dashboard" placeholder="Cari Transaksi dan Tamu...." value={pencarian} onChange={(e) => { setPencarian(e.target.value); if (!e.target.value.trim()) setKataCari(""); }} className="h-8 w-full min-w-0 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-gold/50" />
+              <Button type="submit" size="sm" className="shrink-0 rounded-full px-4"><Search className="size-4" />Cari</Button>
+            </form></div>
           {cari && (
             <section aria-label="Hasil pencarian" className="panel-mewah mt-3 p-4">
               <div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Hasil pencarian</h2><Button variant="ghost" size="icon" aria-label="Tutup pencarian" onClick={() => { setKataCari(""); setPencarian(""); }}><X /></Button></div>
@@ -681,17 +696,9 @@ function Ringkasan() {
             </section>
           )}
 
-          {/* Sapaan */}
-          <header className="mt-6 max-w-3xl sm:mt-10">
-            <p className="mt-2 text-base text-foreground/90 sm:text-lg">{salamWaktu(jamSekarang)}, <span className="font-semibold text-gold-light">{posisi || "Pengguna"}</span></p>
-            <h1 className="mt-1 font-serif text-[2.1rem] font-bold leading-[1.05] tracking-tight sm:text-5xl 2xl:text-[3.6rem]">
-              <span className="bg-gradient-to-b from-gold-light to-gold bg-clip-text text-transparent">Dashboard Operasional</span>
-            </h1>
-            <p className="mt-3 text-sm font-medium leading-relaxed text-foreground sm:text-base"><span className="rounded bg-background/50 px-1 box-decoration-clone">Pantau kondisi kamar, kedatangan tamu, dan aktivitas hari ini dalam satu tampilan.</span></p>
-          </header>
 
           {/* KPI + Aksi Cepat */}
-          <div className="mt-7 grid grid-cols-1 items-end gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(300px,1.25fr)_repeat(3,minmax(0,1fr))]">
+          <div className="mt-4 grid grid-cols-1 items-end gap-4 sm:mt-7 sm:grid-cols-2 xl:grid-cols-[minmax(300px,1.25fr)_repeat(3,minmax(0,1fr))]">
             <section className="panel-mewah min-w-0 p-4" aria-labelledby="judul-aksi-cepat">
               <h2 id="judul-aksi-cepat" className="flex items-center gap-3 text-sm font-semibold tracking-[0.2em] text-gold"><BellRing className="size-5" strokeWidth={1.6} aria-hidden="true" />AKSI CEPAT<span className="h-px flex-1 bg-gradient-to-r from-gold/50 to-transparent" aria-hidden="true" /></h2>
               {bolehAksiTransaksi ? (
