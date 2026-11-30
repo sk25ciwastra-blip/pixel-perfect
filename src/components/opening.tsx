@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import logoBaturaden from '@/assets/logo-baturaden-25.png.asset.json';
 import '@/components/opening.css';
 
 // Penanda sekali per sesi aktif; opening tidak tampil ulang pada navigasi internal.
 const KUNCI = 'b25-opening';
-const TOTAL_MS = 4000;
+const TOTAL_MS = 3600;
 // Jalur cahaya dalam koordinat gambar logo (900×287): kiri bawah → ikon ceklis.
 const JALUR = 'M -260 470 C 140 480, 520 390, 815 212';
 const EKOR = [
@@ -29,7 +29,7 @@ export function Opening() {
   const [tampil, setTampil] = useState(false);
   const [menutup, setMenutup] = useState(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!perluOpening()) return;
     setTampil(true);
     const t1 = setTimeout(() => setMenutup(true), TOTAL_MS - 350);

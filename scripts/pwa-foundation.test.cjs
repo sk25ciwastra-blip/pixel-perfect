@@ -48,3 +48,16 @@ test('root links manifest and registers PWA without touching operational access 
   assert.match(rootRoute,/registerOfflineSafePwa\(\)/);
   assert.match(rootRoute,/<AccessGate><Outlet \/><\/AccessGate>/);
 });
+
+
+test('premium opening is preloaded and mounted ahead of operational dashboard without changing auth',()=>{
+  const rootRoute=read('src/routes/__root.tsx');
+  const opening=read('src/components/opening.tsx');
+  assert.match(rootRoute,/rel: "preload", as: "image", href: logoBaturaden\.url/);
+  assert.ok(rootRoute.indexOf('<Opening />') < rootRoute.indexOf('<AccessGate><Outlet /></AccessGate>'));
+  assert.match(opening,/useLayoutEffect\(\(\) =>/);
+  assert.match(opening,/const TOTAL_MS = 3600/);
+  assert.match(opening,/sessionStorage\.getItem\(KUNCI\)/);
+  assert.match(rootRoute,/<AccessGate><Outlet \/><\/AccessGate>/);
+  assert.doesNotMatch(read('public/sw.js'),/cache\.put\(/);
+});

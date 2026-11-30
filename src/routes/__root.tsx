@@ -17,6 +17,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { PeranProvider } from "../lib/peran";
 import { Opening } from "../components/opening";
+import logoBaturaden from "../assets/logo-baturaden-25.png.asset.json";
 import { installLiveAutoCapitalization } from "../lib/live-auto-capitalization";
 import { Toaster } from "../components/ui/sonner";
 import { registerOfflineSafePwa } from "../lib/pwa";
@@ -120,6 +121,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap",
       },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
+      { rel: "preload", as: "image", href: logoBaturaden.url },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/pwa/icon-192.png" },
     ],
@@ -156,8 +158,8 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <PeranProvider>
-        <AccessGate><Outlet /></AccessGate>
         <Opening />
+        <AccessGate><Outlet /></AccessGate>
         <Toaster position="top-right" richColors closeButton />
       </PeranProvider>
     </QueryClientProvider>
