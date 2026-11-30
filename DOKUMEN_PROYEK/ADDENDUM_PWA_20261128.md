@@ -121,3 +121,14 @@ Owner melanjutkan pekerjaan setelah PR #219 (review-only). Pekerjaan diarahkan k
 - Pemeriksaan call graph fungsi yang akan dibatasi oleh Draft PR #219: `resolve_housekeeping_transaction` dipakai oleh dua wrapper privileged, dan helper Training dipakai oleh banyak fungsi privileged dengan owner postgres. Metadata mendukung kelanjutan review least privilege; tidak ada panggilan mutasi maupun pengujian role LIVE yang belum disetujui.
 - **PR #219 tetap DRAFT/NOT MERGED; SQL Cloud TIDAK DIUBAH.** Audience Lovable tetap Custom; source PWA bukan bukti publish terbaru.
 - **Gerbang tersisa berikutnya:** file ekspor ZIP LIVE baru dari Lovable yang mencakup setidaknya 52 tabel, identitas/hash yang diverifikasi independen, inspeksi `PGDMP` dan `pg_restore --list`, restore isolasi memakai PG18 di Windows dan pemeriksaan ACL/RLS/Auth/Storage tambahan. Jika metadata LIVE berubah sejak 29 Nov, buat snapshot lagi dan STOP pada mismatch. Hanya setelah bukti ini PASS baru Owner dapat memutuskan pelaksanaan PR #219 di Cloud, lalu kebijakan audience/publish PWA.
+
+## 30 November 2026 — Ekspor privat Owner, inspeksi PGDMP 52 tabel
+
+Owner melaporkan secara langsung di PowerShell Windows:
+- File ekspor database LIVE tertanggal 30 November 2026 berhasil diunduh ke komputer pribadi, sekitar 1,1 MB. **ZIP tetap privat; tidak diunggah ke GitHub/ChatGPT.** Hash SHA-256 dihitung dan dibandingkan dua kali secara lokal; nilainya **tidak disalin ke repo publik**.
+- ZIP memuat tepat **satu file .backup**; magic format PostgreSQL `PGDMP` PASS.
+- `pg_restore 18.7 --list` dapat membaca arsip **tanpa restore** dan Owner melaporkan **52 tabel public**; nama-namanya cocok dengan manifest `B25_LIVE_CATALOG_SNAPSHOT_20261129.json`, termasuk `guest_profile_history`.
+- Live read-only metadata diperiksa kembali setelah hasil Owner: **52 tabel**, semuanya RLS; 124 fungsi, 64 kebijakan, 136 indeks, 56 trigger, 96 FK. **Tidak ada perbedaan dari manifest 29 Nov**, baik nama maupun hitungan.
+- **STATUS:** `ZIP_FORMAT_AND_PUBLIC_TABLE_TOC_PASS_OWNER_LOCAL`. Ini **bukan** bukti bahwa semua `TABLE DATA`, constraint, function, ACL, Auth, Storage atau restore dapat dipulihkan; backup ZIP tidak dipindah ke tool.
+- **Langkah berikutnya:** menjalankan `scripts/b25_restore_private_windows_pg18.py --mode restore` pada PC Owner dengan PostgreSQL 18 lokal terisolasi, hash yang sudah ia catat, dan manifest 52 tabel. Skrip membuat cluster temporer **hanya loopback 127.0.0.1**, melakukan restore dan membandingkan jumlah objek. Tidak boleh diarahkan ke server LIVE atau staging.
+- PR #219 tetap DRAFT, SQL Cloud belum diubah; audience/publish PWA tetap HOLD. Setelah restore lokal PASS pun perlu pemeriksaan ACL, Auth dan Storage secara terpisah.
