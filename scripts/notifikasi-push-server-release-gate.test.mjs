@@ -49,5 +49,21 @@ assert.ok(client.includes('registerWebPushForCurrentUser')&&client.includes('unr
 assert.ok(client.includes("onConflict: 'endpoint'")&&client.includes("user_id: user.id"));
 assert.ok(!client.includes('SERVICE_ROLE_KEY')&&!client.includes('VAPID_PRIVATE_KEY'));
 assert.ok(sw.includes('ALLOWED_NOTICE_PATHS')&&sw.includes('event.notification.close()'));
+
+// Staging parity/readiness: migration must fail before DDL if critical LIVE
+// fields are missing, rather than installing broken event triggers.
+assert.ok(sql.includes("B25 PUSH BLOCKED: schema LIVE parity is missing"));
+assert.ok(sql.includes("('public', 'transactions', 'demo_archived_at')"));
+assert.ok(sql.includes("('public', 'employees', 'deleted_at')"));
+assert.ok(sql.includes("grant select, delete on public.b25_push_subscriptions to service_role"));
+assert.ok(sql.includes("new.status = 'DITERIMA'"), 'Use exact LIVE approved deposit status');
+assert.ok(sql.includes("new.status in ('DITOLAK', 'BELUM_DITERIMA')"));
+assert.ok(!sql.includes("lower(new.status) in ('confirmed','diterima','accepted')"),
+  'Do not use invented deposit statuses');
+// Check all 4 quoted bodies have intact delimiters. A previous draft had
+// "end $;" which passed string-only contract tests but is invalid PL/pgSQL.
+assert.equal((sql.match(/as \\$\\$/g) || []).length, 4);
+assert.equal((sql.match(/\\$\\$;/g) || []).length, 4);
+assert.ok(!sql.includes('end $;'), 'No broken dollar-quote close in SQL');
 assert.ok(docs.includes('BELUM AKTIF')&&docs.includes('approval Owner'));
 console.log('PASS staged push release gate: RLS, roles, server secrets, idempotency, expiry, no financial rollback');
