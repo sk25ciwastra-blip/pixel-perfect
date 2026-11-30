@@ -19,6 +19,7 @@ type Trx = {
 };
 type Payment = {
   id: string; transaction_id: string; charge_event_id: string | null;
+  idempotency_key?: string | null;
   created_at: string; kind: string; amount: number;
 };
 type Charge = { id: string; kind: string; transaction_id: string; amount: number };
@@ -118,7 +119,7 @@ export function projectOperationalNotices(
       const charge = p.charge_event_id ? byCharge.get(p.charge_event_id) : null;
       const special = charge?.kind === 'extend' || charge?.kind === 'overtime';
       events.push({
-        id: special ? 'payment-charge:' + charge.id : 'payment:' + p.id,
+        id: special ? 'payment-charge:' + charge.id : 'payment:' + (p.idempotency_key || p.id),
         title: special ? (charge.kind === 'extend' ? 'Extend Berhasil Dibayar' : 'Overtime Berhasil Dibayar') : 'Pembayaran Tercatat',
         body: trx.transaction_number + ' · ' + (special ? 'Pembayaran ' + (charge.kind === 'extend' ? 'perpanjangan' : 'overtime') : 'Pembayaran') + ' berhasil dicatat',
         time: p.created_at,
