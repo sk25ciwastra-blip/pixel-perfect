@@ -78,16 +78,16 @@ export function OfferQueue({ selected, select, owner, conversionAllowed, convert
   return <>
     <button
       type="button"
-      className="panel-mewah group relative flex min-w-0 flex-row items-center gap-2.5 overflow-hidden border border-gold/30 bg-gradient-to-br from-[#fffaf0] via-[#fffdf8] to-[#f4e9d5] px-3.5 py-3.5 text-left shadow-[0_8px_20px_rgba(33,24,13,.09)] transition-all duration-200 hover:-translate-y-0.5 hover:border-gold/70 hover:shadow-[0_12px_28px_rgba(33,24,13,.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold dark:from-[#29241c] dark:via-[#29251f] dark:to-[#332a1e]"
+      className="panel-mewah group relative flex min-w-0 flex-row items-center gap-2.5 overflow-hidden px-3.5 py-4 text-left transition hover:-translate-y-0.5 hover:border-gold/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
       aria-haspopup="dialog"
       aria-label="Buka Antrean Reservasi Menunggu Pembayaran"
       onClick={openList}
     >
       <span aria-hidden="true" className="pointer-events-none absolute -right-8 -top-10 size-28 rounded-full bg-gold/[0.07] blur-2xl" />
-      <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-[#c5a268]/35 bg-[#2c241b] text-[#ecd19c] shadow-md"><FileText className="size-6" strokeWidth={1.5} aria-hidden="true" /></span>
+      <span className="grid size-12 shrink-0 place-items-center rounded-xl border border-gold/25 bg-gold/10 text-gold"><FileText className="size-6" strokeWidth={1.5} aria-hidden="true" /></span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[0.75rem] font-semibold uppercase tracking-[.06em] leading-tight text-[#4e4030] dark:text-[#e5cda2]">Reservasi Menunggu</span>
-        <span className="mt-1.5 block truncate text-[1.7rem] font-bold leading-none tabular-nums text-[#2d2419] dark:text-[#fff0d5]">{list.isSuccess ? list.data.count : '—'}</span>
+        <span className="block text-[0.8rem] font-medium leading-tight text-foreground/85">Reservasi Menunggu</span>
+        <span className="mt-1.5 block truncate text-[1.6rem] font-bold leading-none tabular-nums text-foreground">{list.isSuccess ? list.data.count : '—'}</span>
         <span className="mt-1.5 block text-[11px] leading-snug text-gold-light">{list.isError ? 'Gagal memuat · klik untuk mencoba lagi' : 'perlu tindak lanjut'}</span>
       </span>
       <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-gold" />

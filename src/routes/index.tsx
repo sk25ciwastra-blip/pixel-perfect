@@ -652,20 +652,22 @@ function Ringkasan() {
         </div>
 
         <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-8 2xl:px-10">
-          {/* Baris atas: tanggal & profil */}
-          <div className="flex flex-wrap items-center justify-end gap-3">
-            <form onSubmit={(e) => { e.preventDefault(); setKataCari(pencarian); }} className="flex w-full min-w-0 items-center gap-2 rounded-full border border-gold/25 bg-background/65 py-1.5 pl-4 pr-1.5 backdrop-blur-md xl:mr-auto xl:w-[26.5rem]">
+          {/* Tanggal paling atas, disusul pencarian sebelum panel Aksi Cepat. */}
+          <div className="flex flex-col items-stretch gap-3 sm:items-start">
+            <div className="flex w-full items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-full border border-gold/25 bg-background/55 px-3 py-2 text-xs backdrop-blur-md sm:gap-3 sm:px-4 sm:text-sm">
+                <CalendarDays className="size-4 shrink-0 text-gold" aria-hidden="true" />
+                <time className="font-medium capitalize">{tanggalPanjang}</time>
+                <span className="h-4 w-px bg-gold/30" aria-hidden="true" />
+                <span className="font-semibold tabular-nums text-gold-light">{jamSekarang} WIB</span>
+              </div>
+              <div className="hidden lg:block"><MenuProfil /></div>
+            </div>
+            <form onSubmit={(e) => { e.preventDefault(); setKataCari(pencarian); }} className="flex w-full min-w-0 items-center gap-2 rounded-full border border-gold/25 bg-background/65 py-1.5 pl-4 pr-1.5 backdrop-blur-md sm:max-w-[26.5rem]">
               <Search className="size-4 shrink-0 text-foreground/90" aria-hidden="true" />
               <input aria-label="Pencarian Dashboard" placeholder="Cari Transaksi dan Tamu...." value={pencarian} onChange={(e) => { setPencarian(e.target.value); if (!e.target.value.trim()) setKataCari(""); }} className="h-8 w-full min-w-0 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-gold/50" />
               <Button type="submit" size="sm" className="shrink-0 rounded-full px-4"><Search className="size-4" />Cari</Button>
             </form>
-            <div className="flex items-center gap-3 rounded-full border border-gold/25 bg-background/55 px-4 py-2 text-sm backdrop-blur-md">
-              <CalendarDays className="size-4 text-gold" aria-hidden="true" />
-              <time className="font-medium capitalize">{tanggalPanjang}</time>
-              <span className="h-4 w-px bg-gold/30" aria-hidden="true" />
-              <span className="font-semibold tabular-nums text-gold-light">{jamSekarang} WIB</span>
-            </div>
-            <div className="hidden lg:block"><MenuProfil /></div>
           </div>
           {cari && (
             <section aria-label="Hasil pencarian" className="panel-mewah mt-3 p-4">
@@ -832,7 +834,7 @@ function Ringkasan() {
                             <td className="px-1 py-2 whitespace-nowrap tabular-nums">{terisi ? item?.started_at ? jamWib(item.started_at) : "—" : item?.scheduled_check_in ? jamWib(item.scheduled_check_in) : "—"}</td>
                             <td className="px-1 py-2">
                               {sisa ? (
-                                <span className={`whitespace-nowrap font-serif text-base font-bold [font-variant-numeric:lining-nums_tabular-nums] ${sisa.status === "expired" ? "text-bahaya-foreground" : "text-gold-light"}`}>{formatSisaTabel(batasTimer ?? null, sekarang)}</span>
+                                <span className={`whitespace-nowrap font-sans text-[13px] font-extrabold leading-none tracking-[0.01em] tabular-nums sm:text-sm ${sisa.status === "expired" ? "text-bahaya-foreground" : "text-[#31291d]"}`} style={{ fontVariantNumeric: "tabular-nums lining-nums" }}>{formatSisaTabel(batasTimer ?? null, sekarang)}</span>
                               ) : <span className="text-muted-foreground">—</span>}
                             </td>
                             <td className="px-1 py-2 whitespace-nowrap tabular-nums">{terisi ? item?.ends_at ? jamWib(item.ends_at) : "—" : item?.scheduled_check_out ? jamWib(item.scheduled_check_out) : "—"}</td>
@@ -1089,6 +1091,11 @@ function KartuKpi({ item }: { item: Kpi }) {
   const Ikon = item.ikon;
   const r = 25;
   const keliling = 2 * Math.PI * r;
+  // Tingkat keterisian: hijau -> biru -> merah ketika kapasitas mendekati penuh.
+  const warnaOkupansi = item.cincin === undefined ? "var(--gold)"
+    : item.cincin >= 80 ? "#ef5559"
+    : item.cincin >= 40 ? "#40a8f5"
+    : "#35c77b";
   return (
     <article className="panel-mewah group relative flex min-w-0 flex-row items-center gap-2.5 overflow-hidden px-3.5 py-4 transition hover:-translate-y-0.5 hover:border-gold/50">
       <span className="pointer-events-none absolute -right-8 -top-10 size-28 rounded-full bg-gold/[0.07] blur-2xl" aria-hidden="true" />
@@ -1110,10 +1117,10 @@ function KartuKpi({ item }: { item: Kpi }) {
           <svg viewBox="0 0 60 60" className="size-full -rotate-90 drop-shadow-[0_0_10px_oklch(0.76_0.115_82/0.35)]">
             <circle cx="30" cy="30" r={r} fill="oklch(0.16 0.006 80)" stroke="var(--secondary)" strokeWidth="5" />
             {item.cincin > 0 && (
-              <circle cx="30" cy="30" r={r} fill="none" stroke="var(--gold)" strokeWidth="5" strokeLinecap="round" strokeDasharray={`${(item.cincin / 100) * keliling} ${keliling}`} />
+              <circle cx="30" cy="30" r={r} fill="none" stroke={warnaOkupansi} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${(item.cincin / 100) * keliling} ${keliling}`} />
             )}
           </svg>
-          <span className="absolute inset-0 grid place-items-center text-xs font-bold text-gold-light">{item.cincin}%</span>
+          <span className="absolute inset-0 grid place-items-center text-xs font-bold tabular-nums" style={{ color: warnaOkupansi }}>{item.cincin}%</span>
         </div>
       )}
     </article>
