@@ -32,7 +32,7 @@ const sources={
  sessions:[{id:'s1',opened_by:'actorA',status:'CLOSED',closed_at:'2026-11-30T12:24:00Z'}],
  allocations:[{id:'a1',session_id:'s1',allocation_type:'DIBAWA',amount:20000,created_at:'2026-11-30T12:25:00Z'},
  {id:'a2',session_id:'s1',allocation_type:'SETOR',amount:13000,created_at:'2026-11-30T12:25:00Z'}],
- deposits:[{id:'d1',session_id:'s1',amount:13000,status:'CONFIRMED',created_at:'2026-11-30T12:26:00Z',confirmed_at:'2026-11-30T12:27:00Z'}],
+ deposits:[{id:'d1',session_id:'s1',amount:13000,status:'DITERIMA',created_at:'2026-11-30T12:26:00Z',confirmed_at:'2026-11-30T12:27:00Z'}],
  handoffs:[{id:'h1',status:'SELESAI',created_at:'2026-11-30T12:26:00Z',confirmed_at:'2026-11-30T12:28:00Z'}],
  housekeeping:[{id:'hk1',room_id:'room1',to_status:'dirty',action:'checkout',created_at:'2026-11-30T12:29:00Z'}],
  employees:[{user_id:'actorA',name:'Karyawan A'}],
@@ -52,6 +52,23 @@ assert.ok(kinds.includes('housekeeping:hk1'));
 assert.ok(own.find(x=>x.id==='closing:s1').body.includes('Karyawan A'));
 assert.ok(own.find(x=>x.id==='allocation:a1').body.includes('Karyawan A'));
 assert.ok(own.find(x=>x.id==='deposit:d1').body.includes('Karyawan A'));
+assert.equal(own.find(x=>x.id==='deposit-confirmed:d1').title,'Setoran Diterima Owner');
+assert.ok(!own.find(x=>x.id==='deposit:d1').body.includes('Menunggu konfirmasi'),
+ 'Old submission record must not claim pending after approval');
+const refused=projectOperationalNotices({
+  ...sources, deposits:[{...sources.deposits[0],status:'DITOLAK'}],
+},now,'owner');
+assert.ok(refused.some(x=>x.id.startsWith('deposit-not-received:d1:DITOLAK')));
+assert.ok(!refused.some(x=>x.id==='deposit-confirmed:d1'),
+ 'Rejected deposit must never be presented as received');
+const notReceived=projectOperationalNotices({
+  ...sources, deposits:[{...sources.deposits[0],status:'BELUM_DITERIMA'}],
+},now,'owner');
+assert.ok(notReceived.some(x=>x.title==='Setoran Belum Diterima'));
+const awaiting=projectOperationalNotices({
+  ...sources, deposits:[{...sources.deposits[0],status:'MENUNGGU_KONFIRMASI_OWNER',confirmed_at:null}],
+},now,'owner');
+assert.ok(!awaiting.some(x=>x.id==='deposit-confirmed:d1'));
 assert.ok(!kinds.includes('graceend:t1:')); // not yet expired
 const cancelled=projectOperationalNotices({...sources,transactions:[
   stay('t1',{status:'cancelled',updated_at:'2026-11-30T12:28:00Z'})
