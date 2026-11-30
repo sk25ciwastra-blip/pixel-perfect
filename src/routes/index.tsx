@@ -1418,6 +1418,31 @@ function TargetOmzet({ realisasi, standard, bonus, targetLegacy, onUbah }: {
   );
 }
 
+// Keep the native <select> mounted across the Dashboard's 1-second timer updates.
+// A component declared inside FormulirPengeluaran would get a new identity on each
+// parent render and force Android's native choice sheet to close unexpectedly.
+function PilihPengeluaran({ nilai, ubah, daftar, kosong, daftarSiap, loading, kelasInput }: {
+  nilai: string;
+  ubah: (v: string) => void;
+  daftar: { id: string; name: string }[];
+  kosong: string;
+  daftarSiap: boolean;
+  loading: boolean;
+  kelasInput: string;
+}) {
+  return (
+    <div className="relative mt-1">
+      <select required disabled={!daftarSiap || daftar.length === 0} value={nilai}
+        onChange={(e) => ubah(e.target.value)}
+        className={`${kelasInput} appearance-none pr-10 disabled:opacity-60`}>
+        <option value="">{!daftarSiap ? (loading ? "Memuat…" : "Belum tersedia") : daftar.length ? kosong : "Daftar belum dibuat Owner"}</option>
+        {daftar.map((o) => <option key={o.id} value={o.name}>{o.name}</option>)}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+    </div>
+  );
+}
+
 function FormulirPengeluaran({ sessionId, namaSesi, isTraining, onClose, onSaved }: { sessionId: string; namaSesi: string; isTraining: boolean; onClose: () => void; onSaved: () => Promise<void> }) {
   // Daftar dikelola Owner (menunggu persetujuan pembaruan database). Bila belum tersedia, pakai isian teks seperti sebelumnya.
   const opsi = useTable("finance_expense_options");
@@ -1464,15 +1489,6 @@ function FormulirPengeluaran({ sessionId, namaSesi, isTraining, onClose, onSaved
   const kelasLabel = "block text-sm";
   const judulLabel = "text-xs font-semibold uppercase tracking-wide text-muted-foreground";
   const pesanBelum = "Daftar belum tersedia: pembaruan database untuk pilihan ini menunggu persetujuan Owner.";
-  const Pilih = ({ nilai, ubah, daftar, kosong }: { nilai: string; ubah: (v: string) => void; daftar: { id: string; name: string }[]; kosong: string }) => (
-    <div className="relative mt-1">
-      <select required disabled={!daftarSiap || daftar.length === 0} value={nilai} onChange={(e) => ubah(e.target.value)} className={`${kelasInput} appearance-none pr-10 disabled:opacity-60`}>
-        <option value="">{!daftarSiap ? (opsi.loading ? "Memuat…" : "Belum tersedia") : daftar.length ? kosong : "Daftar belum dibuat Owner"}</option>
-        {daftar.map((o) => <option key={o.id} value={o.name}>{o.name}</option>)}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-    </div>
-  );
   if (nomor !== null) return <PopupBerhasil title="Pengeluaran Berhasil!" subtitle="Pengeluaran berhasil disimpan." number={nomor} onClose={onClose}>
     <dl className="cib-details">
       <div className="cib-row"><ReceiptText /><dt>Jenis Pengeluaran</dt><span>:</span><dd>{hasilPengeluaran?.category ?? '—'}</dd></div>
@@ -1507,8 +1523,8 @@ function FormulirPengeluaran({ sessionId, namaSesi, isTraining, onClose, onSaved
                 <label className={kelasLabel}><span className={judulLabel}>Nama Sesi Kas Aktif</span><div className={kelasKunci} aria-readonly="true">{!sessionId ? "Belum ada sesi kas aktif" : namaSesi || "Sesi kas aktif"}</div></label>
               </div></section>
               <section className="ci-pane"><h3><ReceiptText />Rincian Pengeluaran</h3><div className="ci-fields">
-                <label className={kelasLabel}><span className={judulLabel}>Jenis Pengeluaran</span><Pilih nilai={kategori} ubah={setKategori} daftar={daftarJenis} kosong="Pilih jenis" /></label>
-                <label className={kelasLabel}><span className={judulLabel}>Keperluan Siapa</span><Pilih nilai={keperluan} ubah={setKeperluan} daftar={daftarKeperluan} kosong="Pilih keperluan" /></label>
+                <label className={kelasLabel}><span className={judulLabel}>Jenis Pengeluaran</span><PilihPengeluaran nilai={kategori} ubah={setKategori} daftar={daftarJenis} kosong="Pilih jenis" daftarSiap={daftarSiap} loading={opsi.loading} kelasInput={kelasInput} /></label>
+                <label className={kelasLabel}><span className={judulLabel}>Keperluan Siapa</span><PilihPengeluaran nilai={keperluan} ubah={setKeperluan} daftar={daftarKeperluan} kosong="Pilih keperluan" daftarSiap={daftarSiap} loading={opsi.loading} kelasInput={kelasInput} /></label>
                 <label className={kelasLabel}><span className={judulLabel}>Untuk Pembayaran Apa?</span><input required maxLength={200} value={untukApa} onChange={(e) => setUntukApa(e.target.value)} className={`mt-1 ${kelasInput}`} placeholder="Keterangan pembayaran" /></label>
               </div>{!daftarSiap && !opsi.loading && <p className="ci-notice expense-notice"><Info />{pesanBelum}</p>}</section>
               <section className="ci-pane expense-payment"><h3><CreditCard />Pembayaran</h3><div className="ci-fields">
