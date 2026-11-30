@@ -5,6 +5,51 @@
 -- storage/side-effect triggers; does not mutate financial amounts or session state.
 begin;
 
+-- Fail BEFORE any DDL whenever Staging/Cloud is behind the LIVE v2 schema.
+-- Staging checked on 30 Nov 2026 was missing transactions.demo_archived_at
+-- and employees.deleted_at; deploying triggers there would crash later at
+-- runtime. This raises a clear error and rolls back the transaction safely.
+do $b25_preflight$
+declare
+  missing_columns text;
+begin
+  select string_agg(r.tablename || '.' || r.colname, ', ' order by r.tablename, r.colname)
+    into missing_columns
+  from (values
+    ('public', 'transactions', 'id'),
+    ('public', 'transactions', 'status'),
+    ('public', 'transactions', 'started_at'),
+    ('public', 'transactions', 'ends_at'),
+    ('public', 'transactions', 'checked_out_at'),
+    ('public', 'transactions', 'scheduled_check_in'),
+    ('public', 'transactions', 'demo_archived_at'),
+    ('public', 'employees', 'user_id'),
+    ('public', 'employees', 'active'),
+    ('public', 'employees', 'position'),
+    ('public', 'employees', 'deleted_at'),
+    ('public', 'payments', 'charge_event_id'),
+    ('public', 'payments', 'idempotency_key'),
+    ('public', 'finance_charge_events', 'kind'),
+    ('public', 'finance_cash_sessions', 'closed_at'),
+    ('public', 'finance_session_allocations', 'allocation_type'),
+    ('public', 'finance_deposits', 'status'),
+    ('public', 'finance_deposits', 'confirmed_at'),
+    ('public', 'finance_drawer_handoffs', 'status'),
+    ('public', 'housekeeping_history', 'to_status'),
+    ('public', 'user_roles', 'user_id'),
+    ('public', 'user_roles', 'role')
+  ) as r(schemaname, tablename, colname)
+  where not exists (
+    select 1 from information_schema.columns as c
+    where c.table_schema = r.schemaname
+      and c.table_name = r.tablename
+      and c.column_name = r.colname
+  );
+  if missing_columns is not null then
+    raise exception 'B25 PUSH BLOCKED: schema LIVE parity is missing %', missing_columns;
+  end if;
+end $b25_preflight$;
+
 create schema if not exists b25_notice_internal;
 revoke all on schema b25_notice_internal from public, anon, authenticated;
 
@@ -24,6 +69,8 @@ create index if not exists b25_push_subscriptions_user_idx
 alter table public.b25_push_subscriptions enable row level security;
 revoke all on public.b25_push_subscriptions from anon, authenticated;
 grant select, insert, update, delete on public.b25_push_subscriptions to authenticated;
+-- Dispatcher needs explicit SELECT and DELETE on registered endpoints.
+grant select, delete on public.b25_push_subscriptions to service_role;
 drop policy if exists b25_push_user_select on public.b25_push_subscriptions;
 drop policy if exists b25_push_user_insert on public.b25_push_subscriptions;
 drop policy if exists b25_push_user_update on public.b25_push_subscriptions;
@@ -157,10 +204,16 @@ begin
       perform b25_notice_internal.queue_notice('deposit:'||new.id,'deposit_submitted',
         'Setoran Telah Diajukan', '/keuangan', audience_fin);
     elsif TG_OP = 'UPDATE' and new.confirmed_at is not null
-      and old.confirmed_at is distinct from new.confirmed_at
-      and lower(new.status) in ('confirmed','diterima','accepted') then
-      perform b25_notice_internal.queue_notice('deposit-confirmed:'||new.id,'deposit_confirmed',
-        'Setoran Berhasil Dikonfirmasi', '/keuangan', audience_fin);
+      and old.confirmed_at is distinct from new.confirmed_at then
+      if new.status = 'DITERIMA' then
+        perform b25_notice_internal.queue_notice('deposit-confirmed:'||new.id,'deposit_confirmed',
+          'Setoran Diterima Owner', '/keuangan', audience_fin);
+      elsif new.status in ('DITOLAK', 'BELUM_DITERIMA') then
+        perform b25_notice_internal.queue_notice('deposit-not-received:'||new.id||':'||new.status,
+          'deposit_not_received',
+          case when new.status = 'DITOLAK' then 'Setoran Ditolak'
+            else 'Setoran Belum Diterima' end, '/keuangan', audience_fin);
+      end if;
     end if;
   elsif TG_TABLE_NAME = 'finance_drawer_handoffs' and TG_OP = 'UPDATE' then
     if new.status = 'SELESAI' and old.status is distinct from new.status then
