@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { usePeran } from '@/lib/peran';
 import { fetchNotificationSources } from '@/lib/notifikasi-operasional-source';
+import { registerWebPushForCurrentUser } from '@/lib/notifikasi-web-push';
 import { projectOperationalNotices, type OperationalNotice } from '@/lib/notifikasi-operasional-events';
 import './notifikasi-operasional.css';
 
@@ -90,7 +91,9 @@ export function OperationalNotificationProvider({ children }: { children: ReactN
     if (!sameUser) setRead(oldRead);
     deliveredRef.current = sameUser ? deliveredRef.current : takeStored(deliveredKey(uid));
     identityRef.current = uid;
-    let bootstrapped = window.localStorage.getItem(deliveredKey(uid)) !== null;
+    let bootstrapped = false;
+    try { bootstrapped = window.localStorage.getItem(deliveredKey(uid)) !== null; }
+    catch { /* Private browsing may deny storage. */ }
     const refresh = async () => {
       if (disposed || inFlight || document.visibilityState === 'hidden') return;
       inFlight = true;
@@ -187,12 +190,15 @@ export function LoncengNotifikasi() {
       const result = await Notification.requestPermission();
       setPermission(result);
       if (result === 'granted') {
-        setPermissionMessage('Izin diberikan. Notifikasi perangkat aktif saat aplikasi berjalan.');
+        const enrolled = await registerWebPushForCurrentUser();
+        setPermissionMessage(enrolled.active
+          ? 'Izin perangkat aktif dan Web Push berhasil didaftarkan.'
+          : enrolled.message + ' Pemberitahuan saat aplikasi berjalan tetap aktif.');
         await notifyOnThisDevice({
           id: 'b25-test-notification',
           title: 'Notifikasi Baturaden 25 Aktif',
           body: '', time: new Date().toISOString(), category: 'transaction', url: '/',
-        } as OperationalNotice);
+        });
       } else setPermissionMessage('Izin belum diberikan. Lonceng di aplikasi tetap dapat digunakan.');
     } catch { setPermissionMessage('Izin notifikasi tidak dapat diproses di perangkat ini.'); }
   }
@@ -229,7 +235,7 @@ export function LoncengNotifikasi() {
         </div>
         <div className="border-t border-[#665134]/50 px-5 pb-5 pt-3">
           <p className="flex items-center gap-2 text-xs font-semibold text-[#f1d18e]"><Settings2 className="size-4"/> Notifikasi HP & Desktop</p>
-          <p className="mt-1 text-[11px] leading-relaxed text-[#bfb19a]">Izinkan notifikasi sistem untuk menerima pemberitahuan saat aplikasi terbuka. Pengiriman saat aplikasi ditutup memerlukan aktivasi Push Server.</p>
+          <p className="mt-1 text-[11px] leading-relaxed text-[#bfb19a]">Izinkan notifikasi sistem untuk menerima pemberitahuan saat aplikasi terbuka. Jika Push Server sudah diaktifkan, perangkat juga akan didaftarkan untuk menerima notifikasi saat PWA tertutup.</p>
           {permissionMessage && <p role="status" className="mt-2 text-xs text-[#d7bf90]">{permissionMessage}</p>}
           {permission === 'granted'
             ? <p className="mt-2 flex items-center gap-1 text-xs text-[#a1d9af]"><ShieldCheck className="size-4"/> Izin perangkat aktif</p>
