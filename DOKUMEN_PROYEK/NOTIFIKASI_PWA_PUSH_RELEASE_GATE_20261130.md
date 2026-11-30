@@ -34,6 +34,29 @@
 - Selama server belum teraktivasi, UI harus menjelaskan 'Push Server belum aktif',
   tidak boleh mengklaim notifikasi aplikasi tertutup berfungsi.
 
+## Verifikasi skema read-only — 30 Nov 2026, sekitar 22.40 WIB
+Pengaman kompatibilitas dijalankan lewat
+`scripts/notifikasi-push-schema-preflight.READ_ONLY.sql` tanpa DDL,
+tanpa transaksi finansial, tanpa mengubah data.
+
+| Sumber | Hasil | Kolom tidak tersedia |
+| --- | --- | --- |
+| Lovable Cloud LIVE (proyek pixel-perfect-homestay-hub) | SCHEMA_COMPATIBLE_NOT_APPROVED (0 kolom hilang) | — |
+| Supabase Baturaden-25-Staging (`bgtztcfbkcrvcipxbfti`) | BLOCKED_SCHEMA_DRIFT (2 kolom hilang) | `employees.deleted_at`, `transactions.demo_archived_at` |
+
+**Keputusan:** Jangan menerapkan migrasi notifikasi di Staging yang belum
+sepadan dengan LIVE. Preflight pada file SQL yang masih pending akan
+langsung `RAISE EXCEPTION` sebelum menjalankan DDL jika ada kolom
+wajib yang hilang. LIVE cocok secara struktur minimum tetapi **belum
+mendapat persetujuan aktivasi**, belum ada bukti trigger, delivery, VAPID,
+Cron, dan UAT pada perangkat nyata.
+
+Status setoran resmi LIVE: `MENUNGGU_KONFIRMASI_OWNER`, `DITERIMA`,
+`DITOLAK`, `BELUM_DITERIMA`. Notifikasi "Setoran Diterima Owner" hanya
+boleh muncul untuk `DITERIMA` dengan `confirmed_at` terisi. Pengajuan,
+penolakan, dan belum diterima harus dibedakan, termasuk pada log riwayat
+dan Push Server.
+
 ## Langkah release Cloud (WAJIB approval Owner)
 1. Selesaikan rekonsiliasi skema LIVE vs baseline: tabel transaksi, pembayaran,
    charge, expense, refund, sesi kas, alokasi, deposit, drawer handoff, HK, RLS.
