@@ -1,6 +1,7 @@
 import { rpc } from "@/lib/data-live";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   Info,
   CreditCard,
@@ -51,9 +52,11 @@ import { normalizeWhatsAppNumber, openWhatsApp } from "@/lib/whatsapp";
 import { supabase } from "@/integrations/supabase/client";
 import { useSesiKasKonteks } from "@/lib/sesi-kas";
 import { roomOvertimeIndicator } from "@/lib/room-overtime";
+import { countNewStaysToday, stayActivityTotals, wibDayBounds } from "@/lib/dashboard-stay-activity";
 import { PopupPerluTindakan } from "@/components/popup-perlu-tindakan";
 import { HeaderDetail, BagianDetail, NilaiDetail, kelasPopupDetail } from "@/components/detail-premium";
 import "@/components/dashboard-panel.css";
+import "@/components/dashboard-stay-kpis.css";
 
 export const Route = createFileRoute("/")({
   head: () => {
@@ -194,6 +197,7 @@ const statusKamarMap = { ready: "siap", occupied: "terisi", dirty: "perlu", clea
 function Ringkasan() {
   const { peran, nama, posisi, posisiKode, masuk, training } = usePeran();
 
+  const canReadFullActivity = peran === "owner" || posisiKode === "supervisor";
   const rooms = useTable("rooms");
   const transactions = useTransaksiOperasional();
   const payments = useTable("payments");
@@ -221,6 +225,25 @@ function Ringkasan() {
   const transaksi = transactions.rows;
 
   const [sekarang, setSekarang] = useState(() => Date.now());
+  // Every extend is one persisted finance_charge_events row, even if the same
+  // room was extended repeatedly. RLS only exposes full totals to Owner/Supervisor.
+  const hariAktivitas = wibDayBounds(sekarang);
+  const extendHariIni = useQuery({
+    queryKey: ['dashboard-extend-count', hariAktivitas.key],
+    enabled: canReadFullActivity,
+    queryFn: async () => {
+      const { count, error } = await supabase.from('finance_charge_events')
+        .select('id', { head: true, count: 'exact' })
+        .eq('kind', 'extend')
+        .gte('created_at', hariAktivitas.startIso)
+        .lt('created_at', hariAktivitas.endIso);
+      if (error) throw error;
+      if (count === null) throw new Error('Hitungan Extend belum tersedia');
+      return count;
+    },
+    refetchInterval: 20_000,
+  });
+
   const [detailTransactionId, setDetailTransactionId] = useState<string | null>(null);
   const [detailExpenseId, setDetailExpenseId] = useState<string | null>(null);
   const [checkingOutId, setCheckingOutId] = useState<string | null>(null);
@@ -614,6 +637,20 @@ function Ringkasan() {
   const canQuote = canPreviewBookingQuote("booking", posisiKode, masuk);
   // Reservasi menunggu pembayaran memakai RPC reservation_offers yang sudah aman di LIVE.
   // Jumlah Perlu Tindakan memakai indikator checklist yang sudah ada, bukan data baru.
+  const sewaBaruHariIni = useMemo(
+    () => countNewStaysToday(transaksi, hariAktivitas),
+    [transaksi, hariAktivitas.startIso, hariAktivitas.endIso],
+  );
+  const aktivitasLengkap = canReadFullActivity && !transactions.loading && !transactions.error && extendHariIni.isSuccess;
+  const statistikAktivitas = aktivitasLengkap && typeof extendHariIni.data === 'number'
+    ? stayActivityTotals(sewaBaruHariIni, extendHariIni.data)
+    : null;
+  const keteranganAktivitas = !canReadFullActivity
+    ? 'Ringkasan lengkap khusus Owner / Supervisor'
+    : transactions.error || extendHariIni.isError
+      ? 'Data aktivitas belum dapat dimuat'
+      : 'Total aktivitas sewa';
+
   const statistik: Kpi[] = canQuote ? [
     {
       label: "Kamar Terisi",
@@ -733,7 +770,7 @@ function Ringkasan() {
 
 
           {/* KPI + Aksi Cepat */}
-          <div className="mt-4 grid grid-cols-1 items-end gap-4 sm:mt-7 sm:grid-cols-2 xl:grid-cols-[minmax(300px,1.25fr)_repeat(3,minmax(0,1fr))]">
+          <div className={`db-top-kpi-layout mt-4 grid grid-cols-1 items-start gap-4 sm:mt-7 ${canQuote ? 'xl:grid-cols-[minmax(300px,1fr)_minmax(0,2fr)]' : 'sm:grid-cols-2 xl:grid-cols-[minmax(300px,1.25fr)_repeat(3,minmax(0,1fr))]'}`}>
             <section className="panel-mewah min-w-0 p-4" aria-labelledby="judul-aksi-cepat">
               <h2 id="judul-aksi-cepat" className="flex items-center gap-3 text-sm font-semibold tracking-[0.2em] text-gold"><BellRing className="size-5" strokeWidth={1.6} aria-hidden="true" />AKSI CEPAT<span className="h-px flex-1 bg-gradient-to-r from-gold/50 to-transparent" aria-hidden="true" /></h2>
               {bolehAksiTransaksi ? (
@@ -755,10 +792,39 @@ function Ringkasan() {
                 </div>
               )}
             </section>
-            {canQuote && <OfferQueue selected={selectedOffer} select={setSelectedOffer}
-              owner={posisiKode === "owner"} conversionAllowed={!training.is_training}
-              convert={offer => { setSelectedOffer(null); setConvertOffer(offer); }} />}
-            {statistik.map((item) => <KartuKpi key={item.label} item={item} />)}
+            {canQuote ? (
+              <div className="db-stay-kpis">
+                <div className="db-stay-mini-stack">
+                  <OfferQueue compact selected={selectedOffer} select={setSelectedOffer}
+                    owner={posisiKode === "owner"} conversionAllowed={!training.is_training}
+                    convert={offer => { setSelectedOffer(null); setConvertOffer(offer); }} />
+                  <article className="db-mini-action panel-mewah" aria-label="Kamar perlu tindakan">
+                    <span className="db-mini-icon" aria-hidden="true"><Info /></span>
+                    <div className="db-mini-content">
+                      <div className="db-mini-heading">
+                        <h2>Perlu Tindakan</h2>
+                        <strong className="tabular-nums">{indikator.perluTindakan === null ? '—' : indikator.perluTindakan}</strong>
+                      </div>
+                      <p>kamar butuh perhatian</p>
+                    </div>
+                  </article>
+                </div>
+                <article className="db-stay-activity panel-mewah" aria-label="Aktivitas sewa hari ini">
+                  <header><BarChart3 aria-hidden="true" /><h2>Aktivitas Sewa Hari Ini</h2></header>
+                  <strong className="db-activity-total tabular-nums">{statistikAktivitas?.total ?? '—'}</strong>
+                  <p className="db-activity-caption">{keteranganAktivitas}</p>
+                  <div className="db-activity-splits">
+                    <div><span>Sewa Baru</span><b className="tabular-nums">{statistikAktivitas?.newStays ?? '—'}</b></div>
+                    <div><span>Extend</span><b className="tabular-nums">{statistikAktivitas?.extendEvents ?? '—'}</b></div>
+                  </div>
+                </article>
+                <div className="db-occupancy-card">
+                  <KartuKpi item={statistik[0]!} />
+                </div>
+              </div>
+            ) : (
+              statistik.map((item) => <KartuKpi key={item.label} item={item} />)
+            )}
           </div>
           {/* Tabel kamar (kiri) + Transaksi terbaru (kanan) */}
           <div className="mt-5 grid grid-cols-1 items-stretch gap-5 xl:grid-cols-[minmax(0,1.95fr)_minmax(320px,1fr)]">

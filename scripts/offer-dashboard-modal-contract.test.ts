@@ -15,7 +15,9 @@ test('Aksi Cepat has one RESERVASI entry, never duplicate PENAWARAN or paid Book
   expect(block.indexOf('judul="RESERVASI"')).toBeLessThan(block.indexOf('judul="EXPENSE"'));
   expect(block).not.toContain('judul="PENAWARAN"');
   expect(block).toContain('judul="RESERVASI" rapat onClick={() => setModal("offer")}');
-  expect(block).toContain('canQuote && <OfferQueue');
+  expect(block).toContain('canQuote ? (');
+  expect(block).toContain('<OfferQueue compact');
+  expect(block).toContain('setSelectedOffer(null); setConvertOffer(offer);');
   expect(dashboard).not.toContain('modal === "booking"');
 });
 test('clickable Reservasi Menunggu opens pending payment queue, not an official Booking', () => {

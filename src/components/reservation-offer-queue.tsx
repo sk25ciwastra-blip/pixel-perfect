@@ -44,12 +44,13 @@ export function OfferHistory({ guest }: { guest: string }) {
   </div>;
 }
 
-export function OfferQueue({ selected, select, owner, conversionAllowed, convert }: {
+export function OfferQueue({ selected, select, owner, conversionAllowed, convert, compact = false }: {
   selected: string | null;
   select: (id: string | null) => void;
   owner: boolean;
   conversionAllowed: boolean;
   convert: (offer: OfferDetail) => void;
+  compact?: boolean;
 }) {
   const client = useQueryClient();
   const [page, setPage] = useState(0);
@@ -78,19 +79,19 @@ export function OfferQueue({ selected, select, owner, conversionAllowed, convert
   return <>
     <button
       type="button"
-      className="panel-mewah group relative flex min-w-0 flex-row items-center gap-2.5 overflow-hidden px-3.5 py-4 text-left transition hover:-translate-y-0.5 hover:border-gold/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+      className={`${compact ? "db-compact-reservation " : ""}panel-mewah group relative flex min-w-0 flex-row items-center gap-2.5 overflow-hidden px-3.5 py-4 text-left transition hover:-translate-y-0.5 hover:border-gold/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold`}
       aria-haspopup="dialog"
       aria-label="Buka Antrean Reservasi Menunggu Pembayaran"
       onClick={openList}
     >
       <span aria-hidden="true" className="pointer-events-none absolute -right-8 -top-10 size-28 rounded-full bg-gold/[0.07] blur-2xl" />
-      <span className="grid size-12 shrink-0 place-items-center rounded-xl border border-gold/25 bg-gold/10 text-gold"><FileText className="size-6" strokeWidth={1.5} aria-hidden="true" /></span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[0.8rem] font-medium leading-tight text-foreground/85">Reservasi Menunggu</span>
-        <span className="mt-1.5 block truncate text-[1.6rem] font-bold leading-none tabular-nums text-foreground">{list.isSuccess ? list.data.count : '—'}</span>
-        <span className="mt-1.5 block text-[11px] leading-snug text-gold-light">{list.isError ? 'Gagal memuat · klik untuk mencoba lagi' : 'perlu tindak lanjut'}</span>
+      <span className="db-reservation-icon grid size-12 shrink-0 place-items-center rounded-xl border border-gold/25 bg-gold/10 text-gold"><FileText className="size-6" strokeWidth={1.5} aria-hidden="true" /></span>
+      <span className="db-reservation-text min-w-0 flex-1">
+        <span className="db-reservation-title block text-[0.8rem] font-medium leading-tight text-foreground/85">Reservasi Menunggu</span>
+        <span className="db-reservation-count mt-1.5 block truncate text-[1.6rem] font-bold leading-none tabular-nums text-foreground">{list.isSuccess ? list.data.count : '—'}</span>
+        <span className="db-reservation-caption mt-1.5 block text-[11px] leading-snug text-gold-light">{list.isError ? 'Gagal memuat · klik untuk mencoba lagi' : 'perlu tindak lanjut'}</span>
       </span>
-      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-gold" />
+      <ChevronRight aria-hidden="true" className="db-reservation-arrow size-4 shrink-0 text-gold" />
     </button>
 
     <Dialog open={listOpen && !selected} onOpenChange={open => { if (!open) setListOpen(false); }}>
