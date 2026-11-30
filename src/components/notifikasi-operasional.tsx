@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { usePeran } from '@/lib/peran';
 import { fetchNotificationSources } from '@/lib/notifikasi-operasional-source';
-import { registerWebPushForCurrentUser } from '@/lib/notifikasi-web-push';
+import { locallyEnrolledForPush, registerWebPushForCurrentUser } from '@/lib/notifikasi-web-push';
 import { projectOperationalNotices, type OperationalNotice } from '@/lib/notifikasi-operasional-events';
 import './notifikasi-operasional.css';
 
@@ -115,7 +115,8 @@ export function OperationalNotificationProvider({ children }: { children: ReactN
           for (const event of freshlyVisible.slice(-5)) {
             // Only notify for recent events, never for old records suddenly
             // returned by pagination or restored connectivity.
-            if (Date.now() - Date.parse(event.time) < 90_000) {
+            if (Date.now() - Date.parse(event.time) < 90_000
+              && !locallyEnrolledForPush(uid)) {
               await notifyOnThisDevice(event);
             }
           }
@@ -203,6 +204,11 @@ export function LoncengNotifikasi() {
     } catch { setPermissionMessage('Izin notifikasi tidak dapat diproses di perangkat ini.'); }
   }
 
+  async function retryPushEnrollment() {
+    const enrolled = await registerWebPushForCurrentUser();
+    setPermissionMessage(enrolled.message);
+  }
+
   return <>
     <button type="button" onClick={() => setOpen(true)} aria-label={`Pusat notifikasi, ${unread} belum dibaca`}
       className="b25-notice-bell relative grid size-10 shrink-0 place-items-center rounded-full border border-gold/30 bg-background/60 text-gold-light shadow-[0_4px_16px_rgba(0,0,0,.2)] transition hover:border-gold/70 focus-visible:outline-2 focus-visible:outline-gold">
@@ -238,7 +244,10 @@ export function LoncengNotifikasi() {
           <p className="mt-1 text-[11px] leading-relaxed text-[#bfb19a]">Izinkan notifikasi sistem untuk menerima pemberitahuan saat aplikasi terbuka. Jika Push Server sudah diaktifkan, perangkat juga akan didaftarkan untuk menerima notifikasi saat PWA tertutup.</p>
           {permissionMessage && <p role="status" className="mt-2 text-xs text-[#d7bf90]">{permissionMessage}</p>}
           {permission === 'granted'
-            ? <p className="mt-2 flex items-center gap-1 text-xs text-[#a1d9af]"><ShieldCheck className="size-4"/> Izin perangkat aktif</p>
+            ? <div className="mt-2 space-y-2">
+                <p className="flex items-center gap-1 text-xs text-[#a1d9af]"><ShieldCheck className="size-4"/> Izin perangkat aktif</p>
+                <Button type="button" size="sm" variant="outline" className="border-[#be9b61] text-[#f4e2c3]" onClick={() => void retryPushEnrollment()}>Daftarkan Web Push</Button>
+              </div>
             : <Button type="button" size="sm" variant="outline" className="mt-3 border-[#be9b61] text-[#f4e2c3]" onClick={() => void enableDeviceNotifications()}><Info className="mr-1 size-4" /> Aktifkan Notifikasi Perangkat</Button>}
           <p className="mt-2 text-[10px] text-[#a99a82]">Status dibaca hanya tersimpan pada perangkat ini. Tidak ada WhatsApp atau biaya otomatis.</p>
         </div>
