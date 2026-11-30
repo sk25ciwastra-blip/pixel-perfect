@@ -15,6 +15,16 @@ function table(): PushTable {
   // approved migration; do not edit generated types prematurely.
   return (supabase.from as unknown as (name: string) => PushTable)('b25_push_subscriptions');
 }
+export function locallyEnrolledForPush(userId: string): boolean {
+  try { return window.localStorage.getItem('b25-push-enrolled:' + userId) === 'yes'; }
+  catch { return false; }
+}
+function rememberEnrollment(userId: string, enabled: boolean) {
+  try {
+    if (enabled) window.localStorage.setItem('b25-push-enrolled:' + userId, 'yes');
+    else window.localStorage.removeItem('b25-push-enrolled:' + userId);
+  } catch { /* PWA remains functional without local storage. */ }
+}
 function publicKeyBytes(base64url: string): Uint8Array<ArrayBuffer> {
   const normalized = base64url.replace(/-/g, '+').replace(/_/g, '/');
   const binary = window.atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '='));
@@ -56,6 +66,7 @@ export async function registerWebPushForCurrentUser(): Promise<PushEnrollment> {
       updated_at: new Date().toISOString(),
     }, { onConflict: 'endpoint' });
     if (result.error) throw new Error(result.error.message);
+    rememberEnrollment(user.id, true);
     return { active: true, message: 'Perangkat terdaftar untuk notifikasi ketika PWA tertutup.' };
   } catch (reason) {
     return { active: false, message: 'Web Push belum terdaftar: ' +
@@ -77,6 +88,7 @@ export async function unregisterWebPushBeforeSignOut(): Promise<void> {
     const deleted = await table().delete().eq('user_id', user.id).eq('endpoint', current.endpoint);
     if (deleted.error) return; // Never silently unsubscribe while server still holds endpoint.
     await current.unsubscribe();
+    rememberEnrollment(user.id, false);
   } catch {
     // Log out is still allowed; backend filters active employee membership.
   }
