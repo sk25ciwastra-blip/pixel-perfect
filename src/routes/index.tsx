@@ -411,10 +411,17 @@ function Ringkasan() {
         return;
       }
 
-      await Promise.all([transactions.refresh(), rooms.refresh(), payments.refresh()]);
+      // The backend has confirmed success. Never leave the dialog actionable if
+      // refreshing view state fails; retrying could duplicate operational actions.
       setCheckoutPending(null);
       setCheckoutSuccess({ checkout, checkedOutAt: new Date().toISOString() });
       setDashboardMessage(`Check-out ${item.transaction_number} berhasil. Kamar masuk alur Housekeeping.`);
+      try {
+        await Promise.all([transactions.refresh(), rooms.refresh(), payments.refresh()]);
+      } catch {
+        // The successful checkout must remain visible; the next dashboard sync
+        // refreshes room and transaction data without re-running the RPC.
+      }
     } catch (error) {
       const reason = `Check-out belum dapat dipastikan: ${error instanceof Error ? error.message : "Periksa status transaksi sebelum mencoba lagi."}`;
       setCheckoutError(reason);
