@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
-import { UserRound, Mail, Layers, Lock, Info, IdCard, MapPin, CalendarDays, Phone, Users, Link2, Home, Camera, Upload, ShieldCheck, Save, Contact, RefreshCw } from 'lucide-react';
+import { UserRound, Mail, Layers, Lock, Copy, Info, IdCard, MapPin, CalendarDays, Phone, Users, Link2, Home, Camera, Upload, ShieldCheck, Save, Contact, RefreshCw } from 'lucide-react';
 import '@/components/form-karyawan.css';
 import { supabase } from '@/integrations/supabase/client';
 import { createEmployee, manageEmployee } from '@/lib/employee.functions';
@@ -28,6 +28,7 @@ export function FormKaryawan({ item, posisiAwal, semua, onSelesai }: { item: Emp
   const [p, setP] = useState(kosong);
   const [foto, setFoto] = useState<File | null>(null); const [fotoUrl, setFotoUrl] = useState<string | null>(null);
   const [message, setMessage] = useState(''); const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   // Registrasi akun Auth/employee bisa berhasil sebelum Storage/profile gagal.
   // Simpan ID selama modal terbuka agar klik Simpan ulang TIDAK membuat akun ganda.
@@ -112,7 +113,7 @@ export function FormKaryawan({ item, posisiAwal, semua, onSelesai }: { item: Emp
               <button disabled={Boolean(item)} type="button" role="radio" aria-checked={!active} className={!active ? 'aktif' : ''} onClick={() => setActive(false)}><i />Tidak Aktif</button>
             </div></div>
             <div className="fk-field"><span>ID Karyawan <Info className="fk-info" /></span><div className="fk-input fk-kunci"><Lock /><input readOnly value={idPratinjau} aria-label="ID Karyawan" /><em>Otomatis</em></div><small>Dibuat otomatis oleh sistem dan tidak dapat diubah.</small></div>
-            <div className="fk-field"><span>{item ? 'Kata Sandi' : 'Kata Sandi Awal'} <Info className="fk-info" /></span><div className="fk-input fk-kunci"><Lock /><input readOnly value={password || '—'} aria-label="Kata Sandi Awal" />{item ? <em>Terkunci</em> : <em>Otomatis</em>}</div><small>{item ? 'Kata sandi tidak dapat diubah pada formulir ini.' : 'Dibuat otomatis oleh sistem.'}</small>
+            <div className="fk-field"><span>{item ? 'Kata Sandi' : 'Kata Sandi Awal'} <Info className="fk-info" /></span><div className="fk-input fk-kunci"><Lock /><input readOnly value={item ? 'Tidak dapat dibaca ulang' : password} aria-label="Kata Sandi Awal" />{item ? <em>Rahasia</em> : <em>Otomatis</em>}</div>{!item && <button type="button" className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-gold underline" onClick={async () => { try { await navigator.clipboard.writeText(password); setCopied(true); } catch { setMessage('Tidak bisa menyalin otomatis. Catat kata sandi awal sebelum menutup formulir.'); } }}><Copy className="size-4" />{copied ? 'Kata sandi awal disalin' : 'Salin kata sandi awal'}</button>}<small>{item ? 'Password saat ini tersimpan sebagai hash; Owner tidak bisa melihat atau menggantinya.' : 'Dibuat otomatis oleh sistem. Hanya terlihat saat formulir pendaftaran masih terbuka.'}</small>
               <p className="fk-catatan"><Info />Karyawan hanya dapat mengubah password sendiri melalui Pengaturan.</p></div>
           </div>
         </section>

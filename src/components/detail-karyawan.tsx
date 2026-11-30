@@ -30,8 +30,8 @@ export function DetailKaryawan({ item, posisi, onClose }: { item: Employee; posi
     <div className="dk-isi"><div className="dk-kolom">
       <Panel titre="Data Akun & Akses" sousTitre="Informasi akun, posisi, dan akses sistem karyawan." icon={UserRound}><div className="dk-champs">
         <Champ label="ID Karyawan" value={item.employee_id} icon={Lock} auto /><div className="dk-champ"><span>Status Akun</span><div className="dk-valeur"><UserRound /><strong className="dk-etat" data-actif={item.active}><i />{item.active ? 'Aktif' : 'Tidak Aktif'}</strong></div></div>
-        <Champ label="Email" icon={Mail} /><Champ label="Kata Sandi Akun" value="Tidak ditampilkan" icon={Lock} />
-        <Champ label="Peran / Jabatan" value={posisi} icon={Layers} /><p className="dk-note"><Info />Karyawan hanya dapat mengubah kata sandi sendiri melalui Pengaturan.</p>
+        <Champ label="Email" icon={Mail} /><Champ label="Kata Sandi Akun" value="Rahasia — tidak dapat dibaca ulang" icon={Lock} />
+        <Champ label="Peran / Jabatan" value={posisi} icon={Layers} /><p className="dk-note"><Info />Password awal hanya ditampilkan kepada Owner saat akun dibuat. Password saat ini tidak bisa dibaca oleh Owner maupun sistem. Karyawan dapat menggantinya sendiri atau menggunakan Lupa password di halaman login.</p>
       </div></Panel>
       <Panel titre="Data Identitas Pribadi" sousTitre="Data diri karyawan untuk keperluan administrasi internal." icon={IdCard}><div className="dk-champs dk-trois">
         <Champ label="NIK (16 digit)" value={p?.nik} icon={IdCard} /><Champ label="Tempat Lahir" value={p?.birth_place} icon={MapPin} /><Champ label="Tanggal Lahir" value={date(p?.birth_date)} icon={CalendarDays} />

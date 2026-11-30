@@ -26,14 +26,14 @@ export const createEmployee = createServerFn({method:'POST'}).middleware([requir
  if(employeeInsert||!inserted){await supabaseAdmin.auth.admin.deleteUser(id);throw new Error(employeeInsert?.message??'Gagal menyimpan karyawan')}
  return {ok:true,id:inserted.id,employeeId};
 });
-export const manageEmployee = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((data:{id:string;name:string;position:'receptionist'|'housekeeping'|'supervisor'|'inspector'|'investor';active:boolean;password?:string})=>data).handler(async ({data,context})=>{
+export const manageEmployee = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((data:{id:string;name:string;position:'receptionist'|'housekeeping'|'supervisor'|'inspector'|'investor';active:boolean})=>{ if ('password' in data) throw new Error('Owner tidak dapat mengganti kata sandi karyawan.'); return data; }).handler(async ({data,context})=>{
  const {data:owner}=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'owner'});
  if(!owner)throw new Error('Akses ditolak');
  const {data:employee,error:readError}=await context.supabase.from('employees').select('user_id').eq('id',data.id).single();
  if(readError||!employee)throw new Error('Karyawan tidak ditemukan');
- if(!data.name.trim() || (data.password && data.password.length<8))throw new Error('Periksa data karyawan.');
+ if(!data.name.trim())throw new Error('Periksa data karyawan.');
  const {error}=await context.supabase.from('employees').update({name:data.name.trim(),position:data.position,active:data.active}).eq('id',data.id);
  if(error)throw new Error(error.message);
- if(data.password){const {supabaseAdmin}=await import('@/integrations/supabase/client.server');const {error:resetError}=await supabaseAdmin.auth.admin.updateUserById(employee.user_id,{password:data.password});if(resetError)throw new Error(resetError.message)}
+
  return {ok:true};
 });

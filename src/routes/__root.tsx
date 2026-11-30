@@ -170,9 +170,9 @@ function AccessGate({ children }: { children: ReactNode }) {
   const { siap, masuk, peran, posisiKode } = usePeran();
   const location = useLocation();
   const navigate = useNavigate();
-  const publicPage =
-    location.pathname === '/auth' ||
-    location.pathname === '/reset-password';
+  const isLoginPage = location.pathname === '/auth';
+  const isPasswordRecoveryPage = location.pathname === '/reset-password';
+  const publicPage = isLoginPage || isPasswordRecoveryPage;
 
   function bolehAksesHalaman(pathname: string) {
     if (peran === 'owner') return true;
@@ -228,7 +228,7 @@ function AccessGate({ children }: { children: ReactNode }) {
 
     if (!masuk && !publicPage) {
       void navigate({ to: '/auth', replace: true });
-    } else if (masuk && publicPage) {
+    } else if (masuk && isLoginPage) {
       void navigate({ to: '/', replace: true });
     } else if (aksesDitolak) {
       void navigate({ to: '/', replace: true });
@@ -237,6 +237,7 @@ function AccessGate({ children }: { children: ReactNode }) {
     siap,
     masuk,
     publicPage,
+    isLoginPage,
     aksesDitolak,
     navigate,
   ]);
@@ -247,7 +248,7 @@ function AccessGate({ children }: { children: ReactNode }) {
 
   if (
     (!masuk && !publicPage) ||
-    (masuk && publicPage) ||
+    (masuk && isLoginPage) ||
     aksesDitolak
   ) {
     return null;
