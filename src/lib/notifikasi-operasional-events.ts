@@ -8,7 +8,7 @@ export type OperationalNotice = {
   title: string;
   body: string;
   time: string;
-  url: '/booking' | '/transaksi' | '/keuangan' | '/housekeeping' | '/kamar';
+  url: '/' | '/booking' | '/transaksi' | '/keuangan' | '/housekeeping' | '/kamar';
   category: NoticeCategory;
   urgent?: boolean;
 };
