@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Wallet, Banknote, QrCode, Landmark, Percent, RotateCcw, ArrowUpRight, ArrowDownLeft, ClipboardCheck, CalendarDays, ReceiptText, Coins, Check, Search, SlidersHorizontal, Send, BadgeCheck, Clock, Upload, Info, ChartNoAxesCombined, ChevronRight, Layers, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kerangka } from '@/components/kerangka';
+import { RupiahInput } from '@/components/rupiah-input';
 import { useTable } from '@/lib/data-live';
 import { usePeran } from '@/lib/peran';
 import { rupiah } from '@/lib/data-contoh';
@@ -528,7 +529,7 @@ function HalamanKeuangan() {
               )}
             </Panel>
           )}
-          {handoffs.rows.filter((handoff) => handoff.status === 'MENUNGGU_HITUNG').length > 0 && <Panel judul="Serah terima DI LACI"><ul className="space-y-3">{handoffs.rows.filter((handoff) => handoff.status === 'MENUNGGU_HITUNG').map((handoff) => <li key={handoff.id} className="rounded-md bg-secondary p-3 text-sm"><p>Ekspektasi: {rupiah(Number(handoff.expected_amount))}</p><div className="mt-3 grid gap-3 sm:grid-cols-2"><input value={handoffActual} onChange={(e) => setHandoffActual(e.target.value)} type="number" min="0" className={input} placeholder="Hitungan aktual" /><input value={handoffReason} onChange={(e) => setHandoffReason(e.target.value)} className={input} placeholder="Alasan selisih bila ada" /><Button disabled={busy} onClick={() => void confirmHandoff(handoff.id)}>Konfirmasi</Button></div></li>)}</ul></Panel>}
+          {handoffs.rows.filter((handoff) => handoff.status === 'MENUNGGU_HITUNG').length > 0 && <Panel judul="Serah terima DI LACI"><ul className="space-y-3">{handoffs.rows.filter((handoff) => handoff.status === 'MENUNGGU_HITUNG').map((handoff) => <li key={handoff.id} className="rounded-md bg-secondary p-3 text-sm"><p>Ekspektasi: {rupiah(Number(handoff.expected_amount))}</p><div className="mt-3 grid gap-3 sm:grid-cols-2"><RupiahInput value={handoffActual} onChange={setHandoffActual} min="0" className={input} placeholder="Hitungan aktual" /><input value={handoffReason} onChange={(e) => setHandoffReason(e.target.value)} className={input} placeholder="Alasan selisih bila ada" /><Button disabled={busy} onClick={() => void confirmHandoff(handoff.id)}>Konfirmasi</Button></div></li>)}</ul></Panel>}
           {isOwner && (
             <Panel judul="Refund Tamu" sub="Catat pengembalian dana kepada tamu (atas persetujuan owner).">
               <div className="grid gap-3 sm:grid-cols-2">
@@ -654,7 +655,7 @@ function RpInput({ value, onChange, readOnly, disabled }: { value: string; onCha
   return (
     <span className="kf-rp flex h-11 min-w-0 overflow-hidden rounded-md border border-input bg-background/60 text-sm">
       <span className="flex items-center border-r border-input px-3 text-muted-foreground">Rp</span>
-      <input value={value} onChange={(e) => onChange?.(e.target.value)} readOnly={readOnly} disabled={disabled} type="number" min="0" className="min-w-0 flex-1 bg-transparent px-3 text-foreground outline-none" />
+      <RupiahInput value={value} onChange={onChange} readOnly={readOnly} disabled={disabled} min="0" className="min-w-0 flex-1 bg-transparent px-3 text-foreground outline-none" />
     </span>
   );
 }
