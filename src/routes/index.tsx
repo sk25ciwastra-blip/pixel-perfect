@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { BellRing } from "lucide-react";
 import { Kerangka, MenuProfil } from "@/components/kerangka";
+import { RupiahInput } from '@/components/rupiah-input';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { bacaTargetOmzet, KUNCI_TARGET_TAHAPAN, progresOmzetBonus, validasiTargetOmzet, zonaTargetOmzet, type TargetOmzetTahapan } from "@/lib/target-omzet";
@@ -1378,16 +1379,16 @@ function TargetOmzet({ realisasi, standard, bonus, targetLegacy, onUbah }: {
             <label htmlFor="target-standard-operasional" className="block rounded-xl border border-gold/20 bg-background/35 p-3">
               <span className="block text-xs font-semibold text-gold-light">02 · Standard Operasional</span>
               <span className="mt-0.5 block text-xs text-muted-foreground">Batas omzet minimum dalam satu bulan.</span>
-              <input id="target-standard-operasional" type="number" min="1" step="1" required
-                value={isianStandard} onChange={(event) => setIsianStandard(event.target.value)}
+              <RupiahInput id="target-standard-operasional" min="1" required
+                value={isianStandard} onChange={setIsianStandard}
                 placeholder="Masukkan nominal dalam Rp"
                 className="mt-2 h-10 w-full rounded-lg border border-gold/20 bg-background px-3 text-sm tabular-nums text-foreground outline-none focus-visible:border-gold focus-visible:ring-2 focus-visible:ring-gold/30" />
             </label>
             <label htmlFor="target-bonus-omzet" className="block rounded-xl border border-gold/20 bg-background/35 p-3">
               <span className="block text-xs font-semibold text-gold-light">03 · Target Bonus</span>
               <span className="mt-0.5 block text-xs text-muted-foreground">Sasaran omzet bulanan di atas standard operasional.</span>
-              <input id="target-bonus-omzet" type="number" min="1" step="1" required
-                value={isianBonus} onChange={(event) => setIsianBonus(event.target.value)}
+              <RupiahInput id="target-bonus-omzet" min="1" required
+                value={isianBonus} onChange={setIsianBonus}
                 placeholder="Masukkan nominal dalam Rp"
                 className="mt-2 h-10 w-full rounded-lg border border-gold/20 bg-background px-3 text-sm tabular-nums text-foreground outline-none focus-visible:border-gold focus-visible:ring-2 focus-visible:ring-gold/30" />
             </label>
@@ -1512,7 +1513,7 @@ function FormulirPengeluaran({ sessionId, namaSesi, isTraining, onClose, onSaved
               </div>{!daftarSiap && !opsi.loading && <p className="ci-notice expense-notice"><Info />{pesanBelum}</p>}</section>
               <section className="ci-pane expense-payment"><h3><CreditCard />Pembayaran</h3><div className="ci-fields">
                 <label className={kelasLabel}><span className={judulLabel}>Metode Pembayaran</span><div className={`${kelasKunci} font-semibold`} aria-readonly="true">CASH</div></label>
-                <label className={kelasLabel}><span className={judulLabel}>Nominal Pengeluaran (Rp)</span><input required type="number" min="1" value={nominal} onChange={(e) => setNominal(e.target.value)} className={`mt-1 ${kelasInput}`} placeholder="Masukkan nominal pengeluaran" /></label>
+                <label className={kelasLabel}><span className={judulLabel}>Nominal Pengeluaran (Rp)</span><RupiahInput required min="1" value={nominal} onChange={setNominal} className={`mt-1 ${kelasInput}`} placeholder="Masukkan nominal pengeluaran" /></label>
               </div></section>
               <section className="ci-pane expense-summary"><h3><FileText />Ringkasan Pengeluaran</h3><div className="ci-summary"><div className="ci-total ci-expense-total"><span>Total Kas Keluar</span><span aria-readonly="true">{rupiah(Number(nominal) > 0 ? Number(nominal) : 0)}</span></div></div></section>
             </div>
