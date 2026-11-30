@@ -1,0 +1,27 @@
+/* Baturaden 25 Homestay: accessible, premium notification surface.
+ * Dialog is portaled so it remains above the desktop/sidebar header and PWA bar. */
+.b25-notice-bell {
+  isolation: isolate;
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--gold) 18%, transparent), 0 3px 10px #0003;
+}
+.b25-notice-bell:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px #0005, inset 0 1px 0 color-mix(in oklab, var(--gold) 23%, transparent);
+}
+.b25-notice-dialog {
+  scrollbar-width: thin;
+  scrollbar-color: #8c703e #181713;
+}
+.b25-notice-dialog a {
+  text-decoration: none;
+}
+.b25-notice-dialog a:focus-visible {
+  outline: 2px solid #e2bd76;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .b25-notice-bell, .b25-notice-dialog * {
+    transition: none !important;
+    transform: none !important;
+  }
+}
