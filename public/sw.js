@@ -32,3 +32,45 @@ self.addEventListener("fetch", (event) => {
     }),
   );
 });
+
+
+/* Push support is strictly additive; the existing offline notice is unchanged.
+ * The dispatcher must be authenticated server-side, never from browser secrets.
+ * A push payload cannot navigate outside these authenticated app routes.
+ */
+const ALLOWED_NOTICE_PATHS = new Set([
+  "/", "/booking", "/transaksi", "/keuangan", "/housekeeping", "/kamar",
+]);
+self.addEventListener("push", (event) => {
+  let info = {};
+  try { info = event.data ? event.data.json() : {}; } catch { info = {}; }
+  const title = typeof info.title === "string" && info.title.length < 100
+    ? info.title : "Baturaden 25 Homestay";
+  const path = ALLOWED_NOTICE_PATHS.has(info.url) ? info.url : "/";
+  const safeBody = "Aktivitas operasional terbaru. Buka aplikasi untuk melihat rinciannya.";
+  event.waitUntil(self.registration.showNotification(title, {
+    body: safeBody,
+    icon: "/pwa/icon-192.png",
+    badge: "/pwa/icon-192.png",
+    tag: typeof info.id === "string" ? info.id.slice(0, 96) : "b25-operasional",
+    data: { url: path },
+  }));
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = ALLOWED_NOTICE_PATHS.has(event.notification.data?.url)
+    ? event.notification.data.url : "/";
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const matching = windows.find(client => {
+      try { return new URL(client.url).origin === self.location.origin; }
+      catch { return false; }
+    });
+    if (matching) {
+      await matching.focus();
+      if ("navigate" in matching) await matching.navigate(target);
+      return;
+    }
+    await self.clients.openWindow(target);
+  })());
+});
