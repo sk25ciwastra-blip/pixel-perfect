@@ -130,7 +130,7 @@ begin
         charge_kind, case charge_kind when 'extend' then 'Extend Berhasil Dibayar'
           else 'Overtime Berhasil Dibayar' end, '/transaksi', audience_ops, new.transaction_id);
     else
-      perform b25_notice_internal.queue_notice('payment:'||new.id, 'payment',
+      perform b25_notice_internal.queue_notice('payment:'||coalesce(new.idempotency_key, new.id)::text, 'payment',
         'Pembayaran Berhasil Dicatat', '/transaksi', audience_ops, new.transaction_id);
     end if;
   elsif TG_TABLE_NAME = 'finance_expenses' and TG_OP = 'INSERT' then
