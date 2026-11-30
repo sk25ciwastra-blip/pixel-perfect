@@ -65,7 +65,10 @@ check('Owner cannot read stored password or update another employee password', (
   const form = read('src/components/form-karyawan.tsx');
   assert.ok(server.includes("'password' in data"));
   assert.ok(!server.includes('auth.admin.updateUserById'));
-  assert.ok(detail.includes('Rahasia — tidak dapat dibaca ulang'));
+  assert.ok(detail.includes('value="Tersimpan aman"'));
+  assert.ok(detail.includes('Password awal hanya tersedia saat pendaftaran.'));
+  assert.ok(!detail.includes('value={password}'));
+  assert.ok(!detail.includes('encrypted_password'));
   assert.ok(form.includes('Salin kata sandi awal'));
   assert.ok(form.includes('!item && <button'));
 });

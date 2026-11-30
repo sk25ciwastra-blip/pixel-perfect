@@ -1,0 +1,31 @@
+name: B25 Employee Detail Layout & Owner Account Read
+on:
+  pull_request:
+    paths:
+      - src/components/detail-karyawan.tsx
+      - src/components/detail-karyawan.css
+      - src/lib/employee-account.functions.ts
+      - scripts/employee-detail-layout.test.cjs
+      - .github/workflows/b25-employee-detail-review.yml
+permissions:
+  contents: read
+jobs:
+  employee-detail-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - name: Install exact locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Offline employee detail checks
+        run: node scripts/employee-detail-layout.test.cjs
+      - name: Build
+        run: bun run build
+      - name: Typecheck
+        run: bunx tsc --noEmit

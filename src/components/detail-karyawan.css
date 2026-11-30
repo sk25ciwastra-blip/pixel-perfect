@@ -2,7 +2,7 @@
 .dk-kepala { flex-shrink: 0; padding: 16px 20px 14px; border-bottom: 1px solid var(--premium-line); background: var(--finance-paper-satin); box-shadow: inset 0 1px 0 var(--premium-surface); }
 .dk-kepala h2 { font: 600 26px/1.2 var(--font-serif); }
 .dk-kepala p { font-size: 12px; line-height: 1.5; color: var(--premium-muted); margin-top: 5px; }
-.dk-isi { min-height: 0; padding: 12px; overflow-y: auto; display: grid; grid-template-columns: minmax(0,1.7fr) minmax(0,1fr); gap: 12px; }
+.dk-isi { min-height: 0; padding: 12px; overflow-y: auto; overscroll-behavior: contain; align-content: start; display: grid; grid-template-columns: minmax(0,1.7fr) minmax(0,1fr); gap: 12px; }
 .dk-kolom { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .dk-panel { border: 1px solid var(--premium-line); border-radius: 8px; background: var(--finance-paper-satin); box-shadow: var(--premium-panel-shadow), inset 0 -1px 0 color-mix(in oklab,var(--gold-krem) 10%,transparent); padding: 10px 12px 12px; }
 .dk-panel header { display: flex; gap: 10px; align-items: center; border-bottom: 1px solid var(--premium-line); padding-bottom: 8px; margin-bottom: 10px; }
@@ -20,6 +20,7 @@
 .dk-large { grid-column: 1/-1; }
 .dk-note { display: flex; gap: 6px; padding: 8px; border: 1px solid var(--premium-line); background: var(--premium-highlight); border-radius: 6px; font-size: 10px; line-height: 1.5; }
 .dk-note svg { width: 16px; height: 16px; flex-shrink: 0; color: var(--gold-krem); }
+.dk-note-full { grid-column: 1 / -1; }
 .dk-foto { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: center; gap: 10px; }
 .dk-portrait { aspect-ratio: 4/5; border-radius: 8px; border: 1px solid var(--gold-krem); background: var(--premium-highlight); overflow: hidden; display: grid; place-items: center; box-shadow: var(--finance-paper-relief); }
 .dk-portrait img { width: 100%; height: 100%; object-fit: cover; }
