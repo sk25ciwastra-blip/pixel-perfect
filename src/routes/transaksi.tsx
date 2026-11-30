@@ -15,6 +15,7 @@ import { rupiah } from '@/lib/data-contoh';
 import { supabase } from '@/integrations/supabase/client';
 import { meta } from '@/lib/meta';
 import { usePeran } from '@/lib/peran';
+import '@/components/transaksi-warm.css';
 import { NAMA_BULAN, periodeWib, tanggalTransaksi, TRANSAKSI_PER_HALAMAN } from '@/lib/transaksi-filter';
 import { transaksiQuery, tahunTransaksiQuery } from '@/lib/transaksi-query';
 
@@ -92,21 +93,22 @@ function Halaman() {
     <Button size="icon" variant="outline" className="size-8 rounded-md" aria-label="Halaman berikutnya" disabled={data.halaman >= pages} onClick={() => ubah({ halaman: data.halaman + 1 })}><ChevronRight /></Button>
   </div>;
   return <Kerangka judul="Daftar Transaksi" keterangan="Pemantauan dan penelusuran transaksi">
-    <div className="grid grid-cols-2 items-end gap-3 rounded-lg border border-gold/25 bg-card/70 p-3 sm:p-4 lg:grid-cols-[minmax(140px,.7fr)_minmax(130px,.6fr)_minmax(240px,1.5fr)]">
+    <div className="tx-warm">
+    <div className="tx-filter tx-panel grid grid-cols-2 items-end gap-3 rounded-lg border border-gold/25 bg-card/70 p-3 sm:p-4 lg:grid-cols-[minmax(140px,.7fr)_minmax(130px,.6fr)_minmax(240px,1.5fr)]">
       <div className="space-y-2"><label className="text-xs text-muted-foreground" htmlFor="bulan-transaksi">Bulan</label><Select value={String(filter.bulan)} onValueChange={v => ubah({ bulan: Number(v) })}><SelectTrigger id="bulan-transaksi" className="h-11 bg-background/70 [&>span]:flex [&>span]:items-center"><span className="flex items-center gap-2"><CalendarDays className="size-4 text-gold" /><SelectValue /></span></SelectTrigger><SelectContent><SelectItem value="0">Semua Bulan</SelectItem>{NAMA_BULAN.map((b, i) => <SelectItem key={b} value={String(i + 1)}>{b}</SelectItem>)}</SelectContent></Select></div>
       <div className="space-y-2"><label className="text-xs text-muted-foreground" htmlFor="tahun-transaksi">Tahun</label><Select value={String(filter.tahun)} onValueChange={v => ubah({ tahun: Number(v) })}><SelectTrigger id="tahun-transaksi" className="h-11 bg-background/70 [&>span]:flex [&>span]:items-center"><span className="flex items-center gap-2"><CalendarDays className="size-4 text-gold" /><SelectValue /></span></SelectTrigger><SelectContent>{tahun.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}</SelectContent></Select></div>
-      <form onSubmit={e => { e.preventDefault(); ubah({ cari }); }} className="col-span-2 flex h-11 min-w-0 items-center gap-2 rounded-md border border-gold/30 bg-background/70 pl-3 pr-1 lg:col-span-1"><Search className="size-4 shrink-0 text-muted-foreground" /><input aria-label="Pencarian transaksi" placeholder="Cari Nomor Transaksi..." value={cari} onChange={e => setCari(e.target.value)} className="h-full w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted-foreground" /><Button type="submit" size="sm" className="shrink-0">Cari</Button></form>
+      <form onSubmit={e => { e.preventDefault(); ubah({ cari }); }} className="tx-search col-span-2 flex h-11 min-w-0 items-center gap-2 rounded-md border border-gold/30 bg-background/70 pl-3 pr-1 lg:col-span-1"><Search className="size-4 shrink-0 text-muted-foreground" /><input aria-label="Pencarian transaksi" placeholder="Cari Nomor Transaksi..." value={cari} onChange={e => setCari(e.target.value)} className="h-full w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted-foreground" /><Button type="submit" size="sm" className="shrink-0">Cari</Button></form>
     </div>
-    <div className="my-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gold/50 bg-primary-soft/30 px-4 py-3">
+    <div className="tx-period tx-panel my-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gold/50 bg-primary-soft/30 px-4 py-3">
       <div className="flex min-w-0 items-center gap-3"><CalendarDays className="size-6 shrink-0 text-gold" /><div><h2 className="text-sm font-bold text-gold-light">{judulPeriode}</h2><p className="mt-0.5 text-xs text-muted-foreground">{filter.cari ? `Nomor transaksi: ${filter.cari}` : 'Daftar transaksi berdasarkan tanggal dibuat'}</p></div></div><div className="flex flex-wrap items-center gap-4"><span className="text-sm">{data.total} transaksi</span>{paginasi()}</div>
     </div>
-    {!data.rows.length && <div className="rounded-lg border border-border py-12 text-center text-sm text-muted-foreground">{filter.cari ? 'Nomor transaksi tidak ditemukan.' : 'Belum ada transaksi pada periode ini.'}</div>}
-    <div className="space-y-4">{[...groups].map(([date, rows]) => <section key={date} className="rounded-lg border border-gold/20 bg-card/40 p-3 sm:p-4" aria-label={`Transaksi ${date}`}>
+    {!data.rows.length && <div className="tx-empty tx-panel rounded-lg border border-border py-12 text-center text-sm text-muted-foreground">{filter.cari ? 'Nomor transaksi tidak ditemukan.' : 'Belum ada transaksi pada periode ini.'}</div>}
+    <div className="space-y-4">{[...groups].map(([date, rows]) => <section key={date} className="tx-day tx-panel rounded-lg border border-gold/20 bg-card/40 p-3 sm:p-4" aria-label={`Transaksi ${date}`}>
       <div className="mb-3 flex items-center gap-3"><h3 className="text-sm font-bold">{new Date(date + 'T12:00:00+07:00').toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', year: 'numeric' })}</h3><span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">{rows.length} transaksi</span></div>
       <ul className="space-y-2">{rows.map(tr => {
         const phone = tr.guests?.phone?.replace(/\D/g, '').slice(-4) || '—';
-        return <li key={tr.id} className="grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-lg border border-gold/25 bg-background/70 p-2.5 transition-colors hover:border-gold/50 sm:grid-cols-[74px_minmax(0,1fr)_minmax(175px,.85fr)_110px_120px_auto] sm:gap-x-4 sm:p-3">
-          <div className="row-span-2 flex min-h-16 flex-col items-center justify-center rounded-md border border-gold/50 bg-primary-soft/40 px-1 text-center sm:row-span-1"><span className="w-full truncate text-[11px] text-gold-light" title={tr.rooms?.room_types?.name}>{tr.rooms?.room_types?.name ?? 'Kamar'}</span><strong className="mt-1 font-serif text-2xl leading-none text-foreground">{tr.rooms?.room_number ?? '—'}</strong></div>
+        return <li key={tr.id} className="tx-item grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-lg border border-gold/25 bg-background/70 p-2.5 transition-colors hover:border-gold/50 sm:grid-cols-[74px_minmax(0,1fr)_minmax(175px,.85fr)_110px_120px_auto] sm:gap-x-4 sm:p-3">
+          <div className="tx-room row-span-2 flex min-h-16 flex-col items-center justify-center rounded-md border border-gold/50 bg-primary-soft/40 px-1 text-center sm:row-span-1"><span className="w-full truncate text-[11px] text-gold-light" title={tr.rooms?.room_types?.name}>{tr.rooms?.room_types?.name ?? 'Kamar'}</span><strong className="mt-1 font-serif text-2xl leading-none text-foreground">{tr.rooms?.room_number ?? '—'}</strong></div>
           <div className="min-w-0"><p className="truncate text-sm font-bold" title={tr.guests?.full_name}>{tr.guests?.full_name?.toUpperCase() ?? 'TAMU'} · {phone}</p><Button variant="link" className="mt-0.5 h-auto max-w-full justify-start truncate p-0 font-mono text-xs text-gold" onClick={() => setDetail(tr.id)}>{tr.transaction_number}</Button></div>
           <div className="col-start-2 row-start-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground sm:col-start-auto sm:row-start-auto sm:text-xs"><span>Check-in <strong className="ml-1 font-mono text-foreground">{jam(tr.started_at)}</strong></span><span className="border-l border-gold/20 pl-3">Check-out <strong className="ml-1 font-mono text-foreground">{jam(tr.checked_out_at)}</strong></span></div>
           <div className="col-start-3 row-start-1 justify-self-end sm:col-start-auto sm:row-start-auto sm:justify-self-center"><Lencana kelas={labelClasses[tr.status]}>{labels[tr.status]}</Lencana></div>
@@ -128,5 +130,6 @@ function Halaman() {
     </section>)}</div>
     <footer className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground"><span>{data.total ? `${(data.halaman - 1) * 20 + 1}–${Math.min(data.halaman * 20, data.total)} dari ${data.total} transaksi` : '0 transaksi'} · 20 per halaman</span>{paginasi(true)}</footer>
     {detail && <DetailTransaksi transactionId={detail} onClose={() => setDetail(null)} onDeleted={() => refreshSetelahHapus(detail)} />}
+    </div>
   </Kerangka>;
 }
