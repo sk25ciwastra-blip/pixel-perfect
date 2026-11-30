@@ -87,6 +87,44 @@ function HalamanKamar() {
   const checklists = useTable("housekeeping_checklists");
   const historyRows = history.rows;
   const checklistRows = checklists.rows;
+  const [hkRefreshing, setHkRefreshing] = useState(false);
+
+  async function refreshHousekeeping() {
+    setHkRefreshing(true);
+    try {
+      await Promise.all([history.refresh(), checklists.refresh()]);
+    } finally {
+      setHkRefreshing(false);
+    }
+  }
+
+  // Room status can arrive before its corresponding HK history event.
+  // Refresh again when the room snapshot changes or this tab becomes active.
+  const roomStatusSnapshot = rooms.rows.map(room => `${room.id}:${room.status}:${room.updated_at}`).join('|');
+  useEffect(() => {
+    if (!rooms.loading && !rooms.error) {
+      void Promise.all([history.refresh(), checklists.refresh()]);
+    }
+    // Refresh only when room data changes, not when HK requests finish.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roomStatusSnapshot, rooms.loading, rooms.error]);
+
+  useEffect(() => {
+    const update = () => {
+      if (document.visibilityState === 'visible') {
+        void Promise.all([rooms.refresh(), history.refresh(), checklists.refresh()]);
+      }
+    };
+    window.addEventListener('focus', update);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      window.removeEventListener('focus', update);
+      document.removeEventListener('visibilitychange', update);
+    };
+    // Stable useTable refresh handlers are bound to this route's table keys.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
 
   const [selectedRoomId, setSelectedRoomId] = useState('');
   const [informationRoom, setInformationRoom] = useState<Room | null>(null);
@@ -296,11 +334,23 @@ function HalamanKamar() {
                       )}
 
                       {status === "siap" && !housekeepingJob && (
-                        <p>
-                          {history.error || checklists.error
-                            ? "Data HK resmi belum tersedia."
-                            : "HK belum tercatat."}
-                        </p>
+                        <Button
+                          type="button"
+                          variant="link"
+                          className="h-auto p-0 text-left text-xs"
+                          disabled={hkRefreshing || history.loading}
+                          title="Periksa ulang pencatatan resmi Housekeeping"
+                          onClick={event => {
+                            event.stopPropagation();
+                            void refreshHousekeeping();
+                          }}
+                        >
+                          {hkRefreshing || history.loading
+                            ? "Memeriksa data HK…"
+                            : history.error || checklists.error
+                              ? "Data HK belum tersedia · Coba lagi"
+                              : "HK belum tercatat · Periksa ulang"}
+                        </Button>
                       )}
 
                       {status === "siap" && housekeepingJob && checklists.error && (
