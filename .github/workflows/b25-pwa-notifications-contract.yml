@@ -27,5 +27,7 @@ jobs:
         run: node scripts/notifikasi-operasional-contract.test.mjs
       - name: Staged Web Push security and release gate
         run: node scripts/notifikasi-push-server-release-gate.test.mjs
+      - name: Production build and generated route types
+        run: bun run build
       - name: TypeScript compile
         run: bunx tsc --noEmit
