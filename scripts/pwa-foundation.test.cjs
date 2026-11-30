@@ -10,8 +10,8 @@ test('manifest holds brand, stable scope, and correct PNG icon sizes',()=>{
   assert.equal(m.name,'Baturaden 25 Management');
   assert.equal(m.short_name,'BTRD25 Management');
   assert.ok(fs.existsSync(path.join(root,'public/pwa/owner-logo-source-20261130.png')));
-  const approved = fs.readFileSync(path.join(root,'public/pwa/b25-owner-3d-approved-source.webp'));
-  assert.equal(require('node:crypto').createHash('sha256').update(approved).digest('hex'), '94b3fbb7274db49f599306120efdd2c1275c95f132dc879d3111df817ec03d05');
+  const approved = fs.readFileSync(path.join(root,'public/pwa/b25-owner-whitegold-final-source.webp'));
+  assert.equal(require('node:crypto').createHash('sha256').update(approved).digest('hex'), '3fa0e9cfe42e40a883a28b5a58ab9744d74ceff0783acc3c295f6f16569b79af');
   assert.equal(m.id,'/');
   assert.equal(m.scope,'/');
   assert.equal(m.start_url,'/');
@@ -25,6 +25,7 @@ test('manifest holds brand, stable scope, and correct PNG icon sizes',()=>{
     const dimension=Number(size.split('x')[0]);
     assert.equal(png.readUInt32BE(16),dimension);
     assert.equal(png.readUInt32BE(20),dimension);
+    assert.equal(png.readUInt8(25),6,'Icons must retain RGBA transparency; no black outer tile');
   }
 });
 
