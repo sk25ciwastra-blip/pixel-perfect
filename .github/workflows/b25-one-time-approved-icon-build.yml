@@ -1,0 +1,30 @@
+name: B25 One-time Approved Icon Build
+on:
+  push:
+    branches:
+      - feat/pwa-b25-3d-blackblue-icon-20261130
+permissions:
+  contents: write
+jobs:
+  render-b25-icons:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install deterministic Pillow
+        run: python -m pip install --disable-pip-version-check pillow==11.3.0
+      - name: Generate approved PNGs
+        run: python scripts/generate-pwa-icons.py
+      - name: Commit generated icons on branch only
+        run: |
+          set -euo pipefail
+          git add public/pwa/icon-192.png public/pwa/icon-512.png public/pwa/icon-maskable-512.png
+          if git diff --cached --quiet; then
+            echo "Generated icon assets already match"
+          else
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "build(pwa): render Owner-approved B25 icons [skip ci]"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

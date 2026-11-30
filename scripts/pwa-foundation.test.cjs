@@ -12,6 +12,8 @@ test('manifest holds brand, stable scope, and correct PNG icon sizes',()=>{
   assert.ok(fs.existsSync(path.join(root,'public/pwa/owner-logo-source-20261130.png')));
   const approved = fs.readFileSync(path.join(root,'public/pwa/b25-owner-whitegold-final-source.webp'));
   assert.equal(require('node:crypto').createHash('sha256').update(approved).digest('hex'), '3fa0e9cfe42e40a883a28b5a58ab9744d74ceff0783acc3c295f6f16569b79af');
+  const approvedB25 = fs.readFileSync(path.join(root,'public/pwa/b25-owner-approved-monochrome-3d.webp'));
+  assert.equal(require('node:crypto').createHash('sha256').update(approvedB25).digest('hex'), 'ddfdcd3916fbe2371fcecd105825640cf4b025750ff9ea54f6ae9c71408d07d0');
   assert.equal(m.id,'/');
   assert.equal(m.scope,'/');
   assert.equal(m.start_url,'/');
