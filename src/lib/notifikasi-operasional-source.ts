@@ -21,10 +21,10 @@ export async function fetchNotificationSources(role: string): Promise<{
   // remain explicit instead of incorrectly manufacturing success events.
   const [transactions, active, payments, charges, expenses, refunds, sessions, allocations, deposits, handoffs, housekeeping, employees] = await Promise.all([
     operational ? supabase.from('transactions')
-      .select('id,transaction_number,status,created_at,started_at,ends_at,scheduled_check_in,checked_out_at')
+      .select('id,transaction_number,status,created_at,updated_at,started_at,ends_at,scheduled_check_in,checked_out_at')
       .order('created_at', { ascending: false }).limit(120) : Promise.resolve({ data: [], error: null }),
     operational ? supabase.from('transactions')
-      .select('id,transaction_number,status,created_at,started_at,ends_at,scheduled_check_in,checked_out_at')
+      .select('id,transaction_number,status,created_at,updated_at,started_at,ends_at,scheduled_check_in,checked_out_at')
       .in('status', ['booking', 'check_in']).limit(150) : Promise.resolve({ data: [], error: null }),
     operational ? supabase.from('payments')
       .select('id,transaction_id,charge_event_id,created_at,kind,amount')
@@ -78,7 +78,7 @@ export async function fetchNotificationSources(role: string): Promise<{
   const missing = [...new Set(decoded.payments.rows.map(row => row.transaction_id))].filter(id => !tx.has(id));
   if (missing.length) {
     const extra = await supabase.from('transactions')
-      .select('id,transaction_number,status,created_at,started_at,ends_at,scheduled_check_in,checked_out_at')
+      .select('id,transaction_number,status,created_at,updated_at,started_at,ends_at,scheduled_check_in,checked_out_at')
       .in('id', missing.slice(0, 100));
     for (const row of unpack(extra, 'transactions').rows) tx.set(row.id, row);
     if (extra.error) decoded.transactions.problem = extra.error.message;
