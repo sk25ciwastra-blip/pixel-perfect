@@ -97,3 +97,67 @@
   .expense-reference .ci-footer-actions button { min-width: 0; flex: 1; }
   .expense-reference .ci-footer-actions button[type='submit'] { min-width: 0; flex: 2; font-size: 14px; }
 }
+
+/* Reservation quote follows the same heading, icon, navy/gold typography,
+   and warm-paper surface as the Rincian Menginap section. Presentation only. */
+.checkin-reference .ci-reservation-summary {
+  margin-top: 12px;
+  padding: 0 16px 16px;
+}
+.checkin-reference .ci-reservation-summary h3 {
+  /* Intentionally inherits .ci-pane h3: font, navy color and gold underline. */
+  margin-bottom: 14px;
+}
+.ci-reservation-values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.ci-reservation-value {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 8px;
+}
+.ci-reservation-value + .ci-reservation-value {
+  border-left: 1px solid var(--checkin-panel-border);
+  padding-left: 12px;
+}
+.ci-reservation-label {
+  color: var(--checkin-ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.ci-reservation-amount {
+  display: block;
+  min-width: 0;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--checkin-read);
+  box-shadow: var(--finance-field-inset);
+  color: var(--checkin-heading);
+  font-family: var(--font-sans);
+  font-size: clamp(15px, 2.4vw, 18px);
+  line-height: 1.35;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.ci-reservation-note {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--checkin-panel-border);
+  color: var(--checkin-muted);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+}
+@media (max-width: 700px) {
+  .checkin-reference .ci-reservation-summary { padding-inline: 12px; }
+}
+@media (max-width: 350px) {
+  .ci-reservation-values { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .ci-reservation-value + .ci-reservation-value { border-left: 0; padding-left: 0; border-top: 1px solid var(--checkin-panel-border); padding-top: 12px; }
+}
