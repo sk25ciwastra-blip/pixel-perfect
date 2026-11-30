@@ -14,7 +14,7 @@ export type OperationalNotice = {
 };
 type Trx = {
   id: string; transaction_number: string; status: string;
-  created_at: string; started_at: string | null; ends_at: string | null;
+  created_at: string; updated_at?: string; started_at: string | null; ends_at: string | null;
   scheduled_check_in: string | null; checked_out_at: string | null;
 };
 type Payment = {
@@ -85,6 +85,9 @@ export function projectOperationalNotices(
           body: t.transaction_number + ' · Menunggu check-in', time: t.created_at,
           url: '/booking', category: 'booking' });
       }
+      if (t.status === 'cancelled') events.push({ id: 'cancelled:' + t.id,
+        title: 'Transaksi Dibatalkan', body: t.transaction_number + ' · Pembatalan resmi tercatat',
+        time: t.updated_at || t.created_at, url: '/transaksi', category: 'transaction' });
       if (t.checked_out_at) events.push({ id: 'checkout:' + t.id, title: 'Check-out Berhasil',
         body: t.transaction_number + ' · Masuk alur Housekeeping', time: t.checked_out_at,
         url: '/transaksi', category: 'transaction' });
