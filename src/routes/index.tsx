@@ -703,7 +703,7 @@ function Ringkasan() {
             <section className="panel-mewah min-w-0 p-4" aria-labelledby="judul-aksi-cepat">
               <h2 id="judul-aksi-cepat" className="flex items-center gap-3 text-sm font-semibold tracking-[0.2em] text-gold"><BellRing className="size-5" strokeWidth={1.6} aria-hidden="true" />AKSI CEPAT<span className="h-px flex-1 bg-gradient-to-r from-gold/50 to-transparent" aria-hidden="true" /></h2>
               {bolehAksiTransaksi ? (
-                <div className="mt-4 grid grid-cols-3 gap-1.5">
+                <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-2.5">
                   <TombolAksi ikon={LogIn} judul="CHECK-IN" utama rapat={canQuote} onClick={() => setModal("check_in")} />
                   {canQuote && <TombolAksi ikon={CalendarPlus} judul="RESERVASI" rapat onClick={() => setModal("offer")} />}
                   <TombolAksi ikon={ReceiptText} judul="EXPENSE" rapat={canQuote} onClick={() => setModal("pengeluaran")} />
@@ -1156,10 +1156,10 @@ function TombolAksi({ ikon: Ikon, judul, utama, rapat, onClick }: { ikon: Lucide
       variant="ghost"
       type="button"
       onClick={onClick}
-      className={`flex h-auto min-h-12 min-w-0 flex-row items-center justify-start gap-1 rounded-lg border py-2.5 text-left font-bold whitespace-nowrap leading-tight transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${rapat ? "px-1.5 text-[0.63rem]" : "px-2 text-[0.7rem]"} ${utama ? "emas-isi border-transparent" : "border-gold/30 bg-navy-deep/70 text-foreground hover:border-gold/70 hover:text-gold-light"}`}
+      className={`db-quick-action flex h-auto min-h-[70px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border px-1.5 py-2.5 text-center text-[11px] font-bold leading-tight tracking-[0.01em] transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-12 sm:flex-row sm:justify-center sm:gap-2 sm:rounded-lg sm:py-2.5 sm:text-left sm:text-xs ${rapat ? "sm:px-2" : "sm:px-3"} ${utama ? "emas-isi border-transparent" : "border-gold/30 bg-navy-deep/70 text-foreground hover:border-gold/70 hover:text-gold-light"}`}
     >
-      <Ikon className={`${rapat ? "size-4" : "size-5"} shrink-0 ${utama ? "" : "text-gold"}`} strokeWidth={1.7} />
-      <span className="min-w-0 whitespace-nowrap">{judul}</span>
+      <Ikon className={`size-5 shrink-0 sm:size-[18px] ${utama ? "" : "text-gold"}`} strokeWidth={1.8} />
+      <span className="min-w-0 whitespace-nowrap text-center sm:text-left">{judul}</span>
     </Button>
   );
 }
