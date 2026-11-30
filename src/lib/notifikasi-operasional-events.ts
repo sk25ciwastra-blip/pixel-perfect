@@ -136,20 +136,24 @@ export function projectOperationalNotices(
       body: employeeName(s.opened_by) + ' · Sesi ' + brief(s.id) + ' telah ditutup',
       time: s.closed_at, url: '/keuangan', category: 'finance' });
     for (const a of sources.allocations) {
+      const cashier = sources.sessions.find(x => x.id === a.session_id)?.opened_by;
+      const cashierLabel = cashier ? employeeName(cashier) : 'Sesi ' + brief(a.session_id);
       const title = a.allocation_type === 'DIBAWA' ? 'Kas Dibawa Setelah Closing'
         : a.allocation_type === 'SETOR' ? 'Alokasi Setoran Closing'
         : a.allocation_type === 'DI_LACI' ? 'Kas Diserahkan ke Laci' : null;
       if (!title) continue;
       events.push({ id: 'allocation:' + a.id, title,
-        body: 'Sesi ' + brief(a.session_id) + ' · ' + amount(a.amount) + ' telah dialokasikan',
+        body: cashierLabel + ' · ' + amount(a.amount) + ' telah dialokasikan',
         time: a.created_at, url: '/keuangan', category: 'finance' });
     }
     for (const d of sources.deposits) {
+      const cashier = sources.sessions.find(x => x.id === d.session_id)?.opened_by;
+      const cashierLabel = cashier ? employeeName(cashier) : 'Sesi ' + brief(d.session_id);
       events.push({ id: 'deposit:' + d.id, title: 'Setoran Diajukan',
-        body: 'Sesi ' + brief(d.session_id) + ' · ' + amount(d.amount) + ' · Menunggu konfirmasi',
+        body: cashierLabel + ' · ' + amount(d.amount) + ' · Menunggu konfirmasi',
         time: d.created_at, url: '/keuangan', category: 'finance' });
       if (d.confirmed_at && d.status === 'CONFIRMED') events.push({ id: 'deposit-confirmed:' + d.id,
-        title: 'Setoran Dikonfirmasi', body: 'Sesi ' + brief(d.session_id) + ' · ' + amount(d.amount),
+        title: 'Setoran Dikonfirmasi', body: cashierLabel + ' · ' + amount(d.amount),
         time: d.confirmed_at, url: '/keuangan', category: 'finance' });
     }
     for (const h of sources.handoffs) if (h.status === 'SELESAI' && h.confirmed_at)
