@@ -642,7 +642,7 @@ function Ringkasan() {
     [transaksi, hariAktivitas.startIso, hariAktivitas.endIso],
   );
   const aktivitasLengkap = canReadFullActivity && !transactions.loading && !transactions.error && extendHariIni.isSuccess;
-  const statistikAktivitas = aktivitasLengkap
+  const statistikAktivitas = aktivitasLengkap && typeof extendHariIni.data === 'number'
     ? stayActivityTotals(sewaBaruHariIni, extendHariIni.data)
     : null;
   const keteranganAktivitas = !canReadFullActivity
