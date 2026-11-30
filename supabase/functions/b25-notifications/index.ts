@@ -33,6 +33,9 @@ const client = () => createClient(url, key, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
+function sameInstant(a: string | null | undefined, b: string | null): boolean {
+  return Boolean(a && b && Number.isFinite(Date.parse(a)) && Date.parse(a) === Date.parse(b));
+}
 function recipients(roles: { user_id: string; role: string }[], employees: {
   user_id: string; position: string; active: boolean; deleted_at: string | null;
 }[], audience: string[]) {
@@ -56,10 +59,10 @@ async function stillRelevant(db: ReturnType<typeof client>, job: Job): Promise<b
   const target = Date.parse(job.scheduled_for);
   if (job.kind === 'booking30') {
     return trx.status === 'booking' && !trx.started_at
-      && trx.scheduled_check_in === job.scheduled_for
+      && sameInstant(trx.scheduled_check_in, job.scheduled_for)
       && now >= target - 30 * 60_000 && now < target;
   }
-  if (trx.status !== 'check_in' || trx.ends_at !== job.scheduled_for) return false;
+  if (trx.status !== 'check_in' || !sameInstant(trx.ends_at, job.scheduled_for)) return false;
   return job.kind === 'time_end'
     ? now >= target && now < target + 15 * 60_000
     : now >= target + 15 * 60_000 && now < target + 30 * 60_000;
