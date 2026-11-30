@@ -62,8 +62,8 @@ assert.ok(!sql.includes("lower(new.status) in ('confirmed','diterima','accepted'
   'Do not use invented deposit statuses');
 // Check all 4 quoted bodies have intact delimiters. A previous draft had
 // "end $;" which passed string-only contract tests but is invalid PL/pgSQL.
-assert.equal((sql.match(/as \\$\\$/g) || []).length, 4);
-assert.equal((sql.match(/\\$\\$;/g) || []).length, 4);
+assert.equal((sql.match(/as \$\$/g) || []).length, 4);
+assert.equal((sql.match(/\$\$;/g) || []).length, 4);
 assert.ok(!sql.includes('end $;'), 'No broken dollar-quote close in SQL');
 assert.ok(docs.includes('BELUM AKTIF')&&docs.includes('approval Owner'));
 console.log('PASS staged push release gate: RLS, roles, server secrets, idempotency, expiry, no financial rollback');
