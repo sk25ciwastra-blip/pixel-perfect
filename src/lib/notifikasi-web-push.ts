@@ -54,7 +54,7 @@ export async function registerWebPushForCurrentUser(): Promise<PushEnrollment> {
       applicationServerKey: publicKeyBytes(config.publicKey),
     });
     const values = subscription.toJSON();
-    if (!values.endpoint || !values.keys?.p256dh || !values.keys?.auth)
+    if (!values.endpoint || !values.keys?.['p256dh'] || !values.keys?.['auth'])
       throw new Error('Kunci perangkat tidak lengkap');
     const result = await table().upsert({
       user_id: user.id,
