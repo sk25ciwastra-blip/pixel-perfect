@@ -1,0 +1,88 @@
+/* The confirmation shares the exact visual system of PopupBerhasil.
+   Checkout logic lives in the Dashboard and is deliberately untouched here. */
+.co-popup {
+  color: var(--success-ink);
+  border-color: var(--success-gold);
+  box-shadow: var(--success-shadow), inset 0 2px 0 var(--success-paper), inset 0 -2px 4px color-mix(in oklab, var(--success-gold) 20%, transparent);
+}
+.co-popup .co-emblem {
+  width: 64px;
+  height: 64px;
+  margin: 4px auto 7px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--success-gold);
+  background: linear-gradient(145deg, var(--success-gold-light), var(--success-metal) 56%, var(--success-gold));
+  box-shadow: inset 0 2px 2px rgba(255,255,255,.83), inset 0 -3px 4px rgba(82,52,16,.19), 0 7px 12px rgba(68,42,13,.2);
+  color: var(--premium-ink);
+}
+.co-popup .co-emblem svg { width: 32px; height: 32px; stroke-width: 1.85; }
+.co-eyebrow {
+  text-align: center;
+  color: var(--success-gold-deep);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .17em;
+  margin: 3px 0 0;
+}
+.co-hk-notice {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin: 0 0 15px;
+  padding: 12px;
+  color: var(--premium-ink);
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 600;
+  border: 1px solid var(--premium-line);
+  border-radius: 12px;
+  background: linear-gradient(150deg, var(--success-paper), var(--premium-highlight));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 3px 9px rgba(63,38,12,.09);
+}
+.co-hk-notice svg {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  color: var(--gold-krem);
+}
+.co-hk-success { margin-top: 0; }
+.co-hk-success svg { color: var(--success-green); }
+.co-actions { display: grid; grid-template-columns: .78fr 1.55fr; gap: 10px; }
+.co-actions > button {
+  height: 49px;
+  min-width: 0;
+  border-radius: 12px;
+  font-weight: 800;
+  font-size: 13px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 4px 8px rgba(48,32,12,.18);
+}
+.co-actions > button:first-child {
+  color: var(--premium-ink);
+  border: 1px solid var(--premium-line);
+  background: linear-gradient(140deg, var(--premium-surface), var(--success-paper));
+}
+.co-actions > button:last-child,
+.co-done {
+  color: var(--premium-ink);
+  border: 1px solid var(--success-gold);
+  background: linear-gradient(130deg, var(--success-gold-light), var(--success-metal) 60%, var(--success-gold));
+}
+.co-actions > button:disabled { opacity: .65; cursor: not-allowed; }
+.co-error {
+  margin: 0 0 12px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  color: var(--premium-danger);
+  font-size: 12px;
+  background: color-mix(in oklab, var(--premium-danger) 10%, var(--premium-surface));
+}
+.co-success-details { margin-bottom: 12px; }
+.co-done { font-weight: 800; }
+@media (max-width: 390px) {
+  .co-actions { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .co-popup *, .co-popup *::before, .co-popup *::after { transition: none !important; animation: none !important; }
+}
