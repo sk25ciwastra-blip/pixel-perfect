@@ -25,7 +25,7 @@ test('manifest holds brand, stable scope, and correct PNG icon sizes',()=>{
     const dimension=Number(size.split('x')[0]);
     assert.equal(png.readUInt32BE(16),dimension);
     assert.equal(png.readUInt32BE(20),dimension);
-    assert.equal(png.readUInt8(25),6,'Icons must retain RGBA transparency; no black outer tile');
+    assert.equal(png.readUInt8(25),6,'PWA icons must keep RGBA color type; background is now opaque white');
   }
 });
 
