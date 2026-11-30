@@ -40,6 +40,7 @@ import { OfferQueue } from "@/components/reservation-offer-queue";
 import { canPreviewBookingQuote } from "@/lib/booking-quote";
 import type { OfferDetail } from "@/lib/reservation-offers";
 import { PopupBerhasil } from "@/components/check-in-berhasil";
+import { KonfirmasiCheckout, CheckoutBerhasil, type CheckoutPresentation } from "@/components/checkout-premium-popup";
 import { skalaGrafik, skalaAdaptif, posisiSkala, labelJuta, type ModeGrafik } from "@/lib/skala-grafik";
 import { DetailTransaksi } from "@/components/detail-transaksi";
 import { usePeran } from "@/lib/peran";
@@ -223,6 +224,9 @@ function Ringkasan() {
   const [detailTransactionId, setDetailTransactionId] = useState<string | null>(null);
   const [detailExpenseId, setDetailExpenseId] = useState<string | null>(null);
   const [checkingOutId, setCheckingOutId] = useState<string | null>(null);
+  const [checkoutPending, setCheckoutPending] = useState<CheckoutPresentation | null>(null);
+  const [checkoutSuccess, setCheckoutSuccess] = useState<{ checkout: CheckoutPresentation; checkedOutAt: string } | null>(null);
+  const [checkoutError, setCheckoutError] = useState("");
   const [dashboardMessage, setDashboardMessage] = useState("");
   const [overtimeNoticeTrigger, setOvertimeNoticeTrigger] = useState<HTMLButtonElement | null>(null);
   const [pencarian, setPencarian] = useState("");
@@ -349,31 +353,46 @@ function Ringkasan() {
     return "";
   }
 
-  async function checkOut(itemId: string) {
+  async function checkOut(itemId: string, confirmed = false) {
     const item = transaksi.find((transaction) => transaction.id === itemId);
     const room = kamar.find((roomItem) => roomItem.id === item?.room_id);
     const guest = guests.rows.find((guestItem) => guestItem.id === item?.guest_id);
 
+    if (checkingOutId) return;
     if (!item || !room || item.status !== "check_in" || room.status !== "occupied") {
-      setDashboardMessage("Check-out gagal: transaksi atau status kamar sudah berubah.");
+      const reason = "Check-out gagal: transaksi atau status kamar sudah berubah.";
+      setDashboardMessage(reason);
+      if (confirmed) setCheckoutError(reason);
       await Promise.all([transactions.refresh(), rooms.refresh()]);
       return;
     }
 
     const disabledReason = checkoutDisabledReason(item, room);
     if (disabledReason) {
-      setDashboardMessage(`Check-out belum dapat dilakukan: ${disabledReason}`);
+      const reason = `Check-out belum dapat dilakukan: ${disabledReason}`;
+      setDashboardMessage(reason);
+      if (confirmed) setCheckoutError(reason);
       return;
     }
 
-    const confirmed = window.confirm(
-      `Konfirmasi Check-out\n\nKamar: ${room.room_number}\nTamu: ${guest?.full_name ?? "Tamu tidak tersedia"}\nNo. Transaksi: ${item.transaction_number}\n\nKamar akan masuk alur Housekeeping setelah berhasil.`,
-    );
-
-    if (!confirmed) return;
+    const checkout: CheckoutPresentation = {
+      id: item.id,
+      number: item.transaction_number,
+      guestName: guest?.full_name ?? "Tamu tidak tersedia",
+      roomNumber: room.room_number,
+      startedAt: item.started_at,
+      amount: Number(item.price_snapshot ?? 0),
+    };
+    if (!confirmed) {
+      setCheckoutError("");
+      setCheckoutPending(checkout);
+      return;
+    }
+    if (checkoutPending?.id !== item.id) return;
 
     setCheckingOutId(item.id);
     setDashboardMessage("");
+    setCheckoutError("");
 
     try {
       const { error } = await rpc(
@@ -386,12 +405,20 @@ function Ringkasan() {
       );
 
       if (error) {
-        setDashboardMessage(`Check-out gagal: ${error.message}`);
+        const reason = `Check-out gagal: ${error.message}`;
+        setDashboardMessage(reason);
+        setCheckoutError(reason);
         return;
       }
 
       await Promise.all([transactions.refresh(), rooms.refresh(), payments.refresh()]);
+      setCheckoutPending(null);
+      setCheckoutSuccess({ checkout, checkedOutAt: new Date().toISOString() });
       setDashboardMessage(`Check-out ${item.transaction_number} berhasil. Kamar masuk alur Housekeeping.`);
+    } catch (error) {
+      const reason = `Check-out belum dapat dipastikan: ${error instanceof Error ? error.message : "Periksa status transaksi sebelum mencoba lagi."}`;
+      setCheckoutError(reason);
+      setDashboardMessage(reason);
     } finally {
       setCheckingOutId(null);
     }
@@ -1007,6 +1034,22 @@ function Ringkasan() {
           }))}
           trigger={overtimeNoticeTrigger}
           onClose={() => setOvertimeNoticeTrigger(null)}
+        />
+      )}
+      {checkoutPending && !checkoutSuccess && (
+        <KonfirmasiCheckout
+          checkout={checkoutPending}
+          processing={checkingOutId === checkoutPending.id}
+          error={checkoutError}
+          onClose={() => { if (!checkingOutId) { setCheckoutPending(null); setCheckoutError(""); } }}
+          onConfirm={() => void checkOut(checkoutPending.id, true)}
+        />
+      )}
+      {checkoutSuccess && (
+        <CheckoutBerhasil
+          checkout={checkoutSuccess.checkout}
+          checkedOutAt={checkoutSuccess.checkedOutAt}
+          onClose={() => setCheckoutSuccess(null)}
         />
       )}
       {modal === "check_in" && <FormulirPemesanan mode="check_in" onClose={() => setModal(null)} onSaved={refreshSemua} />}
