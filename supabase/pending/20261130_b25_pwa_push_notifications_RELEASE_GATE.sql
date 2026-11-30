@@ -105,6 +105,11 @@ begin
       perform b25_notice_internal.queue_notice('booking:'||new.id, 'booking',
         'Booking Resmi Tercatat', '/booking', audience_ops, new.id);
     end if;
+    if TG_OP = 'UPDATE' and new.status::text = 'cancelled'
+      and old.status::text is distinct from new.status::text then
+      perform b25_notice_internal.queue_notice('cancelled:'||new.id, 'cancelled',
+        'Transaksi Resmi Dibatalkan', '/transaksi', audience_ops, new.id);
+    end if;
     if new.started_at is not null and
       (TG_OP = 'INSERT' or (TG_OP = 'UPDATE' and old.started_at is distinct from new.started_at)) then
       perform b25_notice_internal.queue_notice('checkin:'||new.id, 'checkin',
