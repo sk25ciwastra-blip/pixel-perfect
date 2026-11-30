@@ -19,7 +19,10 @@ const sources={
   {id:'p2',transaction_id:'t1',charge_event_id:'c1',created_at:'2026-11-30T12:20:01Z',kind:'payment',amount:5000},
   {id:'p3',transaction_id:'t1',charge_event_id:'c2',created_at:'2026-11-30T12:21:00Z',kind:'payment',amount:10000},
   {id:'p4',transaction_id:'t1',charge_event_id:'c3',created_at:'2026-11-30T12:22:00Z',kind:'payment',amount:10000},
-  {id:'p5',transaction_id:'t1',charge_event_id:null,created_at:'2026-11-30T12:23:00Z',kind:'down_payment',amount:10000},
+  {id:'p5',transaction_id:'t1',charge_event_id:null,idempotency_key:'two-method-action',
+    created_at:'2026-11-30T12:23:00Z',kind:'down_payment',amount:6000},
+  {id:'p6',transaction_id:'t1',charge_event_id:null,idempotency_key:'two-method-action',
+    created_at:'2026-11-30T12:23:01Z',kind:'down_payment',amount:4000},
  ],
  charges:[{id:'c1',kind:'extend',transaction_id:'t1',amount:15000},
   {id:'c2',kind:'extend',transaction_id:'t1',amount:10000},
@@ -38,7 +41,8 @@ const own=projectOperationalNotices(sources,now,'owner');
 const kinds=own.map(e=>e.id);
 assert.equal(kinds.filter(x=>x.startsWith('payment-charge:')).length,3,'Two extends and one overtime, split payment deduped');
 assert.ok(kinds.includes('payment-charge:c1')&&kinds.includes('payment-charge:c2')&&kinds.includes('payment-charge:c3'));
-assert.ok(kinds.includes('payment:p5'));
+assert.equal(kinds.filter(x=>x==='payment:two-method-action').length,1,
+  'Combined methods on one idempotent payment action yield one notification');
 assert.ok(kinds.includes('expense:e1')&&kinds.includes('refund:r1'));
 assert.ok(kinds.includes('closing:s1')&&kinds.includes('allocation:a1')&&kinds.includes('allocation:a2'));
 assert.ok(kinds.includes('deposit:d1')&&kinds.includes('deposit-confirmed:d1')&&kinds.includes('handoff:h1'));
@@ -46,7 +50,13 @@ assert.ok(kinds.some(x=>x.startsWith('booking30:b1')));
 assert.ok(kinds.some(x=>x.startsWith('checkoutend:t1')));
 assert.ok(kinds.includes('housekeeping:hk1'));
 assert.ok(own.find(x=>x.id==='closing:s1').body.includes('Karyawan A'));
+assert.ok(own.find(x=>x.id==='allocation:a1').body.includes('Karyawan A'));
+assert.ok(own.find(x=>x.id==='deposit:d1').body.includes('Karyawan A'));
 assert.ok(!kinds.includes('graceend:t1:')); // not yet expired
+const cancelled=projectOperationalNotices({...sources,transactions:[
+  stay('t1',{status:'cancelled',updated_at:'2026-11-30T12:28:00Z'})
+]},now,'owner').map(x=>x.id);
+assert.ok(cancelled.includes('cancelled:t1'));
 const receptionist=projectOperationalNotices(sources,now,'receptionist').map(x=>x.id);
 assert.ok(receptionist.includes('payment-charge:c1'));
 for(const hidden of ['expense:e1','refund:r1','closing:s1','allocation:a1','deposit:d1','housekeeping:hk1']) {
