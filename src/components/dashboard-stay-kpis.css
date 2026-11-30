@@ -182,3 +182,101 @@
 @media (prefers-reduced-motion: reduce) {
   .db-stay-kpis * { transition: none !important; }
 }
+
+
+/* Desktop-only grid correction (Owner review, 30 Nov 2026).
+   Flatten visual wrappers without remounting Reservation dialog/state.
+   Keep phone/tablet's compact stacked layout exactly as before. */
+@media (min-width: 1280px) {
+  .db-top-kpi-layout.db-top-kpi-desktop {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: stretch;
+    gap: clamp(12px, 1.25vw, 20px);
+  }
+
+  /* Display contents promotes the existing KPI elements to the desktop grid.
+     DOM/React nesting remains intact, so no duplicate queue or fetch exists. */
+  .db-top-kpi-desktop > .db-stay-kpis,
+  .db-top-kpi-desktop .db-stay-mini-stack {
+    display: contents;
+  }
+
+  .db-top-kpi-desktop > section[aria-labelledby="judul-aksi-cepat"],
+  .db-top-kpi-desktop .db-compact-reservation,
+  .db-top-kpi-desktop .db-mini-action,
+  .db-top-kpi-desktop .db-stay-activity {
+    min-width: 0;
+    min-height: 200px;
+    height: 100%;
+  }
+
+  .db-top-kpi-desktop > section[aria-labelledby="judul-aksi-cepat"] {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  /* Three actions must fit even when a sidebar narrows each desktop card. */
+  .db-top-kpi-desktop .db-quick-action {
+    min-width: 0;
+    min-height: 76px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    padding: 8px 2px;
+    text-align: center;
+    font-size: clamp(10px, 0.8vw, 12px);
+  }
+
+  .db-top-kpi-desktop .db-quick-action > span {
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .db-top-kpi-desktop .db-compact-reservation,
+  .db-top-kpi-desktop .db-mini-action {
+    justify-content: center;
+    gap: 11px;
+    padding: 17px 13px;
+  }
+
+  .db-top-kpi-desktop .db-reservation-icon,
+  .db-top-kpi-desktop .db-mini-icon {
+    flex-basis: 40px;
+    width: 40px;
+    height: 42px;
+  }
+
+  .db-top-kpi-desktop .db-reservation-title,
+  .db-top-kpi-desktop .db-mini-heading h2 {
+    font-size: clamp(11px, 0.95vw, 14px);
+  }
+
+  .db-top-kpi-desktop .db-reservation-count,
+  .db-top-kpi-desktop .db-mini-heading strong {
+    font-size: clamp(26px, 2.4vw, 35px);
+  }
+
+  .db-top-kpi-desktop .db-stay-activity {
+    grid-area: auto;
+    justify-content: space-between;
+    padding: 17px;
+  }
+
+  .db-top-kpi-desktop .db-activity-total {
+    margin-top: 13px;
+    font-size: clamp(34px, 3vw, 46px);
+  }
+
+  /* Last row occupies the entire width; next section begins immediately below. */
+  .db-top-kpi-desktop .db-occupancy-card {
+    grid-area: auto;
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .db-top-kpi-desktop .db-occupancy-card > article {
+    min-height: 108px;
+    padding-inline: clamp(16px, 2vw, 28px);
+  }
+}
