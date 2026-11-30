@@ -133,3 +133,16 @@
 .kamar-perlu-daftar li + li { border-top: 1px solid color-mix(in oklab, var(--kamar-popup-gold) 26%, transparent); padding-top: 6px; }
 .kamar-perlu-daftar span { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 11px; color: var(--kamar-popup-muted); }
 .kamar-info button.kamar-perlu-tombol { display: block; width: fit-content; max-width: 100%; border: 0; background: transparent; color: var(--destructive); font-size: 12px; line-height: 16px; cursor: pointer; }
+
+
+/* Official HK and TRX identifiers share the same room-card typography. */
+.kamar-info button.kamar-nomorator {
+  font-family: var(--font-sans);
+  font-weight: 650;
+  font-size: inherit;
+  line-height: 16.7px;
+  letter-spacing: inherit;
+}
+@media (max-width: 600px) {
+  .kamar-info button.kamar-nomorator { font-size: 10.5px; white-space: nowrap; }
+}
