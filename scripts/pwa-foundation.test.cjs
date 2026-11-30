@@ -10,6 +10,8 @@ test('manifest holds brand, stable scope, and correct PNG icon sizes',()=>{
   assert.equal(m.name,'Baturaden 25 Management');
   assert.equal(m.short_name,'BTRD25 Management');
   assert.ok(fs.existsSync(path.join(root,'public/pwa/owner-logo-source-20261130.png')));
+  const approved = fs.readFileSync(path.join(root,'public/pwa/b25-owner-3d-approved-source.webp'));
+  assert.equal(require('node:crypto').createHash('sha256').update(approved).digest('hex'), '94b3fbb7274db49f599306120efdd2c1275c95f132dc879d3111df817ec03d05');
   assert.equal(m.id,'/');
   assert.equal(m.scope,'/');
   assert.equal(m.start_url,'/');

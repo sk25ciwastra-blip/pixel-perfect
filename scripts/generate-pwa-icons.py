@@ -1,40 +1,37 @@
-"""Regenerate PWA icons from the Owner-provided 30 November 2026 logo.
+"""Build approved B25 Management launcher icons (Owner 30 Nov 2026).
 
-Only development-time artifacts. Never queries Cloud or customer data.
-Requires Pillow. The source is a white square snapshot of Owner's supplied
-black wordmark with blue check badge; all words stay visible.
+Source is the black-gold 3D logo selected by Owner, never a new design.
+Only development assets. No network, database or application data.
+Requires Pillow. On CI the source WebP is verified before regenerating PNG.
 """
 from pathlib import Path
+import hashlib
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "public/pwa/owner-logo-source-20261130.png"
+SOURCE = ROOT / "public/pwa/b25-owner-3d-approved-source.webp"
+EXPECTED_SHA256 = "94b3fbb7274db49f599306120efdd2c1275c95f132dc879d3111df817ec03d05"
 OUT = ROOT / "public/pwa"
-OUT.mkdir(parents=True, exist_ok=True)
 
-logo = Image.open(SOURCE).convert("RGB")
-# Remove visual white space in the source, not the letters/blue badge.
-ink = logo.convert("L").point(lambda value: 255 if value < 230 else 0)
-bounds = ink.getbbox()
-if not bounds:
-    raise SystemExit("Owner PWA logo is blank")
-logo = logo.crop(bounds)
+if hashlib.sha256(SOURCE.read_bytes()).hexdigest() != EXPECTED_SHA256:
+    raise SystemExit("B25 approved icon source checksum mismatch")
 
-def generate(size: int, maskable: bool):
-    canvas = Image.new("RGB", (size, size), (255, 255, 255))
-    # Scale the horizontal wordmark larger than previous v1 (78% / 64%).
-    # Maskable must fit the Android central safe area (diameter ~80%).
-    max_width = round(size * (0.76 if maskable else 0.92))
-    scale = min(max_width / logo.width, max_width / logo.height)
-    display = logo.resize((round(logo.width * scale), round(logo.height * scale)), Image.Resampling.LANCZOS)
-    canvas.paste(display, ((size-display.width)//2, (size-display.height)//2))
-    return canvas.quantize(colors=8, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+art = Image.open(SOURCE).convert("RGB")
+if art.size != (320, 320):
+    raise SystemExit("B25 approved icon source dimensions unexpected")
 
-for name, size, maskable in (
-    ("icon-192.png", 192, False),
-    ("icon-512.png", 512, False),
-    ("icon-maskable-512.png", 512, True),
+for filename, size, ratio in (
+    ("icon-192.png", 192, 1.0),
+    ("icon-512.png", 512, 1.0),
+    ("icon-maskable-512.png", 512, .76),
 ):
-    dest = OUT / name
-    generate(size, maskable).save(dest, "PNG", optimize=True, compress_level=9)
-    print(f"PWA_ICON_SIZE:{name}:{dest.stat().st_size}", flush=True)
+    canvas = Image.new("RGB", (size, size), (16, 16, 18))
+    side = round(size * ratio)
+    im = art.resize((side, side), Image.Resampling.LANCZOS)
+    canvas.paste(im, ((size - side) // 2, (size - side) // 2))
+    output = OUT / filename
+    canvas.save(output, format="PNG", optimize=True, compress_level=9)
+    with Image.open(output) as test:
+        if test.size != (size, size) or test.format != "PNG":
+            raise SystemExit(f"B25 PWA icon invalid: {filename}")
+    print(f"PASS B25 PWA icon: {filename} ({size}x{size})")
