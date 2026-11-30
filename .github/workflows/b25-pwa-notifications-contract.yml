@@ -1,0 +1,31 @@
+name: B25 PWA Operational Notifications (read-only)
+on:
+  pull_request:
+    paths:
+      - 'src/components/notifikasi-operasional*'
+      - 'src/lib/notifikasi-*'
+      - 'src/components/kerangka.tsx'
+      - 'src/routes/__root.tsx'
+      - 'public/sw.js'
+      - 'supabase/pending/20261130_b25_pwa_push_notifications_RELEASE_GATE.sql'
+      - 'supabase/functions/b25-notifications/**'
+      - 'supabase/config.toml'
+      - 'scripts/notifikasi-*'
+      - 'DOKUMEN_PROYEK/NOTIFIKASI_PWA_PUSH_RELEASE_GATE_20261130.md'
+      - '.github/workflows/b25-pwa-notifications-contract.yml'
+  workflow_dispatch:
+jobs:
+  notices-readonly:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Role, payment split, deadline and bell source tests
+        run: node scripts/notifikasi-operasional-contract.test.mjs
+      - name: Staged Web Push security and release gate
+        run: node scripts/notifikasi-push-server-release-gate.test.mjs
+      - name: TypeScript compile
+        run: bunx tsc --noEmit
