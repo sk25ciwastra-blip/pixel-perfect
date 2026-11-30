@@ -770,7 +770,7 @@ function Ringkasan() {
 
 
           {/* KPI + Aksi Cepat */}
-          <div className={`db-top-kpi-layout mt-4 grid grid-cols-1 items-start gap-4 sm:mt-7 ${canQuote ? 'xl:grid-cols-[minmax(300px,1fr)_minmax(0,2fr)]' : 'sm:grid-cols-2 xl:grid-cols-[minmax(300px,1.25fr)_repeat(3,minmax(0,1fr))]'}`}>
+          <div className={`db-top-kpi-layout mt-4 grid grid-cols-1 items-start gap-4 sm:mt-7 ${canQuote ? 'db-top-kpi-desktop' : 'sm:grid-cols-2 xl:grid-cols-[minmax(300px,1.25fr)_repeat(3,minmax(0,1fr))]'}`}>
             <section className="panel-mewah min-w-0 p-4" aria-labelledby="judul-aksi-cepat">
               <h2 id="judul-aksi-cepat" className="flex items-center gap-3 text-sm font-semibold tracking-[0.2em] text-gold"><BellRing className="size-5" strokeWidth={1.6} aria-hidden="true" />AKSI CEPAT<span className="h-px flex-1 bg-gradient-to-r from-gold/50 to-transparent" aria-hidden="true" /></h2>
               {bolehAksiTransaksi ? (
