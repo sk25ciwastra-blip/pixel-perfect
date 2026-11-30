@@ -8,7 +8,7 @@ const read = (p) => fs.readFileSync(path.join(root,p),'utf8');
 test('manifest holds brand, stable scope, and correct PNG icon sizes',()=>{
   const m = JSON.parse(read('public/manifest.webmanifest'));
   assert.equal(m.name,'Baturaden 25 Management');
-  assert.equal(m.short_name,'B25 Management');
+  assert.equal(m.short_name,'BTRD25 Management');
   assert.ok(fs.existsSync(path.join(root,'public/pwa/owner-logo-source-20261130.png')));
   assert.equal(m.id,'/');
   assert.equal(m.scope,'/');
