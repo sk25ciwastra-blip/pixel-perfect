@@ -154,11 +154,20 @@ export function projectOperationalNotices(
       const cashier = sources.sessions.find(x => x.id === d.session_id)?.opened_by;
       const cashierLabel = cashier ? employeeName(cashier) : 'Sesi ' + brief(d.session_id);
       events.push({ id: 'deposit:' + d.id, title: 'Setoran Diajukan',
-        body: cashierLabel + ' · ' + amount(d.amount) + ' · Menunggu konfirmasi',
+        body: cashierLabel + ' · ' + amount(d.amount) + ' · Pengajuan tercatat',
         time: d.created_at, url: '/keuangan', category: 'finance' });
-      if (d.confirmed_at && d.status === 'CONFIRMED') events.push({ id: 'deposit-confirmed:' + d.id,
-        title: 'Setoran Dikonfirmasi', body: cashierLabel + ' · ' + amount(d.amount),
+      // LIVE uses the exact Indonesian statuses from finance_deposits_status_check:
+      // MENUNGGU_KONFIRMASI_OWNER, DITERIMA, DITOLAK, BELUM_DITERIMA.
+      // "Diajukan" is not evidence of receipt. Notify receipt only when DITERIMA.
+      if (d.confirmed_at && d.status === 'DITERIMA') events.push({ id: 'deposit-confirmed:' + d.id,
+        title: 'Setoran Diterima Owner', body: cashierLabel + ' · ' + amount(d.amount) + ' diterima',
         time: d.confirmed_at, url: '/keuangan', category: 'finance' });
+      if (d.confirmed_at && (d.status === 'DITOLAK' || d.status === 'BELUM_DITERIMA')) events.push({
+        id: 'deposit-not-received:' + d.id + ':' + d.status,
+        title: d.status === 'DITOLAK' ? 'Setoran Ditolak' : 'Setoran Belum Diterima',
+        body: cashierLabel + ' · ' + amount(d.amount) + ' perlu ditinjau',
+        time: d.confirmed_at, url: '/keuangan', category: 'finance', urgent: true,
+      });
     }
     for (const h of sources.handoffs) if (h.status === 'SELESAI' && h.confirmed_at)
       events.push({ id: 'handoff:' + h.id, title: 'Serah Terima Kas Selesai',
