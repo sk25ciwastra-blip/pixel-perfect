@@ -1,1 +1,7 @@
 project_id = "ijujmxhcifuerkllbbgq"
+
+# No JWT at the gateway because the Cron endpoint validates its own long
+# B25_NOTIFICATION_CRON_SECRET; GET returns only the public VAPID key.
+# Do not deploy this function until the Owner approves the Cloud release gate.
+[functions.b25-notifications]
+verify_jwt = false

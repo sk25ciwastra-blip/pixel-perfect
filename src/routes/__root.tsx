@@ -21,6 +21,7 @@ import logoBaturaden from "../assets/logo-baturaden-25.png.asset.json";
 import { installLiveAutoCapitalization } from "../lib/live-auto-capitalization";
 import { Toaster } from "../components/ui/sonner";
 import { registerOfflineSafePwa } from "../lib/pwa";
+import { OperationalNotificationProvider } from "../components/notifikasi-operasional";
 
 function NotFoundComponent() {
   return (
@@ -158,9 +159,11 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <PeranProvider>
-        <Opening />
-        <AccessGate><Outlet /></AccessGate>
-        <Toaster position="top-right" richColors closeButton />
+        <OperationalNotificationProvider>
+          <Opening />
+          <AccessGate><Outlet /></AccessGate>
+          <Toaster position="top-right" richColors closeButton />
+        </OperationalNotificationProvider>
       </PeranProvider>
     </QueryClientProvider>
   );
