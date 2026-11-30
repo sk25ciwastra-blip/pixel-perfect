@@ -59,8 +59,8 @@ export async function registerWebPushForCurrentUser(): Promise<PushEnrollment> {
     const result = await table().upsert({
       user_id: user.id,
       endpoint: values.endpoint,
-      p256dh: values.keys.p256dh,
-      auth_secret: values.keys.auth,
+      p256dh: values.keys['p256dh'],
+      auth_secret: values.keys['auth'],
       device_label: navigator.userAgent.slice(0, 120),
       enabled: true,
       updated_at: new Date().toISOString(),
