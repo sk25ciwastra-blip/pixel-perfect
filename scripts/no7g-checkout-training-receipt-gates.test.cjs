@@ -23,7 +23,13 @@ check('Checkout checks training session, payment loading, amount and room status
 });
 check('Checkout requires explicit confirmation and sends training session id',()=>{
  const seg=dashboard.slice(dashboard.indexOf('async function checkOut('),dashboard.indexOf('const jumlahTerisi'));
- assert.ok(seg.includes('window.confirm('));
+ // The branded confirmation dialog replaces window.confirm, but must still
+ // require an explicit user action and re-check the transaction before RPC.
+ assert.ok(seg.includes('if (!confirmed)'));
+ assert.ok(seg.includes('setCheckoutPending(checkout)'));
+ assert.ok(seg.includes('checkoutPending?.id !== item.id'));
+ assert.ok(dashboard.includes('<KonfirmasiCheckout'));
+ assert.ok(dashboard.includes('onConfirm={() => void checkOut(checkoutPending.id, true)}'));
  assert.ok(seg.includes('"check_out_training_transaction"'));
  assert.ok(seg.includes('"check_out_transaction"'));
  assert.ok(seg.includes('_session_id: checkoutSessionId'));
