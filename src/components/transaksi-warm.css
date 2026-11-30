@@ -107,3 +107,149 @@
 @media (prefers-reduced-motion: reduce) {
   .tx-warm .tx-item { transition: none; }
 }
+
+
+/* 3D luxury finish, exclusively for the transaction listing.
+   Applied as visual layers, never to dialog/popover portals or data controls. */
+.tx-luxury-3d {
+  --tx-luxury-edge: rgba(170, 131, 65, .43);
+  --tx-luxury-dark: rgba(53, 36, 14, .16);
+  --tx-luxury-cream: #f6edda;
+  --tx-luxury-white: #fffdf8;
+  --tx-luxury-gold: #9b6a24;
+}
+.tx-luxury-3d .tx-panel {
+  position: relative;
+  border: 1px solid var(--tx-luxury-edge);
+  border-radius: 21px;
+  background: linear-gradient(155deg, #fffefb 0%, #fcf7ed 45%, #f1e6cf 100%);
+  color: var(--tx-ink);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, .96),
+    inset 1px 0 0 rgba(255, 255, 255, .58),
+    inset 0 -2px 0 rgba(138, 95, 36, .08),
+    0 4px 8px rgba(44, 30, 12, .12),
+    0 18px 34px rgba(23, 15, 6, .19);
+}
+.tx-luxury-3d .tx-panel::before {
+  content: "";
+  position: absolute;
+  inset: 1px 12px auto;
+  height: 2px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.95) 45%, transparent);
+  pointer-events: none;
+}
+.tx-luxury-3d .tx-filter { padding: clamp(15px, 3.2vw, 21px); gap: 15px; }
+.tx-luxury-3d .tx-filter :is([role="combobox"], .tx-search) {
+  min-height: 49px;
+  border: 1px solid rgba(163, 127, 67, .34);
+  border-radius: 13px;
+  background: linear-gradient(170deg, #fffefa, #f9f1e5);
+  box-shadow:
+    inset 0 2px 4px rgba(97, 67, 31, .09),
+    inset 0 -1px 0 rgba(255, 255, 255, .94),
+    0 2px 2px rgba(100, 69, 28, .05);
+}
+.tx-luxury-3d .tx-filter :is([role="combobox"], .tx-search):focus-within {
+  border-color: #b68b46;
+  box-shadow: inset 0 2px 4px rgba(97, 67, 31, .09), 0 0 0 3px rgba(192, 148, 74, .20);
+  outline: none;
+}
+.tx-luxury-3d .tx-search > button[type="submit"] {
+  min-height: 38px;
+  border-radius: 10px;
+  border: 1px solid #bc9147;
+  background: linear-gradient(160deg, #ffe9ae 0%, #e6bc65 53%, #c99a42 100%);
+  color: #302211;
+  font-weight: 700;
+  box-shadow: inset 0 2px 0 rgba(255, 251, 226, .82), inset 0 -2px 0 rgba(133, 80, 15, .19), 0 3px 7px rgba(94, 63, 18, .2);
+}
+.tx-luxury-3d .tx-search > button[type="submit"]:active { transform: translateY(1px); box-shadow: inset 0 2px 4px rgba(87, 50, 5, .21); }
+.tx-luxury-3d .tx-period { gap: 16px; padding: 18px 19px; }
+.tx-luxury-3d .tx-period-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 45px;
+  height: 45px;
+  border-radius: 14px;
+  border: 1px solid rgba(161, 111, 39, .38);
+  background: linear-gradient(145deg, #fff9e8, #e8d2a1);
+  box-shadow: inset 0 2px 0 #fff, 0 4px 8px rgba(79, 51, 16, .17);
+}
+.tx-luxury-3d .tx-period-icon svg { color: #895e20; }
+.tx-luxury-3d .tx-period h2 { font-size: 16px; font-weight: 800; }
+.tx-luxury-3d .tx-period [aria-label^="Halaman"],
+.tx-luxury-3d > footer [aria-label^="Halaman"] {
+  border: 1px solid rgba(161, 123, 64, .3);
+  border-radius: 12px;
+  background: linear-gradient(160deg, #fffefa, #f1e5cf);
+  box-shadow: inset 0 1px 0 white, 0 3px 7px rgba(83, 56, 18, .16);
+}
+.tx-luxury-3d .tx-day { padding: clamp(14px, 3vw, 22px); }
+.tx-luxury-3d .tx-day > div:first-child { margin-bottom: 17px; }
+.tx-luxury-3d .tx-day > div:first-child h3 { font-size: 16px; letter-spacing: -.02em; }
+.tx-luxury-3d .tx-day > ul { gap: 13px; }
+.tx-luxury-3d .tx-item {
+  position: relative;
+  padding: clamp(12px, 2.5vw, 17px);
+  border: 1px solid rgba(173, 144, 94, .33);
+  border-radius: 17px;
+  background: linear-gradient(150deg, #fffefc 0%, #fffaf1 58%, #f6eedf 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .99),
+    inset 0 -2px 0 rgba(150, 111, 49, .07),
+    0 2px 4px rgba(58, 38, 12, .09),
+    0 8px 17px rgba(58, 38, 12, .11);
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+.tx-luxury-3d .tx-item:hover,
+.tx-luxury-3d .tx-item:focus-within {
+  background: linear-gradient(150deg, #fffefc, #fff9ec 58%, #f3e6cc);
+  border-color: rgba(167, 116, 37, .54);
+  box-shadow: inset 0 1px 0 white, 0 4px 6px rgba(58, 38, 12, .12), 0 13px 23px rgba(58, 38, 12, .15);
+}
+.tx-luxury-3d .tx-room {
+  min-height: 72px;
+  border: 1px solid #bc9a60;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #fff7dc 0%, #ebd2a3 57%, #daba79 100%);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.8), inset 0 -3px 0 rgba(124,78,23,.15), 0 4px 9px rgba(92,58,19,.22);
+}
+.tx-luxury-3d .tx-room span { color: #6e4d1d; }
+.tx-luxury-3d .tx-room strong { color: #241c13; text-shadow: 0 1px 0 rgba(255,255,255,.7); }
+.tx-luxury-3d .tx-item > div:nth-child(2) p { letter-spacing: -.01em; }
+.tx-luxury-3d .tx-status > span {
+  border: 1px solid rgba(255,255,255,.25);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.19), inset 0 -2px 0 rgba(0,0,0,.15), 0 3px 7px rgba(35,28,13,.2);
+}
+.tx-luxury-3d .tx-amount { color: #241c13; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.025em; }
+.tx-luxury-3d .tx-actions { align-items: center; gap: 7px; }
+.tx-luxury-3d .tx-actions button {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border: 1px solid rgba(159, 121, 65, .28);
+  border-radius: 10px;
+  background: linear-gradient(160deg, #fffefa, #f1e7d4);
+  box-shadow: inset 0 1px 0 white, 0 3px 6px rgba(73,49,19,.13);
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+.tx-luxury-3d .tx-actions button:not(:disabled):active { transform: translateY(1px); box-shadow: inset 0 2px 4px rgba(73,49,19,.17); }
+.tx-luxury-3d .tx-actions button:disabled { opacity: .45; }
+@media (hover: hover) and (pointer: fine) {
+  .tx-luxury-3d .tx-item:hover { transform: translateY(-2px); }
+  .tx-luxury-3d .tx-actions button:not(:disabled):hover { transform: translateY(-1px); }
+}
+@media (max-width: 410px) {
+  .tx-luxury-3d .tx-period { padding: 15px; }
+  .tx-luxury-3d .tx-day { padding: 12px; }
+  .tx-luxury-3d .tx-item { column-gap: 10px; }
+  .tx-luxury-3d .tx-actions { gap: 5px; }
+  .tx-luxury-3d .tx-actions button { width: 32px; height: 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tx-luxury-3d .tx-item,
+  .tx-luxury-3d .tx-actions button { transition: none; transform: none !important; }
+}
