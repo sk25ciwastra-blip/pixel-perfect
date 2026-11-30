@@ -1,0 +1,53 @@
+// Source-only release gate: does NOT connect to or mutate Cloud.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const sql=readFileSync(new URL('../supabase/pending/20261130_b25_pwa_push_notifications_RELEASE_GATE.sql',import.meta.url),'utf8');
+const edge=readFileSync(new URL('../supabase/functions/b25-notifications/index.ts',import.meta.url),'utf8');
+const client=readFileSync(new URL('../src/lib/notifikasi-web-push.ts',import.meta.url),'utf8');
+const config=readFileSync(new URL('../supabase/config.toml',import.meta.url),'utf8');
+const sw=readFileSync(new URL('../public/sw.js',import.meta.url),'utf8');
+const docs=readFileSync(new URL('../DOKUMEN_PROYEK/NOTIFIKASI_PWA_PUSH_RELEASE_GATE_20261130.md',import.meta.url),'utf8');
+for(const part of [
+ 'create table if not exists public.b25_push_subscriptions',
+ 'create table if not exists public.b25_notification_jobs',
+ 'create table if not exists public.b25_notification_deliveries',
+ 'alter table public.b25_push_subscriptions enable row level security',
+ 'alter table public.b25_notification_jobs enable row level security',
+ 'alter table public.b25_notification_deliveries enable row level security',
+ 'user_id = (select auth.uid())',
+ 'from anon, authenticated',
+ 'on conflict (event_key) do nothing',
+ 'when others then',
+ "TG_TABLE_NAME = 'payments'",
+ "charge_kind in ('extend','overtime')",
+ "'paid-charge:'||new.charge_event_id",
+ "TG_TABLE_NAME = 'finance_cash_sessions'",
+ "TG_TABLE_NAME = 'finance_session_allocations'",
+ "'DIBAWA'",
+ "'SETOR'",
+ "TG_TABLE_NAME = 'finance_deposits'",
+ "TG_TABLE_NAME = 'finance_drawer_handoffs'",
+ 'b25_enqueue_notification_reminders',
+ 'b25_claim_notification_jobs',
+ 'for update skip locked',
+ 'grant execute on function public.b25_claim_notification_jobs(integer) to service_role',
+]) assert.ok(sql.toLowerCase().includes(part.toLowerCase()),'SQL gate missing: '+part);
+for(const part of [
+ "Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')",
+ "Deno.env.get('B25_NOTIFICATION_CRON_SECRET')",
+ "Deno.env.get('B25_VAPID_PRIVATE_KEY')",
+ "Deno.env.get('B25_PUSH_ENABLED') === 'true'",
+ "request.headers.get('Authorization') !== 'Bearer ' + cronSecret",
+ "await stillRelevant(db, job)",
+ "trx.checked_out_at",
+ "employee && audience.includes(employee.position)",
+ "db.from('b25_notification_deliveries')",
+ 'webpush.sendNotification(',
+]) assert.ok(edge.includes(part),'Dispatcher gate missing: '+part);
+assert.ok(config.includes('[functions.b25-notifications]')&&config.includes('verify_jwt = false'));
+assert.ok(client.includes('registerWebPushForCurrentUser')&&client.includes('unregisterWebPushBeforeSignOut'));
+assert.ok(client.includes("onConflict: 'endpoint'")&&client.includes("user_id: user.id"));
+assert.ok(!client.includes('SERVICE_ROLE_KEY')&&!client.includes('VAPID_PRIVATE_KEY'));
+assert.ok(sw.includes('ALLOWED_NOTICE_PATHS')&&sw.includes('event.notification.close()'));
+assert.ok(docs.includes('BELUM AKTIF')&&docs.includes('approval Owner'));
+console.log('PASS staged push release gate: RLS, roles, server secrets, idempotency, expiry, no financial rollback');
