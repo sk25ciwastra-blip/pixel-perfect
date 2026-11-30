@@ -88,7 +88,8 @@ test("Target form is a Dialog, not an inline full-width form", () => {
   assert.ok(component.includes("01 · Realisasi"));
   assert.ok(component.includes("02 · Standard Operasional"));
   assert.ok(component.includes("03 · Target Bonus"));
-  assert.ok(component.includes('type="number" min="1" step="1" required'));
+  assert.ok(component.includes('<RupiahInput id="target-standard-operasional" min="1" required'));
+  assert.ok(component.includes('<RupiahInput id="target-bonus-omzet" min="1" required'));
   assert.ok(component.includes('role="alert"'));
   assert.ok(component.includes("validasiTargetOmzet(nilaiStandard, nilaiBonus)"));
   assert.ok(!component.includes("window.localStorage"));
