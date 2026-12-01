@@ -25,7 +25,7 @@ BEGIN
     RAISE EXCEPTION 'Retro ledger missing: apply additive migration first';
   END IF;
   WITH paid AS (
-    SELECT p.id, p.transaction_id, p.cash_session_id, p.amount,
+    SELECT p.id, p.transaction_id, p.cash_session_id, p.recorded_by, p.amount,
       p.commission_mode, p.commission_amount, p.created_at,
       FLOOR(SUM(p.amount) OVER (PARTITION BY p.transaction_id
         ORDER BY p.created_at,p.id ROWS UNBOUNDED PRECEDING) * 0.07 / 1000) * 1000 AS cumulative
