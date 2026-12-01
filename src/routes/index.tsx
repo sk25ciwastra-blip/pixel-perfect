@@ -1551,15 +1551,15 @@ function TargetOmzet({ realisasi, standard, bonus, targetLegacy, canEdit, onUbah
             {pesan && <p role="alert" className="rounded-lg border border-bahaya/30 bg-bahaya/10 px-3 py-2 text-xs text-bahaya-foreground">{pesan}</p>}
             <p className="text-[11px] leading-relaxed text-muted-foreground">
               Indikator merah di bawah Standard, hijau mulai Standard, dan biru mulai Bonus.
-              Ini hanya indikator omzet, bukan pembayaran bonus otomatis. Pengaturan tersimpan pada browser ini saja.
+              Ini hanya indikator omzet, bukan pembayaran bonus otomatis. Pengaturan bersama disimpan oleh Owner untuk semua karyawan.
             </p>
             <DialogFooter className="gap-2 sm:gap-2">
               <button type="button" onClick={() => setUbah(false)}
                 className="h-10 rounded-lg border border-gold/25 px-4 text-sm font-semibold text-foreground hover:border-gold/60">
                 Batal
               </button>
-              <button type="submit" className="emas-isi h-10 rounded-lg px-5 text-sm font-bold">
-                Simpan Target
+              <button type="submit" disabled={saving} className="emas-isi h-10 rounded-lg px-5 text-sm font-bold disabled:opacity-60">
+                {saving ? "Menyimpan…" : "Simpan Target"}
               </button>
             </DialogFooter>
           </form>
