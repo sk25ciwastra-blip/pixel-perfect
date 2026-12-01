@@ -15,9 +15,10 @@ pass('Komisi panel includes selected session payment breakdown',()=>{
   assert.ok(s.includes('payment.commission_amount'));
   assert.ok(s.includes('nomorTrx(payment.transaction_id)'));
 });
-pass('backend commission summary used for refund correction',()=>{
-  assert.ok(s.includes("summary['commission']"));
-  assert.ok(s.includes('termasuk koreksi refund'));
+pass('backend aggregate session commission includes refund correction and a single final rounding',()=>{
+  assert.ok(s.includes("rpc('read_finance_retro_commission'"));
+  assert.ok(s.includes('data.payable_total'));
+  assert.ok(s.includes('data.rounding_reduction'));
   assert.ok(s.includes('Komisi Awal'));
 });
 pass('Ringkasan Hari Ini remains separate from Komisi',()=>{
