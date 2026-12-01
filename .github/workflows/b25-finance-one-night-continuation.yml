@@ -1,0 +1,23 @@
+name: B25 One-night Finance Session Continuation
+on:
+  pull_request:
+    paths:
+      - 'src/lib/sesi-kas.ts'
+      - 'src/components/sesi-kas-final-closing-gate.tsx'
+      - 'supabase/migrations/20261201125000_approved_single_session_continuation.sql'
+      - 'supabase/pending/20261201_owner_approved_keep_30nov_session_until_2dec_midnight.sql'
+      - 'scripts/finance-one-night-session-continuation-contract.test.mjs'
+      - '.github/workflows/b25-finance-one-night-continuation.yml'
+  workflow_dispatch:
+jobs:
+  temporary-owner-exception:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Assert one-time cutoff and finance evidence preservation
+        run: node scripts/finance-one-night-session-continuation-contract.test.mjs
