@@ -12,8 +12,19 @@ import { usePeran } from '@/lib/peran';
  * and FINAL snapshot remain within the existing authorized Finance RPC.
  */
 export function SesiKasFinalClosingGate({ route }: { route: string }) {
-  const { activeSession, pastMidnight, hariWib } = useSesiKasKonteks();
+  const { activeSession, pastMidnight, hariWib, continuationUntilWib } = useSesiKasKonteks();
   const { training } = usePeran();
+  // Only the single approved, server-expiring continuation can remove the
+  // midnight overlay. Show the operator that both WIB dates are combined.
+  if (activeSession && continuationUntilWib && !pastMidnight && !training.is_training) {
+    if (route !== '/keuangan') return null;
+    return (
+      <div role="status" className="sticky top-2 z-40 mx-auto mb-4 max-w-5xl rounded-xl border border-gold/40 bg-[#241e13] px-4 py-3 text-sm text-[#f9e2b1] shadow-[0_8px_25px_rgba(0,0,0,.25)]">
+        <strong>Sesi kas dilanjutkan sementara — disetujui Owner</strong>
+        <p className="mt-1 text-xs leading-relaxed">Sesi {activeSession.operational_date} tetap OPEN dan mencatat semua pembayaran hingga akhir {continuationUntilWib} WIB. Final Closing dilakukan pukul 00.00 WIB pada pergantian hari berikutnya, dengan gabungan dua hari. Uang kas dan catatan pembayaran tidak otomatis berubah.</p>
+      </div>
+    );
+  }
   if (!pastMidnight || !activeSession || training.is_training) return null;
 
   if (route === '/keuangan') return (
