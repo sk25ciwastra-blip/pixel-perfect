@@ -96,7 +96,7 @@ export function useSesiKasKonteks() {
       const { data, error } = await rpc('read_finance_session_continuation', { _session_id: activeSession.id });
       if (error) throw new Error(error.message);
       const day = data?.continue_through_wib;
-      return typeof day === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(day) ? day : null;
+      return typeof day === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day) ? day : null;
     },
     staleTime: 15_000,
     refetchInterval: 30_000,
