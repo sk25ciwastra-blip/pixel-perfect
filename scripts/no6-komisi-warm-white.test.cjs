@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const route = fs.readFileSync('src/routes/keuangan.tsx','utf8');
 const css = fs.readFileSync('src/components/keuangan.css','utf8');
 assert.ok(route.includes('className="kf-komisi-table overflow-x-auto rounded-lg"'));
-assert.ok(route.includes("summary['commission']"));
+assert.ok(route.includes("data.payable_total")); // Rounded aggregate session payout from scoped backend RPC
 assert.ok(css.includes('.kf-komisi-table {'));
 assert.ok(css.includes('background: var(--premium-paper)'));
 assert.ok(css.includes('.kf-komisi-table thead th'));
