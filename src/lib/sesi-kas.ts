@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useTable } from '@/lib/data-live';
 import { usePeran } from '@/lib/peran';
+import { wibCalendarDate, watchWibCalendar } from '@/lib/maintenance-calendar';
 
 const ACTIVE_SESSION_KEY = 'baturaden25.active_finance_session_id';
 const SESSION_CONTEXT_CHANGE = 'baturaden25:sesi-kas-konteks';
@@ -27,6 +28,14 @@ export function useSesiKasKonteks() {
   const sessions = useTable('finance_cash_sessions');
   const [userId, setUserId] = useState('');
   const [assistedSessionId, setAssistedSessionId] = useState(bacaSesiKasKonteks);
+  const [hariWib, setHariWib] = useState(() => wibCalendarDate());
+  // Exact midnight WIB + focus/pageshow/visibility repair across suspended PWAs.
+  useEffect(() => watchWibCalendar(setHariWib, {
+    now: Date.now,
+    setTimer: (fn, ms) => window.setTimeout(fn, ms),
+    clearTimer: id => window.clearTimeout(id),
+    window, document,
+  }), []);
 
   useEffect(() => {
     void supabase.auth.getUser().then(({ data }) => {
@@ -75,8 +84,13 @@ export function useSesiKasKonteks() {
     ? !trainingSession
     : isSessionHelper && !activeSession && (openSessions.length > 0 || Boolean(assistedSessionId));
 
+  const pastMidnight = Boolean(activeSession && activeSession.operational_date < hariWib);
   return {
-    sessionId: activeSession?.id ?? '',
+    // Never hand the stale drawer to any new booking/payment operation. Finance
+    // still receives activeSession to close it with physical counting.
+    sessionId: pastMidnight ? '' : activeSession?.id ?? '',
+    pastMidnight,
+    hariWib,
     activeSession,
     openSessions,
     ownSession,
