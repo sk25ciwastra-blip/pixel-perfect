@@ -83,6 +83,7 @@ function HalamanKeuangan() {
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState('Ringkasan');
   const [closingBuka, setClosingBuka] = useState(false);
+  const [closingInlineError, setClosingInlineError] = useState('');
   // At 00:00 WIB (or on resume from sleep), the operator must see the existing
   // physical cash Final Closing form, never a new session or silent auto-close.
   useEffect(() => {
@@ -169,6 +170,7 @@ function HalamanKeuangan() {
     setRecipientUserId('');
     setClosingReason('');
     setPhysicalCashCount('');
+    setClosingInlineError('');
     if (selectedSession) {
       const sessionId = selectedSession.id;
       void rpc(isTraining ? 'get_training_finance_session_summary' : 'get_finance_session_summary', { _session_id: sessionId }).then(({ data, error }) => {
@@ -219,25 +221,54 @@ function HalamanKeuangan() {
   const hasExpectedCash = expectedCash !== null;
   const cashDeficit = hasExpectedCash && expectedCash < 0;
 
+  function showClosingError(error: string, field: 'physical' | 'allocation' | 'reason' | 'status' = 'status') {
+    setClosingInlineError(error);
+    setClosingBuka(true);
+    // Errors belong next to the Closing form, not only in the message box at
+    // the top of Keuangan (far outside the operator's viewport).
+    const elementId = field === 'physical' ? 'closing-physical-field'
+      : field === 'allocation' ? 'closing-allocation-field'
+      : field === 'reason' ? 'closing-reason-field'
+      : 'closing-inline-error';
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById(elementId);
+      el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      el?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+    });
+  }
+
   async function closeSession() {
-    if (!selectedSession) return;
+    if (!selectedSession || busy) return;
     const allocationCash = cashDeficit ? 0 : angka(setorCash) + angka(diLaci) + angka(dibawa);
     const review = reviewClosingCash(expectedCash, physicalCashCount, allocationCash, closingReason);
     if (!review.ok) {
-      setMessage(review.error);
+      const field = !/^\\d+$/.test(physicalCashCount.trim()) ? 'physical'
+        : allocationCash !== Number(physicalCashCount) ? 'allocation'
+        : !closingReason.trim() ? 'reason' : 'status';
+      showClosingError(review.error, field);
       return;
     }
     const { counted, difference } = review;
+    if (angka(diLaci) > 0 && !recipientUserId) {
+      showClosingError('Pilih penerima uang Di Laci sebelum Final Closing.', 'allocation');
+      return;
+    }
+    const transferTercatat = Number(summary['transfer'] ?? 0);
+    if (!Number.isFinite(transferTercatat) || angka(setorTransfer) !== transferTercatat) {
+      showClosingError('Alokasi Setor Transfer harus sama dengan penerimaan Transfer sesi.', 'allocation');
+      return;
+    }
     if (!countedClosingReady) {
-      setMessage('Closing hitung fisik belum aktif di backend. Jangan finalkan sesi sebelum sinkronisasi selesai.');
+      showClosingError('Kontrak hitung kas fisik belum aktif di backend. Closing tetap dilindungi; muat ulang setelah sinkronisasi.', 'status');
       return;
     }
     const { data: contractVersion, error: contractError } = await rpc('finance_closing_count_contract_version');
     if (contractError || Number(contractVersion) !== 1) {
       setCountedClosingReady(false);
-      setMessage('Versi backend Closing tidak cocok. Muat ulang setelah sinkronisasi selesai.');
+      showClosingError('Versi backend Closing tidak cocok. Muat ulang setelah sinkronisasi selesai.', 'status');
       return;
     }
+    setClosingInlineError('');
     if (!window.confirm(`Finalkan sesi kas? Hitung fisik: ${rupiah(counted)}; saldo diharapkan: ${expectedCash === null ? 'tidak tersedia' : rupiah(expectedCash)}; selisih: ${rupiah(difference)}. Sesi FINAL tidak bisa diubah.`)) return;
     await run(async () => {
       const { error } = await rpc('close_finance_cash_session', {
@@ -252,6 +283,7 @@ function HalamanKeuangan() {
         },
         _reason: closingReason,
       });
+      if (error) showClosingError(error.message);
       return { error };
     });
   }
@@ -637,17 +669,18 @@ function HalamanKeuangan() {
                 <label className={label}><span className="mb-1.5 block">Penerimaan Cash (Tercatat)</span><RpInput value={String(totalCash)} readOnly /></label>
                 <label className={label}><span className="mb-1.5 block">Total QRIS</span><RpInput value={String(totalQris)} readOnly /></label>
                 <label className={label}><span className="mb-1.5 block">Total Transfer</span><RpInput value={String(totalTransfer)} readOnly /></label>
-                <label className={label}><span className="mb-1.5 block">Selisih / Catatan</span><input value={closingReason} onChange={(e) => setClosingReason(e.target.value)} className={input} placeholder="Contoh: Sesuai, tidak ada selisih" /></label>
+                <label id="closing-reason-field" className={label}><span className="mb-1.5 block">Selisih / Catatan</span><input value={closingReason} onChange={(e) => setClosingReason(e.target.value)} className={input} placeholder="Contoh: Sesuai, tidak ada selisih" /></label>
               </div>
               <div className="mt-3 grid gap-3 sm:grid-cols-3">
                 <label className={label}><span className="mb-1.5 block">Saldo Cash Diharapkan</span><RpInput value={hasExpectedCash ? String(expectedCash) : ''} readOnly /></label>
-                <label className={label}><span className="mb-1.5 block">Uang Fisik Dihitung Petugas (wajib)</span><RpInput value={physicalCashCount} onChange={setPhysicalCashCount} /></label>
+                <label id="closing-physical-field" className={label}><span className="mb-1.5 block">Uang Fisik Dihitung Petugas (wajib)</span><RpInput value={physicalCashCount} onChange={setPhysicalCashCount} /></label>
                 <div className="text-xs text-muted-foreground"><span className="mb-1.5 block">Selisih Hitung Fisik</span><strong className="block pt-2 text-sm">{expectedCash !== null && /^\d+$/.test(physicalCashCount.trim()) ? rupiah(Number(physicalCashCount) - expectedCash) : 'Belum dihitung'}</strong></div>
               </div>
               {!countedClosingReady && <p role="status" className="mt-3 text-xs text-bahaya-foreground">Closing sementara dinonaktifkan sampai backend mendukung hitung kas fisik. Data sesi tidak berubah.</p>}
               {cashDeficit && <p className="mt-3 text-xs text-bahaya-foreground">Saldo minus tetap dicatat sesuai nilai aslinya. Uang fisik dan alokasi Cash wajib nol, tanpa talangan pribadi; SETOR TRANSFER tetap mengikuti penerimaan transfer.</p>}
-              <details className="mt-3 rounded-md border border-gold/10 px-3 py-2 text-xs text-muted-foreground">
-                <summary className="cursor-pointer select-none">Alokasi closing (Setor Cash, Setor Transfer, Di laci, Dibawa)</summary>
+              <div id="closing-allocation-field" className="mt-3 rounded-md border border-gold/20 bg-gold/5 px-3 py-3 text-xs text-muted-foreground">
+                <p className="mb-1 font-semibold text-gold-light">Alokasi Closing — wajib diisi sesuai uang fisik</p>
+                <p className="mb-3 text-[11px]">Isi Setor Cash, Setor Transfer, Di Laci, atau Dibawa berdasarkan keputusan petugas. Total alokasi kas harus sama dengan uang fisik yang benar-benar dihitung.</p>
                 <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <label className={label}><span className="mb-1.5 block">Setor Cash</span><RpInput disabled={cashDeficit} value={setorCash} onChange={setSetorCash} /></label>
                   <label className={label}><span className="mb-1.5 block">Setor Transfer</span><RpInput value={setorTransfer} onChange={setSetorTransfer} /></label>
@@ -655,12 +688,14 @@ function HalamanKeuangan() {
                   <label className={label}><span className="mb-1.5 block">Dibawa</span><RpInput disabled={cashDeficit} value={dibawa} onChange={setDibawa} /></label>
                 </div>
                 {angka(diLaci) > 0 && <select value={recipientUserId} onChange={(e) => setRecipientUserId(e.target.value)} className={`${input} mt-3`}><option value="">Pilih penerima DI LACI</option>{employees.rows.filter((employee) => employee.active).map((employee) => <option key={employee.user_id} value={employee.user_id}>{employee.name}</option>)}</select>}
-              </details>
+              </div>
               <div className="mt-4 grid gap-4 md:grid-cols-[1.3fr_1fr] md:items-stretch">
                 <div className="rounded-lg border border-gold/15 bg-background/40 p-4"><p className="text-sm text-muted-foreground">Total Penerimaan</p><p className="mt-1 text-2xl font-semibold tabular-nums">{rupiah(Number(summary['payments_total'] ?? 0))}</p></div>
                 <div className="md:border-l md:border-gold/15 md:pl-4">
                   <p className="text-xs text-muted-foreground">Penerimaan Cash adalah pembayaran bruto, bukan hasil hitung uang fisik. Saldo Cash yang diharapkan: {hasExpectedCash ? rupiah(expectedCash) : 'belum tersedia'}. Petugas wajib menghitung uang fisik dan mengisi alokasi dengan jumlah yang sama. Selisih memerlukan alasan; Closing FINAL tidak dapat diubah.</p>
-                  {!isTraining && <Button className="mt-3 w-full gap-2" disabled={busy || !hasExpectedCash || !countedClosingReady} onClick={() => void closeSession()}><Check size={16} aria-hidden="true" />Finalkan Closing</Button>}
+                  <p className="mt-3 text-xs text-gold-light">Isi uang fisik dan alokasi terlebih dahulu. Tombol ini akan memeriksa isian, menampilkan alasan bila belum valid, lalu meminta konfirmasi sebelum menutup sesi.</p>
+                  {closingInlineError && <p id="closing-inline-error" role="alert" aria-live="assertive" className="mt-3 rounded-lg border border-red-500/50 bg-red-950/60 px-3 py-2.5 text-sm font-semibold text-red-100">{closingInlineError}</p>}
+                  {!isTraining && <Button className="mt-3 w-full gap-2" disabled={busy} onClick={() => void closeSession()}><Check size={16} aria-hidden="true" />{busy ? 'Memproses Closing…' : 'Periksa & Finalkan Closing'}</Button>}
                 </div>
               </div>
               </div>
