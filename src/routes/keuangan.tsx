@@ -339,6 +339,40 @@ function HalamanKeuangan() {
   }
 
   const sid = selectedSession?.id;
+  // Corrections approved by Owner are recorded separately; no historic
+  // payments, transaction snapshots or FINAL cash sessions are rewritten.
+  const retroCommission = useQuery({
+    queryKey: ['finance-retro-commission', sid],
+    enabled: Boolean(sid) && !isTraining,
+    queryFn: async () => {
+      const { data, error } = await rpc('read_finance_retro_commission', { _session_id: sid });
+      if (error) throw new Error(error.message);
+      if (!data || typeof data !== 'object') throw new Error('Ringkasan koreksi komisi tidak tersedia');
+      const total = Number(data.total_delta);
+      const events = Number(data.events);
+      if (!Number.isFinite(total) || total < 0 || !Number.isSafeInteger(events) || events < 0) {
+        throw new Error('Jumlah koreksi komisi tidak valid');
+      }
+      const byPayment: Record<string, number> = {};
+      const raw = data.by_payment as Record<string, unknown> | undefined;
+      for (const [id, amount] of Object.entries(raw ?? {})) {
+        const delta = Number(amount);
+        if (!Number.isFinite(delta) || delta < 0) throw new Error('Koreksi per pembayaran tidak valid');
+        byPayment[id] = delta;
+      }
+      return { total, events, byPayment };
+    },
+    refetchInterval: 20_000,
+    staleTime: 10_000,
+  });
+  const retroReady = isTraining || retroCommission.isSuccess;
+  const retroTotal = retroCommission.isSuccess ? retroCommission.data.total : 0;
+  const komisiSesiDenganKoreksi = retroReady
+    ? Number(summary['commission'] ?? 0) + retroTotal
+    : null;
+  const koreksiPerPembayaran = (id: string) => retroCommission.isSuccess
+    ? retroCommission.data.byPayment[id] ?? 0
+    : 0;
   const sessionPayments = payments.rows.filter((payment) => payment.cash_session_id === sid);
   const sessionDeposits = deposits.rows.filter((deposit) => deposit.session_id === sid);
   const sessionExpenses = expenses.rows.filter((expense) => expense.session_id === sid);
@@ -442,7 +476,7 @@ function HalamanKeuangan() {
             ['Cash', summary['cash'], byMethod('CASH').length, Banknote, 'bg-gold/15 text-gold'],
             ['QRIS', summary['qris'], byMethod('QRIS').length, QrCode, 'bg-gold/15 text-gold'],
             ['Transfer', summary['transfer'], byMethod('Transfer').length, Landmark, 'bg-gold/15 text-gold'],
-            ['Komisi', summary['commission'], sessionPayments.filter((payment) => Number(payment.commission_amount ?? 0) > 0).length, Percent, 'bg-gold/15 text-gold'],
+            ['Komisi', komisiSesiDenganKoreksi, retroReady ? sessionPayments.filter((payment) => Number(payment.commission_amount ?? 0) + koreksiPerPembayaran(payment.id) > 0).length : 0, Percent, 'bg-gold/15 text-gold'],
             ['Refund', summary['refunds'], sessionRefunds.length, RotateCcw, 'bg-bahaya text-bahaya-foreground'],
             ['Pengeluaran', summary['expenses'], sessionExpenses.length, ArrowUpRight, 'bg-bahaya text-bahaya-foreground'],
           ] as const).map(([judul, nilai, jumlah, Icon, warna]) => (
@@ -450,7 +484,7 @@ function HalamanKeuangan() {
               <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${warna}`}><Icon size={18} aria-hidden="true" /></span>
               <div className="min-w-0">
                 <p className="truncate text-sm leading-snug text-foreground">{judul}</p>
-                <p className="mt-1 whitespace-nowrap text-lg font-semibold leading-snug tabular-nums">{rupiah(Number(nilai ?? 0))}</p>
+                <p className="mt-1 whitespace-nowrap text-lg font-semibold leading-snug tabular-nums">{judul === 'Komisi' && !retroReady ? '—' : rupiah(Number(nilai ?? 0))}</p>
                 <p className="text-xs text-muted-foreground">{jumlah} transaksi</p>
               </div>
             </div>
@@ -469,9 +503,12 @@ function HalamanKeuangan() {
             </div>
           </div>
           <div className="mb-3 rounded-lg border border-gold/15 bg-background/40 p-4">
-            <p className="text-sm text-muted-foreground">Total Komisi Sesi (termasuk koreksi refund)</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{rupiah(Number(summary['commission'] ?? 0))}</p>
+            <p className="text-sm text-muted-foreground">Total Komisi Sesi (termasuk koreksi refund dan komisi retro 7%)</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{retroReady ? rupiah(komisiSesiDenganKoreksi ?? 0) : '—'}</p>
             <p className="mt-1 text-xs text-muted-foreground">{sessionPayments.length} pembayaran tercatat · {tanggalPanjang}</p>
+            {retroCommission.isSuccess && <p className="mt-2 text-xs text-gold-light">Koreksi komisi historis terpisah: +{rupiah(retroTotal)} · {retroCommission.data.events} pembayaran dikoreksi</p>}
+            {retroCommission.isPending && !isTraining && <p role="status" className="mt-2 text-xs">Memuat koreksi komisi…</p>}
+            {retroCommission.isError && !isTraining && <p role="alert" className="mt-2 text-xs text-bahaya-foreground">Koreksi komisi belum dapat dibaca. Jangan gunakan nominal ini untuk pencairan sebelum sinkronisasi berhasil.</p>}
           </div>
           <div className="kf-komisi-table overflow-x-auto rounded-lg">
             <table className="w-full text-left text-sm">
@@ -480,6 +517,8 @@ function HalamanKeuangan() {
                 <th className="px-3 py-2">Metode</th>
                 <th className="px-3 py-2 text-right">Pembayaran</th>
                 <th className="px-3 py-2 text-right">Komisi Awal</th>
+                <th className="px-3 py-2 text-right">Koreksi Retro</th>
+                <th className="px-3 py-2 text-right">Total Komisi</th>
               </tr></thead>
               <tbody>
                 {sessionPayments.map(payment => (
@@ -488,13 +527,15 @@ function HalamanKeuangan() {
                     <td className="px-3 py-2">{payment.method}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{rupiah(Number(payment.amount))}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{rupiah(Number(payment.commission_amount ?? 0))}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-gold-light">{retroReady ? rupiah(koreksiPerPembayaran(payment.id)) : '—'}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{retroReady ? rupiah(Number(payment.commission_amount ?? 0) + koreksiPerPembayaran(payment.id)) : '—'}</td>
                   </tr>
                 ))}
-                {sessionPayments.length === 0 && <tr><td colSpan={4} className="px-3 py-5 text-center text-muted-foreground">Belum ada pembayaran pada sesi ini.</td></tr>}
+                {sessionPayments.length === 0 && <tr><td colSpan={6} className="px-3 py-5 text-center text-muted-foreground">Belum ada pembayaran pada sesi ini.</td></tr>}
               </tbody>
             </table>
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">Komisi Awal adalah nilai dari masing-masing pembayaran. Total Komisi Sesi mengikuti perhitungan backend yang juga memperhitungkan koreksi refund, sehingga jumlah kolom ini dapat berbeda dari total.</p>
+          <p className="mt-3 text-xs text-muted-foreground">Komisi Awal adalah snapshot asli saat pembayaran. Koreksi retro 7% dicatat di ledger terpisah tanpa mengubah pembayaran atau struk historis. Total Komisi Sesi menambahkan koreksi retro dan koreksi refund yang sudah tercatat di backend.</p>
         </section>
       )}
       <div className="kf-grille">
