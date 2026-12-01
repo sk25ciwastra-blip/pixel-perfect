@@ -4,8 +4,9 @@ const migration=readFileSync('supabase/migrations/20261201120000_commission_sess
 const backfill=readFileSync('supabase/pending/20261201_owner_final_session_rounding_correction.sql','utf8');
 const page=readFileSync('src/routes/keuangan.tsx','utf8');
 
-const posPayment=migration.indexOf('create or replace function public.finance_prepare_payment');
-const posRefund=migration.indexOf('create or replace function public.create_finance_refund');
+const migrationLower = migration.toLowerCase();
+const posPayment=migrationLower.indexOf('create or replace function public.finance_prepare_payment');
+const posRefund=migrationLower.indexOf('create or replace function public.create_finance_refund');
 assert.ok(posPayment>=0&&posRefund>posPayment,'Maintain exact LIVE function signatures');
 const payment=migration.slice(posPayment,posRefund);
 const refund=migration.slice(posRefund,migration.indexOf('create table if not exists public.finance_commission_session_reconciliation'));
