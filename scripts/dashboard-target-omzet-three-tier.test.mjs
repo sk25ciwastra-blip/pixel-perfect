@@ -74,14 +74,16 @@ test("Blocked browser storage is treated as unconfigured safely", () => {
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const source = fs.readFileSync(path.join(root, "src/routes/index.tsx"), "utf8");
-test("Only Owner renders the target card", () => {
-  assert.ok(source.includes('{peran === "owner" && ('));
+test("All active roles render target card, but only Owner can edit", () => {
   assert.ok(source.includes("<TargetOmzet"));
+  assert.ok(source.includes("canEdit={peran === 'owner'}"));
+  assert.ok(!source.includes('{peran === "owner" && (\n              <TargetOmzet'));
+  assert.ok(source.includes('readSharedTurnover'));
 });
 test("Target form is a Dialog, not an inline full-width form", () => {
   const component = source.split("function TargetOmzet(")[1]?.split("function FormulirPengeluaran(")[0];
   assert.ok(component);
-  assert.ok(component.includes('<Dialog open={ubah} onOpenChange={setUbah}>'));
+  assert.ok(component.includes('<Dialog open={canEdit && ubah} onOpenChange={setUbah}>'));
   assert.ok(component.includes('max-h-[90dvh]'));
   assert.ok(component.includes('overflow-y-auto'));
   assert.ok(component.includes('DialogTitle className="font-serif text-xl text-gold-light">Atur Target Omzet Bulanan'));
@@ -100,12 +102,13 @@ test("Realisasi is displayed only and not editable; payout isn't automatic", () 
   assert.ok(component.includes("Tidak dapat diubah di sini."));
   assert.ok(component.includes("bukan pembayaran bonus otomatis"));
 });
-test("Only approved owner action writes new browser key; no SQL or Cloud calls", () => {
+test("Owner saves shared target while old browser key is optional local backup", () => {
+  assert.ok(source.includes("await saveSharedTurnover(nilai)"));
+  assert.ok(source.includes("canEdit={peran === 'owner'}"));
   assert.ok(source.includes("window.localStorage.setItem(KUNCI_TARGET_TAHAPAN, JSON.stringify(nilai))"));
   assert.ok(source.includes("setTargetLegacy(false);"));
-  assert.ok(source.includes("return false;"));
   const component = source.split("function TargetOmzet(")[1]?.split("function FormulirPengeluaran(")[0];
-  assert.ok(!component.includes("rpc("));
+  assert.ok(component.includes("await onUbah"));
   assert.ok(!component.includes("supabase."));
 });
 console.log(passed + " three-tier omzet tests PASS");
