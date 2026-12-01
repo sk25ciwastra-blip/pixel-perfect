@@ -16,6 +16,7 @@ import logoBaturaden from "@/assets/logo-baturaden-25.png.asset.json";
 import { konteksHeader } from "@/lib/konteks-header";
 import { PengumumanSidebar } from "@/components/pengumuman-sidebar";
 import { FooterCopyright } from "@/components/footer-copyright";
+import { SesiKasFinalClosingGate } from "@/components/sesi-kas-final-closing-gate";
 import { LoncengNotifikasi } from "@/components/notifikasi-operasional";
 import { unregisterWebPushBeforeSignOut } from "@/lib/notifikasi-web-push";
 
@@ -158,6 +159,7 @@ export function Kerangka({
       </header>
 
       <main className={`relative flex-1 pb-28 lg:ml-[228px] lg:pb-12 ${penuh ? "" : "px-4 pt-6 lg:px-10 lg:pt-0"}`}>
+        <SesiKasFinalClosingGate route={lokasi.path} />
         {penuh ? children : (
         <>
           <div className="relative z-20 hidden items-center justify-end gap-4 pt-5 lg:flex">
