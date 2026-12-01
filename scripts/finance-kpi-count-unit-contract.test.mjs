@@ -25,7 +25,7 @@ assert.ok(kpis.includes('sessionPayments.length'), 'Penerimaan counts individual
 assert.ok(kpis.includes("byMethod('CASH').length") && kpis.includes("byMethod('QRIS').length"));
 assert.ok(kpis.includes('new Set(sessionPayments.filter('), 'Komisi counts distinct transaction IDs');
 assert.ok(kpis.includes('.map(payment => payment.transaction_id)).size'), 'Unique transactions are measured explicitly');
-assert.ok(kpis.includes('{jumlah} {satuan}'), 'Cards must render their semantic units');
+assert.ok(kpis.includes(': jumlah} {satuan}'), 'Cards must render semantic units while guarding unloaded commission count');
 assert.ok(kpis.includes("judul === 'Komisi' && !retroReady ? '—' : jumlah"), 'Commission count fails closed before total is ready');
 assert.ok(!kpis.includes('{jumlah} transaksi'), 'Do not mislabel every count as transactions');
 
