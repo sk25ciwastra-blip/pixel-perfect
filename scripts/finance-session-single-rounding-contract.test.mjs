@@ -8,6 +8,8 @@ const migrationLower = migration.toLowerCase();
 const posPayment=migrationLower.indexOf('create or replace function public.finance_prepare_payment');
 const posRefund=migrationLower.indexOf('create or replace function public.create_finance_refund');
 assert.ok(posPayment>=0&&posRefund>posPayment,'Maintain exact LIVE function signatures');
+assert.ok(migration.includes('$function$;\n\nCREATE OR REPLACE FUNCTION public.create_finance_refund'), 'Payment trigger definition must end with semicolon');
+assert.ok(migration.includes('$function$;\n\ncreate table if not exists public.finance_commission_session_reconciliation'), 'Refund function definition must end with semicolon');
 const payment=migration.slice(posPayment,posRefund);
 const refund=migration.slice(posRefund,migration.indexOf('create table if not exists public.finance_commission_session_reconciliation'));
 assert.ok(payment.includes('target_commission := round(NEW.amount * COALESCE(NEW.commission_rate, 0) / 100, 2)'), 'Payment percentage is exact');
