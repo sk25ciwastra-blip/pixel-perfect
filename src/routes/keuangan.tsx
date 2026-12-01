@@ -77,12 +77,22 @@ function HalamanKeuangan() {
   const isTraining = training.is_training;
   const isOwner = posisiKode === 'owner' && !isTraining;
   const canCloseOthers = !isTraining && (isOwner || posisiKode === 'supervisor');
-  const { activeSession: selectedSession, ownSession, needsAssistedContext, selectAssistedSession, refreshSessions } = useSesiKasKonteks();
+  const { activeSession: selectedSession, ownSession, needsAssistedContext, selectAssistedSession, refreshSessions, pastMidnight } = useSesiKasKonteks();
   const activeSession = isTraining ? selectedSession : ownSession;
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState('Ringkasan');
   const [closingBuka, setClosingBuka] = useState(false);
+  // At 00:00 WIB (or on resume from sleep), the operator must see the existing
+  // physical cash Final Closing form, never a new session or silent auto-close.
+  useEffect(() => {
+    if (!selectedSession || !pastMidnight || isTraining) return;
+    setClosingBuka(true);
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById('keuangan-closing')?.scrollIntoView({ behavior: 'instant', block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [selectedSession?.id, pastMidnight, isTraining]);
   const [summary, setSummary] = useState<Summary>({});
   const [summarySessionId, setSummarySessionId] = useState('');
   const [openingCash, setOpeningCash] = useState('0');
