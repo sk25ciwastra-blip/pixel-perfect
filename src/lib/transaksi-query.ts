@@ -1,9 +1,9 @@
 import { queryOptions } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { bacaTransaksiOperasional } from './demo-archive';
-import { filterTransaksi, periodeWib, rentangTransaksi, TRANSAKSI_PER_HALAMAN } from './transaksi-filter';
+import { filterTransaksi, periodeWib, rentangTransaksi, tanggalTransaksi, TRANSAKSI_PER_HALAMAN } from './transaksi-filter';
 
-export type FilterDaftarTransaksi = { bulan: number; tahun: number; cari: string; halaman: number };
+export type FilterDaftarTransaksi = { bulan: number; tahun: number; cari: string; halaman: number; tanggal?: string };
 const selectTransaksi = '*, guests(full_name,phone), rooms(room_number,room_types(name))' as const;
 
 export function transaksiQuery(filter: FilterDaftarTransaksi) {
@@ -17,6 +17,13 @@ export function transaksiQuery(filter: FilterDaftarTransaksi) {
         if (hanyaAktif) query = query.is('demo_archived_at', null);
         if (kriteria.nomor) query = query.or(kriteria.nomor);
         else if (kriteria.teks) query = query.ilike('transaction_number', kriteria.teks);
+        else if (filter.tanggal && /^\d{4}-\d{2}-\d{2}$/.test(filter.tanggal)) {
+          const start = new Date(`${filter.tanggal}T00:00:00+07:00`);
+          if (!Number.isNaN(start.getTime())) {
+            query = query.gte('created_at', start.toISOString())
+              .lt('created_at', new Date(start.getTime() + 86_400_000).toISOString());
+          }
+        }
         else if (kriteria.mulai && kriteria.akhir) query = query.gte('created_at', kriteria.mulai).lt('created_at', kriteria.akhir);
         return query.order('created_at', { ascending: false }).order('id', { ascending: false }).range(range.awal, range.akhir);
       });
@@ -54,3 +61,36 @@ export const tahunTransaksiQuery = queryOptions({
   },
   staleTime: 60_000,
 });
+
+/** Month overview is independent of the 20-row history pagination.
+ *  It reads only transaction dates in bounded batches.  Clicking a day then
+ *  uses transaksiQuery's normal paginated full transaction query.
+ */
+export function transaksiTanggalQuery(bulan: number, tahun: number) {
+  return queryOptions({
+    queryKey: ['tanggal-daftar-transaksi', bulan, tahun],
+    queryFn: async () => {
+      const criteria = filterTransaksi(bulan, tahun, '');
+      if (!criteria.mulai || !criteria.akhir) throw new Error('Periode riwayat tidak valid');
+      const totals = new Map<string, number>();
+      // Bounded pagination avoids the Supabase 1000-row response limit.
+      for (let offset = 0; ; offset += 500) {
+        const result = await bacaTransaksiOperasional(hanyaAktif => {
+          let query = supabase.from('transactions').select('created_at')
+            .gte('created_at', criteria.mulai!).lt('created_at', criteria.akhir!);
+          if (hanyaAktif) query = query.is('demo_archived_at', null);
+          return query.order('created_at', { ascending: false }).range(offset, offset + 499);
+        });
+        if (result.error) throw new Error('Tanggal riwayat belum dapat dimuat. Silakan coba lagi.');
+        const rows = result.data ?? [];
+        for (const tr of rows) {
+          const day = tanggalTransaksi(tr.created_at);
+          totals.set(day, (totals.get(day) ?? 0) + 1);
+        }
+        if (rows.length < 500) break;
+      }
+      return [...totals].sort(([a], [b]) => b.localeCompare(a)).map(([tanggal, total]) => ({ tanggal, total }));
+    },
+    staleTime: 15_000,
+  });
+}
