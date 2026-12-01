@@ -21,7 +21,7 @@ BEGIN
   END IF;
   WITH paid AS (
     SELECT p.id, p.transaction_id, p.cash_session_id, p.amount,
-      p.commission_mode, p.commission_amount,
+      p.commission_mode, p.commission_amount, p.created_at,
       FLOOR(SUM(p.amount) OVER (PARTITION BY p.transaction_id
         ORDER BY p.created_at,p.id ROWS UNBOUNDED PRECEDING) * 0.07 / 1000) * 1000 AS cumulative
     FROM public.payments p
@@ -29,7 +29,7 @@ BEGIN
       AND p.created_at < '2026-12-01T11:07:00+07:00'::timestamptz
   ), differences AS (
     SELECT *, cumulative - LAG(cumulative,1,0)
-      OVER (PARTITION BY transaction_id ORDER BY id) AS retro
+      OVER (PARTITION BY transaction_id ORDER BY created_at,id) AS retro
     FROM paid
   )
   SELECT COUNT(*), COUNT(DISTINCT transaction_id), COUNT(DISTINCT cash_session_id),
