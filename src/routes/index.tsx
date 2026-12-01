@@ -1,7 +1,7 @@
 import { rpc } from "@/lib/data-live";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Info,
   CreditCard,
@@ -35,6 +35,7 @@ import { RupiahInput } from '@/components/rupiah-input';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { bacaTargetOmzet, KUNCI_TARGET_TAHAPAN, progresOmzetBonus, validasiTargetOmzet, zonaTargetOmzet, type TargetOmzetTahapan } from "@/lib/target-omzet";
+import { readSharedTurnover, saveSharedTurnover } from "@/lib/dashboard-turnover-shared";
 import panorama from "@/assets/panorama-kota-malam.png.asset.json";
 import { FormulirPemesanan } from "@/components/formulir-pemesanan";
 import { OfferQueue } from "@/components/reservation-offer-queue";
@@ -622,6 +623,14 @@ function Ringkasan() {
   const omzetBulanIni = payments.rows
     .filter((p) => tanggalWib(p.created_at).slice(0, 7) === hariIni.slice(0, 7))
     .reduce((s, p) => s + Number(p.amount), 0);
+  const targetClient = useQueryClient();
+  const sharedTurnover = useQuery({
+    queryKey: ['dashboard-shared-turnover'],
+    queryFn: readSharedTurnover,
+    enabled: Boolean(posisiKode || peran === 'owner'),
+    refetchInterval: 20_000,
+  });
+  const targetImportAttempted = useRef(false);
   const [target, setTarget] = useState<TargetOmzetTahapan>({ standard: 0, bonus: 0 });
   const [targetLegacy, setTargetLegacy] = useState(false);
   useEffect(() => {
@@ -630,6 +639,24 @@ function Ringkasan() {
     setTarget({ standard: saved.standard, bonus: saved.bonus });
     setTargetLegacy(saved.legacy);
   }, [peran]);
+  // Migrate a previously confirmed Owner target exactly once if no shared
+  // record exists. A legacy single target is not an approved bonus target.
+  useEffect(() => {
+    if (peran !== 'owner' || !sharedTurnover.isSuccess || sharedTurnover.data.configured
+        || targetImportAttempted.current) return;
+    targetImportAttempted.current = true;
+    const previous = bacaTargetOmzet(window.localStorage);
+    if (validasiTargetOmzet(previous.standard, previous.bonus) !== null) return;
+    void saveSharedTurnover({ standard: previous.standard, bonus: previous.bonus })
+      .then(() => targetClient.invalidateQueries({ queryKey: ['dashboard-shared-turnover'] }))
+      .catch(() => { /* Owner can explicitly save through Atur target after backend activation. */ });
+  }, [peran, sharedTurnover.isSuccess, sharedTurnover.data?.configured, targetClient]);
+  const targetDitampilkan = sharedTurnover.data?.configured
+    ? { standard: sharedTurnover.data.standard, bonus: sharedTurnover.data.bonus }
+    : peran === 'owner' ? target : { standard: 0, bonus: 0 };
+  const realisasiDitampilkan = sharedTurnover.isSuccess
+    ? sharedTurnover.data.realisasi : peran === 'owner' ? omzetBulanIni : null;
+
 
   const [modal, setModal] = useState<"check_in" | "pengeluaran" | "offer" | null>(null);
   const [selectedOffer, setSelectedOffer] = useState<string | null>(null);
@@ -1051,7 +1078,7 @@ function Ringkasan() {
 
 
           {/* Tiga modul analitik berjajar */}
-          <div className={`db-analytic-grid mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2 ${peran === "owner" ? "xl:grid-cols-3" : ""}`}>
+          <div className="db-analytic-grid mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-3">
             <section className="panel-mewah db-analytic-panel flex min-w-0 flex-col p-4" aria-labelledby="judul-komposisi">
               <JudulModul id="judul-komposisi" ikon={CircleDollarSign} judul="Pendapatan Hari Ini" sub="Komposisi berdasarkan metode pembayaran" aksi={peran === "owner" ? <Link to="/keuangan" className="shrink-0 text-xs font-semibold text-gold hover:text-gold-light">Lihat Detail ›</Link> : undefined} />
               <Donat data={komposisi} totalPemasukan={totalPemasukanHariIni} />
@@ -1076,24 +1103,25 @@ function Ringkasan() {
               <Grafik data={dataGrafik} ticks={skalaAdaptif(skalaGrafik[modeGrafik], Math.max(0, ...dataGrafik.map((d) => d.nilai)))} />
             </section>
 
-            {peran === "owner" && (
-              <TargetOmzet
-                realisasi={omzetBulanIni}
-                standard={target.standard}
-                bonus={target.bonus}
-                targetLegacy={targetLegacy}
-                onUbah={(nilai) => {
-                  try {
-                    window.localStorage.setItem(KUNCI_TARGET_TAHAPAN, JSON.stringify(nilai));
-                    setTarget(nilai);
-                    setTargetLegacy(false);
-                    return true;
-                  } catch {
-                    return false;
-                  }
-                }}
-              />
-            )}
+            <TargetOmzet
+              realisasi={realisasiDitampilkan}
+              standard={targetDitampilkan.standard}
+              bonus={targetDitampilkan.bonus}
+              targetLegacy={peran === 'owner' && !sharedTurnover.data?.configured && targetLegacy}
+              canEdit={peran === 'owner'}
+              onUbah={async (nilai) => {
+                try {
+                  await saveSharedTurnover(nilai);
+                  setTarget(nilai);
+                  setTargetLegacy(false);
+                  try { window.localStorage.setItem(KUNCI_TARGET_TAHAPAN, JSON.stringify(nilai)); } catch { /* Cloud is authoritative */ }
+                  void targetClient.invalidateQueries({ queryKey: ['dashboard-shared-turnover'] });
+                  return true;
+                } catch {
+                  return false;
+                }
+              }}
+            />
           </div>
 
         </div>
@@ -1372,19 +1400,21 @@ function Grafik({ data, ticks }: { data: { label: string; nilai: number }[]; tic
   );
 }
 
-function TargetOmzet({ realisasi, standard, bonus, targetLegacy, onUbah }: {
-  realisasi: number;
+function TargetOmzet({ realisasi, standard, bonus, targetLegacy, canEdit, onUbah }: {
+  realisasi: number | null;
   standard: number;
   bonus: number;
   targetLegacy: boolean;
-  onUbah: (target: TargetOmzetTahapan) => boolean;
+  canEdit: boolean;
+  onUbah: (target: TargetOmzetTahapan) => Promise<boolean>;
 }) {
   const [ubah, setUbah] = useState(false);
   const [isianStandard, setIsianStandard] = useState("");
   const [isianBonus, setIsianBonus] = useState("");
   const [pesan, setPesan] = useState("");
-  const zona = zonaTargetOmzet(realisasi, standard, bonus);
-  const progres = progresOmzetBonus(realisasi, standard, bonus);
+  const [saving, setSaving] = useState(false);
+  const zona = realisasi === null ? 'belum_diatur' : zonaTargetOmzet(realisasi, standard, bonus);
+  const progres = realisasi === null ? 0 : progresOmzetBonus(realisasi, standard, bonus);
   const warna = zona === "merah" ? "#e76065"
     : zona === "hijau" ? "#41bd87"
     : zona === "biru" ? "#54aaf5" : "var(--gold)";
@@ -1403,7 +1433,7 @@ function TargetOmzet({ realisasi, standard, bonus, targetLegacy, onUbah }: {
     setUbah(true);
   }
 
-  function simpan(event: React.FormEvent<HTMLFormElement>) {
+  async function simpan(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nilaiStandard = Number(isianStandard);
     const nilaiBonus = Number(isianBonus);
@@ -1412,12 +1442,17 @@ function TargetOmzet({ realisasi, standard, bonus, targetLegacy, onUbah }: {
       setPesan(validasi);
       return;
     }
-    if (!onUbah({ standard: nilaiStandard, bonus: nilaiBonus })) {
-      setPesan("Target gagal disimpan pada browser ini. Periksa izin penyimpanan dan coba lagi.");
-      return;
+    setSaving(true);
+    try {
+      if (!await onUbah({ standard: nilaiStandard, bonus: nilaiBonus })) {
+        setPesan('Target gagal tersimpan ke server. Nilai lama tetap dipakai.');
+        return;
+      }
+      setPesan("");
+      setUbah(false);
+    } finally {
+      setSaving(false);
     }
-    setPesan("");
-    setUbah(false);
   }
 
   return (
@@ -1427,12 +1462,12 @@ function TargetOmzet({ realisasi, standard, bonus, targetLegacy, onUbah }: {
         ikon={Target}
         judul="Target Omzet"
         sub="Realisasi omzet bulan ini"
-        aksi={
+        aksi={canEdit ? (
           <button type="button" onClick={bukaPengaturan}
             className="shrink-0 rounded-lg border border-gold/30 px-3 py-1.5 text-xs font-semibold text-gold hover:border-gold/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold">
             Atur target
           </button>
-        }
+        ) : undefined}
       />
       <div className="db-analytic-content mt-4 flex min-w-0 flex-1 flex-row items-center gap-4">
         <div className="db-analytic-ring relative shrink-0">
@@ -1456,7 +1491,7 @@ function TargetOmzet({ realisasi, standard, bonus, targetLegacy, onUbah }: {
           <div className="flex min-w-0 items-start gap-2">
             <BarChart3 className="mt-0.5 size-4 shrink-0 text-gold" />
             <div className="min-w-0"><dt className="text-xs text-muted-foreground">Realisasi</dt>
-              <dd className="break-words font-semibold tabular-nums text-gold-light">{rupiah(realisasi)}</dd></div>
+              <dd className="break-words font-semibold tabular-nums text-gold-light">{realisasi === null ? 'Belum tersedia' : rupiah(realisasi)}</dd></div>
           </div>
           <div className="flex min-w-0 items-start gap-2">
             <Flag className="mt-0.5 size-4 shrink-0 text-gold" />
@@ -1476,7 +1511,7 @@ function TargetOmzet({ realisasi, standard, bonus, targetLegacy, onUbah }: {
         </dl>
       </div>
 
-      <Dialog open={ubah} onOpenChange={setUbah}>
+      <Dialog open={canEdit && ubah} onOpenChange={setUbah}>
         <DialogContent className="max-h-[90dvh] w-[calc(100vw-2rem)] max-w-[430px] gap-3 overflow-y-auto rounded-2xl border border-gold/35 bg-navy-deep p-5 text-foreground shadow-2xl sm:p-6">
           <DialogHeader>
             <DialogTitle className="font-serif text-xl text-gold-light">Atur Target Omzet Bulanan</DialogTitle>
@@ -1487,7 +1522,7 @@ function TargetOmzet({ realisasi, standard, bonus, targetLegacy, onUbah }: {
           <form onSubmit={simpan} className="mt-1 space-y-3">
             <div className="rounded-xl border border-gold/20 bg-gold/5 px-4 py-3">
               <p className="text-xs font-semibold text-gold-light">01 · Realisasi</p>
-              <output className="mt-1 block text-lg font-bold tabular-nums">{rupiah(realisasi)}</output>
+              <output className="mt-1 block text-lg font-bold tabular-nums">{realisasi === null ? '—' : rupiah(realisasi)}</output>
               <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
                 Otomatis dari pembayaran bulan berjalan. Tidak dapat diubah di sini.
               </p>
