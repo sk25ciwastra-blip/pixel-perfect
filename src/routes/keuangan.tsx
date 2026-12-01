@@ -485,20 +485,20 @@ function HalamanKeuangan() {
       {selectedSession && (
         <div className="kf-kpis grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7">
           {([
-            ['Penerimaan Sesi', summary['payments_total'], sessionPayments.length, ArrowDownLeft, 'bg-siap text-siap-foreground'],
-            ['Cash', summary['cash'], byMethod('CASH').length, Banknote, 'bg-gold/15 text-gold'],
-            ['QRIS', summary['qris'], byMethod('QRIS').length, QrCode, 'bg-gold/15 text-gold'],
-            ['Transfer', summary['transfer'], byMethod('Transfer').length, Landmark, 'bg-gold/15 text-gold'],
-            ['Komisi', komisiSesiDenganKoreksi, retroReady ? new Set(sessionPayments.filter((payment) => Number(payment.commission_amount ?? 0) + koreksiPerPembayaran(payment.id) > 0).map(payment => payment.transaction_id)).size : 0, Percent, 'bg-gold/15 text-gold'],
-            ['Refund', summary['refunds'], sessionRefunds.length, RotateCcw, 'bg-bahaya text-bahaya-foreground'],
-            ['Pengeluaran', summary['expenses'], sessionExpenses.length, ArrowUpRight, 'bg-bahaya text-bahaya-foreground'],
-          ] as const).map(([judul, nilai, jumlah, Icon, warna]) => (
+            ['Penerimaan Sesi', summary['payments_total'], sessionPayments.length, ArrowDownLeft, 'bg-siap text-siap-foreground', 'pembayaran'],
+            ['Cash', summary['cash'], byMethod('CASH').length, Banknote, 'bg-gold/15 text-gold', 'pembayaran'],
+            ['QRIS', summary['qris'], byMethod('QRIS').length, QrCode, 'bg-gold/15 text-gold', 'pembayaran'],
+            ['Transfer', summary['transfer'], byMethod('Transfer').length, Landmark, 'bg-gold/15 text-gold', 'pembayaran'],
+            ['Komisi', komisiSesiDenganKoreksi, retroReady ? new Set(sessionPayments.filter((payment) => Number(payment.commission_amount ?? 0) + koreksiPerPembayaran(payment.id) > 0).map(payment => payment.transaction_id)).size : 0, Percent, 'bg-gold/15 text-gold', 'transaksi'],
+            ['Refund', summary['refunds'], sessionRefunds.length, RotateCcw, 'bg-bahaya text-bahaya-foreground', 'refund'],
+            ['Pengeluaran', summary['expenses'], sessionExpenses.length, ArrowUpRight, 'bg-bahaya text-bahaya-foreground', 'pengeluaran'],
+          ] as const).map(([judul, nilai, jumlah, Icon, warna, satuan]) => (
             <div key={judul} className="panel-mewah flex min-w-0 flex-col gap-2 p-3.5">
               <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${warna}`}><Icon size={18} aria-hidden="true" /></span>
               <div className="min-w-0">
                 <p className="truncate text-sm leading-snug text-foreground">{judul}</p>
                 <p className="mt-1 whitespace-nowrap text-lg font-semibold leading-snug tabular-nums">{judul === 'Komisi' && !retroReady ? '—' : rupiah(Number(nilai ?? 0))}</p>
-                <p className="text-xs text-muted-foreground">{jumlah} transaksi</p>
+                <p className="text-xs text-muted-foreground">{judul === 'Komisi' && !retroReady ? '—' : jumlah} {satuan}</p>
               </div>
             </div>
           ))}
@@ -700,17 +700,17 @@ function HalamanKeuangan() {
             <Panel judul="Ringkasan Hari Ini" kanan={<span className="text-sm text-muted-foreground">{tanggalPanjang}</span>}>
               <ul className="divide-y divide-gold/10 rounded-lg border border-gold/15 bg-background/40 text-sm">
                 {([
-                  ['Total Penerimaan', Number(summary['payments_total'] ?? 0), sessionPayments.length, ArrowDownLeft, 'text-siap-foreground', 'text-foreground'],
-                  ['Pengeluaran', Number(summary['expenses'] ?? 0), sessionExpenses.length, ArrowUpRight, 'text-bahaya-foreground', 'text-foreground'],
-                  ['Refund', Number(summary['refunds'] ?? 0), sessionRefunds.length, RotateCcw, 'text-bahaya-foreground', 'text-foreground'],
-                  ['Setoran (Terkonfirmasi)', total(confirmedDeposits), confirmedDeposits.length, BadgeCheck, 'text-gold', 'text-foreground'],
-                  ['Setoran (Menunggu)', total(waitingDeposits), waitingDeposits.length, Clock, 'text-gold', 'text-gold'],
-                ] as const).map(([judul, nilai, jumlah, Icon, warnaIkon, warnaNilai]) => (
+                  ['Total Penerimaan', Number(summary['payments_total'] ?? 0), sessionPayments.length, ArrowDownLeft, 'text-siap-foreground', 'text-foreground', 'pembayaran'],
+                  ['Pengeluaran', Number(summary['expenses'] ?? 0), sessionExpenses.length, ArrowUpRight, 'text-bahaya-foreground', 'text-foreground', 'pengeluaran'],
+                  ['Refund', Number(summary['refunds'] ?? 0), sessionRefunds.length, RotateCcw, 'text-bahaya-foreground', 'text-foreground', 'refund'],
+                  ['Setoran (Terkonfirmasi)', total(confirmedDeposits), confirmedDeposits.length, BadgeCheck, 'text-gold', 'text-foreground', 'setoran'],
+                  ['Setoran (Menunggu)', total(waitingDeposits), waitingDeposits.length, Clock, 'text-gold', 'text-gold', 'setoran'],
+                ] as const).map(([judul, nilai, jumlah, Icon, warnaIkon, warnaNilai, satuan]) => (
                   <li key={judul} className="grid grid-cols-[20px_1fr_auto_auto] items-center gap-3 px-3 py-2.5">
                     <Icon size={16} className={warnaIkon} aria-hidden="true" />
                     <span>{judul}</span>
                     <span className={`font-semibold tabular-nums ${warnaNilai}`}>{rupiah(nilai)}</span>
-                    <span className="w-20 text-right text-xs text-muted-foreground">{jumlah} transaksi</span>
+                    <span className="w-20 text-right text-xs text-muted-foreground">{jumlah} {satuan}</span>
                   </li>
                 ))}
               </ul>
