@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { CalendarDays, ChevronLeft, ChevronRight, ReceiptText, Search } from 'lucide-react';
 import { DetailTransaksi } from '@/components/detail-transaksi';
 import { TombolHapusDemo } from '@/components/hapus-data-demo';
@@ -17,16 +17,17 @@ import { meta } from '@/lib/meta';
 import { usePeran } from '@/lib/peran';
 import '@/components/transaksi-warm.css';
 import { NAMA_BULAN, periodeWib, tanggalTransaksi, TRANSAKSI_PER_HALAMAN } from '@/lib/transaksi-filter';
-import { transaksiQuery, tahunTransaksiQuery } from '@/lib/transaksi-query';
+import { transaksiQuery, transaksiTanggalQuery, tahunTransaksiQuery } from '@/lib/transaksi-query';
 
 export const Route = createFileRoute('/transaksi')({
   ssr: false,
   head: () => meta('Daftar Transaksi', 'Penelusuran transaksi Baturaden 25 Homestay berdasarkan bulan, tahun, dan nomor transaksi.'),
-  validateSearch: (s: Record<string, unknown>): { bulan?: number | undefined; tahun?: number | undefined; cari?: string | undefined; halaman?: number | undefined } => ({
+  validateSearch: (s: Record<string, unknown>): { bulan?: number | undefined; tahun?: number | undefined; cari?: string | undefined; halaman?: number | undefined; tanggal?: string | undefined } => ({
     bulan: typeof s['bulan'] === 'number' ? s['bulan'] : undefined,
     tahun: typeof s['tahun'] === 'number' ? s['tahun'] : undefined,
     cari: typeof s['cari'] === 'string' ? s['cari'] : '',
     halaman: typeof s['halaman'] === 'number' ? s['halaman'] : 1,
+    tanggal: typeof s['tanggal'] === 'string' ? s['tanggal'] : '',
   }),
   loaderDeps: ({ search }) => search,
   loader: async ({ context, deps }) => {
@@ -40,12 +41,20 @@ export const Route = createFileRoute('/transaksi')({
   component: Halaman,
 });
 
-function normalisasi(s: { bulan?: number | undefined; tahun?: number | undefined; cari?: string | undefined; halaman?: number | undefined }, kini: { bulan: number; tahun: number }) {
+function normalisasi(s: { bulan?: number | undefined; tahun?: number | undefined; cari?: string | undefined; halaman?: number | undefined; tanggal?: string | undefined }, kini: { bulan: number; tahun: number }) {
+  const bulan = s.bulan !== undefined && Number.isInteger(s.bulan) && s.bulan >= 0 && s.bulan <= 12 ? s.bulan : kini.bulan;
+  const tahun = s.tahun !== undefined && Number.isInteger(s.tahun) && s.tahun >= 1 && s.tahun <= 9998 ? s.tahun : kini.tahun;
+  const tanggal = s.tanggal ?? '';
+  const benar = /^\d{4}-\d{2}-\d{2}$/.test(tanggal)
+    && !Number.isNaN(new Date(`${tanggal}T00:00:00+07:00`).getTime())
+    && tanggal.startsWith(`${tahun}-`)
+    && (bulan === 0 || tanggal.slice(5, 7) === String(bulan).padStart(2, '0'));
   return {
-    bulan: s.bulan !== undefined && Number.isInteger(s.bulan) && s.bulan >= 0 && s.bulan <= 12 ? s.bulan : kini.bulan,
-    tahun: s.tahun !== undefined && Number.isInteger(s.tahun) && s.tahun >= 1 && s.tahun <= 9998 ? s.tahun : kini.tahun,
+    bulan,
+    tahun,
     cari: (s.cari ?? '').trim(),
     halaman: s.halaman !== undefined && Number.isFinite(s.halaman) ? Math.max(1, Math.floor(s.halaman)) : 1,
+    tanggal: benar ? tanggal : '',
   };
 }
 const labels = { booking: 'BOOKING', check_in: 'CHECK-IN', check_out: 'SELESAI', cancelled: 'DIBATALKAN' };
@@ -58,6 +67,32 @@ function Halaman() {
   const navigate = Route.useNavigate();
   const filter = normalisasi(search, periodeWib());
   const { data } = useSuspenseQuery(transaksiQuery(filter));
+  const showDetails = Boolean(filter.cari || filter.tanggal);
+  const tanggalBulan = useQuery({ ...transaksiTanggalQuery(filter.bulan, filter.tahun), enabled: !filter.cari });
+  const tanggalAktif = tanggalBulan.data?.findIndex(item => item.tanggal === filter.tanggal) ?? -1;
+  const pageIds = data.rows.map(tr => tr.id);
+  const metodePembayaran = useQuery({
+    queryKey: ['metode-transaksi-daftar', pageIds.join('|')],
+    enabled: showDetails && pageIds.length > 0,
+    queryFn: async () => {
+      const methods = new Map<string, Set<string>>();
+      for (let offset = 0; ; offset += 500) {
+        const { data: rows, error } = await supabase.from('payments')
+          .select('transaction_id,method')
+          .in('transaction_id', pageIds)
+          .order('created_at', { ascending: true }).range(offset, offset + 499);
+        if (error) throw error;
+        for (const payment of rows ?? []) {
+          const list = methods.get(payment.transaction_id) ?? new Set<string>();
+          list.add(payment.method);
+          methods.set(payment.transaction_id, list);
+        }
+        if ((rows?.length ?? 0) < 500) break;
+      }
+      return Object.fromEntries([...methods].map(([id, values]) => [id, [...values].join(' + ')]));
+    },
+    staleTime: 15_000,
+  });
   const { data: tahunTersedia } = useSuspenseQuery(tahunTransaksiQuery);
   const queryClient = useQueryClient();
   const { posisiKode } = usePeran();
@@ -66,6 +101,8 @@ function Halaman() {
   function refreshSetelahHapus(id: string) {
     setDetail(current => current === id ? null : current);
     void queryClient.invalidateQueries({ queryKey: ['daftar-transaksi'] });
+    void queryClient.invalidateQueries({ queryKey: ['tanggal-daftar-transaksi'] });
+    void queryClient.invalidateQueries({ queryKey: ['metode-transaksi-daftar'] });
     void queryClient.invalidateQueries({ queryKey: ['tahun-transaksi'] });
     void queryClient.invalidateQueries({ queryKey: ['keuangan-jejak-trx'] });
   }
@@ -74,6 +111,8 @@ function Halaman() {
     const channel = supabase.channel('daftar-transaksi-paginasi').on('postgres_changes', { event: '*', schema: 'public', table: 'transactions' }, () => {
       void queryClient.invalidateQueries({ queryKey: ['daftar-transaksi'] });
       void queryClient.invalidateQueries({ queryKey: ['tahun-transaksi'] });
+      void queryClient.invalidateQueries({ queryKey: ['tanggal-daftar-transaksi'] });
+      void queryClient.invalidateQueries({ queryKey: ['metode-transaksi-daftar'] });
     }).subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [queryClient]);
@@ -86,6 +125,15 @@ function Halaman() {
   }
   const tahun = [...new Set([...tahunTersedia, filter.tahun])].sort((a, b) => b - a);
   const judulPeriode = filter.cari ? 'Hasil pencarian seluruh periode' : `${filter.bulan ? NAMA_BULAN[filter.bulan - 1] : 'Semua bulan'} ${filter.tahun}`;
+  const tampilTanggal = (date: string) => new Date(`${date}T12:00:00+07:00`).toLocaleDateString('id-ID', {
+    timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+  });
+  const pilihTanggal = (tanggal: string) => ubah({ tanggal, cari: '', halaman: 1 });
+  const tanggalSebelumnya = tanggalAktif >= 0 ? tanggalBulan.data?.[tanggalAktif + 1] : undefined;
+  const tanggalBerikutnya = tanggalAktif > 0 ? tanggalBulan.data?.[tanggalAktif - 1] : undefined;
+  const metode = (id: string) => metodePembayaran.isSuccess
+    ? metodePembayaran.data[id] ?? 'Belum tercatat'
+    : metodePembayaran.isError ? 'Belum tersedia' : 'Memuat…';
   const paginasi = (ringkas = false) => <div className="flex shrink-0 items-center gap-2">
     {!ringkas && <span className="mr-1 text-xs text-muted-foreground">Halaman {data.halaman} dari {pages}</span>}
     <Button size="icon" variant="outline" className="size-8 rounded-md" aria-label="Halaman sebelumnya" disabled={data.halaman <= 1} onClick={() => ubah({ halaman: data.halaman - 1 })}><ChevronLeft /></Button>
