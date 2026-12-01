@@ -1,0 +1,21 @@
+name: B25 Closing Visible Validation
+on:
+  pull_request:
+    paths:
+      - 'src/routes/keuangan.tsx'
+      - 'src/lib/finance-closing-count.ts'
+      - 'scripts/finance-closing-visible-validation.test.mjs'
+      - '.github/workflows/b25-finance-closing-visible-validation.yml'
+  workflow_dispatch:
+jobs:
+  guard-finance-closing:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify visible error and physical cash/allocations guard
+        run: node scripts/finance-closing-visible-validation.test.mjs
