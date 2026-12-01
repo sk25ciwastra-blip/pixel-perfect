@@ -1,0 +1,22 @@
+name: B25 Finance Retro 7 Percent Ledger
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261201100000_finance_retro_commission_adjustments.sql'
+      - 'supabase/pending/20261201_owner_authorized_commission_retro_backfill.sql'
+      - 'src/routes/keuangan.tsx'
+      - 'scripts/finance-retro-seven-percent-ledger-contract.test.mjs'
+      - '.github/workflows/b25-finance-retro-seven-percent.yml'
+  workflow_dispatch:
+jobs:
+  verify-retro-ledger:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read-only contract — exact cohort, audit immutability and split payments
+        run: node scripts/finance-retro-seven-percent-ledger-contract.test.mjs
