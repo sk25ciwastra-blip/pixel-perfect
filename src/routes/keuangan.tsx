@@ -242,7 +242,7 @@ function HalamanKeuangan() {
     const allocationCash = cashDeficit ? 0 : angka(setorCash) + angka(diLaci) + angka(dibawa);
     const review = reviewClosingCash(expectedCash, physicalCashCount, allocationCash, closingReason);
     if (!review.ok) {
-      const field = !/^\\d+$/.test(physicalCashCount.trim()) ? 'physical'
+      const field = !/^\d+$/.test(physicalCashCount.trim()) ? 'physical'
         : allocationCash !== Number(physicalCashCount) ? 'allocation'
         : !closingReason.trim() ? 'reason' : 'status';
       showClosingError(review.error, field);
