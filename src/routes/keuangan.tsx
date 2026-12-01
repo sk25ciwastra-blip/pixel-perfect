@@ -360,15 +360,28 @@ function HalamanKeuangan() {
         if (!Number.isFinite(delta) || delta < 0) throw new Error('Koreksi per pembayaran tidak valid');
         byPayment[id] = delta;
       }
-      return { total, events, byPayment };
+      const payable = Number(data.payable_total);
+      const rawTotal = Number(data.raw_total);
+      const roundingReduction = Number(data.rounding_reduction);
+      const sessionRemainder = Number(data.session_remainder);
+      if (![payable, rawTotal, roundingReduction, sessionRemainder].every(Number.isFinite)
+          || roundingReduction < 0 || sessionRemainder < 0 || Math.abs((rawTotal - roundingReduction) - payable) > 0.001) {
+        throw new Error('Perhitungan final komisi sesi belum valid');
+      }
+      if (data.rounding_scope !== 'SESSION_PERCENTAGE_TOTAL_FLOOR_RP1000') {
+        throw new Error('Aturan pembulatan komisi backend belum tersinkronisasi');
+      }
+      return { total, events, byPayment, payable, rawTotal, roundingReduction, sessionRemainder };
     },
     refetchInterval: 20_000,
     staleTime: 10_000,
   });
-  const retroReady = isTraining || retroCommission.isSuccess;
+  const retroReady = retroCommission.isSuccess;
   const retroTotal = retroCommission.isSuccess ? retroCommission.data.total : 0;
-  const komisiSesiDenganKoreksi = retroReady
-    ? Number(summary['commission'] ?? 0) + retroTotal
+  // Canonical payable commission is the sum of ALL percentage events (including
+  // approved historic raw adjustment), rounded down once per session.
+  const komisiSesiDenganKoreksi = retroCommission.isSuccess
+    ? retroCommission.data.payable
     : null;
   const koreksiPerPembayaran = (id: string) => retroCommission.isSuccess
     ? retroCommission.data.byPayment[id] ?? 0
@@ -476,7 +489,7 @@ function HalamanKeuangan() {
             ['Cash', summary['cash'], byMethod('CASH').length, Banknote, 'bg-gold/15 text-gold'],
             ['QRIS', summary['qris'], byMethod('QRIS').length, QrCode, 'bg-gold/15 text-gold'],
             ['Transfer', summary['transfer'], byMethod('Transfer').length, Landmark, 'bg-gold/15 text-gold'],
-            ['Komisi', komisiSesiDenganKoreksi, retroReady ? sessionPayments.filter((payment) => Number(payment.commission_amount ?? 0) + koreksiPerPembayaran(payment.id) > 0).length : 0, Percent, 'bg-gold/15 text-gold'],
+            ['Komisi', komisiSesiDenganKoreksi, retroReady ? new Set(sessionPayments.filter((payment) => Number(payment.commission_amount ?? 0) + koreksiPerPembayaran(payment.id) > 0).map(payment => payment.transaction_id)).size : 0, Percent, 'bg-gold/15 text-gold'],
             ['Refund', summary['refunds'], sessionRefunds.length, RotateCcw, 'bg-bahaya text-bahaya-foreground'],
             ['Pengeluaran', summary['expenses'], sessionExpenses.length, ArrowUpRight, 'bg-bahaya text-bahaya-foreground'],
           ] as const).map(([judul, nilai, jumlah, Icon, warna]) => (
@@ -503,10 +516,18 @@ function HalamanKeuangan() {
             </div>
           </div>
           <div className="mb-3 rounded-lg border border-gold/15 bg-background/40 p-4">
-            <p className="text-sm text-muted-foreground">Total Komisi Sesi (termasuk koreksi refund dan komisi retro 7%)</p>
+            <p className="text-sm text-muted-foreground">Komisi Akhir Sesi · Pembulatan Total 1× ke Rp1.000</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">{retroReady ? rupiah(komisiSesiDenganKoreksi ?? 0) : '—'}</p>
             <p className="mt-1 text-xs text-muted-foreground">{sessionPayments.length} pembayaran tercatat · {tanggalPanjang}</p>
-            {retroCommission.isSuccess && <p className="mt-2 text-xs text-gold-light">Koreksi komisi historis terpisah: +{rupiah(retroTotal)} · {retroCommission.data.events} pembayaran dikoreksi</p>}
+            {retroCommission.isSuccess && (
+              <div className="mt-2 space-y-1 border-t border-gold/20 pt-2 text-xs text-gold-light">
+                <p>Komisi terkumpul sebelum pembulatan: <strong>{rupiah(retroCommission.data.rawTotal)}</strong></p>
+                <p>Pembulatan satu kali pada total sesi: <strong>−{rupiah(retroCommission.data.roundingReduction)}</strong></p>
+                {retroTotal > 0 && <p>Koreksi komisi historis: +{rupiah(retroTotal)} dari {retroCommission.data.events} pembayaran</p>}
+                {retroCommission.data.sessionRemainder > 0 && <p>Pelengkap komisi historis sebelum pembulatan: +{rupiah(retroCommission.data.sessionRemainder)}</p>}
+                <p className="text-muted-foreground">Gabungan Cash, QRIS, Transfer, dan Extend dihitung menurut kejadian pembayaran yang tercatat. Pembulatan bukan per transaksi.</p>
+              </div>
+            )}
             {retroCommission.isPending && !isTraining && <p role="status" className="mt-2 text-xs">Memuat koreksi komisi…</p>}
             {retroCommission.isError && !isTraining && <p role="alert" className="mt-2 text-xs text-bahaya-foreground">Koreksi komisi belum dapat dibaca. Jangan gunakan nominal ini untuk pencairan sebelum sinkronisasi berhasil.</p>}
           </div>
@@ -535,7 +556,7 @@ function HalamanKeuangan() {
               </tbody>
             </table>
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">Komisi Awal adalah snapshot asli saat pembayaran. Koreksi retro 7% dicatat di ledger terpisah tanpa mengubah pembayaran atau struk historis. Total Komisi Sesi menambahkan koreksi retro dan koreksi refund yang sudah tercatat di backend.</p>
+          <p className="mt-3 text-xs text-muted-foreground">Komisi Awal adalah snapshot asli saat pembayaran. Koreksi retro dicatat terpisah tanpa mengubah struk historis. Nominal per baris merupakan komisi mentah; pembulatan Rp1.000 hanya dilakukan sekali pada jumlah total komisi persentase sesi. Mode per kamar tetap mengikuti nominal tetap.</p>
         </section>
       )}
       <div className="kf-grille">
