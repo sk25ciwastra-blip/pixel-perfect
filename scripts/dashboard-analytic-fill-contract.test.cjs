@@ -43,5 +43,6 @@ test('responsive layout preserves narrow mobile displays',
 test('chart modes and monetary data sources are unchanged',
   dashboard.includes('skalaAdaptif(skalaGrafik[modeGrafik]') &&
   dashboard.includes('totalPemasukan={totalPemasukanHariIni}') &&
-  dashboard.includes('realisasi={omzetBulanIni}') &&
-  dashboard.includes('window.localStorage.setItem(KUNCI_TARGET_TAHAPAN, JSON.stringify(nilai))'));
+  dashboard.includes('realisasi={realisasiDitampilkan}') &&
+  dashboard.includes('readSharedTurnover') &&
+  dashboard.includes('await saveSharedTurnover(nilai)'));
