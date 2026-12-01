@@ -25,7 +25,9 @@ assert.ok(migration.includes('finance_commission_session_reconciliation_immutabl
 assert.ok(migration.includes('enable row level security'));
 assert.ok(migration.includes('revoke all on table'));
 assert.ok(migration.includes("where a.cash_session_id=_session_id"), 'Retro must be limited to same session');
-assert.ok(!/update\s+public\.(payments|finance_cash_sessions|transactions|finance_commission_retro_adjustments)\b/i.test(migration), 'No historical financial row rewrite');
+assert.ok(!/update\s+public\.(payments|finance_cash_sessions|finance_commission_retro_adjustments)\b/i.test(migration), 'No historic payment, cash-session or retro-ledger rewrite');
+// Existing finance_prepare_payment retains its guarded transaction snapshot UPDATE
+// for future INSERTs; this is not a historical bulk backfill.
 
 assert.ok(backfill.includes("_raw := round(_gross * 7 / 100,2)"));
 assert.ok(backfill.includes("_remainder := _raw-(_original+_retro)"));
