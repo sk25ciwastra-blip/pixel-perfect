@@ -23,11 +23,11 @@ create index if not exists finance_commission_retro_session_idx
 -- Audit rows cannot be silently revised after approval. Corrections require
 -- a new independently reviewed ledger entry, never rewriting original evidence.
 create or replace function public.finance_retro_commission_immutable()
-returns trigger language plpgsql security definer set search_path = public as $
+returns trigger language plpgsql security definer set search_path = public as $immutable$
 begin
   raise exception 'Koreksi komisi historis tidak dapat diubah atau dihapus';
 end;
-$;
+$immutable$;
 drop trigger if exists finance_retro_commission_immutable_guard on public.finance_commission_retro_adjustments;
 create trigger finance_retro_commission_immutable_guard
 before update or delete on public.finance_commission_retro_adjustments
