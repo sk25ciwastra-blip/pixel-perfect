@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { CalendarDays, ChevronLeft, ChevronRight, ReceiptText, Search } from 'lucide-react';
 import { DetailTransaksi } from '@/components/detail-transaksi';
 import { TombolHapusDemo } from '@/components/hapus-data-demo';
@@ -17,16 +17,17 @@ import { meta } from '@/lib/meta';
 import { usePeran } from '@/lib/peran';
 import '@/components/transaksi-warm.css';
 import { NAMA_BULAN, periodeWib, tanggalTransaksi, TRANSAKSI_PER_HALAMAN } from '@/lib/transaksi-filter';
-import { transaksiQuery, tahunTransaksiQuery } from '@/lib/transaksi-query';
+import { transaksiQuery, transaksiTanggalQuery, tahunTransaksiQuery } from '@/lib/transaksi-query';
 
 export const Route = createFileRoute('/transaksi')({
   ssr: false,
   head: () => meta('Daftar Transaksi', 'Penelusuran transaksi Baturaden 25 Homestay berdasarkan bulan, tahun, dan nomor transaksi.'),
-  validateSearch: (s: Record<string, unknown>): { bulan?: number | undefined; tahun?: number | undefined; cari?: string | undefined; halaman?: number | undefined } => ({
+  validateSearch: (s: Record<string, unknown>): { bulan?: number | undefined; tahun?: number | undefined; cari?: string | undefined; halaman?: number | undefined; tanggal?: string | undefined } => ({
     bulan: typeof s['bulan'] === 'number' ? s['bulan'] : undefined,
     tahun: typeof s['tahun'] === 'number' ? s['tahun'] : undefined,
     cari: typeof s['cari'] === 'string' ? s['cari'] : '',
     halaman: typeof s['halaman'] === 'number' ? s['halaman'] : 1,
+    tanggal: typeof s['tanggal'] === 'string' ? s['tanggal'] : '',
   }),
   loaderDeps: ({ search }) => search,
   loader: async ({ context, deps }) => {
@@ -40,12 +41,20 @@ export const Route = createFileRoute('/transaksi')({
   component: Halaman,
 });
 
-function normalisasi(s: { bulan?: number | undefined; tahun?: number | undefined; cari?: string | undefined; halaman?: number | undefined }, kini: { bulan: number; tahun: number }) {
+function normalisasi(s: { bulan?: number | undefined; tahun?: number | undefined; cari?: string | undefined; halaman?: number | undefined; tanggal?: string | undefined }, kini: { bulan: number; tahun: number }) {
+  const bulan = s.bulan !== undefined && Number.isInteger(s.bulan) && s.bulan >= 0 && s.bulan <= 12 ? s.bulan : kini.bulan;
+  const tahun = s.tahun !== undefined && Number.isInteger(s.tahun) && s.tahun >= 1 && s.tahun <= 9998 ? s.tahun : kini.tahun;
+  const tanggal = s.tanggal ?? '';
+  const benar = /^\d{4}-\d{2}-\d{2}$/.test(tanggal)
+    && !Number.isNaN(new Date(`${tanggal}T00:00:00+07:00`).getTime())
+    && tanggal.startsWith(`${tahun}-`)
+    && (bulan === 0 || tanggal.slice(5, 7) === String(bulan).padStart(2, '0'));
   return {
-    bulan: s.bulan !== undefined && Number.isInteger(s.bulan) && s.bulan >= 0 && s.bulan <= 12 ? s.bulan : kini.bulan,
-    tahun: s.tahun !== undefined && Number.isInteger(s.tahun) && s.tahun >= 1 && s.tahun <= 9998 ? s.tahun : kini.tahun,
+    bulan,
+    tahun,
     cari: (s.cari ?? '').trim(),
     halaman: s.halaman !== undefined && Number.isFinite(s.halaman) ? Math.max(1, Math.floor(s.halaman)) : 1,
+    tanggal: benar ? tanggal : '',
   };
 }
 const labels = { booking: 'BOOKING', check_in: 'CHECK-IN', check_out: 'SELESAI', cancelled: 'DIBATALKAN' };
@@ -58,6 +67,32 @@ function Halaman() {
   const navigate = Route.useNavigate();
   const filter = normalisasi(search, periodeWib());
   const { data } = useSuspenseQuery(transaksiQuery(filter));
+  const showDetails = Boolean(filter.cari || filter.tanggal);
+  const tanggalBulan = useQuery({ ...transaksiTanggalQuery(filter.bulan, filter.tahun), enabled: !filter.cari });
+  const tanggalAktif = tanggalBulan.data?.findIndex(item => item.tanggal === filter.tanggal) ?? -1;
+  const pageIds = data.rows.map(tr => tr.id);
+  const metodePembayaran = useQuery({
+    queryKey: ['metode-transaksi-daftar', pageIds.join('|')],
+    enabled: showDetails && pageIds.length > 0,
+    queryFn: async () => {
+      const methods = new Map<string, Set<string>>();
+      for (let offset = 0; ; offset += 500) {
+        const { data: rows, error } = await supabase.from('payments')
+          .select('transaction_id,method')
+          .in('transaction_id', pageIds)
+          .order('created_at', { ascending: true }).range(offset, offset + 499);
+        if (error) throw error;
+        for (const payment of rows ?? []) {
+          const list = methods.get(payment.transaction_id) ?? new Set<string>();
+          list.add(payment.method);
+          methods.set(payment.transaction_id, list);
+        }
+        if ((rows?.length ?? 0) < 500) break;
+      }
+      return Object.fromEntries([...methods].map(([id, values]) => [id, [...values].join(' + ')]));
+    },
+    staleTime: 15_000,
+  });
   const { data: tahunTersedia } = useSuspenseQuery(tahunTransaksiQuery);
   const queryClient = useQueryClient();
   const { posisiKode } = usePeran();
@@ -66,6 +101,8 @@ function Halaman() {
   function refreshSetelahHapus(id: string) {
     setDetail(current => current === id ? null : current);
     void queryClient.invalidateQueries({ queryKey: ['daftar-transaksi'] });
+    void queryClient.invalidateQueries({ queryKey: ['tanggal-daftar-transaksi'] });
+    void queryClient.invalidateQueries({ queryKey: ['metode-transaksi-daftar'] });
     void queryClient.invalidateQueries({ queryKey: ['tahun-transaksi'] });
     void queryClient.invalidateQueries({ queryKey: ['keuangan-jejak-trx'] });
   }
@@ -74,6 +111,8 @@ function Halaman() {
     const channel = supabase.channel('daftar-transaksi-paginasi').on('postgres_changes', { event: '*', schema: 'public', table: 'transactions' }, () => {
       void queryClient.invalidateQueries({ queryKey: ['daftar-transaksi'] });
       void queryClient.invalidateQueries({ queryKey: ['tahun-transaksi'] });
+      void queryClient.invalidateQueries({ queryKey: ['tanggal-daftar-transaksi'] });
+      void queryClient.invalidateQueries({ queryKey: ['metode-transaksi-daftar'] });
     }).subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [queryClient]);
@@ -86,6 +125,15 @@ function Halaman() {
   }
   const tahun = [...new Set([...tahunTersedia, filter.tahun])].sort((a, b) => b - a);
   const judulPeriode = filter.cari ? 'Hasil pencarian seluruh periode' : `${filter.bulan ? NAMA_BULAN[filter.bulan - 1] : 'Semua bulan'} ${filter.tahun}`;
+  const tampilTanggal = (date: string) => new Date(`${date}T12:00:00+07:00`).toLocaleDateString('id-ID', {
+    timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+  });
+  const pilihTanggal = (tanggal: string) => ubah({ tanggal, cari: '', halaman: 1 });
+  const tanggalSebelumnya = tanggalAktif >= 0 ? tanggalBulan.data?.[tanggalAktif + 1] : undefined;
+  const tanggalBerikutnya = tanggalAktif > 0 ? tanggalBulan.data?.[tanggalAktif - 1] : undefined;
+  const metode = (id: string) => metodePembayaran.isSuccess
+    ? metodePembayaran.data[id] ?? 'Belum tercatat'
+    : metodePembayaran.isError ? 'Belum tersedia' : 'Memuat…';
   const paginasi = (ringkas = false) => <div className="flex shrink-0 items-center gap-2">
     {!ringkas && <span className="mr-1 text-xs text-muted-foreground">Halaman {data.halaman} dari {pages}</span>}
     <Button size="icon" variant="outline" className="size-8 rounded-md" aria-label="Halaman sebelumnya" disabled={data.halaman <= 1} onClick={() => ubah({ halaman: data.halaman - 1 })}><ChevronLeft /></Button>
@@ -95,22 +143,56 @@ function Halaman() {
   return <Kerangka judul="Daftar Transaksi" keterangan="Pemantauan dan penelusuran transaksi">
     <div className="tx-warm tx-luxury-3d">
     <div className="tx-filter tx-panel grid grid-cols-2 items-end gap-3 rounded-lg border border-gold/25 bg-card/70 p-3 sm:p-4 lg:grid-cols-[minmax(140px,.7fr)_minmax(130px,.6fr)_minmax(240px,1.5fr)]">
-      <div className="space-y-2"><label className="text-xs text-muted-foreground" htmlFor="bulan-transaksi">Bulan</label><Select value={String(filter.bulan)} onValueChange={v => ubah({ bulan: Number(v) })}><SelectTrigger id="bulan-transaksi" className="h-11 bg-background/70 [&>span]:flex [&>span]:items-center"><span className="flex items-center gap-2"><CalendarDays className="size-4 text-gold" /><SelectValue /></span></SelectTrigger><SelectContent><SelectItem value="0">Semua Bulan</SelectItem>{NAMA_BULAN.map((b, i) => <SelectItem key={b} value={String(i + 1)}>{b}</SelectItem>)}</SelectContent></Select></div>
-      <div className="space-y-2"><label className="text-xs text-muted-foreground" htmlFor="tahun-transaksi">Tahun</label><Select value={String(filter.tahun)} onValueChange={v => ubah({ tahun: Number(v) })}><SelectTrigger id="tahun-transaksi" className="h-11 bg-background/70 [&>span]:flex [&>span]:items-center"><span className="flex items-center gap-2"><CalendarDays className="size-4 text-gold" /><SelectValue /></span></SelectTrigger><SelectContent>{tahun.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}</SelectContent></Select></div>
-      <form onSubmit={e => { e.preventDefault(); ubah({ cari }); }} className="tx-search col-span-2 flex h-11 min-w-0 items-center gap-2 rounded-md border border-gold/30 bg-background/70 pl-3 pr-1 lg:col-span-1"><Search className="size-4 shrink-0 text-muted-foreground" /><input aria-label="Pencarian transaksi" placeholder="Cari Nomor Transaksi..." value={cari} onChange={e => setCari(e.target.value)} className="h-full w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted-foreground" /><Button type="submit" size="sm" className="shrink-0">Cari</Button></form>
+      <div className="space-y-2"><label className="text-xs text-muted-foreground" htmlFor="bulan-transaksi">Bulan</label><Select value={String(filter.bulan)} onValueChange={v => ubah({ bulan: Number(v), tanggal: '', halaman: 1 })}><SelectTrigger id="bulan-transaksi" className="h-11 bg-background/70 [&>span]:flex [&>span]:items-center"><span className="flex items-center gap-2"><CalendarDays className="size-4 text-gold" /><SelectValue /></span></SelectTrigger><SelectContent><SelectItem value="0">Semua Bulan</SelectItem>{NAMA_BULAN.map((b, i) => <SelectItem key={b} value={String(i + 1)}>{b}</SelectItem>)}</SelectContent></Select></div>
+      <div className="space-y-2"><label className="text-xs text-muted-foreground" htmlFor="tahun-transaksi">Tahun</label><Select value={String(filter.tahun)} onValueChange={v => ubah({ tahun: Number(v), tanggal: '', halaman: 1 })}><SelectTrigger id="tahun-transaksi" className="h-11 bg-background/70 [&>span]:flex [&>span]:items-center"><span className="flex items-center gap-2"><CalendarDays className="size-4 text-gold" /><SelectValue /></span></SelectTrigger><SelectContent>{tahun.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}</SelectContent></Select></div>
+      <form onSubmit={e => { e.preventDefault(); ubah({ cari, tanggal: '' }); }} className="tx-search col-span-2 flex h-11 min-w-0 items-center gap-2 rounded-md border border-gold/30 bg-background/70 pl-3 pr-1 lg:col-span-1"><Search className="size-4 shrink-0 text-muted-foreground" /><input aria-label="Pencarian transaksi" placeholder="Cari Nomor Transaksi..." value={cari} onChange={e => setCari(e.target.value)} className="h-full w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted-foreground" /><Button type="submit" size="sm" className="shrink-0">Cari</Button></form>
     </div>
     <div className="tx-period tx-panel my-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gold/50 bg-primary-soft/30 px-4 py-3">
-      <div className="flex min-w-0 items-center gap-3"><span className="tx-period-icon" aria-hidden="true"><CalendarDays className="size-6 shrink-0 text-gold" /></span><div><h2 className="text-sm font-bold text-gold-light">{judulPeriode}</h2><p className="mt-0.5 text-xs text-muted-foreground">{filter.cari ? `Nomor transaksi: ${filter.cari}` : 'Daftar transaksi berdasarkan tanggal dibuat'}</p></div></div><div className="flex flex-wrap items-center gap-4"><span className="text-sm">{data.total} transaksi</span>{paginasi()}</div>
+      <div className="flex min-w-0 items-center gap-3"><span className="tx-period-icon" aria-hidden="true"><CalendarDays className="size-6 shrink-0 text-gold" /></span><div><h2 className="text-sm font-bold text-gold-light">{judulPeriode}</h2><p className="mt-0.5 text-xs text-muted-foreground">{filter.cari ? `Nomor transaksi: ${filter.cari}` : filter.tanggal ? `Riwayat ${tampilTanggal(filter.tanggal)}` : 'Pilih tanggal untuk membuka seluruh riwayat transaksi hari tersebut'}</p></div></div><div className="flex flex-wrap items-center gap-4"><span className="text-sm">{showDetails ? data.total : (tanggalBulan.data?.reduce((n, day) => n + day.total, 0) ?? '—')} transaksi</span>{showDetails && paginasi()}</div>
     </div>
-    {!data.rows.length && <div className="tx-empty tx-panel rounded-lg border border-border py-12 text-center text-sm text-muted-foreground">{filter.cari ? 'Nomor transaksi tidak ditemukan.' : 'Belum ada transaksi pada periode ini.'}</div>}
-    <div className="space-y-4">{[...groups].map(([date, rows]) => <section key={date} className="tx-day tx-panel rounded-lg border border-gold/20 bg-card/40 p-3 sm:p-4" aria-label={`Transaksi ${date}`}>
+    {!filter.cari && (
+      <section className="tx-day-index tx-panel rounded-xl border border-gold/25 bg-card/50 p-4" aria-label="Daftar tanggal riwayat transaksi">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div><h3 className="font-serif text-lg text-foreground">Riwayat Berdasarkan Tanggal</h3><p className="text-xs text-muted-foreground">Klik tanggal untuk menampilkan seluruh transaksi hari itu. Navigasi Sebelumnya/Berikutnya berpindah antarhari yang memiliki transaksi.</p></div>
+          {filter.tanggal && <Button type="button" variant="outline" size="sm" onClick={() => ubah({ tanggal: '', halaman: 1 })}>Semua tanggal</Button>}
+        </div>
+        {tanggalBulan.isPending && <p role="status" className="py-3 text-sm">Memuat tanggal transaksi…</p>}
+        {tanggalBulan.isError && <p role="alert" className="py-3 text-sm">Riwayat tanggal belum dapat dimuat. <button type="button" className="underline" onClick={() => void tanggalBulan.refetch()}>Coba lagi</button></p>}
+        {tanggalBulan.isSuccess && tanggalBulan.data.length === 0 && <p className="py-3 text-sm text-muted-foreground">Tidak ada transaksi pada bulan/tahun ini.</p>}
+        {tanggalBulan.isSuccess && (
+          <div className="tx-date-pills grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {tanggalBulan.data.map(day => (
+              <button key={day.tanggal} type="button" onClick={() => pilihTanggal(day.tanggal)}
+                aria-pressed={day.tanggal === filter.tanggal}
+                className={`tx-date-choice flex min-w-0 items-center justify-between gap-2 rounded-lg border px-3 py-3 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold ${day.tanggal === filter.tanggal ? 'border-gold bg-gold/20 shadow-[inset_0_1px_0_rgba(255,255,255,.1)]' : 'border-gold/20 bg-background/65 hover:border-gold/60'}`}>
+                <span className="min-w-0 text-xs font-semibold">{tampilTanggal(day.tanggal)}</span>
+                <span className="shrink-0 rounded-md border border-gold/30 bg-gold/10 px-1.5 py-0.5 text-xs font-bold tabular-nums text-gold-light">{day.total}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {filter.tanggal && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gold/20 pt-3">
+            <Button type="button" variant="outline" size="sm" disabled={!tanggalSebelumnya} onClick={() => tanggalSebelumnya && pilihTanggal(tanggalSebelumnya.tanggal)}>
+              <ChevronLeft className="mr-1 size-4" />Hari Sebelumnya
+            </Button>
+            <span className="text-center text-xs font-semibold text-gold-light">{tampilTanggal(filter.tanggal)}</span>
+            <Button type="button" variant="outline" size="sm" disabled={!tanggalBerikutnya} onClick={() => tanggalBerikutnya && pilihTanggal(tanggalBerikutnya.tanggal)}>
+              Hari Berikutnya<ChevronRight className="ml-1 size-4" />
+            </Button>
+          </div>
+        )}
+      </section>
+    )}
+    {showDetails && !data.rows.length && <div className="tx-empty tx-panel rounded-lg border border-border py-12 text-center text-sm text-muted-foreground">{filter.cari ? 'Nomor transaksi tidak ditemukan.' : 'Belum ada transaksi pada periode ini.'}</div>}
+    {showDetails && <div className="mt-4 space-y-4">{[...groups].map(([date, rows]) => <section key={date} className="tx-day tx-panel rounded-lg border border-gold/20 bg-card/40 p-3 sm:p-4" aria-label={`Transaksi ${date}`}>
       <div className="mb-3 flex items-center gap-3"><h3 className="text-sm font-bold">{new Date(date + 'T12:00:00+07:00').toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', year: 'numeric' })}</h3><span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">{rows.length} transaksi</span></div>
       <ul className="space-y-2">{rows.map(tr => {
         const phone = tr.guests?.phone?.replace(/\D/g, '').slice(-4) || '—';
         return <li key={tr.id} className="tx-item grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-lg border border-gold/25 bg-background/70 p-2.5 transition-colors hover:border-gold/50 sm:grid-cols-[74px_minmax(0,1fr)_minmax(175px,.85fr)_110px_120px_auto] sm:gap-x-4 sm:p-3">
           <div className="tx-room row-span-2 flex min-h-16 flex-col items-center justify-center rounded-md border border-gold/50 bg-primary-soft/40 px-1 text-center sm:row-span-1"><span className="w-full truncate text-[11px] text-gold-light" title={tr.rooms?.room_types?.name}>{tr.rooms?.room_types?.name ?? 'Kamar'}</span><strong className="mt-1 font-serif text-2xl leading-none text-foreground">{tr.rooms?.room_number ?? '—'}</strong></div>
           <div className="min-w-0"><p className="truncate text-sm font-bold" title={tr.guests?.full_name}>{tr.guests?.full_name?.toUpperCase() ?? 'TAMU'} · {phone}</p><Button variant="link" className="mt-0.5 h-auto max-w-full justify-start truncate p-0 font-mono text-xs text-gold" onClick={() => setDetail(tr.id)}>{tr.transaction_number}</Button></div>
-          <div className="col-start-2 row-start-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground sm:col-start-auto sm:row-start-auto sm:text-xs"><span>Check-in <strong className="ml-1 font-mono text-foreground">{jam(tr.started_at)}</strong></span><span className="border-l border-gold/20 pl-3">Check-out <strong className="ml-1 font-mono text-foreground">{jam(tr.checked_out_at)}</strong></span></div>
+          <div className="col-start-2 row-start-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground sm:col-start-auto sm:row-start-auto sm:text-xs"><span>Check-in <strong className="ml-1 font-mono text-foreground">{jam(tr.started_at)}</strong></span><span className="border-l border-gold/20 pl-3">Check-out <strong className="ml-1 font-mono text-foreground">{jam(tr.checked_out_at)}</strong></span><span className="tx-payment-method inline-flex min-w-0 items-center gap-1 rounded-md border border-gold/20 bg-gold/5 px-2 py-1"><span className="text-gold-light">Bayar:</span><strong className="min-w-0 break-words font-semibold text-foreground">{metode(tr.id)}</strong></span></div>
           <div className="tx-status col-start-3 row-start-1 justify-self-end sm:col-start-auto sm:row-start-auto sm:justify-self-center"><Lencana kelas={labelClasses[tr.status]}>{labels[tr.status]}</Lencana></div>
           <strong className="tx-amount col-start-3 row-start-2 whitespace-nowrap text-right text-sm sm:col-start-auto sm:row-start-auto">{tr.price_snapshot === null ? '—' : rupiah(Number(tr.price_snapshot))}</strong>
           <div className="tx-actions col-start-2 row-start-3 flex sm:col-start-auto sm:row-start-auto">
@@ -127,8 +209,8 @@ function Halaman() {
           </div>
         </li>;
       })}</ul>
-    </section>)}</div>
-    <footer className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground"><span>{data.total ? `${(data.halaman - 1) * 20 + 1}–${Math.min(data.halaman * 20, data.total)} dari ${data.total} transaksi` : '0 transaksi'} · 20 per halaman</span>{paginasi(true)}</footer>
+    </section>)}</div>}
+    {showDetails && <footer className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground"><span>{data.total ? `${(data.halaman - 1) * 20 + 1}–${Math.min(data.halaman * 20, data.total)} dari ${data.total} transaksi` : '0 transaksi'} · 20 per halaman</span>{paginasi(true)}</footer>}
     {detail && <DetailTransaksi transactionId={detail} onClose={() => setDetail(null)} onDeleted={() => refreshSetelahHapus(detail)} />}
     </div>
   </Kerangka>;
