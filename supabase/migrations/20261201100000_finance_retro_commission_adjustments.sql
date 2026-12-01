@@ -20,6 +20,18 @@ create table if not exists public.finance_commission_retro_adjustments (
 );
 create index if not exists finance_commission_retro_session_idx
   on public.finance_commission_retro_adjustments(cash_session_id);
+-- Audit rows cannot be silently revised after approval. Corrections require
+-- a new independently reviewed ledger entry, never rewriting original evidence.
+create or replace function public.finance_retro_commission_immutable()
+returns trigger language plpgsql security definer set search_path = public as $
+begin
+  raise exception 'Koreksi komisi historis tidak dapat diubah atau dihapus';
+end;
+$;
+drop trigger if exists finance_retro_commission_immutable_guard on public.finance_commission_retro_adjustments;
+create trigger finance_retro_commission_immutable_guard
+before update or delete on public.finance_commission_retro_adjustments
+for each row execute function public.finance_retro_commission_immutable();
 alter table public.finance_commission_retro_adjustments enable row level security;
 revoke all on table public.finance_commission_retro_adjustments from anon, authenticated;
 
@@ -41,6 +53,15 @@ begin
   into _allowed from public.finance_cash_sessions s where s.id = _session_id;
   if auth.uid() is null or coalesce(_allowed,false) = false then
     raise exception 'Tidak berwenang membaca koreksi komisi sesi ini';
+  end if;
+  -- A later refund of an original payment changes the fair commission basis.
+  -- Fail closed rather than showing an overstated adjusted commission.
+  if exists (
+    select 1 from public.finance_commission_retro_adjustments a
+    join public.finance_refund_allocations r on r.payment_id = a.payment_id
+    where a.cash_session_id = _session_id
+  ) then
+    raise exception 'Koreksi komisi retrospektif perlu ditinjau ulang karena ada refund';
   end if;
   select coalesce(sum(a.commission_delta),0), count(*)::integer,
     coalesce(jsonb_object_agg(a.payment_id::text, a.commission_delta),'{}'::jsonb)
