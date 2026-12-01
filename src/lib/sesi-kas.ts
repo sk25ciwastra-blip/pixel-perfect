@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { useTable } from '@/lib/data-live';
+import { rpc, useTable } from '@/lib/data-live';
 import { usePeran } from '@/lib/peran';
 import { wibCalendarDate, watchWibCalendar } from '@/lib/maintenance-calendar';
 
@@ -84,12 +85,37 @@ export function useSesiKasKonteks() {
     ? !trainingSession
     : isSessionHelper && !activeSession && (openSessions.length > 0 || Boolean(assistedSessionId));
 
-  const pastMidnight = Boolean(activeSession && activeSession.operational_date < hariWib);
+  // Owner authorized one special continuation for the *current* cash-session
+  // UUID. It is stored and expires server-side, not in localStorage or a
+  // global role bypass. Errors fail closed to the ordinary midnight rule.
+  const continuation = useQuery({
+    queryKey: ['finance-session-continuation', activeSession?.id ?? ''],
+    enabled: Boolean(activeSession?.id) && !training.is_training,
+    queryFn: async () => {
+      if (!activeSession?.id) return null;
+      const { data, error } = await rpc('read_finance_session_continuation', { _session_id: activeSession.id });
+      if (error) throw new Error(error.message);
+      const day = data?.continue_through_wib;
+      return typeof day === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(day) ? day : null;
+    },
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+  });
+  const continuationUntilWib = continuation.isSuccess ? continuation.data : null;
+  const continuedForToday = Boolean(
+    activeSession && activeSession.operational_date < hariWib &&
+    continuationUntilWib && hariWib <= continuationUntilWib
+  );
+  const pastMidnight = Boolean(
+    activeSession && activeSession.operational_date < hariWib && !continuedForToday
+  );
   return {
-    // Never hand the stale drawer to any new booking/payment operation. Finance
-    // still receives activeSession to close it with physical counting.
+    // Temporary continuation is valid only until the SERVER-approved cutoff;
+    // once it expires, the old-session ID is blocked and FINAL is mandatory.
     sessionId: pastMidnight ? '' : activeSession?.id ?? '',
     pastMidnight,
+    continuationUntilWib: continuedForToday ? continuationUntilWib : null,
     hariWib,
     activeSession,
     openSessions,
