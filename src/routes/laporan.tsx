@@ -1,10 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { BarChart3, BedDouble, CalendarDays, History, TrendingUp, Coins, Layers, Settings, Download, Search, ReceiptText, Wallet, ArrowUpRight } from 'lucide-react';
 import { Kerangka } from '@/components/kerangka';
 import { Button } from '@/components/ui/button';
 import { KeuanganArus } from '@/components/keuangan-arus';
-import { useTable } from '@/lib/data-live';
+import { rpc, useTable } from '@/lib/data-live';
 import { usePeran } from '@/lib/peran';
 import { rupiah } from '@/lib/data-contoh';
 import { meta } from '@/lib/meta';
@@ -45,7 +46,30 @@ function Halaman() {
   const isOwner = peran === 'owner';
   // Laporan is a single reporting page, never a menu of linked operational features.
   const sessions = useTable('finance_cash_sessions');
-  const deposits = useTable('finance_deposits', isOwner);
+  // A database aggregate reveals only validated totals for sessions this
+  // signed-in operator may view. Reading finance_deposits directly would
+  // expose only own submissions under RLS and produce incorrect totals.
+  const setoranClosing = useQuery({
+    queryKey: ['laporan-setoran-closing-terkonfirmasi'],
+    queryFn: async () => {
+      const { data, error } = await rpc('read_visible_finance_deposit_totals');
+      if (error) throw new Error(error.message);
+      if (!Array.isArray(data)) throw new Error('Ringkasan setoran tidak valid');
+      const rows: Record<string, { receivedCash: number; pendingCount: number }> = {};
+      for (const item of data as Array<{ session_id: string; accepted_cash: number | string; pending_count: number | string }>) {
+        const receivedCash = Number(item.accepted_cash);
+        const pendingCount = Number(item.pending_count);
+        if (!item.session_id || !Number.isFinite(receivedCash) ||
+          receivedCash < 0 || !Number.isSafeInteger(pendingCount) || pendingCount < 0) {
+          throw new Error('Data setoran tidak valid');
+        }
+        rows[item.session_id] = { receivedCash, pendingCount };
+      }
+      return rows;
+    },
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+  });
   const payments = useTable('payments');
   const transactions = useTable('transactions');
   const expenses = useTable('finance_expenses');
@@ -178,15 +202,16 @@ function Halaman() {
               <h2 id="laporan-closing-title">Riwayat Closing</h2>
               <p>Sesi FINAL yang dapat diakses, terbaru lebih dulu. Tanggal sesi berbeda dari waktu Closing dan tanggal pembayaran.</p>
             </div></div><span className="text-xs text-muted-foreground">{sessions.loading ? 'Memuat…' : sesiSelesai.length + ' sesi FINAL'}</span></div>
-            <p className="mb-3 text-xs text-muted-foreground">Arsip Closing ditampilkan lintas periode. Data Setoran diterima Owner hanya tersedia bagi Owner dan hanya menghitung pengajuan berstatus DITERIMA.</p>
+            <p className="mb-3 text-xs text-muted-foreground">Arsip Closing ditampilkan lintas periode. Nominal Setoran Cash yang diterima Owner terlihat bagi seluruh karyawan yang berhak mengakses sesi, berdasarkan persetujuan yang tercatat.</p>
             {sessions.error ? <p role="alert" className="lp-error">Riwayat Closing gagal dibaca; tidak menampilkan angka sementara.</p>
               : sessions.loading ? <p role="status" className="lp-empty">Memuat riwayat Closing…</p>
               : sesiSelesai.length === 0 ? <p className="lp-empty">Belum ada Closing FINAL.</p>
               : <div className="lp-closing-list">{sesiSelesai.map(s => {
                 const snap = riwayatSnapshot(s.closing_snapshot);
-                const acceptedCash = deposits.rows.filter(d => d.session_id === s.id && d.status === 'DITERIMA' && d.method === 'CASH');
-                const receivedCash = acceptedCash.reduce((sum, d) => sum + Number(d.amount), 0);
-                const pendingCount = deposits.rows.filter(d => d.session_id === s.id && d.status === 'MENUNGGU_KONFIRMASI_OWNER').length;
+                const totalSetoran = setoranClosing.data?.[s.id];
+                const receivedCash = totalSetoran?.receivedCash ?? null;
+                const pendingCount = totalSetoran?.pendingCount ?? null;
+                const statusSetoranValid = setoranClosing.isSuccess && totalSetoran !== undefined;
                 const paidCommission = expenses.rows.filter(e => e.session_id === s.id && e.method === 'CASH' && e.category?.trim().toLowerCase() === 'komisi');
                 const paidCommissionTotal = paidCommission.reduce((sum,e) => sum + Number(e.amount), 0);
                 const expected = angkaSnapshot(snap['expected_cash']);
@@ -196,9 +221,9 @@ function Halaman() {
                     <div><strong>Sesi {s.operational_date}</strong><p>FINAL · {jamWib(s.closed_at)} WIB</p></div>
                     <div><span>Cash Fisik Closing</span><strong>{uangSnapshot(snap, 'physical_cash_count')}</strong></div>
                     <div><span>Alokasi Setor Cash</span><strong>{uangSnapshot(snap, 'setor_cash')}</strong></div>
-                    <div><span>Setoran Diterima Owner</span><strong>{!isOwner ? 'Khusus Owner' : deposits.loading || deposits.error ? 'Belum terverifikasi' : rupiah(receivedCash)}</strong></div>
+                    <div><span>Setoran Cash Diterima Owner</span><strong>{statusSetoranValid && receivedCash !== null ? rupiah(receivedCash) : 'Belum terverifikasi'}</strong></div>
                   </div>
-                  {isOwner && deposits.error && <p role="alert" className="lp-error">Riwayat Setoran tidak tersedia untuk sesi ini.</p>}
+                  {setoranClosing.isError && <p role="alert" className="lp-error">Data penerimaan Setoran belum dapat dimuat. <button type="button" className="underline" onClick={() => void setoranClosing.refetch()}>Coba lagi</button></p>}
                   <details className="lp-closing-details">
                     <summary>Lihat rincian & rekonsiliasi</summary>
                     <dl className="lp-closing-breakdown">
@@ -213,8 +238,8 @@ function Halaman() {
                       <div><dt>Alokasi Di Laci</dt><dd>{uangSnapshot(snap, 'di_laci')}</dd></div>
                       <div><dt>Alokasi Dibawa</dt><dd>{uangSnapshot(snap, 'dibawa')}</dd></div>
                       <div><dt>Alokasi Setor Transfer</dt><dd>{uangSnapshot(snap, 'setor_transfer')}</dd></div>
-                      <div><dt>Setoran Cash masih menunggu Owner</dt><dd>{!isOwner ? 'Khusus Owner' : deposits.loading || deposits.error ? 'Belum terverifikasi' : String(pendingCount) + ' pengajuan'}</dd></div>
-                      <div><dt>Sisa alokasi Cash dibanding Setoran diterima</dt><dd>{!isOwner ? 'Khusus Owner' : deposits.loading || deposits.error || allocated === null ? 'Belum terverifikasi' : rupiah(allocated - receivedCash)}</dd></div>
+                      <div><dt>Pengajuan Setoran menunggu Owner</dt><dd>{statusSetoranValid && pendingCount !== null ? String(pendingCount) + ' pengajuan' : 'Belum terverifikasi'}</dd></div>
+                      <div><dt>Sisa alokasi Setor Cash dibanding Setoran diterima</dt><dd>{statusSetoranValid && allocated !== null && receivedCash !== null ? rupiah(allocated - receivedCash) : 'Belum terverifikasi'}</dd></div>
                     </dl>
                     <p className="lp-note">Nilai negatif pada perbandingan bukan bukti uang hilang; periksa jenis Setoran dan dokumen serah terima. Closing FINAL dan catatan historis tidak diubah.</p>
                   </details>
