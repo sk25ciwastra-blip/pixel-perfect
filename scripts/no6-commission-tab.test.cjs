@@ -6,7 +6,8 @@ const s = fs.readFileSync('src/routes/keuangan.tsx','utf8');
 let n = 0;
 function pass(name, run){run();n++;console.log('PASS:',name);}
 pass('Komisi has a dedicated navigation target',()=>{
-  assert.ok(s.includes("['Komisi', Percent, 'komisi']"));
+  assert.ok(s.includes("['Komisi', Percent]"));
+  assert.ok(s.includes("void navigate({ search: { view } })"), 'Komisi opens a focused URL view');
   assert.ok(s.includes('id="keuangan-komisi"'));
 });
 pass('Komisi panel includes selected session payment breakdown',()=>{
@@ -27,7 +28,7 @@ pass('Ringkasan Hari Ini remains separate from Komisi',()=>{
 });
 pass('commission panel is read-only',()=>{
   const start=s.indexOf('<section id="keuangan-komisi"');
-  const end=s.indexOf('<div className="kf-grille">',start);
+  const end=s.indexOf("{tab === 'Pengeluaran' && <RiwayatPengeluaranKeuangan",start);
   const view=s.slice(start,end);
   assert.ok(view.length>500);
   assert.ok(!view.includes('await rpc('));
