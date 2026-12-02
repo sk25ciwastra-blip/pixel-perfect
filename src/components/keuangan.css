@@ -21,6 +21,10 @@
    second column on desktop. */
 .kf-grille.kf-focus { grid-template-columns:minmax(0,1fr); }
 .kf-grille.kf-focus > .kf-colonne { width:100%; }
+@media (min-width:1180px) {
+  .kf-grille.kf-overview > .kf-colonne { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start; }
+}
+
 .kf-tabs button { transition:transform .15s ease,background .15s ease; }
 .kf-tabs button:hover { transform:translateY(-1px); }
 @media (prefers-reduced-motion:reduce) { .kf-tabs button { transition:none; } .kf-tabs button:hover { transform:none; } }
