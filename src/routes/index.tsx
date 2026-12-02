@@ -53,6 +53,7 @@ import { normalizeWhatsAppNumber, openWhatsApp } from "@/lib/whatsapp";
 import { supabase } from "@/integrations/supabase/client";
 import { useSesiKasKonteks } from "@/lib/sesi-kas";
 import { roomOvertimeIndicator } from "@/lib/room-overtime";
+import { roomAvsPresentation } from "@/lib/room-avs-presentation";
 import { countNewStaysToday, stayActivityTotals, wibDayBounds } from "@/lib/dashboard-stay-activity";
 import { PopupPerluTindakan } from "@/components/popup-perlu-tindakan";
 import { HeaderDetail, BagianDetail, NilaiDetail, kelasPopupDetail } from "@/components/detail-premium";
@@ -535,7 +536,6 @@ function Ringkasan() {
     { label: "Booking", warna: "var(--v0-info)", nilai: indikator.booking, judul: "Booking hari ini yang belum Check-in" },
     { label: "Persiapan", warna: "var(--v0-warning)", nilai: indikator.persiapan, judul: "Kamar yang perlu atau sedang dibersihkan" },
     { label: "Terlambat", warna: "var(--v0-ungu)", nilai: indikator.terlambat, judul: "Booking yang waktu Check-in-nya sudah lewat" },
-    { label: "Perlu Tindakan", warna: "var(--v0-oranye)", nilai: indikator.perluTindakan, judul: "Kamar dengan hasil checklist terakhir perlu tindakan" },
     { label: "Overtime", warna: "var(--v0-danger)", nilai: indikator.overtime, judul: "Kamar terisi yang lewat waktu Check-out" },
   ];
 
@@ -933,10 +933,18 @@ function Ringkasan() {
                         const item = terisi?.transaksi ?? booking;
                         const guest = terisi?.guest ?? guests.rows.find((guestItem) => guestItem.id === booking?.guest_id);
                         const sisa = terisi ? formatSisaWaktu(item?.ends_at ?? null, sekarang) : booking?.scheduled_check_in && booking?.scheduled_check_out ? formatStatusBooking(booking.scheduled_check_in, booking.scheduled_check_out, sekarang) : null;
-                        const labelStatus = terisi ? sisa?.status === "expired" ? "Overtime" : "Terisi" : sisa?.status === "late" ? "Terlambat Datang" : sisa?.status === "expired" ? "Booking kedaluwarsa" : "Booking";
-                        const avsState = terisi
-                          ? sisa?.status === "expired" ? "overtime" : "occupied"
-                          : sisa?.status === "late" ? "late" : sisa?.status === "expired" ? "expired" : "booking";
+                        // AVS visual only: 15 minutes after CO is yellow grace.
+                        // Charge eligibility, server overtime and booked dates stay unchanged.
+                        const avsState = roomAvsPresentation(Boolean(terisi), terisi ? item?.ends_at : null, sekarang, sisa?.status);
+                        const labelStatus = {
+                          occupied: "Terisi",
+                          grace: "Toleransi 15 menit",
+                          overtime: "Overtime",
+                          booking: "Booking",
+                          late: "Terlambat Datang",
+                          expired: "Booking kedaluwarsa",
+                          unknown: "Status belum tersedia",
+                        }[avsState];
                         const batasTimer = terisi ? item?.ends_at : sisa?.status === "booking" ? item?.scheduled_check_in : item?.scheduled_check_out;
                         const packageItem = item ? packages.rows.find((p) => p.id === item.package_id) : undefined;
                         const phoneNumber = guest?.phone ? normalizeWhatsAppNumber(guest.phone) : "";
@@ -965,7 +973,7 @@ function Ringkasan() {
                               {roomType?.name || "—"}
                             </td>
                             <td className="px-1 py-2">
-                              <span className="db-room-number inline-flex items-center justify-center rounded-full px-2 py-0.5 font-bold tabular-nums">
+                              <span className="db-room-number font-bold tabular-nums">
                                 {room.room_number}
                               </span>
                             </td>
@@ -977,7 +985,7 @@ function Ringkasan() {
                             <td className="px-1 py-2">
                               {item
                                 ? <Button type="button" variant="link"
-                                    className="db-room-trx-link h-auto max-w-full whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-bold leading-snug"
+                                    className="db-room-trx-link h-auto max-w-full whitespace-nowrap rounded-full px-2 py-1 font-bold leading-snug"
                                     aria-label={`Lihat detail transaksi ${item.transaction_number}`}
                                     onClick={() => setDetailTransactionId(item.id)}>
                                     {item.transaction_number}
@@ -1006,7 +1014,7 @@ function Ringkasan() {
                             </td>
                             <td className="px-1 py-2">
                               {sisa ? (
-                                <span className={`db-room-timer whitespace-nowrap font-extrabold leading-none tabular-nums ${sisa.status === "expired" ? "db-room-timer-expired" : ""}`}
+                                <span className={`db-room-timer whitespace-nowrap font-extrabold leading-none tabular-nums db-room-timer-${avsState}`}
                                   style={{ fontVariantNumeric: "tabular-nums lining-nums" }}>
                                   {formatSisaTabel(batasTimer ?? null, sekarang)}
                                 </span>
