@@ -139,6 +139,7 @@ export function FormulirPemesanan({
     }, 180);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [canSearch, searchFocus, searchKey, term]);
+  // Show RLS-visible local matches from the first letter; remote RPC starts at two.
   const guestRows = remoteGuests.key === searchKey
     ? [...new Map([...remoteGuests.rows, ...guests.rows].map(row => [row.id, row])).values()]
     : guests.rows;
