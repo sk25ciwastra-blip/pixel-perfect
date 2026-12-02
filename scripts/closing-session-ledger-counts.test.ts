@@ -38,17 +38,17 @@ test('LIVE scenario 2 Dec: counts per payment/expense record and amounts reconci
 test('Closing UI uses same selected session ledger and never writes accounting figures',()=>{
  const src=readFileSync('src/routes/keuangan.tsx','utf8');
  const css=readFileSync('src/components/keuangan.css','utf8');
- expect(src).toContain('closingSessionLedger(sessionPayments, sessionExpenses)');
- expect(src).toContain('data-closing-ledger-breakdown');
- expect(src).toContain('Rincian Penerimaan & Pengeluaran Sesi');
- expect(src).toContain("closingLedger.cash.count + ' pembayaran'");
- expect(src).toContain("closingLedger.pengeluaran.count + ' pengeluaran'");
- expect(src).toContain("closingLedger.transaksiUnik + ' transaksi");
- expect(src).toContain('closingLedger.pengeluaran.byCategory');
- expect(src).toContain('closingLedgerMismatch');
+ expect(src).toContain('parseClosingAutoPreview(data)');
+ expect(src).toContain('data-closing-auto-readonly');
+ expect(src).toContain('Rincian Closing');
+ expect(src).toContain('autoClosing.data.payment_counts.cash');
+ expect(src).toContain('autoClosing.data.expenses_cash_noncommission');
+ expect(src).toContain('autoClosing.data.total_gross');
+ expect(src).toContain('autoClosing.data.commission_due');
+ expect(src).toContain('fresh.fingerprint !== autoClosing.data.fingerprint');
  expect(src).toContain('onClick={() => void refreshClosingReadOnly()}');
- expect(src).toContain('Periksa & Finalkan Closing');
- expect(src).toContain('Konfirmasi Pembayaran Komisi Cash');
- expect(css).toContain('.kf-closing-summary-detailed > div:nth-last-child(2) { display:block; }');
+ expect(src).toContain('Finalkan Closing Otomatis');
+ expect(src).not.toContain('Konfirmasi Pembayaran Komisi Cash');
+ expect(css).toContain('.kf-auto-closing-total');
  expect(src).not.toContain('Isi manual jumlah pembayaran');
 });

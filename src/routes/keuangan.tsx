@@ -18,8 +18,7 @@ import { DetailTransaksi } from '@/components/detail-transaksi';
 import { supabase } from '@/integrations/supabase/client';
 import { nomorDenganArsip } from '@/lib/demo-archive';
 import { canRefundTransactionStatus, canSourceRefundFromSession } from '@/lib/finance-refund-eligibility';
-import { reviewClosingCash } from '@/lib/finance-closing-count';
-import { closingSessionLedger } from '@/lib/closing-session-ledger';
+import { parseClosingAutoPreview } from '@/lib/finance-auto-closing';
 import '@/components/keuangan.css';
 
 const POLA_NOMOR = /(BTRD[A-Z]*-\d+)/;
@@ -109,15 +108,6 @@ function HalamanKeuangan() {
   const [summary, setSummary] = useState<Summary>({});
   const [summarySessionId, setSummarySessionId] = useState('');
   const [openingCash, setOpeningCash] = useState('0');
-  const [setorCash, setSetorCash] = useState('0');
-  const [setorTransfer, setSetorTransfer] = useState('0');
-  const [diLaci, setDiLaci] = useState('0');
-  const [dibawa, setDibawa] = useState('0');
-  const [recipientUserId, setRecipientUserId] = useState('');
-  const [closingReason, setClosingReason] = useState('');
-  const [physicalCashCount, setPhysicalCashCount] = useState('');
-  const [countedClosingReady, setCountedClosingReady] = useState(false);
-  const commissionPayoutInFlight = useRef(false);
   const [expenseSearch, setExpenseSearch] = useState('');
   const [filterBuka, setFilterBuka] = useState(false);
   const [filterJenis, setFilterJenis] = useState<'' | 'Penerimaan' | 'Setoran' | 'Pengeluaran' | 'Refund'>('');
@@ -126,6 +116,8 @@ function HalamanKeuangan() {
   const [depositBankId, setDepositBankId] = useState('');
   const [depositProof, setDepositProof] = useState('');
   const depositInFlight = useRef(false);
+  const autoDepositInFlight = useRef(false);
+  const autoDepositAttempt = useRef({ sessionId: '', key: '' });
   const depositAttempt = useRef({ fingerprint: '', key: '' });
   const [depositPopup, setDepositPopup] = useState<{ title: string; body: string } | null>(null);
   const [refundTransactionId, setRefundTransactionId] = useState('');
@@ -154,19 +146,6 @@ function HalamanKeuangan() {
   const payments = useTable('payments');
   const refunds = useTable('finance_refunds', isOwner);
 
-  // Fail closed until the server confirms support for the counted-cash contract.
-  // The UI can be published ahead of the migration without submitting a false Closing.
-  useEffect(() => {
-    let cancelled = false;
-    setCountedClosingReady(false);
-    if (selectedSession?.id && !isTraining) {
-      void rpc('finance_closing_count_contract_version').then(({ data, error }) => {
-        if (!cancelled) setCountedClosingReady(!error && Number(data) === 1);
-      });
-    }
-    return () => { cancelled = true; };
-  }, [selectedSession?.id, isTraining]);
-
   async function refreshFinance() {
     await Promise.all([refreshSessions(), sessions.refresh(), deposits.refresh(), payments.refresh(), refunds.refresh(), banks.refresh(), employees.refresh(), handoffs.refresh(), expenses.refresh()]);
     if (selectedSession) {
@@ -182,13 +161,6 @@ function HalamanKeuangan() {
     let cancelled = false;
     setSummary({});
     setSummarySessionId('');
-    setSetorCash('0');
-    setSetorTransfer('0');
-    setDiLaci('0');
-    setDibawa('0');
-    setRecipientUserId('');
-    setClosingReason('');
-    setPhysicalCashCount('');
     setClosingInlineError('');
     if (selectedSession) {
       const sessionId = selectedSession.id;
@@ -240,151 +212,102 @@ function HalamanKeuangan() {
   const hasExpectedCash = expectedCash !== null;
   const cashDeficit = hasExpectedCash && expectedCash < 0;
 
-  function showClosingError(error: string, field: 'physical' | 'allocation' | 'reason' | 'status' = 'status') {
+  function showClosingError(error: string) {
     setClosingInlineError(error);
-    // Errors belong next to the Closing form, not only in the message box at
-    // the top of Keuangan (far outside the operator's viewport).
-    const elementId = field === 'physical' ? 'closing-physical-field'
-      : field === 'allocation' ? 'closing-allocation-field'
-      : field === 'reason' ? 'closing-reason-field'
-      : 'closing-inline-error';
-    window.requestAnimationFrame(() => {
-      const el = document.getElementById(elementId);
-      el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      el?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
-    });
+    window.requestAnimationFrame(() => document.getElementById('closing-inline-error')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
   }
 
+  // No amount, counted cash, transfer allocation or notes can be entered by
+  // the operator. The new server contract locks the session and recalculates
+  // the ledger atomically; these values only prepare a read-only preview.
   async function closeSession() {
-    if (!selectedSession || busy) return;
-    // The LIVE Closing RPC already subtracts finance_expenses in Cash.
-    // Only a recorded, physically paid KOMISI expense can reduce the count.
-    if (!retroCommission.isSuccess || expenses.loading || expenses.error || !commissionPayoutComplete) {
-      showClosingError('Komisi wajib dihitung dan dibayar tunai terlebih dahulu, lalu dicatat di Pengeluaran Komisi. Tidak boleh Closing sebelum rekonsiliasi berhasil.', 'status');
+    if (!selectedSession || busy || isTraining || selectedSession.status !== 'OPEN') return;
+    if (!autoClosing.isSuccess) {
+      showClosingError('Perhitungan Closing resmi belum tersedia. Tidak ada angka yang boleh diisi secara manual.');
       return;
     }
-    // Re-read both the official commission and expected balance at the moment
-    // of Closing, so new payments/expenses in another device cannot be hidden
-    // by a 20-second UI cache.
-    const [freshCommission, freshSummary, freshCashOut] = await Promise.all([
-      rpc('read_finance_retro_commission', { _session_id: selectedSession.id }),
-      rpc('get_finance_session_summary', { _session_id: selectedSession.id }),
-      supabase.from('finance_expenses').select('category,method,amount,note').eq('session_id', selectedSession.id),
-    ]);
-    const latestPayable = Number(freshCommission.data?.payable_total);
-    const latestExpectedCash = Number(freshSummary.data?.expected_cash);
-    const latestPaidCash = (freshCashOut.data ?? [])
-      .filter(e => e.method === 'CASH' && e.category.trim().toUpperCase() === 'KOMISI')
-      .reduce((sum,e) => sum + Number(e.amount), 0);
-    const latestAmbiguous = (freshCashOut.data ?? []).some(e => e.category.trim().toUpperCase() !== 'KOMISI' && /komisi/i.test(e.note || ''));
-    if (freshCommission.error || freshSummary.error || freshCashOut.error ||
-      !Number.isSafeInteger(latestPayable) || !Number.isFinite(latestExpectedCash) ||
-      latestPayable !== commissionDue || latestPaidCash !== latestPayable ||
-      latestExpectedCash !== expectedCash || latestAmbiguous) {
-      showClosingError('Saldo atau komisi berubah atau belum dapat diverifikasi. Muat ulang sesi sebelum Final Closing, jangan mengubah angka uang fisik secara manual.', 'status');
+    const { data, error } = await rpc('finance_auto_closing_preview', { _session_id: selectedSession.id });
+    if (error) {
+      showClosingError('Gagal memeriksa ulang perhitungan resmi: ' + error.message);
       return;
     }
-    const allocationCash = cashDeficit ? 0 : angka(setorCash) + angka(diLaci) + angka(dibawa);
-    const review = reviewClosingCash(expectedCash, physicalCashCount, allocationCash, closingReason);
-    if (!review.ok) {
-      const field = !/^\d+$/.test(physicalCashCount.trim()) ? 'physical'
-        : allocationCash !== Number(physicalCashCount) ? 'allocation'
-        : !closingReason.trim() ? 'reason' : 'status';
-      showClosingError(review.error, field);
+    let fresh;
+    try { fresh = parseClosingAutoPreview(data); }
+    catch (e) {
+      showClosingError(e instanceof Error ? e.message : 'Perhitungan sistem tidak dapat diverifikasi');
       return;
     }
-    const { counted, difference } = review;
-    if (angka(diLaci) > 0 && !recipientUserId) {
-      showClosingError('Pilih penerima uang Di Laci sebelum Final Closing.', 'allocation');
+    if (fresh.fingerprint !== autoClosing.data.fingerprint) {
+      await autoClosing.refetch();
+      showClosingError('Ada pembayaran atau pengeluaran yang berubah. Angka diperbarui; periksa kembali sebelum Final Closing.');
       return;
     }
-    const transferTercatat = Number(summary['transfer'] ?? 0);
-    if (!Number.isFinite(transferTercatat) || angka(setorTransfer) !== transferTercatat) {
-      showClosingError('Alokasi Setor Transfer harus sama dengan penerimaan Transfer sesi.', 'allocation');
-      return;
-    }
-    if (!countedClosingReady) {
-      showClosingError('Kontrak hitung kas fisik belum aktif di backend. Closing tetap dilindungi; muat ulang setelah sinkronisasi.', 'status');
-      return;
-    }
-    const { data: contractVersion, error: contractError } = await rpc('finance_closing_count_contract_version');
-    if (contractError || Number(contractVersion) !== 1) {
-      setCountedClosingReady(false);
-      showClosingError('Versi backend Closing tidak cocok. Muat ulang setelah sinkronisasi selesai.', 'status');
-      return;
-    }
+    const agree = window.confirm(
+      `Finalkan Closing otomatis untuk sesi ${selectedSession.operational_date}?\n\n` +
+      `Wajib setor Cash: ${rupiah(fresh.wajib_setor_cash)}\n` +
+      `Komisi sesi: ${rupiah(fresh.commission_due)}\n` +
+      `Transfer tercatat: ${rupiah(fresh.transfer)}\n\n` +
+      'Angka dihitung sistem dan tidak bisa diedit. Ini kewajiban setor, BUKAN bukti uang fisik sudah diterima Owner. Sesi FINAL tidak bisa diubah.'
+    );
+    if (!agree) return;
     setClosingInlineError('');
-    if (!window.confirm(`Finalkan sesi kas? Cash fisik setelah komisi dibayar: ${rupiah(counted)}; komisi tercatat: ${rupiah(commissionPaidCash)}; saldo Cash yang diharapkan: ${expectedCash === null ? 'tidak tersedia' : rupiah(expectedCash)}; selisih: ${rupiah(difference)}. Sesi FINAL tidak bisa diubah.`)) return;
     await run(async () => {
-      const { error } = await rpc('close_finance_cash_session', {
+      const { error: closingError } = await rpc('close_finance_cash_session_auto', {
         _session_id: selectedSession.id,
-        _allocation: {
-          physical_cash_count: counted,
-          setor_cash: cashDeficit ? 0 : angka(setorCash),
-          setor_transfer: angka(setorTransfer),
-          di_laci: cashDeficit ? 0 : angka(diLaci),
-          dibawa: cashDeficit ? 0 : angka(dibawa),
-          recipient_user_id: cashDeficit ? null : recipientUserId || null,
-        },
-        _reason: closingReason,
+        _expected_fingerprint: fresh.fingerprint,
       });
-      if (error) showClosingError(error.message);
-      return { error };
+      if (closingError) showClosingError(closingError.message);
+      return { error: closingError };
     });
   }
 
-  async function payCommissionCash() {
-    if (!selectedSession || selectedSession.status !== 'OPEN' || isTraining || busy || commissionPayoutInFlight.current) return;
-    if (expenses.loading || expenses.error || !retroCommission.isSuccess || commissionDue === null || expectedCash === null) {
-      showClosingError('Perhitungan komisi atau pengeluaran belum dapat diverifikasi. Jangan mencatat pembayaran.', 'status');
+  /** System-mode FINAL Setoran: neither amount nor method is supplied by the
+   * operator; the Cloud RPC reads the immutable Closing snapshot and inserts
+   * exactly one authorized pending Cash request with server-side amount. */
+  async function submitAutoDeposit(sessionId: string) {
+    if (isTraining || busy || autoDepositInFlight.current || deposits.loading || deposits.error) return;
+    const session = sessions.rows.find(s => s.id === sessionId && s.status === 'FINAL');
+    const snapshot = session?.closing_snapshot;
+    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot) ||
+      (snapshot as Record<string, unknown>)['settlement_mode'] !== 'SYSTEM_CALCULATED') {
+      setMessage('Sesi bukan Closing otomatis FINAL. Tidak dapat membuat Setoran.');
       return;
     }
-    if (commissionDue <= 0 || commissionPaidCash >= commissionDue) return;
-    if (commissionPayoutRows.length > 0 || ambiguousCommissionExpenses) {
-      showClosingError('Ada pembayaran/pengeluaran yang berkaitan dengan komisi. Owner harus merekonsiliasi agar tidak terpotong dua kali.', 'status');
+    const amount = Number((snapshot as Record<string, unknown>)['wajib_setor_cash']);
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      setMessage('Nominal wajib Setor Cash tidak tersedia atau bernilai nol.');
       return;
     }
-    if (commissionRecipientIds.length !== 1) {
-      showClosingError('Penerima komisi tidak tunggal atau belum jelas. Perlu pemeriksaan Owner sebelum membayar komisi.', 'status');
+    if (deposits.rows.some(d => d.session_id === sessionId &&
+      ['DITERIMA','MENUNGGU_KONFIRMASI_OWNER'].includes(d.status))) {
+      setMessage('Sesi sudah memiliki pengajuan Setoran efektif. Periksa riwayat, jangan mengajukan ulang.');
       return;
     }
-    if (commissionDue > expectedCash) {
-      showClosingError('Cash sesi tidak cukup membayar komisi. Jangan menggunakan talangan pribadi; minta Owner menentukan sumber dana.', 'status');
-      return;
-    }
-    const { data: liveCommission, error: liveCommissionError } = await rpc('read_finance_retro_commission', { _session_id: selectedSession.id });
-    if (liveCommissionError || Number(liveCommission?.payable_total) !== commissionDue) {
-      showClosingError('Komisi sesi telah berubah. Muat ulang dan periksa nominal terbaru sebelum uang diserahkan.', 'status');
-      return;
-    }
-    const payee = nama(commissionRecipientIds[0]);
-    if (!window.confirm(`Komisi ${rupiah(commissionDue)} benar-benar sudah diserahkan secara TUNAI kepada ${payee}? Setelah konfirmasi, Kas Keluar KOMISI akan dicatat dan mengurangi Cash sesi.`)) return;
-    commissionPayoutInFlight.current = true;
-    setBusy(true); setMessage('');
+    if (autoDepositAttempt.current.sessionId !== sessionId)
+      autoDepositAttempt.current = { sessionId, key: crypto.randomUUID() };
+    autoDepositInFlight.current = true;
+    setBusy(true);
+    setMessage('');
+    let submitted = false;
     try {
-      const { data, error } = await rpc('record_finance_expense', {
-        // The session UUID is a stable unique idempotency key across tabs/devices.
-        _idempotency_key: selectedSession.id, _session_id: selectedSession.id,
-        _amount: commissionDue, _method: 'CASH', _category: 'KOMISI',
-        _note: `Pembayaran komisi sesi ${selectedSession.operational_date} kepada ${payee}; nominal resmi pembulatan satu kali`,
+      const { error } = await rpc('create_finance_auto_deposit', {
+        _session_id: sessionId,
+        _idempotency_key: autoDepositAttempt.current.key,
       });
-      if (error) throw new Error(error.message);
-      if (typeof data !== 'string' || !data) throw new Error('Identitas pengeluaran Komisi belum terkonfirmasi');
-      // Existing RPC returns a previous record on repeated idempotency_key.
-      // Verify its source and amount before telling the operator it succeeded.
-      const { data: recorded, error: readError } = await supabase.from('finance_expenses')
-        .select('id,session_id,amount,method,category').eq('id', data).maybeSingle();
-      if (readError || !recorded || recorded.session_id !== selectedSession.id ||
-        recorded.category?.toUpperCase() !== 'KOMISI' || recorded.method !== 'CASH' ||
-        Number(recorded.amount) !== commissionDue) {
-        throw new Error('Catatan pembayaran perlu diverifikasi. Muat ulang riwayat pengeluaran; jangan membayar lagi.');
-      }
+      if (error) throw Error(error.message);
+      submitted = true;
+      setDepositPopup({
+        title: 'Pengajuan Setoran Wajib Berhasil',
+        body: `Setoran Cash ${rupiah(amount)} sesuai Closing otomatis telah diajukan dan menunggu persetujuan Owner. Nominal tidak dapat diubah oleh karyawan.`,
+      });
       await refreshFinance();
-      setMessage(`Komisi ${rupiah(commissionDue)} berhasil dicatat sebagai Kas Keluar KOMISI. Hitung Cash fisik setelah uang diserahkan.`);
-    } catch (e) {
-      setMessage(`Pembayaran Komisi belum dapat diverifikasi: ${e instanceof Error ? e.message : 'Koneksi terputus'}. Periksa Riwayat Pengeluaran sebelum mengulang.`);
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'Tidak diketahui';
+      setMessage(submitted
+        ? 'Setoran sudah dibuat, tetapi daftar belum terbarui: ' + reason
+        : 'Pengajuan Setoran otomatis belum terverifikasi: ' + reason + '. Jangan membuat Setoran manual.');
     } finally {
-      commissionPayoutInFlight.current = false;
+      autoDepositInFlight.current = false;
       setBusy(false);
     }
   }
@@ -547,22 +470,19 @@ function HalamanKeuangan() {
   const sessionDeposits = deposits.rows.filter((deposit) => deposit.session_id === sid);
   const sessionExpenses = expenses.rows.filter((expense) => expense.session_id === sid);
   const sessionRefunds = refunds.rows.filter((item) => item.source_session_id === sid);
-  const closingLedger = closingSessionLedger(sessionPayments, sessionExpenses);
-  const commissionDue = retroCommission.isSuccess ? retroCommission.data.payable : null;
-  const commissionPayoutRows = sessionExpenses.filter(e => e.method === 'CASH' && e.category.trim().toUpperCase() === 'KOMISI');
-  const commissionPaidCash = commissionPayoutRows.reduce((sum, e) => sum + Number(e.amount), 0);
-  const ambiguousCommissionExpenses = sessionExpenses.some(e =>
-    e.category.trim().toUpperCase() !== 'KOMISI' && /komisi/i.test(e.note || ''));
-  const commissionRecipientIds = [...new Set(sessionPayments
-    .filter(p => Number(p.commission_amount ?? 0) > 0 && p.commission_recipient)
-    .map(p => p.commission_recipient as string))];
-  const commissionRemaining = commissionDue === null ? null : Math.max(0, commissionDue - commissionPaidCash);
-  const commissionCashBeforePayout = expectedCash === null ? null : expectedCash + commissionPaidCash;
-  const commissionPayoutComplete = commissionDue !== null &&
-    commissionPaidCash === commissionDue && commissionPayoutRows.length <= 1 &&
-    !ambiguousCommissionExpenses && !expenses.error && !expenses.loading &&
-    (commissionDue === 0 || commissionRecipientIds.length === 1);
-
+  const autoClosing = useQuery({
+    queryKey: ['finance-auto-closing-official', selectedSession?.id],
+    enabled: tab === 'Closing' && Boolean(selectedSession?.id) && !isTraining,
+    queryFn: async () => {
+      if (!selectedSession) throw Error('Sesi kas belum dipilih');
+      const { data, error } = await rpc('finance_auto_closing_preview', { _session_id: selectedSession.id });
+      if (error) throw Error(error.message);
+      return parseClosingAutoPreview(data);
+    },
+    refetchInterval: 15_000,
+    staleTime: 0,
+    retry: 1,
+  });
   const ownerRefundHistory = useQuery({
     queryKey: ['finance-owner-refund-history', isOwner, refundPage, refunds.rows.map(row => row.id)],
     enabled: isOwner,
@@ -602,24 +522,22 @@ function HalamanKeuangan() {
   const tanggalPanjang = selectedSession
     ? new Date(`${selectedSession.operational_date}T00:00:00+07:00`).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' })
     : '';
-  const totalCash = Number(summary['cash'] ?? 0);
-  const totalQris = Number(summary['qris'] ?? 0);
-  const totalTransfer = Number(summary['transfer'] ?? 0);
-  const closingLedgerReady = summarySessionId === selectedSession?.id &&
-    !payments.loading && !payments.error && !expenses.loading && !expenses.error;
-  const closingLedgerMismatch = closingLedgerReady && (
-    Math.abs(closingLedger.cash.amount - totalCash) > .005 ||
-    Math.abs(closingLedger.qris.amount - totalQris) > .005 ||
-    Math.abs(closingLedger.transfer.amount - totalTransfer) > .005 ||
-    Math.abs(closingLedger.pengeluaran.amount - Number(summary['expenses'] ?? 0)) > .005
-  );
   async function refreshClosingReadOnly() {
     if (closingRefreshing) return;
     setClosingRefreshing(true);
-    try { await refreshFinance(); }
-    catch (err) { setClosingInlineError(err instanceof Error ? err.message : 'Rekap Closing gagal dimuat ulang.'); }
-    finally { setClosingRefreshing(false); }
+    setClosingInlineError('');
+    try {
+      await refreshFinance();
+      await autoClosing.refetch();
+    } catch (err) {
+      showClosingError(err instanceof Error ? err.message : 'Rincian Closing gagal dimuat ulang.');
+    } finally { setClosingRefreshing(false); }
   }
+  const systemFinalDepositSessions = sessions.rows.filter(session => {
+    const snapshot = session.closing_snapshot;
+    return session.status === 'FINAL' && snapshot && typeof snapshot === 'object' &&
+      !Array.isArray(snapshot) && (snapshot as Record<string, unknown>)['settlement_mode'] === 'SYSTEM_CALCULATED';
+  }).sort((a,b)=>new Date(b.closed_at ?? 0).getTime()-new Date(a.closed_at ?? 0).getTime());
   const confirmedDeposits = sessionDeposits.filter((deposit) => deposit.status === 'DITERIMA');
   const waitingDeposits = sessionDeposits.filter((deposit) => deposit.status === 'MENUNGGU_KONFIRMASI_OWNER');
   // Owner-facing warning only: do not silently reject, accept, delete or
@@ -798,7 +716,7 @@ function HalamanKeuangan() {
           </Panel>}
         </div>}
         {(tab === 'Setoran' || tab === 'Refund' || tab === 'Closing' || tab === 'Riwayat' || tab === 'Sesi Kas') && <div className="kf-colonne">
-          {tab === 'Setoran' && (selectedSession || isOwner) && (
+          {tab === 'Setoran' && (selectedSession || isOwner || systemFinalDepositSessions.length > 0) && (
             <Panel judul="Setoran ke Owner" sub="Pengajuan Setoran memerlukan persetujuan Owner. Nominal saat Closing adalah alokasi kas, bukan bukti uang telah diterima.">
               {isOwner && depositAuditAlerts.length > 0 && <div role="alert" className="mb-4 rounded-xl border border-amber-500/60 bg-amber-950/30 p-4 text-sm text-amber-100">
                 <strong>Pengajuan Setoran Perlu Rekonsiliasi</strong>
@@ -809,7 +727,27 @@ function HalamanKeuangan() {
                 </p>)}
                 <p className="mt-2 text-xs">Ini peringatan pemeriksaan, bukan perubahan saldo, penghapusan, atau konfirmasi otomatis.</p>
               </div>}
-              {selectedSession && <>{pendingDepositForSession && <p role="status" className="mb-3 rounded-md border border-gold/30 bg-gold/10 p-3 text-sm">Pengajuan Setoran {rupiah(Number(pendingDepositForSession.amount))} masih MENUNGGU PERSETUJUAN Owner. Tidak dapat mengajukan setoran lain pada sesi ini.</p>}{deposits.error && <p role="alert">Status Setoran gagal dimuat. Pengajuan dinonaktifkan demi keamanan.</p>}<div className="grid gap-3 sm:grid-cols-2">
+              <div className="mb-4 space-y-3" data-system-auto-deposit-list>
+                <p className="text-xs text-muted-foreground">Untuk Closing otomatis FINAL, nominal Setoran Cash diambil langsung dari snapshot resmi, bukan diketik karyawan. Pengajuan tetap perlu diterima Owner.</p>
+                {!isTraining && systemFinalDepositSessions.map(session => {
+                  const snapshot = session.closing_snapshot as Record<string, unknown>;
+                  const amount = Number(snapshot['wajib_setor_cash']);
+                  const accepted = deposits.rows.find(d => d.session_id === session.id && d.method === 'CASH' && d.status === 'DITERIMA');
+                  const pending = deposits.rows.find(d => d.session_id === session.id && d.method === 'CASH' && d.status === 'MENUNGGU_KONFIRMASI_OWNER');
+                  return <div key={session.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gold/25 bg-background/45 p-3">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Sesi {session.operational_date} · Wajib Setor Cash</p>
+                      <strong className="block text-lg tabular-nums text-gold-light">{Number.isSafeInteger(amount) && amount >= 0 ? rupiah(amount) : 'Belum terverifikasi'}</strong>
+                      <p className="mt-1 text-xs text-muted-foreground">{accepted ? 'Diterima Owner' : pending ? 'Menunggu konfirmasi Owner' : 'Belum diajukan'}</p>
+                    </div>
+                    {!accepted && !pending && Number.isSafeInteger(amount) && amount > 0 && <Button type="button" disabled={busy || autoDepositInFlight.current || deposits.loading || Boolean(deposits.error)} onClick={() => void submitAutoDeposit(session.id)}>
+                      Ajukan Setoran Wajib
+                    </Button>}
+                  </div>;
+                })}
+                {!isTraining && systemFinalDepositSessions.length === 0 && <p className="text-xs text-muted-foreground">Setoran wajib otomatis muncul setelah sesi selesai di-FINAL-kan menggunakan Closing sistem.</p>}
+              </div>
+              {isTraining && selectedSession && <>{pendingDepositForSession && <p role="status" className="mb-3 rounded-md border border-gold/30 bg-gold/10 p-3 text-sm">Pengajuan Setoran {rupiah(Number(pendingDepositForSession.amount))} masih MENUNGGU PERSETUJUAN Owner. Tidak dapat mengajukan setoran lain pada sesi ini.</p>}{deposits.error && <p role="alert">Status Setoran gagal dimuat. Pengajuan dinonaktifkan demi keamanan.</p>}<div className="grid gap-3 sm:grid-cols-2">
                 <label className={label}><span className="mb-1.5 block">Nominal Setoran</span><RpInput value={depositAmount} onChange={setDepositAmount} /></label>
                 <label className={label}><span className="mb-1.5 block">Metode Setoran</span><select value={depositMethod} onChange={(e) => setDepositMethod(e.target.value)} className={input}><option value="Transfer">Transfer Bank</option><option value="CASH">Cash</option></select></label>
                 {depositMethod === 'Transfer' && !banks.rows.some((bank) => bank.active) && <p role="alert" className="sm:col-span-2 text-xs text-bahaya-foreground">Belum ada rekening Owner aktif. Setoran Transfer belum dapat diajukan; aktifkan rekening melalui Pengaturan Keuangan terlebih dahulu.</p>}
@@ -851,106 +789,56 @@ function HalamanKeuangan() {
           </Panel>}
           {tab === 'Closing' && selectedSession && (
             <section className="kf-panel" data-panel="closing" id="keuangan-closing">
-              <div className="kf-closing-summary kf-closing-summary-detailed">
-                <div className="kf-panel-heading"><span className="ikon-bulat shrink-0 text-gold"><Layers size={23} /></span><div><h2 className="font-serif">Closing Sesi Kas</h2><p className="mt-1">Input hasil perhitungan kas di akhir sesi.</p></div></div>
-                <div><p>Penerimaan Cash</p><strong className="tabular-nums">{rupiah(totalCash)}</strong><small className="text-xs text-muted-foreground">{closingLedgerReady ? closingLedger.cash.count + ' pembayaran' : 'Memuat jumlah…'}</small></div>
-                <div><p>Penerimaan QRIS</p><strong className="tabular-nums">{rupiah(totalQris)}</strong><small className="text-xs text-muted-foreground">{closingLedgerReady ? closingLedger.qris.count + ' pembayaran' : 'Memuat jumlah…'}</small></div>
-                <div><p>Penerimaan Transfer</p><strong className="tabular-nums">{rupiah(totalTransfer)}</strong><small className="text-xs text-muted-foreground">{closingLedgerReady ? closingLedger.transfer.count + ' pembayaran' : 'Memuat jumlah…'}</small></div>
-                <div><p>Total Pengeluaran</p><strong className="tabular-nums">{closingLedgerReady ? rupiah(closingLedger.pengeluaran.amount) : '—'}</strong><small className="text-xs text-muted-foreground">{closingLedgerReady ? closingLedger.pengeluaran.count + ' pengeluaran' : 'Memuat jumlah…'}</small></div>
-                <Button type="button" variant="outline" disabled={closingRefreshing || busy} onClick={() => void refreshClosingReadOnly()}>{closingRefreshing ? 'Memperbarui…' : 'Perbarui Angka'}</Button>
-              </div>
-              <div className="kf-closing-form">
-              {canCloseOthers && <select aria-label="Sesi kas yang ditangani" value={selectedSession.id} onChange={(e) => selectAssistedSession(e.target.value)} className={`${input} mb-4`}>{sessions.rows.filter((session) => session.status === 'OPEN').map((session) => <option key={session.id} value={session.id}>{session.operational_date} · {nama(session.opened_by)}</option>)}</select>}
-              <div data-closing-ledger-breakdown className="mb-4 rounded-xl border border-gold/25 bg-gold/5 px-4 py-3">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-semibold text-gold-light">Rincian Penerimaan & Pengeluaran Sesi</h3>
-                  <span className="text-xs text-muted-foreground">{closingLedgerReady
-                    ? closingLedger.pembayaran + ' pembayaran dari ' + closingLedger.transaksiUnik + ' transaksi · ' + closingLedger.pengeluaran.count + ' pengeluaran'
-                    : 'Memuat catatan sesi…'}</span>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[480px] text-left text-sm">
-                    <thead><tr className="border-b border-gold/20 text-xs text-muted-foreground">
-                      <th className="pb-2 pr-3">Komponen</th><th className="pb-2 pr-3 text-right">Jumlah Catatan</th><th className="pb-2 text-right">Nominal</th>
-                    </tr></thead>
-                    <tbody className="tabular-nums">
-                      {([
-                        ['Cash', closingLedger.cash.count, closingLedger.cash.amount, 'pembayaran'],
-                        ['QRIS', closingLedger.qris.count, closingLedger.qris.amount, 'pembayaran'],
-                        ['Transfer', closingLedger.transfer.count, closingLedger.transfer.amount, 'pembayaran'],
-                        ['Pengeluaran Cash', closingLedger.pengeluaran.cash.count, closingLedger.pengeluaran.cash.amount, 'pengeluaran'],
-                        ['Pengeluaran QRIS', closingLedger.pengeluaran.qris.count, closingLedger.pengeluaran.qris.amount, 'pengeluaran'],
-                        ['Pengeluaran Transfer', closingLedger.pengeluaran.transfer.count, closingLedger.pengeluaran.transfer.amount, 'pengeluaran'],
-                      ] as const).map(([label, count, amount, unit]) => (
-                        <tr key={label} className="border-b border-gold/10">
-                          <td className="py-2 pr-3">{label}</td>
-                          <td className="py-2 pr-3 text-right">{closingLedgerReady ? String(count) + ' ' + unit : '—'}</td>
-                          <td className="py-2 text-right font-semibold">{closingLedgerReady ? rupiah(amount) : '—'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                {closingLedgerReady && Object.keys(closingLedger.pengeluaran.byCategory).length > 0 && (
-                  <div className="mt-3 border-t border-gold/20 pt-3">
-                    <p className="mb-2 text-xs font-semibold text-gold-light">Rincian kategori pengeluaran (sudah termasuk dalam total di atas)</p>
-                    <div className="flex flex-wrap gap-2">
-                      {Object.entries(closingLedger.pengeluaran.byCategory).map(([category, row]) => (
-                        <span key={category} className="rounded-lg border border-gold/20 bg-background/45 px-3 py-2 text-xs">{category}: <strong>{row.count} catatan · {rupiah(row.amount)}</strong></span>
-                      ))}
-                    </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gold/20 pb-4">
+                <div className="kf-panel-heading">
+                  <span className="ikon-bulat shrink-0 text-gold"><Layers size={23}/></span>
+                  <div>
+                    <h2 className="font-serif">Closing Sesi Kas Otomatis</h2>
+                    <p className="mt-1 text-xs text-muted-foreground">Perhitungan terkunci berdasarkan pembayaran dan pengeluaran yang sudah tercatat.</p>
                   </div>
-                )}
-                <p className="mt-3 text-xs text-muted-foreground">Dihitung dari catatan pembayaran dan pengeluaran sesi kas ini, bukan jumlah tamu atau kamar. Pembayaran gabungan dapat menghasilkan lebih dari satu catatan pembayaran per transaksi. Tidak termasuk pembayaran komisi yang belum dicatat sebagai pengeluaran.</p>
-                {closingLedgerMismatch && <p role="alert" className="mt-2 text-xs font-semibold text-red-300">Jumlah ledger berbeda dari ringkasan resmi. Klik Perbarui Angka dan periksa kembali sebelum menghitung Cash fisik atau melakukan Final Closing.</p>}
-                {(payments.error || expenses.error) && <p role="alert" className="mt-2 text-xs font-semibold text-red-300">Data pembayaran/pengeluaran belum dapat dibaca lengkap. Jangan gunakan jumlah ini sebelum dimuat ulang.</p>}
-              </div>
-              <label id="closing-reason-field" className={label}><span className="mb-1.5 block">Selisih / Catatan</span><input value={closingReason} onChange={(e) => setClosingReason(e.target.value)} className={input} placeholder="Contoh: Sesuai, tidak ada selisih" /></label>
-              <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                <label className={label}><span className="mb-1.5 block">Saldo Cash setelah Pengeluaran Tercatat</span><RpInput value={hasExpectedCash ? String(expectedCash) : ''} readOnly /></label>
-                <label id="closing-physical-field" className={label}><span className="mb-1.5 block">Uang Fisik Setelah Pembayaran Komisi (wajib)</span><RpInput value={physicalCashCount} onChange={setPhysicalCashCount} /></label>
-                <div className="text-xs text-muted-foreground"><span className="mb-1.5 block">Selisih Hitung Fisik</span><strong className="block pt-2 text-sm">{expectedCash !== null && /^\d+$/.test(physicalCashCount.trim()) ? rupiah(Number(physicalCashCount) - expectedCash) : 'Belum dihitung'}</strong></div>
-              </div>
-              <div className="mt-4 rounded-xl border border-gold/30 bg-gold/5 p-4" data-closing-commission-breakdown>
-                <h3 className="mb-3 font-semibold text-gold-light">Perhitungan Cash & Komisi Saat Closing</h3>
-                <div className="space-y-2 text-sm">
-                  <div className="flex justify-between gap-3"><span>Saldo Cash sebelum komisi</span><strong>{commissionCashBeforePayout !== null ? rupiah(commissionCashBeforePayout) : '—'}</strong></div>
-                  <div className="flex justify-between gap-3"><span>Komisi resmi sesi (pembulatan 1×)</span><strong>{commissionDue !== null ? rupiah(commissionDue) : 'Belum tersedia'}</strong></div>
-                  <div className="flex justify-between gap-3"><span>Komisi sudah dibayar & dicatat Cash</span><strong className="text-gold-light">{!expenses.loading && !expenses.error ? rupiah(commissionPaidCash) : 'Belum terverifikasi'}</strong></div>
-                  <div className="flex justify-between gap-3"><span>Komisi belum dibayar</span><strong>{commissionRemaining !== null ? rupiah(commissionRemaining) : '—'}</strong></div>
-                  <div className="flex justify-between gap-3 border-t border-gold/20 pt-2"><strong>Cash bersih setelah komisi dibayar</strong><strong>{expectedCash !== null && commissionRemaining !== null ? rupiah(expectedCash - commissionRemaining) : '—'}</strong></div>
                 </div>
-                <p className="mt-3 text-xs text-muted-foreground">Komisi baru mengurangi saldo resmi setelah uang benar-benar diserahkan dan tercatat sebagai Pengeluaran KOMISI, bukan sekadar ketika dihitung. Karyawan wajib menghitung Cash fisik setelah pembayaran.</p>
-                {commissionDue !== null && commissionDue > 0 && commissionRemaining !== null && commissionRemaining > 0 && <>
-                  <p className="mt-3 text-sm">Penerima: {commissionRecipientIds.length === 1 ? nama(commissionRecipientIds[0]) : 'Perlu verifikasi Owner'}</p>
-                  <Button type="button" className="mt-2 w-full" disabled={busy || commissionPayoutInFlight.current || expenses.loading || Boolean(expenses.error) || ambiguousCommissionExpenses || commissionPayoutRows.length > 0 || commissionRecipientIds.length !== 1 || expectedCash === null || commissionDue > expectedCash} onClick={() => void payCommissionCash()}>Konfirmasi Pembayaran Komisi Cash</Button>
-                </>}
-                {ambiguousCommissionExpenses && <p role="alert" className="mt-3 text-xs text-bahaya-foreground">Ada pengeluaran lain yang menyebut komisi. Rekonsiliasi Owner diperlukan untuk menghindari pengurangan ganda.</p>}
-                {!commissionPayoutComplete && <p role="status" className="mt-3 text-xs text-bahaya-foreground">Final Closing belum dapat dilakukan sampai komisi dicatat dan rekonsiliasi selesai.</p>}
+                <Button type="button" variant="outline" disabled={closingRefreshing || busy} onClick={() => void refreshClosingReadOnly()}>
+                  {closingRefreshing ? 'Memperbarui…' : 'Perbarui Angka'}
+                </Button>
               </div>
-              {!countedClosingReady && <p role="status" className="mt-3 text-xs text-bahaya-foreground">Closing sementara dinonaktifkan sampai backend mendukung hitung kas fisik. Data sesi tidak berubah.</p>}
-              {cashDeficit && <p className="mt-3 text-xs text-bahaya-foreground">Saldo minus tetap dicatat sesuai nilai aslinya. Uang fisik dan alokasi Cash wajib nol, tanpa talangan pribadi; SETOR TRANSFER tetap mengikuti penerimaan transfer.</p>}
-              <div id="closing-allocation-field" className="mt-3 rounded-md border border-gold/20 bg-gold/5 px-3 py-3 text-xs text-muted-foreground">
-                <p className="mb-1 font-semibold text-gold-light">Alokasi Closing — wajib diisi sesuai uang fisik</p>
-                <p className="mb-3 text-[11px]">Isi Setor Cash, Setor Transfer, Di Laci, atau Dibawa berdasarkan keputusan petugas. Total alokasi kas harus sama dengan uang fisik yang benar-benar dihitung.</p>
-                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <label className={label}><span className="mb-1.5 block">Setor Cash</span><RpInput disabled={cashDeficit} value={setorCash} onChange={setSetorCash} /></label>
-                  <label className={label}><span className="mb-1.5 block">Setor Transfer</span><RpInput value={setorTransfer} onChange={setSetorTransfer} /></label>
-                  <label className={label}><span className="mb-1.5 block">Di laci</span><RpInput disabled={cashDeficit} value={diLaci} onChange={setDiLaci} /></label>
-                  <label className={label}><span className="mb-1.5 block">Dibawa</span><RpInput disabled={cashDeficit} value={dibawa} onChange={setDibawa} /></label>
+              {canCloseOthers && <select aria-label="Sesi kas yang ditangani" value={selectedSession.id} onChange={(e) => selectAssistedSession(e.target.value)} className={`${input} mt-4`}>
+                {sessions.rows.filter(session => session.status === 'OPEN').map(session => <option key={session.id} value={session.id}>{session.operational_date} · {nama(session.opened_by)}</option>)}
+              </select>}
+              {isTraining && <p role="alert" className="mt-4 text-sm text-red-300">Closing tidak tersedia bagi akun Training.</p>}
+              {!isTraining && autoClosing.isPending && <p role="status" className="mt-4 text-sm text-muted-foreground">Menghitung kewajiban setor dari database…</p>}
+              {!isTraining && autoClosing.isError && <p role="alert" className="mt-4 rounded-lg border border-red-500/40 bg-red-950/25 p-3 text-sm text-red-200">
+                Perhitungan Closing otomatis belum dapat diverifikasi. Tidak ada jumlah setor yang boleh diisi secara manual. {autoClosing.error?.message}
+              </p>}
+              {!isTraining && autoClosing.isSuccess && (
+                <div className="kf-auto-closing mt-4" data-closing-auto-readonly>
+                  <div className="rounded-xl border border-gold/25 bg-gold/5 p-4">
+                    <h3 className="mb-3 text-sm font-semibold text-gold-light">Rincian Closing · {tanggalPanjang}</h3>
+                    <dl className="space-y-0 text-sm">
+                      <div className="kf-auto-closing-row"><dt>Total Pendapatan</dt><dd>{rupiah(autoClosing.data.total_gross)}<small>{autoClosing.data.payment_counts.total} pembayaran</small></dd></div>
+                      <div className="kf-auto-closing-row"><dt>Komisi 7% (sesuai aturan pembulatan sesi)</dt><dd>− {rupiah(autoClosing.data.commission_due)}</dd></div>
+                      {autoClosing.data.refunds_total > 0 && <div className="kf-auto-closing-row"><dt>Refund Tamu (semua metode)</dt><dd>− {rupiah(autoClosing.data.refunds_total)}</dd></div>}
+                      <div className="kf-auto-closing-row kf-auto-closing-subtotal"><dt>Pendapatan Bersih Owner</dt><dd>{rupiah(autoClosing.data.owner_net)}</dd></div>
+                      <div className="kf-auto-closing-row"><dt>Transfer</dt><dd>{rupiah(autoClosing.data.transfer)}<small>{autoClosing.data.payment_counts.transfer} pembayaran</small></dd></div>
+                      <div className="kf-auto-closing-row"><dt>QRIS</dt><dd>{rupiah(autoClosing.data.qris)}<small>{autoClosing.data.payment_counts.qris} pembayaran</small></dd></div>
+                      <div className="kf-auto-closing-row"><dt>Cash (penerimaan tunai)</dt><dd>{rupiah(autoClosing.data.cash)}<small>{autoClosing.data.payment_counts.cash} pembayaran</small></dd></div>
+                      <div className="kf-auto-closing-row"><dt>Cash setelah potongan komisi</dt><dd>{rupiah(autoClosing.data.cash - autoClosing.data.commission_due)}</dd></div>
+                      <div className="kf-auto-closing-row"><dt>Pengeluaran Cash (di luar komisi)</dt><dd>− {rupiah(autoClosing.data.expenses_cash_noncommission)}<small>{autoClosing.data.expense_cash_count} catatan pengeluaran Cash (termasuk komisi bila sudah dibayar)</small></dd></div>
+                      {autoClosing.data.refunds_cash > 0 && <div className="kf-auto-closing-row"><dt>Refund dari Kas Cash</dt><dd>− {rupiah(autoClosing.data.refunds_cash)}</dd></div>}
+                      {autoClosing.data.opening_cash > 0 && <div className="kf-auto-closing-row"><dt>Saldo Awal Cash yang terbawa</dt><dd>+ {rupiah(autoClosing.data.opening_cash)}</dd></div>}
+                      <div className="kf-auto-closing-row kf-auto-closing-total"><dt>WAJIB SETOR CASH</dt><dd>{rupiah(autoClosing.data.wajib_setor_cash)}</dd></div>
+                    </dl>
+                  </div>
+                  {autoClosing.data.deficit > 0 && <p role="alert" className="mt-3 text-sm text-red-300">Sesi mengalami defisit tercatat {rupiah(autoClosing.data.deficit)}. Wajib setor Cash Rp0; jangan gunakan talangan pribadi. Selisih harus ditindaklanjuti Owner.</p>}
+                  <p className="mt-3 text-xs text-muted-foreground">Total Pendapatan adalah jumlah uang yang benar-benar dicatat sebagai pembayaran, termasuk tambahan tamu, overtime, atau extend bila sudah dibayarkan; tidak dihitung dua kali. Pembayaran Transfer dan QRIS tidak termasuk Cash yang dibawa karyawan.</p>
+                  {autoClosing.data.commission_reserved > 0 && <p className="mt-2 text-xs text-gold-light">Komisi yang disisihkan tetapi belum tercatat dibayarkan: {rupiah(autoClosing.data.commission_reserved)}. Angka tersebut bukan Setoran Owner dan bukan bukti pembayaran komisi.</p>}
+                  {autoClosing.data.commission_paid_cash > 0 && <p className="mt-2 text-xs text-muted-foreground">Komisi yang sudah tercatat dibayarkan tunai: {rupiah(autoClosing.data.commission_paid_cash)}. Sudah termasuk pemotongan komisi, tidak dikurangi dua kali.</p>}
+                  <p className="mt-4 rounded-lg border border-gold/20 bg-background/40 p-3 text-xs">Nominal <strong>Wajib Setor Cash</strong> dihitung otomatis dan tidak dapat diedit. Ini adalah kewajiban berdasarkan pembukuan, bukan konfirmasi bahwa uang fisik telah diserahkan. Setoran baru dinyatakan diterima setelah Owner mengonfirmasi penerimaannya.</p>
                 </div>
-                {angka(diLaci) > 0 && <select value={recipientUserId} onChange={(e) => setRecipientUserId(e.target.value)} className={`${input} mt-3`}><option value="">Pilih penerima DI LACI</option>{employees.rows.filter((employee) => employee.active).map((employee) => <option key={employee.user_id} value={employee.user_id}>{employee.name}</option>)}</select>}
-              </div>
-              <div className="mt-4 grid gap-4 md:grid-cols-[1.3fr_1fr] md:items-stretch">
-                <div className="rounded-lg border border-gold/15 bg-background/40 p-4"><p className="text-sm text-muted-foreground">Total Penerimaan</p><p className="mt-1 text-2xl font-semibold tabular-nums">{rupiah(Number(summary['payments_total'] ?? 0))}</p></div>
-                <div className="md:border-l md:border-gold/15 md:pl-4">
-                  <p className="text-xs text-muted-foreground">Penerimaan Cash adalah pembayaran bruto, bukan hasil hitung uang fisik. Saldo Cash sesudah pengeluaran Komisi resmi tercatat: {hasExpectedCash ? rupiah(expectedCash) : 'belum tersedia'}. Petugas wajib menghitung uang fisik dan mengisi alokasi dengan jumlah yang sama. Selisih memerlukan alasan; Closing FINAL tidak dapat diubah.</p>
-                  <p className="mt-3 text-xs text-gold-light">Isi uang fisik dan alokasi terlebih dahulu. Tombol ini akan memeriksa isian, menampilkan alasan bila belum valid, lalu meminta konfirmasi sebelum menutup sesi.</p>
-                  {closingInlineError && <p id="closing-inline-error" role="alert" aria-live="assertive" className="mt-3 rounded-lg border border-red-500/50 bg-red-950/60 px-3 py-2.5 text-sm font-semibold text-red-100">{closingInlineError}</p>}
-                  {!isTraining && <Button className="mt-3 w-full gap-2" disabled={busy} onClick={() => void closeSession()}><Check size={16} aria-hidden="true" />{busy ? 'Memproses Closing…' : 'Periksa & Finalkan Closing'}</Button>}
-                </div>
-              </div>
-              </div>
+              )}
+              {closingInlineError && <p id="closing-inline-error" role="alert" aria-live="assertive" className="mt-3 rounded-lg border border-red-500/50 bg-red-950/60 px-3 py-2.5 text-sm font-semibold text-red-100">{closingInlineError}</p>}
+              {!isTraining && <Button className="mt-4 w-full gap-2" disabled={busy || closingRefreshing || !autoClosing.isSuccess || selectedSession.status !== 'OPEN'} onClick={() => void closeSession()}>
+                <Check size={16} aria-hidden="true"/>{busy ? 'Memproses…' : 'Finalkan Closing Otomatis'}
+              </Button>}
             </section>
           )}
           {selectedSession && tab === 'Riwayat' && (
@@ -989,7 +877,7 @@ function HalamanKeuangan() {
                 <table className="w-full min-w-[700px] text-left text-sm">
                   <thead className="bg-gold/10 text-xs text-gold-light"><tr>
                     <th className="px-3 py-3">Tanggal Sesi</th><th className="px-3 py-3">Waktu FINAL (WIB)</th>
-                    <th className="px-3 py-3 text-right">Cash Diharapkan</th><th className="px-3 py-3 text-right">Komisi Cash Tercatat</th><th className="px-3 py-3 text-right">Cash Fisik Tercatat</th>
+                    <th className="px-3 py-3 text-right">Cash Diharapkan</th><th className="px-3 py-3 text-right">Komisi Cash Tercatat</th><th className="px-3 py-3 text-right">Cash Fisik / Wajib Setor Sistem</th>
                     <th className="px-3 py-3 text-right">Alokasi Setor Cash</th>
                     <th className="px-3 py-3 text-right">Setoran Diterima Owner</th>
                     <th className="px-3 py-3 text-right">Selisih Cash</th><th className="px-3 py-3">Status</th>
@@ -999,6 +887,7 @@ function HalamanKeuangan() {
                     .slice(0, 15).map(session => {
                       const snapshot = session.closing_snapshot && typeof session.closing_snapshot === 'object' &&
                         !Array.isArray(session.closing_snapshot) ? session.closing_snapshot as Record<string, unknown> : null;
+                      const automatic = snapshot?.['settlement_mode'] === 'SYSTEM_CALCULATED';
                       const amount = (key: string) => {
                         const value = snapshot?.[key];
                         return value === null || value === undefined || !Number.isFinite(Number(value)) ? '—' : rupiah(Number(value));
@@ -1011,13 +900,13 @@ function HalamanKeuangan() {
                           const paid = expenses.rows.filter(e => e.session_id === session.id && e.method === 'CASH' && e.category.trim().toUpperCase() === 'KOMISI');
                           return paid.length ? rupiah(paid.reduce((sum,e) => sum + Number(e.amount), 0)) : 'Belum tercatat';
                         })()}</td>
-                        <td className="px-3 py-3 text-right tabular-nums">{amount('physical_cash_count')}</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{automatic ? amount('wajib_setor_cash') : amount('physical_cash_count')}</td>
                         <td className="px-3 py-3 text-right tabular-nums">{amount('setor_cash')}</td>
                         <td className="px-3 py-3 text-right tabular-nums">{deposits.error || deposits.loading ? 'Belum terverifikasi' : rupiah(deposits.rows
                           .filter(d => d.session_id === session.id && d.status === 'DITERIMA' && d.method === 'CASH')
                           .reduce((sum,d) => sum + Number(d.amount), 0))}</td>
-                        <td className="px-3 py-3 text-right tabular-nums">{amount('cash_difference')}</td>
-                        <td className="px-3 py-3 text-siap-foreground">FINAL</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{automatic ? 'Menunggu verifikasi penerimaan' : amount('cash_difference')}</td>
+                        <td className="px-3 py-3 text-siap-foreground">{automatic ? 'FINAL · SISTEM' : 'FINAL'}</td>
                       </tr>;
                     })}</tbody>
                 </table>

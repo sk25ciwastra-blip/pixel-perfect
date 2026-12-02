@@ -238,3 +238,54 @@
   .kf-closing-summary-detailed > div:not(:first-child) { border-left:0; padding:6px 0 0; }
   .kf-closing-summary-detailed > button { height:38px; }
 }
+
+/* Owner-approved automatic Closing layout — figures are READ ONLY.
+ * System-calculated cash obligation is not a physical count or proof of receipt.
+ */
+.kf-auto-closing-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:20px;
+  padding:11px 0;
+  border-bottom:1px solid color-mix(in srgb,var(--gold) 17%,transparent);
+}
+.kf-auto-closing-row dt { flex:1; color:var(--foreground); line-height:1.5; }
+.kf-auto-closing-row dd {
+  margin:0;
+  min-width:125px;
+  text-align:right;
+  font-weight:650;
+  font-size:15px;
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+.kf-auto-closing-row dd small {
+  display:block;
+  color:var(--muted-foreground);
+  font-size:11px;
+  font-weight:400;
+  line-height:1.4;
+}
+.kf-auto-closing-subtotal {
+  border-top:1px solid color-mix(in srgb,var(--gold) 60%,transparent);
+  margin-top:4px;
+  padding:15px 0;
+}
+.kf-auto-closing-subtotal dt,
+.kf-auto-closing-subtotal dd { color:var(--gold-light); font-weight:800; }
+.kf-auto-closing-total {
+  margin-top:8px;
+  padding:17px 14px;
+  border:1px solid var(--gold);
+  border-radius:10px;
+  background:linear-gradient(115deg,color-mix(in srgb,var(--gold) 18%,transparent),color-mix(in srgb,var(--gold) 6%,transparent));
+}
+.kf-auto-closing-total dt { font-weight:800; letter-spacing:.04em; }
+.kf-auto-closing-total dd { color:var(--gold-light); font-size:clamp(19px,2.2vw,28px); font-weight:900; }
+@media(max-width:640px) {
+  .kf-auto-closing-row { gap:9px; }
+  .kf-auto-closing-row dt { font-size:12px; }
+  .kf-auto-closing-row dd { min-width:105px; font-size:13px; }
+  .kf-auto-closing-total dd { font-size:22px; }
+}

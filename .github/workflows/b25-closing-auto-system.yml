@@ -1,0 +1,32 @@
+name: B25 Closing Otomatis (Cash Wajib Setor)
+on:
+  pull_request:
+    paths:
+      - 'src/routes/keuangan.tsx'
+      - 'src/lib/finance-auto-closing.ts'
+      - 'src/components/keuangan.css'
+      - 'scripts/finance-auto-closing-system.test.ts'
+      - 'scripts/finance-focused-navigation-contract.test.mjs'
+      - 'scripts/closing-paid-cash-commission-contract.test.mjs'
+      - 'scripts/closing-session-ledger-counts.test.ts'
+      - '.github/workflows/b25-closing-auto-system.yml'
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Locked automatic cash closing, commissions and finance navigation
+        run: |
+          bun test scripts/finance-auto-closing-system.test.ts
+          bun test scripts/closing-session-ledger-counts.test.ts
+          node scripts/closing-paid-cash-commission-contract.test.mjs
+          node scripts/finance-focused-navigation-contract.test.mjs
+      - name: Production build
+        run: bun run build
+      - name: TypeScript
+        run: bunx tsc --noEmit

@@ -208,6 +208,7 @@ function Halaman() {
               : sesiSelesai.length === 0 ? <p className="lp-empty">Belum ada Closing FINAL.</p>
               : <div className="lp-closing-list">{sesiSelesai.map(s => {
                 const snap = riwayatSnapshot(s.closing_snapshot);
+                const automatic = snap['settlement_mode'] === 'SYSTEM_CALCULATED';
                 const totalSetoran = setoranClosing.data?.[s.id];
                 const receivedCash = totalSetoran?.receivedCash ?? null;
                 const pendingCount = totalSetoran?.pendingCount ?? null;
@@ -219,7 +220,7 @@ function Halaman() {
                 return <article key={s.id} className="lp-closing-item">
                   <div className="lp-closing-main">
                     <div><strong>Sesi {s.operational_date}</strong><p>FINAL · {jamWib(s.closed_at)} WIB</p></div>
-                    <div><span>Cash Fisik Closing</span><strong>{uangSnapshot(snap, 'physical_cash_count')}</strong></div>
+                    <div><span>{automatic ? 'Wajib Setor Cash (Sistem)' : 'Cash Fisik Closing'}</span><strong>{uangSnapshot(snap, automatic ? 'wajib_setor_cash' : 'physical_cash_count')}</strong></div>
                     <div><span>Alokasi Setor Cash</span><strong>{uangSnapshot(snap, 'setor_cash')}</strong></div>
                     <div><span>Setoran Cash Diterima Owner</span><strong>{statusSetoranValid && receivedCash !== null ? rupiah(receivedCash) : 'Belum terverifikasi'}</strong></div>
                   </div>
@@ -233,15 +234,25 @@ function Halaman() {
                       <div><dt>Komisi Cash tercatat di pengeluaran</dt><dd>{expenses.loading || expenses.error ? 'Belum terverifikasi' : paidCommission.length ? rupiah(paidCommissionTotal) : 'Tidak tercatat terpisah'}</dd></div>
                       <div><dt>Refund Cash</dt><dd>{uangSnapshot(snap, 'cash_refunds')}</dd></div>
                       <div><dt>Saldo Cash diharapkan</dt><dd>{expected === null ? 'Tidak tercatat' : rupiah(expected)}</dd></div>
-                      <div><dt>Cash fisik dihitung petugas</dt><dd>{uangSnapshot(snap, 'physical_cash_count')}</dd></div>
-                      <div><dt>Selisih hitung fisik</dt><dd>{uangSnapshot(snap, 'cash_difference')}</dd></div>
+                      {automatic && <>
+                        <div><dt>Total Pendapatan Sesi</dt><dd>{uangSnapshot(snap,'total_gross')}</dd></div>
+                        <div><dt>Komisi resmi sesi</dt><dd>{uangSnapshot(snap,'commission_due')}</dd></div>
+                        <div><dt>Komisi tercatat dibayar Cash</dt><dd>{uangSnapshot(snap,'commission_paid_cash')}</dd></div>
+                        <div><dt>Komisi dicadangkan (belum dibayar)</dt><dd>{uangSnapshot(snap,'commission_reserved')}</dd></div>
+                        <div><dt>Wajib Setor Cash menurut sistem</dt><dd>{uangSnapshot(snap,'wajib_setor_cash')}</dd></div>
+                        <div><dt>Verifikasi uang fisik</dt><dd>Belum dihitung sistem; menunggu konfirmasi penerimaan Owner</dd></div>
+                      </>}
+                      {!automatic && <>
+                        <div><dt>Cash fisik dihitung petugas</dt><dd>{uangSnapshot(snap, 'physical_cash_count')}</dd></div>
+                        <div><dt>Selisih hitung fisik</dt><dd>{uangSnapshot(snap, 'cash_difference')}</dd></div>
+                      </>}
                       <div><dt>Alokasi Di Laci</dt><dd>{uangSnapshot(snap, 'di_laci')}</dd></div>
                       <div><dt>Alokasi Dibawa</dt><dd>{uangSnapshot(snap, 'dibawa')}</dd></div>
                       <div><dt>Alokasi Setor Transfer</dt><dd>{uangSnapshot(snap, 'setor_transfer')}</dd></div>
                       <div><dt>Pengajuan Setoran menunggu Owner</dt><dd>{statusSetoranValid && pendingCount !== null ? String(pendingCount) + ' pengajuan' : 'Belum terverifikasi'}</dd></div>
                       <div><dt>Sisa alokasi Setor Cash dibanding Setoran diterima</dt><dd>{statusSetoranValid && allocated !== null && receivedCash !== null ? rupiah(allocated - receivedCash) : 'Belum terverifikasi'}</dd></div>
                     </dl>
-                    <p className="lp-note">Nilai negatif pada perbandingan bukan bukti uang hilang; periksa jenis Setoran dan dokumen serah terima. Closing FINAL dan catatan historis tidak diubah.</p>
+                    <p className="lp-note">{automatic ? 'Closing otomatis mencatat nominal WAJIB SETOR berdasarkan buku kas; bukan bukti jumlah uang fisik yang sudah dihitung atau diterima. Owner tetap memverifikasi penerimaan Setoran.' : 'Nilai negatif pada perbandingan bukan bukti uang hilang; periksa jenis Setoran dan dokumen serah terima.'} Closing FINAL dan catatan historis tidak diubah.</p>
                   </details>
                 </article>;
               })}</div>}
