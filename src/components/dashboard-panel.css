@@ -387,6 +387,22 @@
   text-align: center;
   vertical-align: middle;
 }
+
+/* Desktop only: the former fluid Nama Tamu column consumed all spare width.
+ * Share that space with ID Transaksi, Timer and Aksi instead. At <=1023px,
+ * retain the exact existing colgroup widths and horizontal scrolling. */
+@media (min-width: 1024px) {
+  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(1) { width: 4%; }  /* AVS */
+  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(2) { width: 9%; }  /* Tipe */
+  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(3) { width: 6%; }  /* No. */
+  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(4) { width: 19%; } /* Nama Tamu */
+  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(5) { width: 17%; } /* ID Transaksi */
+  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(6) { width: 7%; }  /* Paket */
+  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(7) { width: 7%; }  /* CI */
+  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(8) { width: 7%; }  /* CO */
+  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(9) { width: 12%; } /* Timer */
+  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(10) { width: 12%; } /* Aksi */
+}
 .db-room-status-table .db-room-trx-link {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
