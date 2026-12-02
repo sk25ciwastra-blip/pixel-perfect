@@ -121,6 +121,10 @@ function HalamanKeuangan() {
   const [depositMethod, setDepositMethod] = useState('CASH');
   const [depositBankId, setDepositBankId] = useState('');
   const [depositProof, setDepositProof] = useState('');
+  const depositInFlight = useRef(false);
+  const depositAttempt = useRef({ fingerprint: '', key: '' });
+  const [depositPopup, setDepositPopup] = useState<{ title: string; body: string } | null>(null);
+  const [depositApprovalUid, setDepositApprovalUid] = useState<string | null>(null);
   const [refundTransactionId, setRefundTransactionId] = useState('');
   const [refundAmount, setRefundAmount] = useState('');
   const [refundReason, setRefundReason] = useState('');
@@ -135,6 +139,28 @@ function HalamanKeuangan() {
 
   const sessions = useTable('finance_cash_sessions');
   const deposits = useTable('finance_deposits');
+  // Approval is derived from server records and acknowledged per signed-in user.
+  useEffect(() => {
+    let alive = true;
+    void supabase.auth.getUser().then(({ data }) => {
+      if (alive) setDepositApprovalUid(data.user?.id ?? null);
+    });
+    return () => { alive = false; };
+  }, []);
+  useEffect(() => {
+    if (!depositApprovalUid || isOwner || deposits.loading || deposits.error || depositPopup) return;
+    const approved = deposits.rows.find(item => item.submitted_by === depositApprovalUid &&
+      item.status === 'DITERIMA' && item.confirmed_at &&
+      Date.parse(item.confirmed_at) >= Date.parse('2026-12-02T00:00:00+07:00') &&
+      !window.localStorage.getItem('b25-deposit-approved:' + depositApprovalUid + ':' + item.id));
+    if (approved) setDepositPopup({
+      title: 'Pengajuan Setoran Disetujui',
+      body: `Setoran ${rupiah(Number(approved.amount))} telah disetujui Owner.`,
+    });
+  }, [depositApprovalUid, deposits.rows, deposits.loading, deposits.error, depositPopup, isOwner]);
+  const pendingDepositForSession = selectedSession
+    ? deposits.rows.find(item => item.session_id === selectedSession.id && item.status === 'MENUNGGU_KONFIRMASI_OWNER')
+    : undefined;
   const banks = useTable('finance_bank_accounts');
   const employees = useTable('employees');
   const handoffs = useTable('finance_drawer_handoffs');
@@ -297,7 +323,11 @@ function HalamanKeuangan() {
   }
 
   async function submitDeposit() {
-    if (!selectedSession) return;
+    if (!selectedSession || busy || depositInFlight.current || deposits.loading || deposits.error) return;
+    if (pendingDepositForSession) {
+      setMessage('Sesi ini sudah memiliki pengajuan Setoran yang menunggu persetujuan Owner.');
+      return;
+    }
     const amount = Number(depositAmount);
     if (!depositAmount.trim() || !Number.isSafeInteger(amount) || amount <= 0) {
       setMessage('Nominal setoran wajib berupa rupiah bulat lebih dari nol.');
@@ -313,18 +343,38 @@ function HalamanKeuangan() {
         return;
       }
     }
-    await run(async () => {
+    const payload = {
+      _session_id: selectedSession.id,
+      _method: depositMethod,
+      _amount: angka(depositAmount),
+      _bank_account_id: depositMethod === 'Transfer' ? depositBankId || null : null,
+      _proof_ref: depositProof,
+    };
+    const fingerprint = JSON.stringify(payload);
+    if (depositAttempt.current.fingerprint !== fingerprint)
+      depositAttempt.current = { fingerprint, key: crypto.randomUUID() };
+    depositInFlight.current = true;
+    setBusy(true);
+    setMessage('');
+    let submitted = false;
+    try {
       const { error } = await rpc(isTraining ? 'create_training_finance_deposit' : 'create_finance_deposit', {
-        _idempotency_key: crypto.randomUUID(),
-        _session_id: selectedSession.id,
-        _method: depositMethod,
-        _amount: angka(depositAmount),
-        _bank_account_id: depositMethod === 'Transfer' ? depositBankId || null : null,
-        _proof_ref: depositProof,
+        ...payload, _idempotency_key: depositAttempt.current.key,
       });
-      return { error };
-    });
+      if (error) throw new Error(error.message);
+      submitted = true;
+      setDepositPopup({
+        title: isOwner ? 'Pengajuan Setoran Owner Berhasil' : 'Pengajuan Setoran Berhasil',
+        body: `Setoran ${rupiah(amount)} berhasil dicatat dan menunggu konfirmasi Owner.`,
+      });
+      await refreshFinance();
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : 'Koneksi terputus';
+      setMessage(submitted ? `Setoran berhasil dibuat, tetapi gagal memuat ulang: ${reason}`
+        : `Pengajuan belum dapat dikonfirmasi: ${reason}. Jangan ubah rincian ketika mencoba ulang.`);
+    } finally { depositInFlight.current = false; setBusy(false); }
   }
+
 
   async function refund() {
     if (!isOwner || busy || refundInFlight.current || !refundTransactionId || !(angka(refundAmount) > 0) || !refundReason.trim()) return;
@@ -661,14 +711,14 @@ function HalamanKeuangan() {
                 </p>)}
                 <p className="mt-2 text-xs">Ini peringatan pemeriksaan, bukan perubahan saldo, penghapusan, atau konfirmasi otomatis.</p>
               </div>}
-              {selectedSession && <><div className="grid gap-3 sm:grid-cols-2">
+              {selectedSession && <>{pendingDepositForSession && <p role="status" className="mb-3 rounded-md border border-gold/30 bg-gold/10 p-3 text-sm">Pengajuan Setoran {rupiah(Number(pendingDepositForSession.amount))} masih MENUNGGU PERSETUJUAN Owner. Tidak dapat mengajukan setoran lain pada sesi ini.</p>}{deposits.error && <p role="alert">Status Setoran gagal dimuat. Pengajuan dinonaktifkan demi keamanan.</p>}<div className="grid gap-3 sm:grid-cols-2">
                 <label className={label}><span className="mb-1.5 block">Nominal Setoran</span><RpInput value={depositAmount} onChange={setDepositAmount} /></label>
                 <label className={label}><span className="mb-1.5 block">Metode Setoran</span><select value={depositMethod} onChange={(e) => setDepositMethod(e.target.value)} className={input}><option value="Transfer">Transfer Bank</option><option value="CASH">Cash</option></select></label>
                 {depositMethod === 'Transfer' && !banks.rows.some((bank) => bank.active) && <p role="alert" className="sm:col-span-2 text-xs text-bahaya-foreground">Belum ada rekening Owner aktif. Setoran Transfer belum dapat diajukan; aktifkan rekening melalui Pengaturan Keuangan terlebih dahulu.</p>}
                  {depositMethod === 'Transfer' && banks.rows.some((bank) => bank.active) && <label className={`${label} sm:col-span-2`}><span className="mb-1.5 block">Rekening Tujuan</span><select value={depositBankId} onChange={(e) => setDepositBankId(e.target.value)} className={input}><option value="">Rekening Owner</option>{banks.rows.filter((bank) => bank.active).map((bank) => <option key={bank.id} value={bank.id}>{bank.bank_name} · {bank.account_number}</option>)}</select></label>}
                 <label className={`${label} sm:col-span-2`}><span className="mb-1.5 block">Referensi Transfer (Opsional)</span><input value={depositProof} onChange={(e) => setDepositProof(e.target.value)} className={input} placeholder="Contoh: TRF123456789" /></label>
               </div>
-              <Button className="mt-4 w-full gap-2" disabled={busy || (depositMethod === 'Transfer' && !banks.rows.some((bank) => bank.active))} onClick={() => void submitDeposit()}><Send size={16} aria-hidden="true" />Ajukan Setoran</Button></>}
+              <Button className="mt-4 w-full gap-2" disabled={busy || depositInFlight.current || deposits.loading || Boolean(deposits.error) || Boolean(pendingDepositForSession) || (depositMethod === 'Transfer' && !banks.rows.some((bank) => bank.active))} onClick={() => void submitDeposit()}><Send size={16} aria-hidden="true" />Ajukan Setoran</Button></>}
               {isOwner && deposits.rows.some((deposit) => deposit.status === 'MENUNGGU_KONFIRMASI_OWNER') && (
                 <div className="mt-5 border-t border-gold/15 pt-4">
                   <p className="mb-3 text-xs text-muted-foreground">Setoran menunggu konfirmasi Owner</p>
@@ -829,6 +879,22 @@ function HalamanKeuangan() {
       </div>
       )}
       </div>
+      {depositPopup && <div role="presentation" className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4">
+        <section role="dialog" aria-modal="true" aria-labelledby="deposit-popup-title" className="w-full max-w-md rounded-xl border border-gold/40 bg-background p-6 shadow-2xl">
+          <BadgeCheck className="mb-3 text-gold" size={32} aria-hidden="true" />
+          <h2 id="deposit-popup-title" className="mb-2 text-lg font-semibold">{depositPopup.title}</h2>
+          <p className="mb-5 text-sm text-muted-foreground">{depositPopup.body}</p>
+          <Button className="w-full" onClick={() => {
+            if (depositPopup.title === 'Pengajuan Setoran Disetujui' && depositApprovalUid) {
+              const approved = deposits.rows.find(item => item.submitted_by === depositApprovalUid &&
+                item.status === 'DITERIMA' && item.confirmed_at &&
+                !window.localStorage.getItem('b25-deposit-approved:' + depositApprovalUid + ':' + item.id));
+              if (approved) window.localStorage.setItem('b25-deposit-approved:' + depositApprovalUid + ':' + approved.id, 'read');
+            }
+            setDepositPopup(null);
+          }}>Mengerti</Button>
+        </section>
+      </div>}
       {detailTrx && <DetailTransaksi key={detailTrx} transactionId={detailTrx} onClose={() => setDetailTrx(null)} />}
     </Kerangka>
   );
