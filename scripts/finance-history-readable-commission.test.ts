@@ -71,6 +71,8 @@ test('Deposit history has grouped premium transaction-style detail and no raw Ow
  expect(old).not.toContain("byUser.get(selected.confirmed_by ?? '') ?? (selected.confirmed_by || '—')");
  expect(dialog).toContain('data-deposit-history-premium');
  expect(dialog).toContain('Rekonsiliasi dengan Closing');
+ expect(dialog).toContain("rpc('read_visible_finance_deposit_totals_v2'");
+ expect(dialog).toContain('Owner (Pemilik)');
  expect(dialog).toContain('Petugas & Persetujuan');
  expect(dialog).toContain('Owner (Pemilik)');
  expect(dialog).toContain('Status sesi');
