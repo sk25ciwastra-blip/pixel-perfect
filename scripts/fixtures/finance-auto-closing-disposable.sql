@@ -57,7 +57,34 @@ CREATE TABLE public.finance_session_allocations(id uuid PRIMARY KEY DEFAULT gen_
 CREATE TABLE public.finance_commission_retro_adjustments(payment_id uuid,cash_session_id uuid,commission_delta numeric);
 CREATE TABLE public.finance_commission_session_reconciliation(session_id uuid,raw_remainder numeric);
 CREATE TABLE public.finance_closing_count_audit(id uuid);
-CREATE TABLE public.finance_deposits(id uuid);
+CREATE TABLE public.finance_deposits(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),idempotency_key uuid NOT NULL UNIQUE,
+ session_id uuid NOT NULL REFERENCES public.finance_cash_sessions(id),
+ method text NOT NULL CHECK(method IN ('CASH','Transfer')),amount numeric(12,2) NOT NULL CHECK(amount>0),
+ bank_account_id uuid,proof_ref text NOT NULL DEFAULT '',
+ status text NOT NULL DEFAULT 'MENUNGGU_KONFIRMASI_OWNER'
+ CHECK(status IN ('MENUNGGU_KONFIRMASI_OWNER','DITERIMA','DITOLAK','BELUM_DITERIMA')),
+ submitted_by uuid NOT NULL,confirmed_by uuid,confirmed_at timestamptz,
+ decision_reason text NOT NULL DEFAULT '',created_at timestamptz NOT NULL DEFAULT now());
+ALTER TABLE public.finance_deposits ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.finance_deposits TO authenticated;
+CREATE POLICY finance_deposits_read ON public.finance_deposits FOR SELECT TO authenticated
+ USING(submitted_by=auth.uid() OR public.finance_is_owner_or_supervisor(auth.uid()));
+-- Existing LIVE pending guard body, retaining session lock and status semantics.
+CREATE FUNCTION public.b25_guard_one_pending_finance_deposit() RETURNS trigger
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+BEGIN
+ IF NEW.status IS DISTINCT FROM 'MENUNGGU_KONFIRMASI_OWNER' THEN RETURN NEW; END IF;
+ PERFORM 1 FROM public.finance_cash_sessions s WHERE s.id=NEW.session_id FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Sesi kas untuk setoran tidak ditemukan'; END IF;
+ IF EXISTS(SELECT 1 FROM public.finance_deposits d WHERE d.session_id=NEW.session_id
+   AND d.status='MENUNGGU_KONFIRMASI_OWNER' AND (TG_OP<>'UPDATE' OR d.id<>NEW.id)) THEN
+   RAISE EXCEPTION 'Masih ada pengajuan Setoran menunggu keputusan Owner untuk sesi ini';
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER b25_one_pending_finance_deposit BEFORE INSERT OR UPDATE OF status,session_id
+ ON public.finance_deposits FOR EACH ROW EXECUTE FUNCTION public.b25_guard_one_pending_finance_deposit();
 ALTER TABLE public.finance_cash_sessions ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON public.finance_cash_sessions TO authenticated;
 CREATE POLICY finance_sessions_read ON public.finance_cash_sessions FOR SELECT TO authenticated USING (

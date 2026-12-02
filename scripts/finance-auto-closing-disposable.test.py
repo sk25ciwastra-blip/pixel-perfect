@@ -135,7 +135,7 @@ class Contract(unittest.TestCase):
         j,proof=self.run_case(extra,action)
         self.assertEqual(j['settlement_mode'],'SYSTEM_CALCULATED');self.assertEqual(j['session_status'],'FINAL')
         self.assertIsNone(j['physical_cash_count']);self.assertIsNone(j['cash_difference'])
-        self.assertEqual(j['receipt_status'],'MENUNGGU_KONFIRMASI_OWNER')
+        self.assertEqual(j['receipt_status'],'BELUM_DIAJUKAN')
         self.assertEqual(proof,{'allocations':[{'type':'SETOR','method':'CASH','amount':93000},{'type':'SETOR','method':'TRANSFER','amount':20000}],'expenses':0,'audit':0,'deposits':0})
     def test_23_final_replay_rejected(self):self.reject(action=close()+close(),contains='Sesi kas tidak OPEN')
     def test_24_preexisting_allocation_rejected(self):self.reject(f"INSERT INTO public.finance_session_allocations(session_id,allocation_type,method,amount) VALUES ('{S}','SETOR','CASH',1);",contains='sudah memiliki alokasi')
@@ -229,6 +229,113 @@ class Contract(unittest.TestCase):
         self.assertEqual(j['expenses_cash_total'],0)
         self.assertEqual(j['expenses_cash_noncommission'],0)
         self.assertEqual(j['status'],'OPEN')
+
+    def deposit(self,key='77777777-7777-4777-8777-777777777777',session=S):
+        return f"SELECT public.create_finance_auto_deposit('{session}',{('NULL' if key is None else chr(39)+key+chr(39))});"
+    def finalized(self):return actor()+close()+"RESET ROLE;"
+    def stored_deposit(self):return "SELECT to_jsonb(d) FROM public.finance_deposits d;"
+    def old_deposit(self,status='MENUNGGU_KONFIRMASI_OWNER',method='CASH',amount=93000,session=S):
+        return f"INSERT INTO public.finance_deposits(idempotency_key,session_id,method,amount,status,submitted_by) VALUES ('88888888-8888-4888-8888-888888888888','{session}','{method}',{amount},'{status}','{A}');"
+    def test_43_auto_deposit_exact_snapshot_amount_and_defaults(self):
+        j=self.run_case(self.finalized(),self.deposit()+self.stored_deposit())[-1]
+        self.assertEqual(j['amount'],93000);self.assertEqual(j['method'],'CASH')
+        self.assertEqual(j['status'],'MENUNGGU_KONFIRMASI_OWNER');self.assertEqual(j['submitted_by'],A)
+        self.assertIsNone(j['confirmed_by']);self.assertIsNone(j['confirmed_at'])
+    def test_44_auto_deposit_does_not_update_final_snapshot(self):
+        action=f"SELECT to_jsonb(s) FROM public.finance_cash_sessions s WHERE id='{S}';"+self.deposit()+f"SELECT to_jsonb(s) FROM public.finance_cash_sessions s WHERE id='{S}';"
+        rows=self.run_case(self.finalized(),action)
+        self.assertEqual(rows[-2],rows[-1]);self.assertEqual(rows[-1]['closing_snapshot']['receipt_status'],'BELUM_DIAJUKAN')
+    def test_45_auto_deposit_idempotent_same_uuid(self):
+        rows=self.run_case(self.finalized(),self.deposit()+self.deposit()+self.stored_deposit())
+        self.assertEqual(len(rows),2);self.assertEqual(rows[-1]['amount'],93000)
+    def test_46_auto_deposit_effective_cash_blocks_new_uuid(self):
+        for status in ['MENUNGGU_KONFIRMASI_OWNER','DITERIMA']:
+            self.reject(self.finalized()+self.old_deposit(status),self.deposit(),contains='efektif sudah ada')
+    def test_47_auto_deposit_rejected_retry_preserves_history(self):
+        for status in ['DITOLAK','BELUM_DITERIMA']:
+            action="SELECT to_jsonb(d) FROM public.finance_deposits d;"+self.deposit()+"SELECT to_jsonb(d) FROM public.finance_deposits d WHERE idempotency_key='88888888-8888-4888-8888-888888888888';"+"SELECT jsonb_build_object('count',count(*)) FROM public.finance_deposits;"
+            rows=self.run_case(self.finalized()+self.old_deposit(status),action)
+            self.assertEqual(rows[-3],rows[-2]);self.assertEqual(rows[-1]['count'],2)
+    def test_48_auto_deposit_same_rejected_uuid_returns_old_record(self):
+        rows=self.run_case(self.finalized()+self.old_deposit('DITOLAK'),self.deposit('88888888-8888-4888-8888-888888888888')+self.stored_deposit())
+        self.assertEqual(rows[-1]['status'],'DITOLAK');self.assertEqual(len(rows),2)
+    def test_49_auto_deposit_idempotency_session_amount_method_mismatch(self):
+        for setup in [self.old_deposit('DITOLAK',amount=1),self.old_deposit('DITOLAK',method='Transfer'),self.old_deposit('DITOLAK',session=OTHER)]:
+            self.reject(self.finalized()+setup,self.deposit('88888888-8888-4888-8888-888888888888'),contains='idempotensi tidak cocok')
+    def test_50_auto_deposit_open_legacy_missing_sessions_rejected(self):
+        self.reject(action=self.deposit(),contains='FINAL SYSTEM_CALCULATED')
+        self.reject(self.finalized()+f"UPDATE public.finance_cash_sessions SET closing_snapshot='{{}}' WHERE id='{S}';",self.deposit(),contains='FINAL SYSTEM_CALCULATED')
+        self.reject(action=self.deposit(session='99999999-9999-4999-8999-999999999999'),contains='tidak ditemukan')
+    def test_51_auto_deposit_invalid_snapshot_amounts_rejected(self):
+        for value in ['null','"93000"','0','-1','0.5']:
+            setup=self.finalized()+f"UPDATE public.finance_cash_sessions SET closing_snapshot=jsonb_set(closing_snapshot,'{{wajib_setor_cash}}','{value}'::jsonb) WHERE id='{S}';"
+            self.reject(setup,self.deposit(),contains='Nominal wajib setor')
+        self.reject(self.finalized()+f"UPDATE public.finance_cash_sessions SET closing_snapshot=closing_snapshot-'wajib_setor_cash' WHERE id='{S}';",self.deposit(),contains='Nominal wajib setor')
+    def test_52_auto_deposit_permission_owner_supervisor_opener_only(self):
+        self.reject(self.finalized(),self.deposit(),who=B,contains='Tidak berwenang')
+        for who in [A,OWNER,SPV]:
+            self.assertEqual(self.run_case(self.finalized(),self.deposit()+self.stored_deposit(),who=who)[-1]['submitted_by'],who)
+    def test_53_auto_deposit_training_actor_context_session_denied(self):
+        training=f"INSERT INTO public.finance_training_assignments VALUES ('{A}','ACTIVE','2026-12-02',now());"
+        self.reject(self.finalized()+training,self.deposit(),contains='Training')
+        self.reject(self.finalized()+training,self.deposit(),who=OWNER,contains='Sesi Training')
+        self.reject(self.finalized()+"SELECT set_config('app.finance_training_session_id','11111111-1111-4111-8111-111111111111',true);",self.deposit(),contains='Training')
+    def test_54_auto_deposit_null_key_identity_and_anon(self):
+        self.reject(self.finalized(),self.deposit(None),contains='idempotensi wajib')
+        self.reject(self.finalized(),self.deposit(),who='',contains='Login diperlukan')
+        self.reject(self.finalized(),"SET LOCAL ROLE anon;"+self.deposit(),contains='permission denied')
+    def test_55_auto_deposit_rls_readback_and_no_direct_writes(self):
+        setup=self.finalized()+actor()+self.deposit()+"RESET ROLE;"
+        for who,count in [(A,1),(B,0),(OWNER,1),(SPV,1)]:
+            self.assertEqual(self.run_case(setup,"SELECT jsonb_build_object('count',count(*)) FROM public.finance_deposits;",who=who)[-1]['count'],count)
+        self.reject(self.finalized(),self.old_deposit(),contains='permission denied')
+    def test_56_preview_effective_cash_preflight_rejected(self):
+        for status in ['MENUNGGU_KONFIRMASI_OWNER','DITERIMA']:
+            self.reject(self.old_deposit(status),contains='belum direkonsiliasi')
+            self.reject(self.old_deposit(status),close(),contains='belum direkonsiliasi')
+    def test_57_preview_rejected_or_transfer_not_cash_preflight(self):
+        for setup in [self.old_deposit('DITOLAK'),self.old_deposit('BELUM_DITERIMA'),self.old_deposit(method='Transfer')]:
+            self.assertEqual(self.run_case(setup)[0]['wajib_setor_cash'],93000)
+    def test_58_auto_deposit_transaction_rollback(self):
+        self.run_case(self.finalized(),self.deposit()+self.stored_deposit())
+        result=sql("SELECT count(*) FROM public.finance_deposits;")
+        self.assertEqual(result.returncode,0,result.stderr);self.assertEqual(result.stdout.strip(),'0')
+
+    def race_case(self,same_key=False,other_session=False,preflight=False):
+        seeded=sql(seed());self.assertEqual(seeded.returncode,0,seeded.stderr)
+        proc=None
+        try:
+            if not preflight:
+                prepared=sql('BEGIN;'+actor()+close()+"RESET ROLE;"+f"UPDATE public.finance_cash_sessions SET status='FINAL',closing_snapshot=jsonb_build_object('settlement_mode','SYSTEM_CALCULATED','wajib_setor_cash',93000) WHERE id='{OTHER}';COMMIT;")
+                self.assertEqual(prepared.returncode,0,prepared.stderr)
+            proc=subprocess.Popen(CMD,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,env=ENV)
+            if proc.stdin is None or proc.stdout is None:raise AssertionError('Missing local process pipes')
+            first=self.old_deposit() if preflight else actor()+self.deposit()
+            proc.stdin.write('BEGIN;'+first+"SELECT 'deposit_locked';SELECT pg_sleep(1);COMMIT;")
+            proc.stdin.close()
+            for line in proc.stdout:
+                if line.strip()=='deposit_locked':break
+            key='77777777-7777-4777-8777-777777777777' if same_key or other_session else '99999999-9999-4999-8999-999999999999'
+            action=close() if preflight else self.deposit(key,OTHER if other_session else S)
+            second=sql('BEGIN;'+actor(OWNER)+action+'COMMIT;')
+            proc.wait(timeout=10)
+            self.assertEqual(proc.returncode,0,proc.stderr.read() if proc.stderr is not None else '')
+            if same_key and not other_session:self.assertEqual(second.returncode,0,second.stderr)
+            else:
+                self.assertNotEqual(second.returncode,0)
+                self.assertIn('belum direkonsiliasi' if preflight else 'idempotensi tidak cocok' if other_session else 'efektif sudah ada',second.stderr)
+            proof=sql("SELECT count(*) FROM public.finance_deposits;")
+            self.assertEqual(proof.stdout.strip(),'1')
+        finally:
+            if proc is not None:
+                if proc.poll() is None:proc.kill();proc.wait()
+                if proc.stdout is not None:proc.stdout.close()
+                if proc.stderr is not None:proc.stderr.close()
+            sql('DELETE FROM public.finance_deposits;DELETE FROM public.finance_session_allocations;DELETE FROM public.payments;DELETE FROM public.transactions;DELETE FROM public.finance_cash_sessions;')
+    def test_59_race_different_keys_same_session(self):self.race_case()
+    def test_60_race_same_key_same_session(self):self.race_case(same_key=True)
+    def test_61_race_same_key_different_sessions(self):self.race_case(other_session=True)
+    def test_62_race_pending_deposit_blocks_closing(self):self.race_case(preflight=True)
 
 if __name__=='__main__':
     if len(sys.argv)<2:

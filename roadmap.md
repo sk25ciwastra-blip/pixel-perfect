@@ -321,3 +321,8 @@
 ## Kontrak JSON preview Closing — 2 Desember 2026
 - [x] Tambah nama kunci dan payment_counts sesuai Owner melalui migrasi resmi 0014 fungsi saja; tanpa UI/data.
 - [x] 42 tes PostgreSQL lokal PASS; nama, tipe, nilai, fingerprint dan akses teruji; hash sesi OPEN/FINAL existing tetap.
+
+## Dependensi pengajuan setoran otomatis — 2 Desember 2026
+- [ ] RPC pengajuan CASH dari snapshot FINAL, idempotensi, izin dan penolakan Training; migrasi resmi tanpa data/UI/publish.
+- [ ] Preflight menolak pengajuan CASH efektif sebelum Closing; snapshot baru BELUM_DIAJUKAN tanpa mengubah FINAL existing.
+- [ ] Tes rollback dan race lokal; bukti penerapan serta hash sesi/pengajuan existing tetap.

@@ -106,6 +106,13 @@
       "when": 1796233728475,
       "tag": "0014_finance_auto_closing_preview_json_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796234064055,
+      "tag": "0015_finance_auto_deposit_final_snapshot",
+      "breakpoints": true
     }
   ]
 }

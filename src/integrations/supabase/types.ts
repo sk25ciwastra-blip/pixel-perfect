@@ -2929,6 +2929,10 @@ export type Database = {
         Args: { _actual_amount: number; _handoff_id: string; _reason?: string }
         Returns: undefined
       }
+      create_finance_auto_deposit: {
+        Args: { _idempotency_key: string; _session_id: string }
+        Returns: string
+      }
       create_finance_deposit: {
         Args: {
           _amount: number
