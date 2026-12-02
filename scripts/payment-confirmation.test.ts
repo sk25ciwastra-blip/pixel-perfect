@@ -72,6 +72,21 @@ test('old late ends_at cannot leak as deadline; fixed modes and checked_out_at r
   expect(buildPaymentConfirmation(input).times).toMatchObject({ checkoutDeadline: '12 Nov 2026, 16:00 WIB', actualCheckOut: '12 Nov 2026, 15:42 WIB' });
 });
 
+test('P24 booked stay uses actual check-in plus 24 hours in receipt; scheduled time stays history', () => {
+  const input = fixture();
+  input.package.name = 'Paket 24 Jam';
+  input.package.time_mode = 'duration';
+  input.transaction.scheduled_check_in = '2026-12-03T07:00:00+07:00';
+  input.transaction.scheduled_check_out = '2026-12-04T07:00:00+07:00';
+  input.transaction.started_at = '2026-12-03T07:20:00+07:00';
+  input.transaction.ends_at = '2026-12-04T07:20:00+07:00';
+  const result = buildPaymentConfirmation(input);
+  expect(result.times.scheduledCheckOut).toBe('04 Dec 2026, 07:00 WIB');
+  expect(result.times.actualCheckIn).toBe('03 Dec 2026, 07:20 WIB');
+  expect(result.times.checkoutDeadline).toBe('04 Dec 2026, 07:20 WIB');
+  expect(result.times.actualCheckOut).toBe('Not available');
+});
+
 test('incomplete/denied/mismatched data fails closed, phone redaction, deterministic ties', () => {
   const input = fixture(); input.canReadGuestPhone = false;
   expect(buildPaymentConfirmation(input).guest.phone).toBeNull();
