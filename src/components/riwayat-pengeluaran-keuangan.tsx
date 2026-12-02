@@ -6,6 +6,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useTable } from '@/lib/data-live';
 import { rupiah } from '@/lib/data-contoh';
 import { financeExpensePeriodWib, financeExpenseDayWib, financeExpenseDayLabel, financeShiftMonth } from '@/lib/finance-expense-period';
+import { splitExpenseNote, expenseCashSessionEmployee } from '@/lib/finance-expense-display';
 
 type ExpenseRow = {
   id: string;
@@ -90,7 +91,7 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
     refetchOnWindowFocus:true,
   });
   const operator = (id: string) => employees.rows.find(e => e.user_id === id)?.name ?? '—';
-  const sessionDate = (id: string) => sessions.rows.find(s => s.id === id)?.operational_date ?? '—';
+  const sessionEmployee = (id: string) => expenseCashSessionEmployee(id, sessions.rows, employees.rows);
   const filtered = useMemo(() => {
     const term = search.trim().toLocaleLowerCase('id-ID');
     return (data?.rows ?? []).filter(row =>
@@ -126,7 +127,7 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
       <div className="flex items-center gap-3">
         <span className="ikon-bulat shrink-0 text-gold"><ReceiptText size={21} aria-hidden="true" /></span>
         <div><h2 className="font-serif text-xl">Riwayat Pengeluaran</h2><p className="mt-1 text-xs text-muted-foreground">
-          Pengeluaran per hari berdasarkan waktu WIB. Tanggal terdahulu dapat dibuka berkali-kali, termasuk lintas bulan dan tahun.
+          Arsip pengeluaran berdasarkan tanggal pencatatan (WIB).
         </p></div>
       </div>
       <Button variant="outline" disabled={isFetching} onClick={() => void refetch()}>Muat Ulang</Button>
@@ -205,26 +206,25 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
     {isPending && !isTraining && <p role="status" className="py-5 text-sm text-muted-foreground">Memuat riwayat pengeluaran dari database…</p>}
     {!isPending && !error && !isTraining && <>
       <div className="kf-expense-warm-table overflow-x-auto rounded-xl border border-[#dac49d]">
-        <table className="w-full min-w-[940px] font-sans text-left text-sm">
+        <table className="w-full min-w-[1080px] font-sans text-left text-sm">
           <thead className="text-xs uppercase tracking-wider">
-            <tr><th scope="col" className="px-3 py-3 text-center">No.</th><th className="px-3 py-3">Waktu (WIB)</th><th className="px-3 py-3">No. Pengeluaran</th><th className="px-3 py-3">Jenis</th>
-              <th className="px-3 py-3">Keperluan / Catatan</th><th className="px-3 py-3">Metode</th><th className="px-3 py-3">Sesi Kas</th>
+            <tr><th scope="col" className="px-3 py-3 text-center">No.</th><th className="px-3 py-3">Waktu</th><th className="px-3 py-3">ID Pengeluaran</th><th className="px-3 py-3">Jenis</th>
+              <th className="px-3 py-3">Keperluan</th><th className="px-3 py-3">Catatan</th><th className="px-3 py-3">Sesi Kas</th>
               <th className="px-3 py-3 text-right">Nominal</th><th className="px-3 py-3 text-center">Detail</th></tr>
           </thead>
           <tbody>{visible.map((row,index)=><tr key={row.id}>
             <td className="whitespace-nowrap px-3 py-3 text-center font-semibold tabular-nums">{index + 1}</td>
-            <td className="whitespace-nowrap px-3 py-3">{new Date(row.created_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}</td>
+            <td className="whitespace-nowrap px-3 py-3">{new Date(row.created_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})} WIB</td>
             <td className="px-3 py-3 font-mono font-semibold text-[#775622]">{row.expense_number || '—'}</td>
             <td className="px-3 py-3 font-semibold">{row.category}</td>
-            <td className="max-w-[280px] break-words px-3 py-3">{row.note || '—'}</td>
-            <td className="px-3 py-3">{row.method}</td>
-            <td className="whitespace-nowrap px-3 py-3">{sessionDate(row.session_id)}</td>
+            <td className="kf-expense-purpose max-w-[300px] break-words px-3 py-3">{splitExpenseNote(row.note).keperluan}</td>
+            <td className="kf-expense-note max-w-[180px] break-words px-3 py-3">{splitExpenseNote(row.note).catatan}</td>
+            <td className="max-w-[180px] break-words px-3 py-3 font-semibold">{sessionEmployee(row.session_id)}</td>
             <td className="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums">{rupiah(row.amount)}</td>
             <td className="px-3 py-3 text-center"><Button size="sm" variant="outline" className="kf-expense-warm-detail" onClick={()=>setSelected(row)}>Lihat</Button></td>
           </tr>)}{visible.length===0 && <tr><td colSpan={9} className="p-6 text-center">Tidak ada pengeluaran pada {financeExpenseDayLabel(day)}{filtered.length===0 && totalRows>0 ? ' yang sesuai filter.' : '. Gunakan Sebelumnya untuk melihat hari terdahulu.'}</td></tr>}</tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">Seluruh {visible.length} pengeluaran sesuai filter pada {financeExpenseDayLabel(day)} ditampilkan tanpa pembagian halaman. Saldo dan transaksi asli tidak diubah.</p>
     </>}
 
     {selected && <div className="fixed inset-0 z-[90] grid place-items-center bg-black/80 p-4 backdrop-blur-md" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setSelected(null);}}>
@@ -234,10 +234,9 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
         <p className="mt-2 font-mono text-xs text-gold-light">{selected.expense_number ?? 'Nomor tidak tersedia'}</p>
         <dl className="mt-4 space-y-3 text-sm">{([
           ['Tanggal / Waktu',tanggalWib(selected.created_at)], ['Kategori',selected.category],
-          ['Keperluan',selected.note||'—'],['Metode',selected.method],['Sesi Kas',sessionDate(selected.session_id)],
+          ['Keperluan',splitExpenseNote(selected.note).keperluan],['Catatan',splitExpenseNote(selected.note).catatan],['Metode',selected.method],['Sesi Kas',sessionEmployee(selected.session_id)],
           ['Dicatat oleh',operator(selected.recorded_by)],['Nominal',rupiah(selected.amount)],
         ] as const).map(([label,value])=><div key={label} className="grid grid-cols-[125px_1fr] gap-3 border-b border-gold/15 pb-2"><dt className="text-[#cfb581]">{label}</dt><dd className="break-words font-medium">{value}</dd></div>)}</dl>
-        <p className="mt-4 text-xs text-[#c5b18e]">Riwayat asli bersifat baca saja; detail ini tidak mengubah kas.</p>
       </section>
     </div>}
   </section>;
