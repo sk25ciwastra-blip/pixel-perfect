@@ -94,8 +94,20 @@
 }
 
 .db-transaksi-list {
+  min-height: 0;
   padding-right: 12px;
   scrollbar-gutter: stable;
+  overscroll-behavior-y: contain;
+}
+.db-recent-transactions-panel .db-transaksi-list {
+  /* Use every available pixel inside the paired 32rem dashboard card.
+     The old max-h-[330px] cut the fifth/sixth transaction halfway and
+     left a large unused dark band below the list. */
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .db-transaksi-list li {
@@ -163,7 +175,7 @@
   align-items: center;
   column-gap: 8px;
   min-width: 0;
-  min-height: 76px;
+  min-height: 66px;
 }
 .db-recent-row .db-recent-icon { place-self: center; }
 .db-recent-row .db-recent-identity {
@@ -348,6 +360,12 @@
     height: 30rem;
     min-height: 0;
     max-height: 30rem;
+  }
+  /* In stacked layouts the right card is not tied to another card's height.
+     Avoid growing infinitely while allowing deliberate internal scrolling. */
+  .db-recent-transactions-panel .db-transaksi-list {
+    flex: 0 1 auto;
+    max-height: min(70dvh, 32rem);
   }
 }
 
