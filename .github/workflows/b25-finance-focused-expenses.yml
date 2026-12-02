@@ -10,6 +10,8 @@ on:
       - 'src/components/riwayat-pengeluaran-keuangan.tsx'
       - 'src/components/sesi-kas-final-closing-gate.tsx'
       - 'src/lib/finance-expense-period.ts'
+      - 'src/components/keuangan-tim-akses.css'
+      - 'scripts/finance-expense-day-navigation.test.ts'
       - 'scripts/finance-expense-period-wib.test.ts'
       - 'scripts/finance-focused-navigation-contract.test.mjs'
       - 'scripts/finance-tim-akses-skin.test.cjs'
@@ -33,4 +35,4 @@ jobs:
       - name: WIB date range unit tests
         run: |
           bun install --frozen-lockfile
-          bun test scripts/finance-expense-period-wib.test.ts
+          bun test scripts/finance-expense-period-wib.test.ts scripts/finance-expense-day-navigation.test.ts
