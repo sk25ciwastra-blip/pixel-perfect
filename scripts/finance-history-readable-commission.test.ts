@@ -57,7 +57,8 @@ test('Expense archive displays warm white ordered rows with stable page index',(
  const css=readFileSync('src/components/keuangan.css','utf8');
  expect(expense).toContain('kf-expense-warm-table');
  expect(expense).toContain('index + 1');
- expect(expense).toContain('colSpan={9}');
+ expect(expense).toContain('colSpan={8}');
+ expect(expense).toContain('colSpan={7}');
  expect(expense).toContain('No.');
  expect(css).toContain('.kf-expense-warm-table');
  expect(css).toContain('background:#fffaf0');

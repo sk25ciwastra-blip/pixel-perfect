@@ -52,7 +52,19 @@ test('Expense history has exact requested table headers and no Method column', (
   expect(tbody).not.toContain('sessionDate(row.session_id)');
   expect(src).not.toContain('Saldo dan transaksi asli tidak diubah.');
   expect(src).not.toContain('detail ini tidak mengubah kas.');
-  expect(src).toContain('colSpan={9}');
+  expect(src).toContain('colSpan={8}');
+  expect(thead).not.toContain('>Detail</th>');
+  expect(tbody).not.toContain('kf-expense-warm-detail');
+  expect(tbody).toContain('className="kf-expense-id-button inline-flex items-center justify-center"');
+  expect(tbody).toContain('aria-label={`Lihat detail pengeluaran');
+  expect(tbody).toContain('onClick={() => setSelected(row)}');
+  expect(tbody).toContain('kf-expense-ledger-kind px-3 py-3 font-bold');
+  const footer=table.slice(table.indexOf('<tfoot'),table.indexOf('</tfoot>'));
+  expect(footer).toContain('colSpan={7}');
+  expect(footer).toContain('kf-expense-ledger-total');
+  expect(footer).toContain('rupiah(sum)');
+  expect(src).toContain("<FileClock size={22}");
+  expect(src).toContain('kf-expense-header-icon');
 });
 
 test('Keperluan is dark, readable, and uses existing official font tokens', () => {
@@ -62,6 +74,20 @@ test('Keperluan is dark, readable, and uses existing official font tokens', () =
   expect(css).toContain('color:#17130d!important');
   expect(css).toContain('.kf-expense-warm-table .kf-expense-note');
   expect(src).toContain('font-sans text-left text-sm');
+});
+
+test('ID Pengeluaran uses the same capsule as Tim & Akses and keeps accessible keyboard entry', () => {
+  const css=readFileSync('src/components/keuangan-tim-akses.css','utf8');
+  const team=readFileSync('src/components/tim-akses.css','utf8');
+  expect(team).toContain('.ta-id {');
+  expect(css).toContain('.kf-expense-id-button {');
+  expect(css).toContain('border-radius: 20px;');
+  expect(css).toContain('background: var(--finance-paper-satin);');
+  expect(css).toContain('.kf-expense-id-button:focus-visible');
+  expect(css).toContain('.kf-expense-warm-table .kf-expense-ledger-kind');
+  expect(css).toContain('font-weight: 800 !important;');
+  expect(css).toContain('.kf-expense-header-icon svg');
+  expect(css).toContain('.kf-expense-warm-table tfoot.kf-expense-ledger-footer');
 });
 
 test('History stays read-only while previous/next use adjacent WIB calendar days', () => {

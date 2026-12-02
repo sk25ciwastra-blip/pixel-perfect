@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Filter, ReceiptText, Search, Wallet, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Filter, FileClock, Search, Wallet, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useTable } from '@/lib/data-live';
@@ -116,7 +116,7 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
   return <section className="kf-panel min-w-0" aria-label="Riwayat pengeluaran khusus">
     <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
       <div className="flex items-center gap-3">
-        <span className="ikon-bulat shrink-0 text-gold"><ReceiptText size={21} aria-hidden="true" /></span>
+        <span className="kf-expense-header-icon ikon-bulat shrink-0"><FileClock size={22} strokeWidth={2} aria-hidden="true" /></span>
         <div><h2 className="font-serif text-xl">Riwayat Pengeluaran</h2><p className="mt-1 text-xs text-muted-foreground">
           Arsip pengeluaran per tanggal pencatatan. Semua waktu menggunakan WIB.
         </p></div>
@@ -167,7 +167,6 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
             <h3 className="font-sans text-lg font-semibold leading-tight">{financeExpenseDayLabel(day)}</h3>
             <p className="mt-1 text-sm">
               <strong className="tabular-nums">{isTraining || error ? '—' : isPending ? 'Memuat…' : filtered.length}</strong> transaksi{hasFilter ? ' sesuai filter' : ''}
-              {!isPending && !error && !isTraining && <span> · {hasFilter ? 'Total sesuai filter' : 'Total pengeluaran'} {rupiah(sum)}</span>}
             </p>
           </div>
         </div>
@@ -196,19 +195,28 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
           <thead className="kf-expense-ledger-head uppercase">
             <tr><th scope="col" className="px-3 py-3 text-center">No.</th><th className="px-3 py-3">Waktu</th><th className="px-3 py-3">ID Pengeluaran</th><th className="px-3 py-3">Jenis</th>
               <th className="px-3 py-3">Keperluan</th><th className="px-3 py-3">Catatan</th><th className="px-3 py-3">Sesi Kas</th>
-              <th className="px-3 py-3 text-right">Nominal</th><th className="px-3 py-3 text-center">Detail</th></tr>
+              <th className="px-3 py-3 text-right">Nominal</th></tr>
           </thead>
           <tbody>{visible.map((row,index)=><tr key={row.id}>
             <td className="kf-expense-ledger-number whitespace-nowrap px-3 py-3 text-center tabular-nums">{index + 1}</td>
             <td className="kf-expense-ledger-time whitespace-nowrap px-3 py-3">{new Date(row.created_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})} WIB</td>
-            <td className="kf-expense-ledger-id px-3 py-3 font-sans">{row.expense_number || '—'}</td>
-            <td className="kf-expense-ledger-kind px-3 py-3">{displayCategory(row.category)}</td>
+            <td className="kf-expense-ledger-id px-3 py-3 font-sans">
+              <button type="button" className="kf-expense-id-button inline-flex items-center justify-center"
+                aria-label={`Lihat detail pengeluaran ${row.expense_number || 'tanpa nomor'}`}
+                onClick={() => setSelected(row)}>{row.expense_number || 'Tanpa nomor'}</button>
+            </td>
+            <td className="kf-expense-ledger-kind px-3 py-3 font-bold">{displayCategory(row.category)}</td>
             <td className="kf-expense-purpose max-w-[300px] break-words px-3 py-3">{displayPurpose(row.note)}</td>
             <td className="kf-expense-note max-w-[180px] break-words px-3 py-3">{splitExpenseNote(row.note).catatan}</td>
             <td className="kf-expense-ledger-session max-w-[180px] break-words px-3 py-3">{sessionEmployee(row.session_id)}</td>
             <td className="kf-expense-ledger-amount whitespace-nowrap px-3 py-3 text-right tabular-nums">{rupiah(row.amount)}</td>
-            <td className="px-3 py-3 text-center"><Button size="sm" variant="outline" className="kf-expense-warm-detail" onClick={()=>setSelected(row)}>Lihat</Button></td>
-          </tr>)}{visible.length===0 && <tr><td colSpan={9} className="p-6 text-center">{totalRows > 0 && hasFilter ? 'Tidak ada pengeluaran yang sesuai filter pada ' : 'Belum ada riwayat pengeluaran pada '}{financeExpenseDayLabel(day)}.</td></tr>}</tbody>
+          </tr>)}{visible.length===0 && <tr><td colSpan={8} className="p-6 text-center">{totalRows > 0 && hasFilter ? 'Tidak ada pengeluaran yang sesuai filter pada ' : 'Belum ada riwayat pengeluaran pada '}{financeExpenseDayLabel(day)}.</td></tr>}</tbody>
+          <tfoot className="kf-expense-ledger-footer">
+            <tr>
+              <th scope="row" colSpan={7} className="px-3 py-3 text-right">{hasFilter ? 'Total sesuai filter' : 'Total pengeluaran'}</th>
+              <td className="kf-expense-ledger-total px-3 py-3 text-right font-bold tabular-nums">{rupiah(sum)}</td>
+            </tr>
+          </tfoot>
         </table>
       </div>
     </>}
