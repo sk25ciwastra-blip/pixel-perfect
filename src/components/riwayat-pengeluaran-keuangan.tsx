@@ -6,7 +6,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useTable } from '@/lib/data-live';
 import { rupiah } from '@/lib/data-contoh';
 import { financeExpensePeriodWib, financeExpenseDayWib, financeExpenseDayLabel, financeShiftMonth } from '@/lib/finance-expense-period';
-import { splitExpenseNote, expenseCashSessionEmployee } from '@/lib/finance-expense-display';
+import { splitExpenseNote, expenseCashSessionEmployee, displayExpenseOptionName, type ExpenseOptionAlias } from '@/lib/finance-expense-display';
 
 type ExpenseRow = {
   id: string;
@@ -39,6 +39,8 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
   const period = useMemo(() => financeExpensePeriodWib(month, day), [month, day]);
   const sessions = useTable('finance_cash_sessions', !isTraining);
   const employees = useTable('employees', !isTraining);
+  const options = useTable('finance_expense_options', !isTraining);
+  const aliases = useTable('finance_expense_option_aliases', !isTraining);
   const { data, error, isPending, isFetching, refetch } = useQuery({
     queryKey: ['finance-expense-history-wib', period.startIso, period.endIso, isTraining],
     enabled: !isTraining,
@@ -90,17 +92,22 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
     staleTime: 15_000,
     refetchOnWindowFocus:true,
   });
+  const aliasesRead = aliases.rows as ExpenseOptionAlias[];
+  const optionRows = options.rows as { id:string;kind:string;name:string }[];
+  const resolved = (kind: 'jenis' | 'keperluan', original: string) => displayExpenseOptionName(kind, original, optionRows, aliasesRead);
+  const displayCategory = (category: string) => resolved('jenis', category);
+  const displayPurpose = (note: string) => resolved('keperluan', splitExpenseNote(note).keperluan);
   const operator = (id: string) => employees.rows.find(e => e.user_id === id)?.name ?? '—';
   const sessionEmployee = (id: string) => expenseCashSessionEmployee(id, sessions.rows, employees.rows);
   const filtered = useMemo(() => {
     const term = search.trim().toLocaleLowerCase('id-ID');
     return (data?.rows ?? []).filter(row =>
       (!method || row.method.toUpperCase() === method) &&
-      (!category || row.category === category) &&
-      (!term || [row.expense_number ?? '', row.category, row.note ?? '', row.method]
+      (!category || displayCategory(row.category) === category) &&
+      (!term || [row.expense_number ?? '', row.category, displayCategory(row.category), row.note ?? '', displayPurpose(row.note), row.method]
         .some(text => text.toLocaleLowerCase('id-ID').includes(term))));
-  }, [data?.rows, search, method, category]);
-  const categories = useMemo(() => [...new Set((data?.rows ?? []).map(row => row.category))].sort(), [data?.rows]);
+  }, [data?.rows, search, method, category, options.rows, aliases.rows]);
+  const categories = useMemo(() => [...new Set((data?.rows ?? []).map(row => displayCategory(row.category)))].sort(), [data?.rows, options.rows, aliases.rows]);
   const visible = filtered; // Every filtered expense recorded on selected day.
   const sum = filtered.reduce((amount, row) => amount + row.amount, 0);
   const totalRows = data?.rows.length ?? 0;
@@ -216,8 +223,8 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
             <td className="kf-expense-ledger-number whitespace-nowrap px-3 py-3 text-center tabular-nums">{index + 1}</td>
             <td className="kf-expense-ledger-time whitespace-nowrap px-3 py-3">{new Date(row.created_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})} WIB</td>
             <td className="kf-expense-ledger-id px-3 py-3 font-sans">{row.expense_number || '—'}</td>
-            <td className="kf-expense-ledger-kind px-3 py-3">{row.category}</td>
-            <td className="kf-expense-purpose max-w-[300px] break-words px-3 py-3">{splitExpenseNote(row.note).keperluan}</td>
+            <td className="kf-expense-ledger-kind px-3 py-3">{displayCategory(row.category)}</td>
+            <td className="kf-expense-purpose max-w-[300px] break-words px-3 py-3">{displayPurpose(row.note)}</td>
             <td className="kf-expense-note max-w-[180px] break-words px-3 py-3">{splitExpenseNote(row.note).catatan}</td>
             <td className="kf-expense-ledger-session max-w-[180px] break-words px-3 py-3">{sessionEmployee(row.session_id)}</td>
             <td className="kf-expense-ledger-amount whitespace-nowrap px-3 py-3 text-right tabular-nums">{rupiah(row.amount)}</td>
@@ -233,8 +240,8 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
           <Button size="icon" variant="ghost" aria-label="Tutup detail pengeluaran" onClick={()=>setSelected(null)}><X size={18}/></Button></div>
         <p className="mt-2 font-mono text-xs text-gold-light">{selected.expense_number ?? 'Nomor tidak tersedia'}</p>
         <dl className="mt-4 space-y-3 text-sm">{([
-          ['Tanggal / Waktu',tanggalWib(selected.created_at)], ['Kategori',selected.category],
-          ['Keperluan',splitExpenseNote(selected.note).keperluan],['Catatan',splitExpenseNote(selected.note).catatan],['Metode',selected.method],['Sesi Kas',sessionEmployee(selected.session_id)],
+          ['Tanggal / Waktu',tanggalWib(selected.created_at)], ['Kategori',displayCategory(selected.category)],
+          ['Keperluan',displayPurpose(selected.note)],['Catatan',splitExpenseNote(selected.note).catatan],['Metode',selected.method],['Sesi Kas',sessionEmployee(selected.session_id)],
           ['Dicatat oleh',operator(selected.recorded_by)],['Nominal',rupiah(selected.amount)],
         ] as const).map(([label,value])=><div key={label} className="grid grid-cols-[125px_1fr] gap-3 border-b border-gold/15 pb-2"><dt className="text-[#cfb581]">{label}</dt><dd className="break-words font-medium">{value}</dd></div>)}</dl>
       </section>
