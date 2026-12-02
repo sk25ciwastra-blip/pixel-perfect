@@ -668,3 +668,17 @@
   .kf-expense-day-nav nav {width:100%;}
   .kf-expense-day-nav .kf-expense-day-button {flex:1;}
 }
+
+/* Readable finance expense purpose & notes, using B25 official font tokens. */
+.kf-expense-warm-table .kf-expense-purpose {
+  color:#17130d!important;
+  font-weight:750;
+  font-size:14px;
+  line-height:1.5;
+}
+.kf-expense-warm-table .kf-expense-note {
+  color:#504539!important;
+  font-weight:500;
+  font-size:14px;
+  line-height:1.5;
+}
