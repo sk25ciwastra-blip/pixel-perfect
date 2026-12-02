@@ -91,7 +91,7 @@ export function RiwayatSetoranKeuangan({ deposits, sessions, employees, banks, l
       </div>
     </>}
     <SetoranHistoryDetailDialog selected={selected} onClose={() => setSelected(null)}
-      deposits={deposits} sessions={sessions} employees={employees} banks={banks}/>
+      sessions={sessions} employees={employees} banks={banks}/>
     {!isOwner && <p className="mt-2 text-xs text-muted-foreground">Riwayat mengikuti hak akses akun yang sedang masuk.</p>}
   </section>;
 }
