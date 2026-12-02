@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, CalendarDays, Filter, ReceiptText, Search, Wallet, X, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, Filter, ReceiptText, Search, Wallet, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useTable } from '@/lib/data-live';
@@ -114,7 +114,7 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
       </label>
       <label className="text-xs text-muted-foreground">Tanggal tertentu (opsional)
         <div className="relative mt-1"><CalendarDays size={15} className="pointer-events-none absolute left-3 top-3 text-gold"/>
-          <input aria-label="Tanggal pengeluaran" type="date" min={month + '-01'} max={month + '-31'} value={day}
+          <input aria-label="Tanggal pengeluaran" type="date" min={month + '-01'} max={new Date(Date.UTC(Number(month.slice(0,4)), Number(month.slice(5,7)), 0)).toISOString().slice(0, 10)} value={day}
             onChange={e => updateDay(e.target.value)}
             className="h-10 w-full rounded-lg border border-gold/20 bg-background/65 pl-9 pr-2 text-sm text-foreground" /></div>
       </label>
