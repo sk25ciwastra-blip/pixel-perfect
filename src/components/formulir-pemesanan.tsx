@@ -79,6 +79,7 @@ export function FormulirPemesanan({
   const [phone, setPhone] = useState(formatGuestWhatsAppInput(offer?.phone ?? ''));
   const filledGuestRef = useRef<string | null>(null);
   const [address, setAddress] = useState(offer?.address ?? '');
+  const [addressEdited, setAddressEdited] = useState(false);
   const [extraGuests, setExtraGuests] = useState('0');
   const [roomId, setRoomId] = useState(offer?.room_id ?? initialRoomId);
   const [packageId, setPackageId] = useState(offer?.package_id ?? '');
@@ -150,6 +151,7 @@ export function FormulirPemesanan({
     if (filledGuestRef.current === matchedGuest.id) return;
     filledGuestRef.current = matchedGuest.id;
     setAddress(matchedGuest.address);
+    setAddressEdited(false);
   }, [matchedGuest?.id]);
   const suggestions = canSearch ? suggestGuests(guestRows, searchFocus, name, phone) : [];
   function lookupAttributes(field: 'name' | 'phone') {
@@ -187,6 +189,7 @@ export function FormulirPemesanan({
     setPhone(formatGuestWhatsAppInput(guest.phone));
     filledGuestRef.current = guest.id;
     setAddress(guest.address);
+    setAddressEdited(false);
     setSearchFocus(null);
   }
 
@@ -377,7 +380,7 @@ export function FormulirPemesanan({
       return;
     }
     const data = {
-      _name: matchedGuest?.full_name ?? name, _phone: canonicalPhone, _address: formatGuestAddress(address),
+      _name: matchedGuest?.full_name ?? name, _phone: canonicalPhone, _address: addressEdited ? formatGuestAddress(address) : address.trim(),
       _room: roomId, _package: packageId, _start: quoteDraft.checkIn,
     };
     const key = JSON.stringify(data);
@@ -412,7 +415,7 @@ export function FormulirPemesanan({
 
     const normalizedPhone = bookingPhoneInput(matchedGuest?.phone ?? phone);
     const normalizedName = matchedGuest?.full_name ?? name.trim();
-    const normalizedAddress = formatGuestAddress(address);
+    const normalizedAddress = addressEdited ? formatGuestAddress(address) : address.trim();
     const payment = Number(amount);
     const scheduledCheckIn = mode === 'booking' && scheduledDate && scheduledTime
       ? `${scheduledDate}T${scheduledTime}:00+07:00` : null;
@@ -613,7 +616,7 @@ export function FormulirPemesanan({
                     onChange={event => {
                       const nextPhone = formatGuestWhatsAppInput(event.target.value);
                       if (matchedGuest && canonicalIndonesianWhatsApp(nextPhone) !== canonicalIndonesianWhatsApp(matchedGuest.phone)) {
-                        filledGuestRef.current = null; setName(''); setAddress('');
+                        filledGuestRef.current = null; setName(''); setAddress(''); setAddressEdited(false);
                       }
                       setPhone(nextPhone); setError(''); focusGuest('phone');
                     }} onBlur={() => setPhone(current => formatGuestWhatsAppInput(current))} className={fieldClass}
@@ -629,8 +632,8 @@ export function FormulirPemesanan({
                   {searchFocus === 'name' && <Saran id={guestLookupId + '-name'} items={suggestions} active={suggestionIndex} onPick={pilihTamu} />}
                 </div>
                 <Bidang label="Alamat"><input required maxLength={500} value={address}
-                  readOnly={Boolean(offer)} onChange={event => { setAddress(event.target.value); setError(''); }}
-                  onBlur={() => setAddress(current => formatGuestAddress(current))} className={fieldClass} /></Bidang>
+                  readOnly={Boolean(offer)} onChange={event => { setAddress(event.target.value); setAddressEdited(true); setError(''); }}
+                  onBlur={() => { if (addressEdited) setAddress(current => formatGuestAddress(current)); }} className={fieldClass} /></Bidang>
                 <Bidang label="Jumlah Tamu"><div className={readClass}>{jumlahTamu}</div></Bidang>
               </div>{matchedGuest && <p className="ci-notice">Tamu terdaftar: <strong>{matchedGuest.full_name}</strong> . Perubahan alamat akan tersimpan saat formulir berhasil disimpan.</p>}</section>
               <section className="ci-pane"><h3><BedDouble />Rincian Menginap</h3><div className="ci-fields">
