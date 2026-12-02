@@ -13,6 +13,7 @@ import { dalamPeriode, rentangLaporan, tanggalLaporan } from '@/lib/laporan-peri
 import { buatCsvLaporan } from '@/lib/laporan-export';
 import { hitungArusKasBersih, labelHasilArusKas } from '@/lib/laporan-arus-kas';
 import { transaksiBelumDiarsipkan } from '@/lib/demo-archive';
+import { closingCommissionFigures, useFinalClosingCommission } from '@/lib/finance-closing-commission-history';
 import '@/components/laporan.css';
 
 type Bagian = 'operasional' | 'closing' | 'riwayat' | 'harian' | 'pendapatan';
@@ -85,6 +86,7 @@ function Halaman() {
 
   const sesiSelesai = useMemo(() => sessions.rows.filter((s) => s.status === 'FINAL')
     .sort((a, b) => String(b.closed_at ?? b.created_at ?? '').localeCompare(String(a.closed_at ?? a.created_at ?? ''))), [sessions.rows]);
+  const closingCommission = useFinalClosingCommission(sesiSelesai, true);
 
   const bayarPeriode = payments.rows.filter(p => dalamPeriode(p.created_at, periode));
   const biayaPeriode = expenses.rows.filter(p => dalamPeriode(p.created_at, periode));
@@ -219,8 +221,11 @@ function Halaman() {
                 const receivedTransfer = totalSetoran?.receivedTransfer ?? null;
                 const pendingCount = totalSetoran?.pendingCount ?? null;
                 const statusSetoranValid = setoranClosing.isSuccess && totalSetoran !== undefined;
-                const paidCommission = expenses.rows.filter(e => e.session_id === s.id && e.method === 'CASH' && e.category?.trim().toLowerCase() === 'komisi');
-                const paidCommissionTotal = paidCommission.reduce((sum,e) => sum + Number(e.amount), 0);
+                const sessionCommission = closingCommissionFigures(
+                  snap, closingCommission.data?.[s.id]?.amount ?? null,
+                  expenses.rows.filter(e => e.session_id === s.id),
+                  !expenses.loading && !expenses.error,
+                );
                 const expected = angkaSnapshot(snap['expected_cash']);
                 const split = automatic && snap['allocation_mode'] === 'SETOR_DIBAWA';
                 const allocated = angkaSnapshot(split ? snap['setoran_terencana'] : snap['setor_cash']);
@@ -228,6 +233,7 @@ function Halaman() {
                   <div className="lp-closing-main">
                     <div><strong>Sesi {s.operational_date}</strong><p>FINAL · {jamWib(s.closed_at)} WIB</p></div>
                     <div><span>{automatic ? 'Wajib Setor Cash (Sistem)' : 'Cash Fisik Closing'}</span><strong>{uangSnapshot(snap, automatic ? 'wajib_setor_cash' : 'physical_cash_count')}</strong></div>
+                    <div><span>Komisi Resmi Sesi</span><strong>{sessionCommission.official === null ? 'Belum terverifikasi' : rupiah(sessionCommission.official)}</strong></div>
                     <div><span>Alokasi Setor {split ? 'Cash/Transfer' : 'Cash'}</span><strong>{uangSnapshot(snap, split ? 'setoran_terencana' : 'setor_cash')}</strong></div>
                     <div><span>Setoran Diterima Owner (Cash/Transfer)</span><strong>{statusSetoranValid && receivedTotal !== null ? rupiah(receivedTotal) : 'Belum terverifikasi'}</strong></div>
                   </div>
@@ -238,14 +244,15 @@ function Halaman() {
                       <div><dt>Saldo awal {snap['opening_source_session_id'] ? '(Dibawa dari sesi sebelumnya)' : ''}</dt><dd>{uangSnapshot(snap, 'opening_cash')}</dd></div>
                       <div><dt>Penerimaan Cash</dt><dd>{uangSnapshot(snap, automatic ? 'cash' : 'cash_received')}</dd></div>
                       <div><dt>Pengeluaran Cash (termasuk komisi bila sudah dicatat)</dt><dd>{uangSnapshot(snap, automatic ? 'expenses_cash_total' : 'cash_expenses')}</dd></div>
-                      <div><dt>Komisi Cash tercatat di pengeluaran</dt><dd>{expenses.loading || expenses.error ? 'Belum terverifikasi' : paidCommission.length ? rupiah(paidCommissionTotal) : 'Tidak tercatat terpisah'}</dd></div>
+                      <div><dt>Komisi Resmi (kewajiban sesi)</dt><dd>{sessionCommission.official === null ? 'Belum terverifikasi' : rupiah(sessionCommission.official)}</dd></div>
+                      <div><dt>Komisi benar-benar dibayar Cash</dt><dd>{sessionCommission.cashPaid === null ? 'Belum terverifikasi' : rupiah(sessionCommission.cashPaid)}</dd></div>
+                      <div><dt>Sisa Komisi belum dibayar</dt><dd>{sessionCommission.remaining === null ? 'Belum terverifikasi' : rupiah(sessionCommission.remaining)}</dd></div>
+                      <div><dt>Status Komisi</dt><dd>{sessionCommission.status}</dd></div>
                       <div><dt>Refund Cash</dt><dd>{uangSnapshot(snap, automatic ? 'refunds_cash' : 'cash_refunds')}</dd></div>
                       <div><dt>Saldo Cash diharapkan</dt><dd>{expected === null ? 'Tidak tercatat' : rupiah(expected)}</dd></div>
                       {automatic && <>
                         <div><dt>Total Pendapatan Sesi</dt><dd>{uangSnapshot(snap,'total_gross')}</dd></div>
-                        <div><dt>Komisi resmi sesi</dt><dd>{uangSnapshot(snap,'commission_due')}</dd></div>
-                        <div><dt>Komisi tercatat dibayar Cash</dt><dd>{uangSnapshot(snap,'commission_paid_cash')}</dd></div>
-                        <div><dt>Komisi dicadangkan (belum dibayar)</dt><dd>{uangSnapshot(snap,'commission_reserved')}</dd></div>
+                        <div><dt>Komisi dicadangkan saat Closing</dt><dd>{uangSnapshot(snap,'commission_reserved')}</dd></div>
                         <div><dt>Wajib Setor Cash menurut sistem</dt><dd>{uangSnapshot(snap,'wajib_setor_cash')}</dd></div>
                         {split && <div><dt>Total Setoran Cash/Transfer direncanakan</dt><dd>{uangSnapshot(snap,'setoran_terencana')}</dd></div>}
                         <div><dt>Verifikasi uang fisik</dt><dd>Belum dihitung sistem; menunggu konfirmasi penerimaan Owner</dd></div>
@@ -262,7 +269,7 @@ function Halaman() {
                       <div><dt>Pengajuan Setoran menunggu Owner</dt><dd>{statusSetoranValid && pendingCount !== null ? String(pendingCount) + ' pengajuan' : 'Belum terverifikasi'}</dd></div>
                       <div><dt>Sisa alokasi Setor dibanding Setoran diterima</dt><dd>{statusSetoranValid && allocated !== null && receivedTotal !== null ? rupiah(allocated - receivedTotal) : 'Belum terverifikasi'}</dd></div>
                     </dl>
-                    <p className="lp-note">{automatic ? 'Closing otomatis mencatat nominal WAJIB SETOR berdasarkan buku kas; bukan bukti jumlah uang fisik yang sudah dihitung atau diterima. Owner tetap memverifikasi penerimaan Setoran.' : 'Nilai negatif pada perbandingan bukan bukti uang hilang; periksa jenis Setoran dan dokumen serah terima.'} Closing FINAL dan catatan historis tidak diubah.</p>
+                    <p className="lp-note">Komisi Resmi adalah kewajiban perhitungan sesi, bukan bukti pembayaran tunai. {closingCommission.data?.[s.id]?.error ? 'Rekonsiliasi komisi historis belum dapat diakses oleh akun ini. ' : ''}{automatic ? 'Closing otomatis mencatat Wajib Setor berdasarkan buku kas; bukan bukti uang fisik sudah diterima. Owner tetap memverifikasi Setoran.' : 'Nilai negatif pada perbandingan bukan bukti uang hilang; periksa dokumen serah terima.'} Snapshot FINAL dan histori asli tidak diubah.</p>
                   </details>
                 </article>;
               })}</div>}
