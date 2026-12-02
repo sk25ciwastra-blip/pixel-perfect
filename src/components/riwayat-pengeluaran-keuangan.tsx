@@ -201,7 +201,7 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
             <td className="kf-expense-ledger-number whitespace-nowrap px-3 py-3 text-center tabular-nums">{index + 1}</td>
             <td className="kf-expense-ledger-time whitespace-nowrap px-3 py-3">{new Date(row.created_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})} WIB</td>
             <td className="kf-expense-ledger-id px-3 py-3 font-sans">
-              <button type="button" className="kf-expense-id-button"
+              <button type="button" className="kf-expense-id-button inline-flex items-center justify-center"
                 aria-label={`Lihat detail pengeluaran ${row.expense_number || 'tanpa nomor'}`}
                 onClick={() => setSelected(row)}>{row.expense_number || 'Tanpa nomor'}</button>
             </td>
