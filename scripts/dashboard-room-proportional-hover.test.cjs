@@ -5,10 +5,10 @@ const view=readFileSync('src/routes/index.tsx','utf8');
 const css=readFileSync('src/components/dashboard-panel.css','utf8');
 const existing=readFileSync('scripts/booking-dashboard-p24-contract.test.cjs','utf8');
 
-assert.ok(view.includes('db-room-status-grid w-full min-w-[780px]'), 'Full-width table remains horizontally scrollable on small screens');
-assert.ok(view.includes('data-few-rooms={statusKamarBaris.length <= 4}'), 'Only short room lists expand vertically');
-assert.ok(css.includes('.db-room-status-grid[data-few-rooms="true"]'), 'Room rows fill short-list panel');
-assert.ok(css.includes('height: 100%;'), 'Expand short room list through remaining height');
+assert.ok(view.includes('db-room-status-grid w-full min-w-[720px]'), 'Restore original compact table width while retaining horizontal scroll');
+assert.ok(!view.includes('data-few-rooms={'), 'Never stretch a short room list to fill the panel');
+assert.ok(css.includes('.db-room-status-table .db-room-status-grid {\n  height: auto;'), 'Table keeps natural content height');
+assert.ok(!css.includes('.db-room-status-grid[data-few-rooms="true"]'), 'Remove forced full-height short-list rule');
 assert.ok(css.includes('.db-room-status-grid :is(th, td)'), 'Uniform middle/center table alignment');
 assert.ok(css.includes('vertical-align: middle;'), 'Cell labels are centered vertically');
 assert.ok(view.includes('db-room-trx-link'), 'Transaction number has dedicated typography');
@@ -24,4 +24,6 @@ assert.ok(view.includes('className="sticky top-0 z-10'), 'Sticky header preserve
 assert.ok(view.includes('aria-label="Indikator status kamar" className="mt-auto'), 'Status chips remain outside the scrolling table');
 assert.ok(css.includes('overflow-y: auto;'), 'Many rooms retain internal scroll');
 assert.ok(!view.includes('rowSpan={'), 'No unstable row merges introduced');
-console.log('PASS: proportional Status Kamar, active Check-in hover, room readiness and long-list scroll');
+assert.ok(!css.includes('min-height: 58px;'), 'No forced tall table rows');
+assert.ok(view.includes('<col className="w-[44px]" />'), 'Keep a compact room-number column');
+console.log('PASS: compact Status Kamar rows, centered content, active Check-in hover and long-list scroll');
