@@ -93,7 +93,11 @@ export function SetoranHistoryDetailDialog({
   const received = officialSetoran.data?.received ?? null;
   const pendingCount = officialSetoran.data?.pendingCount ?? null;
   const split = snap['allocation_mode']==='SETOR_DIBAWA';
-  const planned = nilai(split ? snap['setoran_terencana'] : snap['setor_cash']);
+  const historicCash = nilai(snap['setor_cash']);
+  const historicTransfer = nilai(snap['setor_transfer']);
+  const planned = split ? nilai(snap['setoran_terencana'])
+    : historicCash === null && historicTransfer === null ? null
+    : (historicCash ?? 0) + (historicTransfer ?? 0);
   const carried = nilai(snap['dibawa']);
   const officialCash = nilai(isAuto ? snap['wajib_setor_cash'] : snap['physical_cash_count']);
   const remaining = planned === null || received === null ? null : planned-received;
