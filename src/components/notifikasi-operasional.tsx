@@ -101,7 +101,7 @@ export function OperationalNotificationProvider({ children }: { children: ReactN
       try {
         const loaded = await fetchNotificationSources(posisiKode, uid);
         if (disposed) return;
-        const result = projectOperationalNotices(loaded.sources, Date.now(), posisiKode);
+        const result = projectOperationalNotices(loaded.sources, Date.now(), posisiKode, uid);
         setNotices(result);
         setError(loaded.problems.length ? 'Sebagian sumber notifikasi belum dapat diakses. Silakan periksa izin akun atau coba lagi.' : '');
         // On the first launch do not blast the phone with old events.
