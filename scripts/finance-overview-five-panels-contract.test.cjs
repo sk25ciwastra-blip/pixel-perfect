@@ -9,6 +9,7 @@ assert.ok(route.includes("<KeuanganRingkasanGrafik isTraining={isTraining}/>"));
 assert.ok(route.includes("{tab === 'Ringkasan' && (\n        <div className=\"kf-ringkasan-lima-panel\""));
 assert.ok(route.includes('<Panel judul="Sesi Kas" sub="Status dan posisi kas sesi operasional yang dipilih."'));
 assert.ok(route.includes('Buka Detail Sesi Kas'), 'Sesi Kas actions stay accessible');
+assert.ok(route.includes("selectedSession.status !== 'OPEN'"), 'New cash session remains possible after FINAL without another OPEN session');
 assert.ok(route.includes("{selectedSession && tab === 'Sesi Kas' && (\n        <div className=\"kf-kpis"), 'Old 7 KPIs move to Sesi Kas tab only');
 assert.ok(route.includes("{selectedSession && tab === 'Arus Kas' && <Panel judul=\"Arus Kas Operasional\""), 'Old Arus Kas stays available');
 assert.ok(route.includes("{tab !== 'Ringkasan' && tab !== 'Komisi' && tab !== 'Pengeluaran'"), 'Avoid blank old Overview grid');
