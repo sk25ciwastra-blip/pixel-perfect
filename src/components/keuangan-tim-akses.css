@@ -527,7 +527,6 @@
 /* Riwayat Pengeluaran: same capsule geometry as .ta-id on Tim & Akses.
  * ID becomes the single read-only entry to the existing detail modal. */
 .kf-halaman .kf-expense-warm-table .kf-expense-id-button {
-  display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 29px;
@@ -569,7 +568,6 @@
   box-shadow: var(--finance-paper-relief);
 }
 .kf-halaman .kf-expense-header-icon svg {
-  display: block;
   color: var(--gold-krem);
   stroke: currentColor;
   stroke-width: 2;
