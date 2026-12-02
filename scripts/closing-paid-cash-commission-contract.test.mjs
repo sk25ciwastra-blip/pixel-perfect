@@ -15,11 +15,11 @@ assert.ok(model.includes('v.wajib_setor_cash !== Math.max(0,v.cash_expected)'), 
 assert.ok(route.includes("rpc('finance_auto_closing_preview'"), 'Server computes ledger, not editable amount');
 assert.ok(route.includes("rpc('close_finance_cash_session_allocated'"), 'Atomic server finalization with confirmed Setor/Dibawa allocation');
 assert.ok(closing.includes('fresh.fingerprint !== autoClosing.data.fingerprint'), 'Reject stale amounts');
-assert.ok(closing.includes('_expected_fingerprint: fresh.fingerprint'), 'Server receives snapshot fingerprint');
+assert.ok(closing.includes('_expected_fingerprint: details.fingerprint'), 'Server receives snapshot fingerprint');
 assert.ok(!closing.includes('physical_cash_count:'), 'Never fake a physically counted amount');
 assert.ok(!route.includes('Konfirmasi Pembayaran Komisi Cash'), 'Closing is now read-only');
 assert.ok(!route.includes('onChange={setPhysicalCashCount}'), 'No user-entered physical amount');
-assert.ok(route.includes('Setoran baru dinyatakan diterima setelah Owner mengonfirmasi'), 'Receiving money remains separate from system calculation');
+assert.ok(route.includes('Permintaan Setor baru dinyatakan diterima setelah Owner menyetujuinya.'), 'Receiving money remains separate from system calculation');
 assert.ok(report.includes('Komisi Karyawan Dibayarkan (Cash)'), 'Actual paid commission still visible as real expense');
 assert.ok(report.includes('biaya - opex - prive - komisiCashDibayar'), 'Paid commission not double counted in report categories');
 console.log('PASS Closing automatic cash settlement and real-vs-reserved commission safeguards');
