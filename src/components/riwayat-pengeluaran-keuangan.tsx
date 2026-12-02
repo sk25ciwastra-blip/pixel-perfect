@@ -207,20 +207,20 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
     {!isPending && !error && !isTraining && <>
       <div className="kf-expense-warm-table overflow-x-auto rounded-xl border border-[#dac49d]">
         <table className="w-full min-w-[1080px] font-sans text-left text-sm">
-          <thead className="text-xs uppercase tracking-wider">
+          <thead className="kf-expense-ledger-head uppercase">
             <tr><th scope="col" className="px-3 py-3 text-center">No.</th><th className="px-3 py-3">Waktu</th><th className="px-3 py-3">ID Pengeluaran</th><th className="px-3 py-3">Jenis</th>
               <th className="px-3 py-3">Keperluan</th><th className="px-3 py-3">Catatan</th><th className="px-3 py-3">Sesi Kas</th>
               <th className="px-3 py-3 text-right">Nominal</th><th className="px-3 py-3 text-center">Detail</th></tr>
           </thead>
           <tbody>{visible.map((row,index)=><tr key={row.id}>
-            <td className="whitespace-nowrap px-3 py-3 text-center font-semibold tabular-nums">{index + 1}</td>
-            <td className="whitespace-nowrap px-3 py-3">{new Date(row.created_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})} WIB</td>
-            <td className="px-3 py-3 font-mono font-semibold text-[#775622]">{row.expense_number || '—'}</td>
-            <td className="px-3 py-3 font-semibold">{row.category}</td>
+            <td className="kf-expense-ledger-number whitespace-nowrap px-3 py-3 text-center tabular-nums">{index + 1}</td>
+            <td className="kf-expense-ledger-time whitespace-nowrap px-3 py-3">{new Date(row.created_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})} WIB</td>
+            <td className="kf-expense-ledger-id px-3 py-3 font-sans">{row.expense_number || '—'}</td>
+            <td className="kf-expense-ledger-kind px-3 py-3">{row.category}</td>
             <td className="kf-expense-purpose max-w-[300px] break-words px-3 py-3">{splitExpenseNote(row.note).keperluan}</td>
             <td className="kf-expense-note max-w-[180px] break-words px-3 py-3">{splitExpenseNote(row.note).catatan}</td>
-            <td className="max-w-[180px] break-words px-3 py-3 font-semibold">{sessionEmployee(row.session_id)}</td>
-            <td className="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums">{rupiah(row.amount)}</td>
+            <td className="kf-expense-ledger-session max-w-[180px] break-words px-3 py-3">{sessionEmployee(row.session_id)}</td>
+            <td className="kf-expense-ledger-amount whitespace-nowrap px-3 py-3 text-right tabular-nums">{rupiah(row.amount)}</td>
             <td className="px-3 py-3 text-center"><Button size="sm" variant="outline" className="kf-expense-warm-detail" onClick={()=>setSelected(row)}>Lihat</Button></td>
           </tr>)}{visible.length===0 && <tr><td colSpan={9} className="p-6 text-center">Tidak ada pengeluaran pada {financeExpenseDayLabel(day)}{filtered.length===0 && totalRows>0 ? ' yang sesuai filter.' : '. Gunakan Sebelumnya untuk melihat hari terdahulu.'}</td></tr>}</tbody>
         </table>
