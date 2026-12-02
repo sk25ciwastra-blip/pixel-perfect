@@ -201,8 +201,7 @@ function Kelompok({ judul, kind, rows, refresh }: {
       <AlertDialog open={dialog !== null} onOpenChange={open => { if (!open) closeDialog(); }}>
         <AlertDialogContent data-expense-option-dialog
           className="max-h-[min(90dvh,640px)] w-[calc(100vw-1.5rem)] max-w-[490px] overflow-y-auto rounded-[24px] border border-[#d0ab67]/65 bg-gradient-to-br from-[#393126] via-[#191816] to-[#0e0f10] p-0 text-[#f8ecd7] shadow-[inset_0_1px_0_rgba(255,245,202,.25),0_25px_70px_rgba(0,0,0,.7)]"
-          onEscapeKeyDown={event => { if (busy) event.preventDefault(); }}
-          onPointerDownOutside={event => event.preventDefault()}>
+          onEscapeKeyDown={event => { if (busy) event.preventDefault(); }}>
           {dialog && <>
             <div className="border-b border-[#c6a066]/30 px-5 pb-4 pt-6 sm:px-7">
               <div className="flex items-center gap-3">
