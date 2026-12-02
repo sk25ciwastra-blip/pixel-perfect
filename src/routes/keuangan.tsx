@@ -242,12 +242,7 @@ function HalamanKeuangan() {
       return openingCash + cashReceived - cashExpenseTotal;
     })();
   const hasExpectedCash = expectedCash !== null;
-  // Commission payable is authoritative and rounded once per session.
-  // It is deducted only when the operator confirms Cash payout at Closing.
-  const closingCommission = retroCommission.isSuccess ? retroCommission.data.payable : null;
-  const netCashExpected = expectedCash !== null && closingCommission !== null
-    ? expectedCash - closingCommission : null;
-  const cashDeficit = netCashExpected !== null && netCashExpected < 0;
+
 
   function showClosingError(error: string, field: 'physical' | 'allocation' | 'reason' | 'status' = 'status') {
     setClosingInlineError(error);
@@ -448,6 +443,12 @@ function HalamanKeuangan() {
     refetchInterval: 20_000,
     staleTime: 10_000,
   });
+  // Commission payable is authoritative and rounded once per session.
+  // It is deducted only when the operator confirms Cash payout at Closing.
+  const closingCommission = retroCommission.isSuccess ? retroCommission.data.payable : null;
+  const netCashExpected = expectedCash !== null && closingCommission !== null
+    ? expectedCash - closingCommission : null;
+  const cashDeficit = netCashExpected !== null && netCashExpected < 0;
   const retroReady = retroCommission.isSuccess;
   const retroTotal = retroCommission.isSuccess ? retroCommission.data.total : 0;
   // Canonical payable commission is the sum of ALL percentage events (including
