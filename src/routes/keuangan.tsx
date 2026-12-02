@@ -716,7 +716,7 @@ function HalamanKeuangan() {
           </Panel>}
         </div>}
         {(tab === 'Setoran' || tab === 'Refund' || tab === 'Closing' || tab === 'Riwayat' || tab === 'Sesi Kas') && <div className="kf-colonne">
-          {tab === 'Setoran' && (selectedSession || isOwner) && (
+          {tab === 'Setoran' && (selectedSession || isOwner || systemFinalDepositSessions.length > 0) && (
             <Panel judul="Setoran ke Owner" sub="Pengajuan Setoran memerlukan persetujuan Owner. Nominal saat Closing adalah alokasi kas, bukan bukti uang telah diterima.">
               {isOwner && depositAuditAlerts.length > 0 && <div role="alert" className="mb-4 rounded-xl border border-amber-500/60 bg-amber-950/30 p-4 text-sm text-amber-100">
                 <strong>Pengajuan Setoran Perlu Rekonsiliasi</strong>
