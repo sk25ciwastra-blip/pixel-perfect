@@ -1,6 +1,6 @@
 /** Display-only interpretation of a legacy, single-field expense note.
- * Existing B25 entries use "Penerima/tujuan — Barang/keperluan".
- * Display purchase/purpose in Keperluan and prefix in Catatan;
+ * Existing B25 Expense form serializes "Keperluan Siapa — Untuk Pembayaran Apa".
+ * Preserve that same order: prefix is Keperluan and suffix is Catatan;
  * NEVER rewrite finance_expenses.note or infer absent text.
  */
 export function splitExpenseNote(note: string | null | undefined): {
@@ -11,9 +11,9 @@ export function splitExpenseNote(note: string | null | undefined): {
   if (!source) return { keperluan: '—', catatan: '—' };
   const separator = source.indexOf(' — ');
   if (separator > 0 && separator + 3 < source.length) {
-    const recipient = source.slice(0, separator).trim();
-    const purpose = source.slice(separator + 3).trim();
-    if (recipient && purpose) return { keperluan: purpose, catatan: recipient };
+    const keperluan = source.slice(0, separator).trim();
+    const catatan = source.slice(separator + 3).trim();
+    if (keperluan && catatan) return { keperluan, catatan };
   }
   // Older records may have no separator. Show entire original description
   // under Keperluan; do not fabricate Catatan.
