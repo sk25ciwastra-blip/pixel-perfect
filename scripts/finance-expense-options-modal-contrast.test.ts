@@ -39,7 +39,8 @@ test('Edit validates a nonblank unique name and writes only the matched Owner op
 
 test('Success feedback is after a verified server write and supports Edit, Delete and Add', () => {
   expect(page).toContain("if (!Array.isArray(data) || data.length !== 1)");
-  expect(page).toContain("await finishSuccess(current.mode,");
+  expect(page).toContain("await finishSuccess('edit', name)");
+  expect(page).toContain("await finishSuccess('delete', current.item.name)");
   expect(page).toContain("await finishSuccess('add', name)");
   expect(page).toContain("mode: 'success'");
   expect(page).toContain("Pilihan berhasil dihapus");
