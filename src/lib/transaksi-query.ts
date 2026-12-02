@@ -2,6 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { bacaTransaksiOperasional } from './demo-archive';
 import { filterTransaksi, periodeWib, rentangTransaksi, tanggalTransaksi, TRANSAKSI_PER_HALAMAN } from './transaksi-filter';
+import { rentangHariTransaksiWib } from './transaksi-hari';
 
 export type FilterDaftarTransaksi = { bulan: number; tahun: number; cari: string; halaman: number; tanggal?: string };
 const selectTransaksi = '*, guests(full_name,phone), rooms(room_number,room_types(name))' as const;
@@ -90,6 +91,33 @@ export function transaksiTanggalQuery(bulan: number, tahun: number) {
         if (rows.length < 500) break;
       }
       return [...totals].sort(([a], [b]) => b.localeCompare(a)).map(([tanggal, total]) => ({ tanggal, total }));
+    },
+    staleTime: 15_000,
+  });
+}
+
+/** One previous / next day that actually has a transaction, even across months
+ *  and years. Reads only one timestamp per direction, respects demo archive
+ *  rules and RLS, and never modifies a financial or transaction record.
+ */
+export function transaksiHariTetanggaQuery(tanggal: string) {
+  return queryOptions({
+    queryKey: ['navigasi-hari-transaksi', tanggal],
+    queryFn: async () => {
+      const range = rentangHariTransaksiWib(tanggal);
+      const cariHari = (sebelumnya: boolean) => bacaTransaksiOperasional(hanyaAktif => {
+        let query = supabase.from('transactions').select('created_at');
+        if (hanyaAktif) query = query.is('demo_archived_at', null);
+        return (sebelumnya ? query.lt('created_at', range.mulai) : query.gte('created_at', range.akhir))
+          .order('created_at', { ascending: !sebelumnya })
+          .limit(1);
+      });
+      const [prev, next] = await Promise.all([cariHari(true), cariHari(false)]);
+      if (prev.error || next.error) throw new Error('Navigasi tanggal transaksi belum dapat dimuat.');
+      return {
+        sebelumnya: prev.data?.[0] ? tanggalTransaksi(prev.data[0].created_at) : null,
+        berikutnya: next.data?.[0] ? tanggalTransaksi(next.data[0].created_at) : null,
+      };
     },
     staleTime: 15_000,
   });

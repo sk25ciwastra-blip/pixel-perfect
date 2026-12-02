@@ -1,0 +1,28 @@
+import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
+import { pilihHariAwalTransaksi, rentangHariTransaksiWib, tanggalHariIniWib } from '../src/lib/transaksi-hari';
+
+const today = '2026-12-02';
+assert.equal(tanggalHariIniWib(new Date('2026-12-02T17:45:00+07:00')), today);
+assert.equal(pilihHariAwalTransaksi({ bulan: 12, tahun: 2026, cari: '' }, [{ tanggal: '2026-12-01', total: 18 }], today), today, 'Always open today even when no transactions yet');
+assert.equal(pilihHariAwalTransaksi({ bulan: 11, tahun: 2026, cari: '' }, [{ tanggal: '2026-11-30', total: 10 }, { tanggal: '2026-11-29', total: 7 }], today), '2026-11-30');
+assert.equal(pilihHariAwalTransaksi({ bulan: 12, tahun: 2026, cari: '', tanggal: '2026-12-01' }, [], today), '2026-12-01');
+assert.equal(pilihHariAwalTransaksi({ bulan: 11, tahun: 2026, cari: '' }, [], today), '2026-11-30');
+assert.equal(pilihHariAwalTransaksi({ bulan: 0, tahun: 2025, cari: '' }, [], today), '2025-12-31');
+assert.equal(pilihHariAwalTransaksi({ bulan: 12, tahun: 2026, cari: 'BTRDTRX-123' }, [], today), '', 'Search remains across periods');
+assert.deepEqual(rentangHariTransaksiWib('2026-12-02'), { mulai: '2026-12-01T17:00:00.000Z', akhir: '2026-12-02T17:00:00.000Z' });
+assert.deepEqual(rentangHariTransaksiWib('2026-12-31'), { mulai: '2026-12-30T17:00:00.000Z', akhir: '2026-12-31T17:00:00.000Z' });
+assert.throws(() => rentangHariTransaksiWib('2026-02-30'));
+const route=readFileSync('src/routes/transaksi.tsx','utf8');
+const query=readFileSync('src/lib/transaksi-query.ts','utf8');
+assert.ok(route.includes('pilihHariAwalTransaksi(filter, tanggalBulan.data, hariIni)'), 'Daily selection from WIB current date');
+assert.ok(route.includes('transaksiQuery({ ...filter, tanggal: tanggalTampil })'), 'List always date-scoped');
+assert.ok(route.includes('Navigasi manual hari transaksi'), 'Dedicated daily navigation');
+assert.ok(route.includes('tanggalSebelumnya && pilihTanggal(tanggalSebelumnya)'), 'Repeated previous-day navigation');
+assert.ok(route.includes('tanggalBerikutnya && pilihTanggal(tanggalBerikutnya)'), 'Repeated next-day navigation');
+assert.ok(route.includes('pilihTanggal(hariIni)'), 'Return to today');
+assert.ok(route.includes('bulan: Number(tanggal.slice(5, 7)), tahun: Number(tanggal.slice(0, 4))'), 'Cross month/year navigation');
+assert.ok(query.includes("query.lt('created_at', range.mulai)"), 'Previous query strictly before selected day');
+assert.ok(query.includes("query.gte('created_at', range.akhir)"), 'Next query strictly after selected day');
+assert.ok(!query.includes('.insert(') && !query.includes('.delete(') && !query.includes('.update('), 'Read-only navigation');
+console.log('PASS: default today and manual previous/next day across WIB month/year boundaries');
