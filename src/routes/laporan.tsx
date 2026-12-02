@@ -141,7 +141,7 @@ function Halaman() {
             <div><dt><UserRoundPlus />Tamu Tambahan</dt><dd>—</dd></div>
             <div><dt><Settings />Biaya Operasional (Opex)</dt><dd className="lp-negative">{loading || expenses.error ? '—' : rupiah(opex)}</dd></div>
             <div><dt><Wallet />Prive / Pengambilan Owner</dt><dd className="lp-negative">{loading || expenses.error ? '—' : rupiah(prive)}</dd></div>
-            {pengeluaranLain > 0 && <div><dt><ReceiptText />Uang Keluar Jenis Lain</dt><dd className="lp-negative">{loading || expenses.error ? '—' : rupiah(pengeluaranLain)}</dd></div>
+            {pengeluaranLain > 0 && <div><dt><ReceiptText />Uang Keluar Jenis Lain</dt><dd className="lp-negative">{loading || expenses.error ? '—' : rupiah(pengeluaranLain)}</dd></div>}
             <div><dt><ArrowUpRight />Total Uang Keluar</dt><dd className="lp-negative">{loading || expenses.error ? '—' : rupiah(biaya)}</dd></div>
             {isOwner && <div><dt><ReceiptText />Refund Tamu</dt><dd className="lp-negative">{loading || refunds.error ? '—' : rupiah(refundTotal ?? 0)}</dd></div>}
           </dl><div className="lp-result"><span><TrendingUp />{labelHasil}</span><strong>{loading || gagal ? '—' : rupiah(hasilTercatat)}</strong></div></section>
