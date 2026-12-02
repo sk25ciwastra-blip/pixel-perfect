@@ -522,7 +522,7 @@ function HalamanKeuangan() {
           <div className="flex items-end gap-2"><label className={label}><span className="mb-1.5 block">Saldo Awal</span><RpInput value={openingCash} onChange={setOpeningCash} /></label><Button disabled={busy} onClick={() => void openSession()}>Buka Sesi</Button></div>
         </Panel></div>
       )}
-      {selectedSession && (
+      {selectedSession && (tab === 'Ringkasan' || tab === 'Sesi Kas') && (
         <div className="kf-kpis grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7">
           {([
             ['Penerimaan Sesi', summary['payments_total'], sessionPayments.length, ArrowDownLeft, 'bg-siap text-siap-foreground', 'pembayaran'],
@@ -533,14 +533,15 @@ function HalamanKeuangan() {
             ['Refund', summary['refunds'], sessionRefunds.length, RotateCcw, 'bg-bahaya text-bahaya-foreground', 'refund'],
             ['Pengeluaran', summary['expenses'], sessionExpenses.length, ArrowUpRight, 'bg-bahaya text-bahaya-foreground', 'pengeluaran'],
           ] as const).map(([judul, nilai, jumlah, Icon, warna, satuan]) => (
-            <div key={judul} className="panel-mewah flex min-w-0 flex-col gap-2 p-3.5">
+            <button type="button" key={judul} onClick={() => pilihTab(judul === 'Komisi' ? 'Komisi' : judul === 'Pengeluaran' ? 'Pengeluaran' : judul === 'Refund' && isOwner ? 'Refund' : 'Riwayat')}
+              title={`Buka rincian ${judul}`} className="panel-mewah flex min-w-0 flex-col gap-2 p-3.5 text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold">
               <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${warna}`}><Icon size={18} aria-hidden="true" /></span>
               <div className="min-w-0">
                 <p className="truncate text-sm leading-snug text-foreground">{judul}</p>
                 <p className="mt-1 whitespace-nowrap text-lg font-semibold leading-snug tabular-nums">{judul === 'Komisi' && !retroReady ? '—' : rupiah(Number(nilai ?? 0))}</p>
                 <p className="text-xs text-muted-foreground">{judul === 'Komisi' && !retroReady ? '—' : jumlah} {satuan}</p>
               </div>
-            </div>
+            </button>
           ))}
         </div>
       )}
@@ -599,9 +600,11 @@ function HalamanKeuangan() {
           <p className="mt-3 text-xs text-muted-foreground">Komisi Awal adalah snapshot asli saat pembayaran. Koreksi retro dicatat terpisah tanpa mengubah struk historis. Nominal per baris merupakan komisi mentah; pembulatan Rp1.000 hanya dilakukan sekali pada jumlah total komisi persentase sesi. Mode per kamar tetap mengikuti nominal tetap.</p>
         </section>
       )}
-      <div className="kf-grille">
-        <div className="kf-colonne">
-          {selectedSession && (
+      {tab === 'Pengeluaran' && <RiwayatPengeluaranKeuangan isTraining={isTraining} />}
+      {tab !== 'Komisi' && tab !== 'Pengeluaran' && (
+      <div className={`kf-grille ${tab === 'Ringkasan' ? '' : 'kf-focus'}`}>
+        {(tab === 'Ringkasan' || tab === 'Sesi Kas' || tab === 'Arus Kas') && <div className="kf-colonne">
+          {selectedSession && (tab === 'Ringkasan' || tab === 'Sesi Kas') && (
             <Panel judul="Sesi Kas Operasional" sub="Informasi sesi kas yang sedang berjalan." kanan={<span className="flex items-center gap-2 rounded-full border border-siap-foreground/30 bg-siap/40 px-4 py-1.5 text-sm font-semibold text-siap-foreground"><span className="h-2 w-2 rounded-full bg-siap-foreground" />{selectedSession.status}</span>}>
               <div className="kf-session-strip grid sm:grid-cols-2 lg:grid-cols-4">
                 {([
@@ -618,12 +621,12 @@ function HalamanKeuangan() {
               </div>
             </Panel>
           )}
-          {selectedSession && <Panel judul="Arus Kas Operasional" sub="Pergerakan penerimaan dan pengeluaran sesi kas.">
+          {selectedSession && (tab === 'Ringkasan' || tab === 'Arus Kas') && <Panel judul="Arus Kas Operasional" sub="Pergerakan penerimaan dan pengeluaran sesi kas.">
             <KeuanganArus penerimaan={sessionPayments} pengeluaran={sessionExpenses} />
           </Panel>}
-        </div>
-        <div className="kf-colonne">
-          {(selectedSession || isOwner) && (
+        </div>}
+        {(tab === 'Setoran' || tab === 'Refund' || tab === 'Closing' || tab === 'Riwayat' || tab === 'Sesi Kas') && <div className="kf-colonne">
+          {tab === 'Setoran' && (selectedSession || isOwner) && (
             <Panel judul="Setoran ke Owner" sub={selectedSession ? "Ajukan setoran uang ke rekening owner." : "Konfirmasi setoran sesi FINAL tanpa membuka sesi kas baru."}>
               {selectedSession && <><div className="grid gap-3 sm:grid-cols-2">
                 <label className={label}><span className="mb-1.5 block">Nominal Setoran</span><RpInput value={depositAmount} onChange={setDepositAmount} /></label>
@@ -641,8 +644,8 @@ function HalamanKeuangan() {
               )}
             </Panel>
           )}
-          {handoffs.rows.filter((handoff) => handoff.status === 'MENUNGGU_HITUNG').length > 0 && <Panel judul="Serah terima DI LACI"><ul className="space-y-3">{handoffs.rows.filter((handoff) => handoff.status === 'MENUNGGU_HITUNG').map((handoff) => <li key={handoff.id} className="rounded-md bg-secondary p-3 text-sm"><p>Ekspektasi: {rupiah(Number(handoff.expected_amount))}</p><div className="mt-3 grid gap-3 sm:grid-cols-2"><RupiahInput value={handoffActual} onChange={setHandoffActual} min="0" className={input} placeholder="Hitungan aktual" /><input value={handoffReason} onChange={(e) => setHandoffReason(e.target.value)} className={input} placeholder="Alasan selisih bila ada" /><Button disabled={busy} onClick={() => void confirmHandoff(handoff.id)}>Konfirmasi</Button></div></li>)}</ul></Panel>}
-          {isOwner && (
+          {tab === 'Setoran' && handoffs.rows.filter((handoff) => handoff.status === 'MENUNGGU_HITUNG').length > 0 && <Panel judul="Serah terima DI LACI"><ul className="space-y-3">{handoffs.rows.filter((handoff) => handoff.status === 'MENUNGGU_HITUNG').map((handoff) => <li key={handoff.id} className="rounded-md bg-secondary p-3 text-sm"><p>Ekspektasi: {rupiah(Number(handoff.expected_amount))}</p><div className="mt-3 grid gap-3 sm:grid-cols-2"><RupiahInput value={handoffActual} onChange={setHandoffActual} min="0" className={input} placeholder="Hitungan aktual" /><input value={handoffReason} onChange={(e) => setHandoffReason(e.target.value)} className={input} placeholder="Alasan selisih bila ada" /><Button disabled={busy} onClick={() => void confirmHandoff(handoff.id)}>Konfirmasi</Button></div></li>)}</ul></Panel>}
+          {tab === 'Refund' && isOwner && (
             <Panel judul="Refund Tamu" sub="Catat pengembalian dana kepada tamu (atas persetujuan owner).">
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className={label}><span className="mb-1.5 block">Pilih Transaksi Check-in / Selesai</span><select value={refundTransactionId} onChange={(e) => setRefundTransactionId(e.target.value)} className={input}><option value="">Pilih transaksi</option>{transactions.rows.filter((transaction) => canRefundTransactionStatus(transaction.status)).map((transaction) => <option key={transaction.id} value={transaction.id}>{nomorDenganArsip(transaction)}</option>)}</select></label>
@@ -657,11 +660,11 @@ function HalamanKeuangan() {
             </Panel>
           )}
         </div>
-          {isOwner && <Panel judul="Riwayat Refund Owner" sub="Seluruh sumber dana sesuai hak akses, termasuk Dana Owner tanpa sesi. Tidak mengubah saldo atau snapshot sesi lama.">
+          {tab === 'Refund' && isOwner && <Panel judul="Riwayat Refund Owner" sub="Seluruh sumber dana sesuai hak akses, termasuk Dana Owner tanpa sesi. Tidak mengubah saldo atau snapshot sesi lama.">
             <div className="mb-3 flex gap-2"><Button variant="outline" disabled={ownerRefundHistory.isFetching} onClick={() => void ownerRefundHistory.refetch()}>Muat ulang Refund</Button></div>
             {ownerRefundHistory.isPending ? <p role="status">Memuat riwayat Refund…</p> : ownerRefundHistory.error ? <p role="alert">Riwayat Refund belum dapat dimuat. Coba muat ulang.</p> : <><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>Waktu WIB</th><th>Transaksi</th><th>Nominal</th><th>Sumber</th><th>Alasan</th></tr></thead><tbody>{ownerRefundHistory.data?.rows.map(row => <tr key={row.id} className="border-t border-gold/10"><td className="px-2 py-2">{new Date(row.created_at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })}</td><td><button type="button" className="text-gold underline" onClick={() => setDetailTrx(row.transaction_id)}>{nomorTrx(row.transaction_id)}</button></td><td>{rupiah(Number(row.amount))} · {row.refund_method}</td><td>{row.source_type === 'OWNER_FUNDS' ? 'Dana Owner' : row.source_type}</td><td>{row.reason}</td></tr>)}</tbody></table></div>{!ownerRefundHistory.data?.rows.length && <p>Belum ada Refund tercatat.</p>}<div className="mt-3 flex items-center gap-3"><Button variant="outline" disabled={refundPage === 0 || ownerRefundHistory.isFetching} onClick={() => setRefundPage(page => page - 1)}>Refund sebelumnya</Button><span>Halaman {refundPage + 1}</span><Button variant="outline" disabled={!ownerRefundHistory.data?.hasNext || ownerRefundHistory.isFetching} onClick={() => setRefundPage(page => page + 1)}>Refund berikutnya</Button></div></>}
           </Panel>}
-          {selectedSession && (
+          {tab === 'Closing' && selectedSession && (
             <section className="kf-panel" data-panel="closing" id="keuangan-closing">
               <div className="kf-closing-summary">
                 <div className="kf-panel-heading"><span className="ikon-bulat shrink-0 text-gold"><Layers size={23} /></span><div><h2 className="font-serif">Closing Sesi Kas</h2><p className="mt-1">Input hasil perhitungan kas di akhir sesi.</p></div></div>
@@ -759,8 +762,9 @@ function HalamanKeuangan() {
               </ul>
             </Panel>
           )}
+        </div>}
       </div>
-      </div>
+      )}
       {detailTrx && <DetailTransaksi key={detailTrx} transactionId={detailTrx} onClose={() => setDetailTrx(null)} />}
     </Kerangka>
   );
