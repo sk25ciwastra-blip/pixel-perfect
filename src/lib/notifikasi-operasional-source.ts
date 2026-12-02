@@ -11,7 +11,7 @@ function unpack<K extends keyof NotificationSources>(value: QueryResult, label: 
 /** The browser never writes to source operational tables. Respect RLS on every
  * read and do not use any privileged API key or cross-role SQL function.
  */
-export async function fetchNotificationSources(role: string): Promise<{
+export async function fetchNotificationSources(role: string, userId: string): Promise<{
   sources: NotificationSources; problems: string[];
 }> {
   const finance = role === 'owner' || role === 'supervisor';
@@ -45,9 +45,15 @@ export async function fetchNotificationSources(role: string): Promise<{
     finance ? supabase.from('finance_session_allocations')
       .select('id,session_id,allocation_type,amount,created_at')
       .order('created_at', { ascending: false }).limit(90) : Promise.resolve({ data: [], error: null }),
-    finance ? supabase.from('finance_deposits')
-      .select('id,session_id,amount,status,created_at,confirmed_at')
-      .order('created_at', { ascending: false }).limit(80) : Promise.resolve({ data: [], error: null }),
+    operational ? (role === 'owner' || role === 'supervisor'
+      ? supabase.from('finance_deposits')
+        .select('id,session_id,submitted_by,amount,status,created_at,confirmed_at')
+        .order('created_at', { ascending: false }).limit(80)
+      : supabase.from('finance_deposits')
+        .select('id,session_id,submitted_by,amount,status,created_at,confirmed_at')
+        .eq('submitted_by', userId)
+        .order('created_at', { ascending: false }).limit(80))
+      : Promise.resolve({ data: [], error: null }),
     finance ? supabase.from('finance_drawer_handoffs')
       .select('id,status,created_at,confirmed_at')
       .order('created_at', { ascending: false }).limit(80) : Promise.resolve({ data: [], error: null }),
