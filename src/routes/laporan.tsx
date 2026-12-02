@@ -66,7 +66,8 @@ function Halaman() {
   // but display the categories distinctly instead of presenting all as Opex.
   const opex = biayaPeriode.filter(p => p.category?.toLowerCase() === 'opex').reduce((sum, p) => sum + Number(p.amount), 0);
   const prive = biayaPeriode.filter(p => p.category?.toLowerCase() === 'prive').reduce((sum, p) => sum + Number(p.amount), 0);
-  const pengeluaranLain = biaya - opex - prive;
+  const komisiCashDibayar = biayaPeriode.filter(p => p.category?.trim().toLowerCase() === 'komisi' && p.method === 'CASH').reduce((sum,p) => sum + Number(p.amount),0);
+  const pengeluaranLain = biaya - opex - prive - komisiCashDibayar;
   const refundTotal = isOwner ? refundPeriode.reduce((sum, r) => sum + Number(r.amount), 0) : null;
   const arusKasBersih = hitungArusKasBersih(penerimaan, biaya, refundTotal);
   const hasilTercatat = arusKasBersih ?? penerimaan - biaya;
@@ -141,6 +142,7 @@ function Halaman() {
             <div><dt><UserRoundPlus />Tamu Tambahan</dt><dd>—</dd></div>
             <div><dt><Settings />Biaya Operasional (Opex)</dt><dd className="lp-negative">{loading || expenses.error ? '—' : rupiah(opex)}</dd></div>
             <div><dt><Wallet />Prive / Pengambilan Owner</dt><dd className="lp-negative">{loading || expenses.error ? '—' : rupiah(prive)}</dd></div>
+            {komisiCashDibayar > 0 && <div><dt><ReceiptText />Komisi Karyawan Dibayarkan (Cash)</dt><dd className="lp-negative">{loading || expenses.error ? '—' : rupiah(komisiCashDibayar)}</dd></div>}
             {pengeluaranLain > 0 && <div><dt><ReceiptText />Uang Keluar Jenis Lain</dt><dd className="lp-negative">{loading || expenses.error ? '—' : rupiah(pengeluaranLain)}</dd></div>}
             <div><dt><ArrowUpRight />Total Uang Keluar</dt><dd className="lp-negative">{loading || expenses.error ? '—' : rupiah(biaya)}</dd></div>
             {isOwner && <div><dt><ReceiptText />Refund Tamu</dt><dd className="lp-negative">{loading || refunds.error ? '—' : rupiah(refundTotal ?? 0)}</dd></div>}
