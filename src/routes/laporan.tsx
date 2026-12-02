@@ -216,6 +216,7 @@ function Halaman() {
                 const totalSetoran = setoranClosing.data?.[s.id];
                 const receivedTotal = totalSetoran?.receivedTotal ?? null;
                 const receivedCash = totalSetoran?.receivedCash ?? null;
+                const receivedTransfer = totalSetoran?.receivedTransfer ?? null;
                 const pendingCount = totalSetoran?.pendingCount ?? null;
                 const statusSetoranValid = setoranClosing.isSuccess && totalSetoran !== undefined;
                 const paidCommission = expenses.rows.filter(e => e.session_id === s.id && e.method === 'CASH' && e.category?.trim().toLowerCase() === 'komisi');
@@ -235,10 +236,10 @@ function Halaman() {
                     <summary>Lihat rincian & rekonsiliasi</summary>
                     <dl className="lp-closing-breakdown">
                       <div><dt>Saldo awal {snap['opening_source_session_id'] ? '(Dibawa dari sesi sebelumnya)' : ''}</dt><dd>{uangSnapshot(snap, 'opening_cash')}</dd></div>
-                      <div><dt>Penerimaan Cash</dt><dd>{uangSnapshot(snap, 'cash_received')}</dd></div>
-                      <div><dt>Pengeluaran Cash (termasuk komisi bila sudah dicatat)</dt><dd>{uangSnapshot(snap, 'cash_expenses')}</dd></div>
+                      <div><dt>Penerimaan Cash</dt><dd>{uangSnapshot(snap, automatic ? 'cash' : 'cash_received')}</dd></div>
+                      <div><dt>Pengeluaran Cash (termasuk komisi bila sudah dicatat)</dt><dd>{uangSnapshot(snap, automatic ? 'expenses_cash_total' : 'cash_expenses')}</dd></div>
                       <div><dt>Komisi Cash tercatat di pengeluaran</dt><dd>{expenses.loading || expenses.error ? 'Belum terverifikasi' : paidCommission.length ? rupiah(paidCommissionTotal) : 'Tidak tercatat terpisah'}</dd></div>
-                      <div><dt>Refund Cash</dt><dd>{uangSnapshot(snap, 'cash_refunds')}</dd></div>
+                      <div><dt>Refund Cash</dt><dd>{uangSnapshot(snap, automatic ? 'refunds_cash' : 'cash_refunds')}</dd></div>
                       <div><dt>Saldo Cash diharapkan</dt><dd>{expected === null ? 'Tidak tercatat' : rupiah(expected)}</dd></div>
                       {automatic && <>
                         <div><dt>Total Pendapatan Sesi</dt><dd>{uangSnapshot(snap,'total_gross')}</dd></div>
@@ -256,6 +257,8 @@ function Halaman() {
                       <div><dt>Alokasi Di Laci</dt><dd>{uangSnapshot(snap, 'di_laci')}</dd></div>
                       <div><dt>Alokasi Dibawa (saldo awal sesi berikutnya, bukan omzet)</dt><dd>{uangSnapshot(snap, 'dibawa')}</dd></div>
                       <div><dt>Alokasi Setor Transfer dari Cash karyawan</dt><dd>{uangSnapshot(snap, 'setor_transfer')}</dd></div>
+                      <div><dt>Setoran Cash diterima Owner</dt><dd>{statusSetoranValid && receivedCash !== null ? rupiah(receivedCash) : 'Belum terverifikasi'}</dd></div>
+                      <div><dt>Setoran Transfer diterima Owner</dt><dd>{statusSetoranValid && receivedTransfer !== null ? rupiah(receivedTransfer) : 'Belum terverifikasi'}</dd></div>
                       <div><dt>Pengajuan Setoran menunggu Owner</dt><dd>{statusSetoranValid && pendingCount !== null ? String(pendingCount) + ' pengajuan' : 'Belum terverifikasi'}</dd></div>
                       <div><dt>Sisa alokasi Setor dibanding Setoran diterima</dt><dd>{statusSetoranValid && allocated !== null && receivedTotal !== null ? rupiah(allocated - receivedTotal) : 'Belum terverifikasi'}</dd></div>
                     </dl>
