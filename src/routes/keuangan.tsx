@@ -626,7 +626,7 @@ function HalamanKeuangan() {
       )}
       {tab === 'Pengeluaran' && <RiwayatPengeluaranKeuangan isTraining={isTraining} />}
       {tab !== 'Komisi' && tab !== 'Pengeluaran' && (
-      <div className={`kf-grille ${tab === 'Ringkasan' ? '' : 'kf-focus'}`}>
+      <div className={`kf-grille kf-focus ${tab === 'Ringkasan' ? 'kf-overview' : ''}`}>
         {(tab === 'Ringkasan' || tab === 'Sesi Kas' || tab === 'Arus Kas') && <div className="kf-colonne">
           {selectedSession && (tab === 'Ringkasan' || tab === 'Sesi Kas') && (
             <Panel judul="Sesi Kas Operasional" sub="Informasi sesi kas yang sedang berjalan." kanan={<span className="flex items-center gap-2 rounded-full border border-siap-foreground/30 bg-siap/40 px-4 py-1.5 text-sm font-semibold text-siap-foreground"><span className="h-2 w-2 rounded-full bg-siap-foreground" />{selectedSession.status}</span>}>
