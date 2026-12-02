@@ -20,18 +20,17 @@ const rowStart=table.indexOf('<tr key={room.id}');
 const row=table.slice(rowStart,table.indexOf('</tr>',rowStart)+5);
 assert.ok(rowStart>=0, 'Room row exists');
 assert.equal((row.match(/<td(?=[\s>])/g)||[]).length,10,'Exactly ten body cells');
-const items=[
-  'data-state={avsState}', 'roomType?.name', 'room.room_number',
+const cellOffsets=[...row.matchAll(/<td(?=[\s>])/g)].map(m=>m.index);
+const cells=cellOffsets.map((offset,i)=>row.slice(offset,cellOffsets[i+1] ?? row.length));
+const markers=[
+  'data-state={avsState}', 'roomType?.name', 'db-room-number',
   'guest.full_name', 'setDetailTransactionId(item.id)', 'kodePaket(packageItem?.name)',
   'item?.started_at', 'item?.ends_at', 'formatSisaTabel(batasTimer ?? null, sekarang)',
   'onClick={() => void checkOut(item.id)}'
 ];
-let last=-1;
-for(const marker of items) {
-  const at=row.indexOf(marker);
-  assert.ok(at>last, 'Column order and functionality must remain: '+marker);
-  last=at;
-}
+markers.forEach((marker,index)=>{
+  assert.ok(cells[index]?.includes(marker), 'Expected '+marker+' in room column '+(index+1));
+});
 assert.ok(row.includes('aria-label={`Status kamar: ${labelStatus}`}'), 'AVS status remains readable to screen readers');
 assert.ok(row.includes('role="img" data-state={avsState}'), 'AVS is an indicator lamp, not a button');
 assert.ok(row.includes('data-state={avsState}'),'Dynamic AVS state');
