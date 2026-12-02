@@ -447,3 +447,78 @@
   .kf-halaman .kf-kpis > button,
   .kf-closing-confirm-dialog button { transition: none; }
 }
+
+/* Riwayat Pengeluaran: Tim & Akses spacing/typography with functional
+ * calendar controls. Keep the existing four filters, full-width search,
+ * date-summary position and complete transaction table exactly in place. */
+.kf-halaman .kf-expense-filters {
+  background: var(--finance-paper-satin);
+  border-color: var(--premium-line);
+  border-radius: 8px;
+  box-shadow: var(--premium-panel-shadow);
+}
+.kf-halaman .kf-expense-filters label {
+  color: var(--premium-ink);
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.kf-halaman .kf-expense-filters :is(input, select) {
+  height: 40px;
+  border-radius: 8px;
+  border-color: var(--premium-line);
+  background: var(--premium-surface);
+  box-shadow: var(--finance-field-inset);
+  color: var(--premium-ink);
+  font-size: 13px;
+}
+.kf-halaman .kf-expense-filters button {
+  height: 40px;
+  min-width: 40px;
+  border-radius: 8px;
+  border-color: var(--premium-line);
+  background: var(--premium-paper);
+  box-shadow: var(--premium-panel-shadow);
+  color: var(--premium-ink);
+}
+.kf-halaman .kf-expense-filters :is(input, select):focus-visible,
+.kf-halaman .kf-expense-filters button:focus-visible {
+  outline: 2px solid var(--gold-krem);
+  outline-offset: 2px;
+}
+.kf-halaman .kf-expense-day-nav {
+  background: var(--finance-paper-satin);
+  border-color: var(--premium-line);
+  border-radius: 8px;
+  box-shadow: var(--finance-paper-relief);
+}
+.kf-halaman .kf-expense-day-nav h3 {
+  color: var(--premium-ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.kf-halaman .kf-expense-day-nav p {
+  color: var(--premium-ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.kf-halaman .kf-expense-day-nav nav button {
+  min-height: 38px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.kf-halaman .kf-expense-day-nav .kf-expense-day-button {
+  background: var(--premium-paper) !important;
+  color: var(--premium-ink) !important;
+  border-color: var(--premium-line) !important;
+  box-shadow: var(--premium-panel-shadow);
+}
+.kf-halaman .kf-expense-day-nav .kf-expense-day-button:disabled,
+.kf-halaman .kf-expense-day-nav .kf-expense-day-today:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
