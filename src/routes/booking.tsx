@@ -2,7 +2,7 @@ import { rpc } from "@/lib/data-live";
 import { openWhatsApp } from '@/lib/whatsapp';
 import { DetailTransaksi } from '@/components/detail-transaksi';
 import { createFileRoute } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarPlus, X, Search, CalendarDays, ArrowUpDown, User, Phone, Clock, Circle, ChevronRight, Settings2 } from 'lucide-react';
 import { Kerangka } from '@/components/kerangka';
 import { RupiahInput } from '@/components/rupiah-input';
@@ -34,8 +34,10 @@ export const Route = createFileRoute('/booking')({
       'Pemesanan',
       'Kelola reservasi dan kedatangan tamu Baturaden 25 Homestay.',
     ),
-  validateSearch: (s: Record<string, unknown>): { bagian?: 'semua' | 'hari-ini' | 'besok' | 'mendatang' | undefined } => ({
+  validateSearch: (s: Record<string, unknown>): { bagian?: 'semua' | 'hari-ini' | 'besok' | 'mendatang'; checkin?: string } => ({
     bagian: ['semua', 'hari-ini', 'besok', 'mendatang'].includes(String(s['bagian'])) ? (s['bagian'] as 'semua') : undefined,
+    checkin: typeof s['checkin'] === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s['checkin'])
+      ? s['checkin'] : undefined,
   }),
   component: Halaman,
 });
@@ -83,7 +85,7 @@ function bookingArrival(
 
 function Halaman() {
   const paymentConfirmation = usePaymentConfirmation();
-  const { bagian = 'semua' } = Route.useSearch();
+  const { bagian = 'semua', checkin: bookingToCheckIn } = Route.useSearch();
   const cocokJadwal = (t: { scheduled_check_in: string | null }) => {
     if (bagian === 'semua') return true;
     if (!t.scheduled_check_in) return false;
@@ -107,6 +109,7 @@ function Halaman() {
 
   const [open, setOpen] = useState(false);
   const [selectedBookingId, setSelectedBookingId] = useState('');
+  const dashboardCheckInOpened = useRef<string | null>(null);
 const [detailBookingId, setDetailBookingId] = useState('');
   const [paymentMethods, setPaymentMethods] = useState<MetodePembayaran[]>(['QRIS']);
   const [paymentAmounts, setPaymentAmounts] = useState<Partial<Record<MetodePembayaran, string>>>({ QRIS: '' });
@@ -277,6 +280,17 @@ const {
     setPaymentRequestFingerprint('');
     setMessage('');
   }
+
+  // Dashboard opens the existing Booking modal, never performs check-in automatically.
+  // Payment and operator confirmation remain inside the normal secured flow.
+  useEffect(() => {
+    if (!bookingToCheckIn || readOnly || transactions.loading || transactions.error ||
+        dashboardCheckInOpened.current === bookingToCheckIn) return;
+    const booking = transactions.rows.find(item => item.id === bookingToCheckIn && item.status === 'booking');
+    if (!booking) return;
+    dashboardCheckInOpened.current = bookingToCheckIn;
+    openCheckIn(booking.id);
+  }, [bookingToCheckIn, readOnly, transactions.loading, transactions.error, transactions.rows, openCheckIn]);
 
   function closeCheckIn() {
     if (busy) return;
@@ -600,7 +614,8 @@ Terima kasih.`;
                     </div>
                   </div>
 
-                  {[['Check-in', booking.scheduled_check_in], ['Check-out', booking.scheduled_check_out]].map(([label, v]) => (
+                  {[['Check-in', booking.status === 'booking' ? booking.scheduled_check_in : booking.started_at],
+                     ['Check-out', booking.status === 'booking' ? booking.scheduled_check_out : booking.status === 'check_out' ? booking.checked_out_at : booking.ends_at]].map(([label, v]) => (
                     <div key={label} className="flex flex-col justify-center gap-1 border-gold/30 lg:border-l lg:px-4">
                       <p className="flex h-4 items-center text-[12px] font-medium leading-none text-muted-foreground">{label}</p>
                       <p className="flex h-[18px] items-center gap-1.5 text-[13px] font-semibold"><CalendarDays className="size-3.5 shrink-0" />{tgl(v)}</p>
@@ -872,6 +887,12 @@ Terima kasih.`;
                 </dd>
               </div>
             </dl>
+
+            {packages.rows.find(item => item.id === selectedBooking.package_id)?.time_mode === 'duration' && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Batas Check-out dihitung dari waktu Check-in aktual menurut durasi paket. Jadwal Booking tetap tersimpan.
+              </p>
+            )}
 
             <p className="mt-5 rounded-xl bg-secondary px-3 py-2 text-sm">
               {activePaymentSession
