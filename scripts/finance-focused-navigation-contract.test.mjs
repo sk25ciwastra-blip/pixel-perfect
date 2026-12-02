@@ -18,7 +18,7 @@ assert.ok(page.includes("tab === 'Closing' && selectedSession"), 'Dedicated Clos
 assert.ok(!page.includes('>Proses Closing<'), 'No two yellow buttons suggesting two closes');
 assert.ok(page.includes('Finalkan Closing Otomatis'), 'One system-calculated Final action');
 assert.ok(!page.includes('Uang Fisik Setelah Pembayaran Komisi (wajib)'), 'No operator-entered physical amount in new Closing');
-assert.ok(page.includes("rpc('close_finance_cash_session_auto'"), 'Authoritative backend automatic Closing used');
+assert.ok(page.includes("rpc('close_finance_cash_session_allocated'"), 'Authoritative backend allocated Closing used');
 assert.ok(page.includes('depositAuditAlerts'), 'Flag setoran that exceed FINAL snapshot');
 assert.ok(page.includes("pending.amount <= plannedCash"), 'Warn based on real approved snapshot');
 assert.ok(page.includes('Riwayat Closing'), 'Keep archived finalization visible');

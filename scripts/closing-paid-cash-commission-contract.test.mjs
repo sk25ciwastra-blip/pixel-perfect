@@ -13,7 +13,7 @@ assert.ok(model.includes('v.expenses_cash_noncommission + v.commission_paid_cash
 assert.ok(model.includes('v.cash_expected !== v.opening_cash + v.cash - v.expenses_cash_noncommission'), 'Expected Cash subtracts only noncommission expenses and full commission');
 assert.ok(model.includes('v.wajib_setor_cash !== Math.max(0,v.cash_expected)'), 'No negative Cash is deposited');
 assert.ok(route.includes("rpc('finance_auto_closing_preview'"), 'Server computes ledger, not editable amount');
-assert.ok(route.includes("rpc('close_finance_cash_session_auto'"), 'New server transaction with separate snapshot mode');
+assert.ok(route.includes("rpc('close_finance_cash_session_allocated'"), 'Atomic server finalization with confirmed Setor/Dibawa allocation');
 assert.ok(closing.includes('fresh.fingerprint !== autoClosing.data.fingerprint'), 'Reject stale amounts');
 assert.ok(closing.includes('_expected_fingerprint: fresh.fingerprint'), 'Server receives snapshot fingerprint');
 assert.ok(!closing.includes('physical_cash_count:'), 'Never fake a physically counted amount');

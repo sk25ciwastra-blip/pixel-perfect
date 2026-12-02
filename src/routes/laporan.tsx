@@ -52,18 +52,22 @@ function Halaman() {
   const setoranClosing = useQuery({
     queryKey: ['laporan-setoran-closing-terkonfirmasi'],
     queryFn: async () => {
-      const { data, error } = await rpc('read_visible_finance_deposit_totals');
+      const { data, error } = await rpc('read_visible_finance_deposit_totals_v2');
       if (error) throw new Error(error.message);
       if (!Array.isArray(data)) throw new Error('Ringkasan setoran tidak valid');
-      const rows: Record<string, { receivedCash: number; pendingCount: number }> = {};
-      for (const item of data as Array<{ session_id: string; accepted_cash: number | string; pending_count: number | string }>) {
+      const rows: Record<string, { receivedTotal: number; receivedCash: number; receivedTransfer: number; pendingCount: number }> = {};
+      for (const item of data as Array<{ session_id: string; accepted_cash: number | string; accepted_transfer: number | string; accepted_total: number | string; pending_count: number | string }>) {
         const receivedCash = Number(item.accepted_cash);
+        const receivedTransfer = Number(item.accepted_transfer);
+        const receivedTotal = Number(item.accepted_total);
         const pendingCount = Number(item.pending_count);
         if (!item.session_id || !Number.isFinite(receivedCash) ||
+          !Number.isFinite(receivedTransfer) || receivedTransfer < 0 ||
+          !Number.isFinite(receivedTotal) || receivedTotal !== receivedCash + receivedTransfer ||
           receivedCash < 0 || !Number.isSafeInteger(pendingCount) || pendingCount < 0) {
           throw new Error('Data setoran tidak valid');
         }
-        rows[item.session_id] = { receivedCash, pendingCount };
+        rows[item.session_id] = { receivedTotal, receivedCash, receivedTransfer, pendingCount };
       }
       return rows;
     },
@@ -202,7 +206,7 @@ function Halaman() {
               <h2 id="laporan-closing-title">Riwayat Closing</h2>
               <p>Sesi FINAL yang dapat diakses, terbaru lebih dulu. Tanggal sesi berbeda dari waktu Closing dan tanggal pembayaran.</p>
             </div></div><span className="text-xs text-muted-foreground">{sessions.loading ? 'Memuat…' : sesiSelesai.length + ' sesi FINAL'}</span></div>
-            <p className="mb-3 text-xs text-muted-foreground">Arsip Closing ditampilkan lintas periode. Nominal Setoran Cash yang diterima Owner terlihat bagi seluruh karyawan yang berhak mengakses sesi, berdasarkan persetujuan yang tercatat.</p>
+            <p className="mb-3 text-xs text-muted-foreground">Arsip Closing ditampilkan lintas periode. Nominal Setoran Cash/Transfer yang diterima Owner terlihat bagi seluruh karyawan yang berhak mengakses sesi, berdasarkan persetujuan yang tercatat.</p>
             {sessions.error ? <p role="alert" className="lp-error">Riwayat Closing gagal dibaca; tidak menampilkan angka sementara.</p>
               : sessions.loading ? <p role="status" className="lp-empty">Memuat riwayat Closing…</p>
               : sesiSelesai.length === 0 ? <p className="lp-empty">Belum ada Closing FINAL.</p>
@@ -210,29 +214,32 @@ function Halaman() {
                 const snap = riwayatSnapshot(s.closing_snapshot);
                 const automatic = snap['settlement_mode'] === 'SYSTEM_CALCULATED';
                 const totalSetoran = setoranClosing.data?.[s.id];
+                const receivedTotal = totalSetoran?.receivedTotal ?? null;
                 const receivedCash = totalSetoran?.receivedCash ?? null;
+                const receivedTransfer = totalSetoran?.receivedTransfer ?? null;
                 const pendingCount = totalSetoran?.pendingCount ?? null;
                 const statusSetoranValid = setoranClosing.isSuccess && totalSetoran !== undefined;
                 const paidCommission = expenses.rows.filter(e => e.session_id === s.id && e.method === 'CASH' && e.category?.trim().toLowerCase() === 'komisi');
                 const paidCommissionTotal = paidCommission.reduce((sum,e) => sum + Number(e.amount), 0);
                 const expected = angkaSnapshot(snap['expected_cash']);
-                const allocated = angkaSnapshot(snap['setor_cash']);
+                const split = automatic && snap['allocation_mode'] === 'SETOR_DIBAWA';
+                const allocated = angkaSnapshot(split ? snap['setoran_terencana'] : snap['setor_cash']);
                 return <article key={s.id} className="lp-closing-item">
                   <div className="lp-closing-main">
                     <div><strong>Sesi {s.operational_date}</strong><p>FINAL · {jamWib(s.closed_at)} WIB</p></div>
                     <div><span>{automatic ? 'Wajib Setor Cash (Sistem)' : 'Cash Fisik Closing'}</span><strong>{uangSnapshot(snap, automatic ? 'wajib_setor_cash' : 'physical_cash_count')}</strong></div>
-                    <div><span>Alokasi Setor Cash</span><strong>{uangSnapshot(snap, 'setor_cash')}</strong></div>
-                    <div><span>Setoran Cash Diterima Owner</span><strong>{statusSetoranValid && receivedCash !== null ? rupiah(receivedCash) : 'Belum terverifikasi'}</strong></div>
+                    <div><span>Alokasi Setor {split ? 'Cash/Transfer' : 'Cash'}</span><strong>{uangSnapshot(snap, split ? 'setoran_terencana' : 'setor_cash')}</strong></div>
+                    <div><span>Setoran Diterima Owner (Cash/Transfer)</span><strong>{statusSetoranValid && receivedTotal !== null ? rupiah(receivedTotal) : 'Belum terverifikasi'}</strong></div>
                   </div>
                   {setoranClosing.isError && <p role="alert" className="lp-error">Data penerimaan Setoran belum dapat dimuat. <button type="button" className="underline" onClick={() => void setoranClosing.refetch()}>Coba lagi</button></p>}
                   <details className="lp-closing-details">
                     <summary>Lihat rincian & rekonsiliasi</summary>
                     <dl className="lp-closing-breakdown">
-                      <div><dt>Saldo awal</dt><dd>{uangSnapshot(snap, 'opening_cash')}</dd></div>
-                      <div><dt>Penerimaan Cash</dt><dd>{uangSnapshot(snap, 'cash_received')}</dd></div>
-                      <div><dt>Pengeluaran Cash (termasuk komisi bila sudah dicatat)</dt><dd>{uangSnapshot(snap, 'cash_expenses')}</dd></div>
+                      <div><dt>Saldo awal {snap['opening_source_session_id'] ? '(Dibawa dari sesi sebelumnya)' : ''}</dt><dd>{uangSnapshot(snap, 'opening_cash')}</dd></div>
+                      <div><dt>Penerimaan Cash</dt><dd>{uangSnapshot(snap, automatic ? 'cash' : 'cash_received')}</dd></div>
+                      <div><dt>Pengeluaran Cash (termasuk komisi bila sudah dicatat)</dt><dd>{uangSnapshot(snap, automatic ? 'expenses_cash_total' : 'cash_expenses')}</dd></div>
                       <div><dt>Komisi Cash tercatat di pengeluaran</dt><dd>{expenses.loading || expenses.error ? 'Belum terverifikasi' : paidCommission.length ? rupiah(paidCommissionTotal) : 'Tidak tercatat terpisah'}</dd></div>
-                      <div><dt>Refund Cash</dt><dd>{uangSnapshot(snap, 'cash_refunds')}</dd></div>
+                      <div><dt>Refund Cash</dt><dd>{uangSnapshot(snap, automatic ? 'refunds_cash' : 'cash_refunds')}</dd></div>
                       <div><dt>Saldo Cash diharapkan</dt><dd>{expected === null ? 'Tidak tercatat' : rupiah(expected)}</dd></div>
                       {automatic && <>
                         <div><dt>Total Pendapatan Sesi</dt><dd>{uangSnapshot(snap,'total_gross')}</dd></div>
@@ -240,6 +247,7 @@ function Halaman() {
                         <div><dt>Komisi tercatat dibayar Cash</dt><dd>{uangSnapshot(snap,'commission_paid_cash')}</dd></div>
                         <div><dt>Komisi dicadangkan (belum dibayar)</dt><dd>{uangSnapshot(snap,'commission_reserved')}</dd></div>
                         <div><dt>Wajib Setor Cash menurut sistem</dt><dd>{uangSnapshot(snap,'wajib_setor_cash')}</dd></div>
+                        {split && <div><dt>Total Setoran Cash/Transfer direncanakan</dt><dd>{uangSnapshot(snap,'setoran_terencana')}</dd></div>}
                         <div><dt>Verifikasi uang fisik</dt><dd>Belum dihitung sistem; menunggu konfirmasi penerimaan Owner</dd></div>
                       </>}
                       {!automatic && <>
@@ -247,10 +255,12 @@ function Halaman() {
                         <div><dt>Selisih hitung fisik</dt><dd>{uangSnapshot(snap, 'cash_difference')}</dd></div>
                       </>}
                       <div><dt>Alokasi Di Laci</dt><dd>{uangSnapshot(snap, 'di_laci')}</dd></div>
-                      <div><dt>Alokasi Dibawa</dt><dd>{uangSnapshot(snap, 'dibawa')}</dd></div>
-                      <div><dt>Alokasi Setor Transfer</dt><dd>{uangSnapshot(snap, 'setor_transfer')}</dd></div>
+                      <div><dt>Alokasi Dibawa (saldo awal sesi berikutnya, bukan omzet)</dt><dd>{uangSnapshot(snap, 'dibawa')}</dd></div>
+                      <div><dt>Alokasi Setor Transfer dari Cash karyawan</dt><dd>{uangSnapshot(snap, 'setor_transfer')}</dd></div>
+                      <div><dt>Setoran Cash diterima Owner</dt><dd>{statusSetoranValid && receivedCash !== null ? rupiah(receivedCash) : 'Belum terverifikasi'}</dd></div>
+                      <div><dt>Setoran Transfer diterima Owner</dt><dd>{statusSetoranValid && receivedTransfer !== null ? rupiah(receivedTransfer) : 'Belum terverifikasi'}</dd></div>
                       <div><dt>Pengajuan Setoran menunggu Owner</dt><dd>{statusSetoranValid && pendingCount !== null ? String(pendingCount) + ' pengajuan' : 'Belum terverifikasi'}</dd></div>
-                      <div><dt>Sisa alokasi Setor Cash dibanding Setoran diterima</dt><dd>{statusSetoranValid && allocated !== null && receivedCash !== null ? rupiah(allocated - receivedCash) : 'Belum terverifikasi'}</dd></div>
+                      <div><dt>Sisa alokasi Setor dibanding Setoran diterima</dt><dd>{statusSetoranValid && allocated !== null && receivedTotal !== null ? rupiah(allocated - receivedTotal) : 'Belum terverifikasi'}</dd></div>
                     </dl>
                     <p className="lp-note">{automatic ? 'Closing otomatis mencatat nominal WAJIB SETOR berdasarkan buku kas; bukan bukti jumlah uang fisik yang sudah dihitung atau diterima. Owner tetap memverifikasi penerimaan Setoran.' : 'Nilai negatif pada perbandingan bukan bukti uang hilang; periksa jenis Setoran dan dokumen serah terima.'} Closing FINAL dan catatan historis tidak diubah.</p>
                   </details>

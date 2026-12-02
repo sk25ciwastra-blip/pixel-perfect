@@ -1,0 +1,35 @@
+name: B25 Closing Allocation and Carry-forward
+on:
+  pull_request:
+    paths:
+      - 'src/routes/keuangan.tsx'
+      - 'src/routes/laporan.tsx'
+      - 'src/components/keuangan.css'
+      - 'src/components/sesi-kas-final-closing-gate.tsx'
+      - 'src/lib/finance-closing-allocation.ts'
+      - 'drizzle/migrations/0016_finance_cash_split_carryforward.sql'
+      - 'drizzle/migrations/meta/_journal.json'
+      - 'scripts/closing-allocation-carryforward.test.ts'
+      - '.github/workflows/b25-closing-carryforward.yml'
+  workflow_dispatch:
+jobs:
+  safety:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: No duplicate revenue, balanced split and one Setoran
+        run: |
+          bun test scripts/closing-allocation-carryforward.test.ts
+          bun test scripts/finance-auto-closing-system.test.ts
+          bun test scripts/closing-premium-modal-release.test.ts
+          node scripts/closing-paid-cash-commission-contract.test.mjs
+          node scripts/finance-focused-navigation-contract.test.mjs
+          node scripts/laporan-single-page-closing-contract.test.mjs
+      - name: Production build
+        run: bun run build
+      - name: Typecheck
+        run: bunx tsc --noEmit

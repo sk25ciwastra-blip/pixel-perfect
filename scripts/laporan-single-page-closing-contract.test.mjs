@@ -11,7 +11,7 @@ assert.ok(laporan.includes('rentangLaporan(pilihan)'), 'Preserve date filter');
 assert.ok(laporan.includes('const rekap = useMemo('), 'Real daily report remains');
 assert.ok(laporan.includes('perMetode'), 'Payment method breakdown remains');
 const sql = readFileSync('supabase/pending/20261202_read_visible_finance_deposit_totals_LIVE_APPLY.sql', 'utf8');
-assert.ok(laporan.includes("rpc('read_visible_finance_deposit_totals')"), 'All authorized staff read secure aggregate, not raw deposit table');
+assert.ok(laporan.includes("rpc('read_visible_finance_deposit_totals_v2')"), 'Authorized staff read secure confirmed Cash plus Transfer totals');
 assert.ok(!laporan.includes("useTable('finance_deposits'"), 'Report must not read partial raw deposit ledger');
 assert.ok(sql.includes("auth.uid() IS NOT NULL"), 'No anonymous access');
 assert.ok(sql.includes("s.opened_by = auth.uid()"), 'Session operator access scoped');
@@ -26,7 +26,7 @@ assert.ok(closing.includes("'physical_cash_count'"), 'Show actual recorded physi
 assert.ok(closing.includes("'cash_expenses'"), 'Show recorded Cash expenses');
 assert.ok(closing.includes("'cash_difference'"), 'Show physical Cash variance');
 assert.ok(closing.includes("'setor_cash'"), 'Show planned Cash allocation separately');
-assert.ok(closing.includes('setoranClosing.data?.[s.id]'), 'Row receives session-scoped confirmed Cash value');
+assert.ok(closing.includes('setoranClosing.data?.[s.id]'), 'Row receives session-scoped confirmed Setoran total');
 assert.ok(!closing.includes('Khusus Owner'), 'Confirmed Cash is visible to every authorized staff role');
 assert.ok(closing.includes('Komisi Cash tercatat di pengeluaran'), 'Commission history is actual Cash payout only');
 assert.ok(!closing.includes('rpc('), 'Report is read-only');

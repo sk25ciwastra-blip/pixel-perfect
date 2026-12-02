@@ -113,6 +113,13 @@
       "when": 1796234064055,
       "tag": "0015_finance_auto_deposit_final_snapshot",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796235900000,
+      "tag": "0016_finance_cash_split_carryforward",
+      "breakpoints": true
     }
   ]
 }

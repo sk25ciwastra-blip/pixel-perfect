@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { AlertTriangle, CalendarClock, Landmark, LockKeyhole, Wallet } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Landmark, LockKeyhole, Wallet, ChevronRight } from 'lucide-react';
 import { useSesiKasKonteks } from '@/lib/sesi-kas';
 import { usePeran } from '@/lib/peran';
 
@@ -8,8 +8,8 @@ import { usePeran } from '@/lib/peran';
  * context also returns an empty sessionId for overdue sessions, preventing
  * regular transactions from reusing yesterday's drawer.
  *
- * Never auto-closes or alters cash: physical counting, shortages, allocations
- * and FINAL snapshot remain within the existing authorized Finance RPC.
+ * Never auto-closes or alters cash: shortages, allocations and FINAL snapshots remain within
+ * the authorized server-side Finance RPC.
  */
 export function SesiKasFinalClosingGate({ route }: { route: string }) {
   const { activeSession, pastMidnight, hariWib, continuationUntilWib } = useSesiKasKonteks();
@@ -28,16 +28,21 @@ export function SesiKasFinalClosingGate({ route }: { route: string }) {
   if (!pastMidnight || !activeSession || training.is_training) return null;
 
   if (route === '/keuangan') return (
-    <div role="alert" className="sticky top-2 z-40 mx-auto mb-4 max-w-5xl rounded-2xl border border-gold/50 bg-[#261b11] p-4 text-sm text-[#fff5df] shadow-[0_12px_30px_rgba(0,0,0,.35)]">
-      <div className="flex items-start gap-3">
-        <AlertTriangle className="mt-0.5 size-6 shrink-0 text-[#e7bc72]" aria-hidden="true" />
-        <div>
-          <strong className="text-base">Final Closing wajib — sesi {activeSession.operational_date}</strong>
-          <p className="mt-1 text-xs leading-relaxed">Tanggal operasional sudah berganti ke {hariWib} WIB. Hitung kas fisik, pilih alokasi Setor/Di Laci/Dibawa, lalu finalkan sesi. Setelah FINAL, buka sesi baru untuk melanjutkan transaksi.</p>
-          <Link to="/keuangan" search={{ view: 'Closing' }} className="mt-2 inline-flex rounded-lg border border-[#dfb970] px-3 py-2 font-semibold text-[#f5dba7] hover:bg-white/10">Buka Halaman Final Closing</Link>
-        </div>
+    <aside role="alert" aria-label="Final Closing wajib"
+      className="relative sticky top-2 z-40 mx-auto mb-3 flex max-w-5xl flex-wrap items-center gap-3 overflow-hidden rounded-2xl border border-[#c6a367]/55 bg-gradient-to-br from-[#3b3020] via-[#211b15] to-[#141311] px-3 py-3 text-[#fdf1d9] shadow-[inset_0_1px_0_rgba(255,231,175,.25),0_12px_27px_rgba(0,0,0,.39)] sm:flex-nowrap sm:px-4">
+      <span className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[#eed093]/65 to-transparent" aria-hidden="true" />
+      <span className="relative inline-grid size-9 shrink-0 place-items-center rounded-xl border border-[#d3ac66]/50 bg-gradient-to-br from-[#654c2a] to-[#2b2318] text-[#f4d38b] shadow-[inset_0_1px_0_rgba(255,245,201,.27),0_5px_11px_rgba(0,0,0,.3)]">
+        <AlertTriangle size={17} aria-hidden="true" />
+      </span>
+      <div className="relative min-w-0 flex-1">
+        <strong className="block text-sm font-semibold leading-snug">Final Closing wajib · {activeSession.operational_date}</strong>
+        <p className="mt-0.5 text-[11px] leading-snug text-[#dfc9a4]">Hari sudah berganti ke {hariWib} WIB. Finalkan sesi, bagi nominal Setor dan Dibawa, lalu lanjut ke sesi berikutnya.</p>
       </div>
-    </div>
+      <Link to="/keuangan" search={{ view: 'Closing' }}
+        className="relative inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#f1d491]/65 bg-gradient-to-b from-[#f8dfaa] via-[#dfbd78] to-[#a97c3a] px-3 py-2.5 text-xs font-bold text-[#241b0d] shadow-[inset_0_1px_0_rgba(255,255,255,.65),0_5px_12px_rgba(0,0,0,.35)] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f9dfab]">
+        Final Closing <ChevronRight size={15} aria-hidden="true" />
+      </Link>
+    </aside>
   );
 
   return (
@@ -53,9 +58,9 @@ export function SesiKasFinalClosingGate({ route }: { route: string }) {
           <h2 id="sesi-midnight-title" className="mt-2 font-serif text-2xl font-bold leading-tight">Waktunya Final Closing</h2>
           <p id="sesi-midnight-description" className="mt-3 text-sm leading-relaxed text-[#f4e1bb]">Hari operasional <strong>{activeSession.operational_date}</strong> sudah berakhir. Sekarang <strong>{hariWib} WIB</strong>. Pekerjaan baru yang memerlukan kas tidak dapat menggunakan sesi lama.</p>
           <div className="mt-5 grid gap-2 rounded-xl border border-[#8a744b]/40 bg-black/20 p-3 text-xs text-[#f8e8cb]">
-            <p className="flex items-center gap-2"><Wallet className="size-4 text-[#d9ba79]" /> Hitung uang kas fisik dan cocokkan saldo</p>
-            <p className="flex items-center gap-2"><Landmark className="size-4 text-[#d9ba79]" /> Tentukan Setor Cash/Transfer, Di Laci, atau Dibawa</p>
-            <p className="flex items-center gap-2"><LockKeyhole className="size-4 text-[#d9ba79]" /> Finalkan sesi, kemudian buka sesi kas baru</p>
+            <p className="flex items-center gap-2"><Wallet className="size-4 text-[#d9ba79]" /> Periksa nominal Wajib Setor dari sistem</p>
+            <p className="flex items-center gap-2"><Landmark className="size-4 text-[#d9ba79]" /> Bagi uang antara Setor Cash/Transfer dan Dibawa</p>
+            <p className="flex items-center gap-2"><LockKeyhole className="size-4 text-[#d9ba79]" /> Kirim permintaan Setor, lalu buka sesi kas baru</p>
           </div>
           <Link to="/keuangan" search={{ view: 'Closing' }} autoFocus
             className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#f9dfab] to-[#c7a05b] px-4 py-3.5 text-sm font-bold text-[#241d14] shadow-[0_8px_22px_rgba(198,156,80,.22)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f9dfab]">

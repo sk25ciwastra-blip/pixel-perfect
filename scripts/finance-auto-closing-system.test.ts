@@ -82,7 +82,7 @@ test('Operator cannot edit any money field on Closing',()=>{
  expect(closing).not.toContain('Konfirmasi Pembayaran Komisi Cash');
  expect(closing).toContain('autoClosing.data.wajib_setor_cash');
  expect(closing).toContain('Finalkan Closing Otomatis');
- expect(src).toContain("rpc('close_finance_cash_session_auto'");
+ expect(src).toContain("rpc('close_finance_cash_session_allocated'");
 });
 
 test('Finalized automatic Cash deposits cannot be edited or submitted with a client amount',()=>{

@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 const route=readFileSync('src/routes/keuangan.tsx','utf8');
 const css=readFileSync('src/components/keuangan.css','utf8');
 const actions=route.slice(route.indexOf('  async function closeSession()'),route.indexOf('  /** System-mode FINAL Setoran'));
-const modal=route.slice(route.indexOf('<AlertDialog open={closingConfirm !== null}'),route.indexOf('{depositPopup &&'));
+const modal=route.slice(route.indexOf('<AlertDialog open={closingConfirm !== null}'),route.indexOf('<AlertDialog open={allocationDialog !== null}'));
+const allocation=route.slice(route.indexOf('<AlertDialog open={allocationDialog !== null}'),route.indexOf('{depositPopup &&'));
 
 test('Closing opens an internal luxury dialog, never a native browser confirmation',()=>{
   expect(actions).not.toContain('window.confirm(');
@@ -35,11 +36,15 @@ test('Batal is a no-op for backend finance; confirmation rechecks freshness and 
   expect(actions).toContain('fresh.fingerprint !== autoClosing.data.fingerprint');
   expect(actions).toContain('closingConfirmInFlight.current = true;');
   expect(actions).toContain('current.fingerprint !== details.fingerprint');
-  expect(actions).toContain("rpc('close_finance_cash_session_auto'");
+  expect(actions).toContain("rpc('close_finance_cash_session_allocated'");
+  expect(allocation).toContain('data-closing-allocation-dialog');
+  expect(allocation).toContain('Dibawa dahulu');
+  expect(allocation).toContain('Setor dahulu');
   expect(actions).toContain('_expected_fingerprint: details.fingerprint');
   expect(actions).toContain('closingConfirmInFlight.current = false;');
   expect(modal).toContain('disabled={busy}');
   expect(modal).toContain('onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}');
+  expect(allocation).toContain('Finalkan & Kirim Permintaan Setor');
   expect(modal).toContain('onPointerDownOutside={(event) => event.preventDefault()}');
 });
 
