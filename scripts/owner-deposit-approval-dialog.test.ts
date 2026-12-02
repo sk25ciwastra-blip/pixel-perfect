@@ -81,7 +81,7 @@ test('The Owner has a premium detailed modal, no inline accept/reject mutators',
   expect(popup).toContain('Saya sudah memeriksa dan memastikan uang Cash');
   expect(popup).toContain("review?.canAccept && confirmedReceipt");
   expect(popup).toContain('reason.trim().length >= 8');
-  expect(popup).toContain('onPointerDownOutside={(event) => event.preventDefault()}');
+  expect(popup).toContain('onEscapeKeyDown={(event) => { if (busy || pending) event.preventDefault(); }}');
   expect(css).toContain('.kf-owner-pending-item');
   expect(css).toContain('.kf-owner-review-dialog');
   expect(css).toContain('.kf-owner-review-ledger');
