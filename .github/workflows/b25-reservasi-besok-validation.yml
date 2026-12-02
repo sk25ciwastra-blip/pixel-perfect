@@ -1,0 +1,25 @@
+name: B25 Reservasi Besok Form Validation
+on:
+  pull_request:
+    paths:
+      - 'src/components/formulir-pemesanan.tsx'
+      - 'scripts/reservasi-besok-validasi.test.ts'
+      - '.github/workflows/b25-reservasi-besok-validation.yml'
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Tomorrow reservation scenario and form contract
+        run: |
+          bun test scripts/reservasi-besok-validasi.test.ts
+          bun test scripts/offer-dashboard-modal-contract.test.ts
+      - name: Build and generate routes
+        run: bun run build
+      - name: TypeScript
+        run: bunx tsc --noEmit

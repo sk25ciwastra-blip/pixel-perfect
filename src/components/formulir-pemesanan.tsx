@@ -240,7 +240,10 @@ export function FormulirPemesanan({
     dpMode: quoteDp.setting?.minimum_dp_mode,
     dpValue: quoteDp.setting ? Number(quoteDp.setting.minimum_dp_value) : undefined,
   };
-  const quoteData = [rooms, roomTypes, packages, packagePrices, guests];
+  // Guest autocomplete is optional: a staff member can create a reservation
+  // with manually entered guest details even if the guest index cannot load.
+  // Only room, package, pricing and the official DP must block submission.
+  const quoteData = [rooms, roomTypes, packages, packagePrices];
   const quoteLoading = quoteDp.loading || quoteData.some(source => source.loading);
   const quoteLoadError = quoteData.some(source => Boolean(source.error));
   const quoteDayReady = Boolean(scheduledDate && dayModeDate === scheduledDate);
@@ -314,15 +317,54 @@ export function FormulirPemesanan({
 
   function handlePackageChange(nextPackageId: string) {
     setPackageId(nextPackageId);
+    setError('');
     if (mode === 'check_in') setAmount(nextPackageId ? String(priceForPackage(nextPackageId)) : '0');
   }
 
   async function saveOffer() {
     const canonicalPhone = canonicalIndonesianWhatsApp(phone);
-    if (!showQuote || !quoteDayReady || quoteLoading || quoteLoadError || quoteMinimumDp === null || !quoteDraft.checkIn ||
-        !quoteDraft.roomNumber || !quoteDraft.packageName || !quoteDraft.name.trim() || !(matchedGuest?.address ?? address).trim() ||
-        !canonicalPhone) {
-      setError('Lengkapi data tamu, WhatsApp Indonesia, jadwal, dan tunggu harga serta DP resmi.');
+    // Check one requirement at a time. The previous shared error concealed a
+    // harmless guest-directory read failure as an invalid future date.
+    if (!showQuote) {
+      setError('Akun ini belum memiliki akses membuat Reservasi. Muat ulang profil atau hubungi Owner.');
+      return;
+    }
+    if (quoteLoading) {
+      setError('Sedang memeriksa kamar, tarif, dan DP resmi. Coba simpan setelah pemeriksaan selesai.');
+      return;
+    }
+    if (quoteLoadError) {
+      const details = [rooms, roomTypes, packages, packagePrices]
+        .map(source => source.error).filter(Boolean).join('; ');
+      setError('Data kamar atau tarif resmi gagal dimuat. Muat ulang formulir. ' + details);
+      return;
+    }
+    if (!quoteDayReady) {
+      setError('Jenis hari dan tarif tanggal check-in masih diverifikasi. Pilih kembali tanggal jika belum muncul.');
+      return;
+    }
+    if (quoteMinimumDp === null) {
+      setError('Minimum DP resmi tidak dapat dibaca. Minta Owner memeriksa pengaturan DP.');
+      return;
+    }
+    if (!quoteDraft.checkIn) {
+      setError('Tanggal dan jam check-in tidak valid. Pilih tanggal besok atau tanggal lain di masa depan.');
+      return;
+    }
+    if (!selectedRoom?.active || !selectedRoomType || !selectedPackage?.active || selectedPrice <= 0) {
+      setError('Kamar, paket, atau tarif resmi belum tersedia. Pilih kamar dan paket yang aktif.');
+      return;
+    }
+    if (!name.trim() && !matchedGuest?.full_name.trim()) {
+      setError('Nama tamu wajib diisi.');
+      return;
+    }
+    if (!(matchedGuest?.address ?? address).trim()) {
+      setError('Alamat tamu wajib diisi.');
+      return;
+    }
+    if (!canonicalPhone) {
+      setError('Nomor WhatsApp Indonesia tidak valid. Gunakan 08…, 62…, atau +62….');
       return;
     }
     const data = {
@@ -559,7 +601,7 @@ export function FormulirPemesanan({
                   <Bidang label="Nomor WhatsApp"><input required type="tel" inputMode="tel" maxLength={16} value={phone}
                     {...lookupAttributes('phone')}
                     readOnly={Boolean(offer)} onFocus={() => focusGuest('phone')} onKeyDown={navigateGuests}
-                    onChange={event => { setPhone(event.target.value); focusGuest('phone'); }} className={fieldClass}
+                    onChange={event => { setPhone(event.target.value); setError(''); focusGuest('phone'); }} className={fieldClass}
                     placeholder="Ketik sebagian nomor untuk mencari tamu" /></Bidang>
                   {searchFocus === 'phone' && <Saran id={guestLookupId + '-phone'} items={suggestions} active={suggestionIndex} onPick={pilihTamu} />}
                 </div>
@@ -567,20 +609,20 @@ export function FormulirPemesanan({
                   <Bidang label="Nama Tamu"><input required maxLength={100} value={matchedGuest?.full_name ?? name}
                     {...lookupAttributes('name')}
                     readOnly={Boolean(offer || matchedGuest)} onFocus={() => focusGuest('name')} onKeyDown={navigateGuests}
-                    onChange={event => { setName(event.target.value); focusGuest('name'); }} className={fieldClass}
+                    onChange={event => { setName(event.target.value); setError(''); focusGuest('name'); }} className={fieldClass}
                     placeholder="Ketik sebagian nama untuk mencari tamu" /></Bidang>
                   {searchFocus === 'name' && <Saran id={guestLookupId + '-name'} items={suggestions} active={suggestionIndex} onPick={pilihTamu} />}
                 </div>
                 <Bidang label="Alamat"><input required maxLength={500} value={matchedGuest?.address ?? address}
-                  readOnly={Boolean(offer || matchedGuest)} onChange={event => setAddress(event.target.value)} className={fieldClass} /></Bidang>
+                  readOnly={Boolean(offer || matchedGuest)} onChange={event => { setAddress(event.target.value); setError(''); }} className={fieldClass} /></Bidang>
                 <Bidang label="Jumlah Tamu"><div className={readClass}>{jumlahTamu}</div></Bidang>
               </div>{matchedGuest && <p className="ci-notice">Tamu terdaftar: <strong>{matchedGuest.full_name}</strong>. Data lama digunakan.</p>}</section>
               <section className="ci-pane"><h3><BedDouble />Rincian Menginap</h3><div className="ci-fields">
                 <Bidang label="Tipe Kamar"><select required disabled={Boolean(offer)} value={activeTypeId} onChange={event => { setTypeChoice(event.target.value); handleRoomChange(''); }} className={fieldClass}><option value="">Pilih tipe kamar</option>{typesWithRooms.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Bidang>
                 <Bidang label="Nomor Kamar"><select required disabled={!activeTypeId || Boolean(offer)} value={roomId} onChange={event => handleRoomChange(event.target.value)} className={fieldClass}><option value="">{activeTypeId ? 'Pilih nomor kamar' : 'Pilih tipe kamar terlebih dahulu'}</option>{selectedRoomUnavailable && selectedRoom && <option value={selectedRoom.id} disabled>Kamar {selectedRoom.room_number} · Belum tersedia</option>}{roomsOfType.map(room => <option key={room.id} value={room.id}>Kamar {room.room_number}</option>)}</select></Bidang>
                 {scheduled && <>
-                <Bidang label="Tanggal Check-in"><input required type="date" readOnly={Boolean(offer)} value={scheduledDate} onChange={event => { setDayModeDate(''); setScheduledDate(event.target.value); }} className={fieldClass} /></Bidang>
-                <Bidang label="Jam Check-in"><input required type="time" readOnly={Boolean(offer)} value={scheduledTime} onChange={event => setScheduledTime(event.target.value)} className={fieldClass} /></Bidang>
+                <Bidang label="Tanggal Check-in"><input required type="date" readOnly={Boolean(offer)} value={scheduledDate} onChange={event => { setError(''); setDayModeDate(''); setScheduledDate(event.target.value); }} className={fieldClass} /></Bidang>
+                <Bidang label="Jam Check-in"><input required type="time" readOnly={Boolean(offer)} value={scheduledTime} onChange={event => { setScheduledTime(event.target.value); setError(''); }} className={fieldClass} /></Bidang>
                 </>}
                 <Bidang label="Pilih Paket"><select required disabled={!selectedRoomType?.pricing_group || Boolean(offer)} value={packageId} onChange={event => handlePackageChange(event.target.value)} className={fieldClass}><option value="">{selectedRoomType?.pricing_group ? 'Pilih paket' : 'Pilih kamar terlebih dahulu'}</option>{paketUrut.map(pack => { const price = priceForPackage(pack.id); return <option key={pack.id} value={pack.id} disabled={price <= 0}>{pack.name}</option>; })}</select></Bidang>
                 <Bidang label={`Harga Kamar (${dayMode === 'weekday' ? 'WEEKDAY' : 'WEEKEND'})`}><div className={readClass}>{selectedPrice > 0 ? rupiah(selectedPrice) : '—'}</div></Bidang>
