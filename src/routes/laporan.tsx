@@ -61,6 +61,12 @@ function Halaman() {
   const jumlahArsip = trxPeriode.filter(t => !transaksiBelumDiarsipkan(t)).length;
   const penerimaan = bayarPeriode.reduce((sum, p) => sum + Number(p.amount), 0);
   const biaya = biayaPeriode.reduce((sum, p) => sum + Number(p.amount), 0);
+  // Prive is cash withdrawn by Owner, not the operating cost of providing
+  // accommodation. Keep total cash-out unchanged for cash-flow reconciliation
+  // but display the categories distinctly instead of presenting all as Opex.
+  const opex = biayaPeriode.filter(p => p.category?.toLowerCase() === 'opex').reduce((sum, p) => sum + Number(p.amount), 0);
+  const prive = biayaPeriode.filter(p => p.category?.toLowerCase() === 'prive').reduce((sum, p) => sum + Number(p.amount), 0);
+  const pengeluaranLain = biaya - opex - prive;
   const refundTotal = isOwner ? refundPeriode.reduce((sum, r) => sum + Number(r.amount), 0) : null;
   const arusKasBersih = hitungArusKasBersih(penerimaan, biaya, refundTotal);
   const hasilTercatat = arusKasBersih ?? penerimaan - biaya;
@@ -133,13 +139,16 @@ function Halaman() {
           <section className="lp-panel lp-summary"><div className="lp-heading"><Layers /><div><h2>Ringkasan Usaha</h2><p>Rangkuman penerimaan dan biaya operasional.</p></div></div><dl>
             <div><dt><BedDouble />Pendapatan Kamar</dt><dd>—</dd></div>
             <div><dt><UserRoundPlus />Tamu Tambahan</dt><dd>—</dd></div>
-            <div><dt><Settings />Biaya Operasional</dt><dd className="lp-negative">{loading || expenses.error ? '—' : rupiah(biaya)}</dd></div>
+            <div><dt><Settings />Biaya Operasional (Opex)</dt><dd className="lp-negative">{loading || expenses.error ? '—' : rupiah(opex)}</dd></div>
+            <div><dt><Wallet />Prive / Pengambilan Owner</dt><dd className="lp-negative">{loading || expenses.error ? '—' : rupiah(prive)}</dd></div>
+            {pengeluaranLain > 0 && <div><dt><ReceiptText />Uang Keluar Jenis Lain</dt><dd className="lp-negative">{loading || expenses.error ? '—' : rupiah(pengeluaranLain)}</dd></div>
+            <div><dt><ArrowUpRight />Total Uang Keluar</dt><dd className="lp-negative">{loading || expenses.error ? '—' : rupiah(biaya)}</dd></div>
             {isOwner && <div><dt><ReceiptText />Refund Tamu</dt><dd className="lp-negative">{loading || refunds.error ? '—' : rupiah(refundTotal ?? 0)}</dd></div>}
           </dl><div className="lp-result"><span><TrendingUp />{labelHasil}</span><strong>{loading || gagal ? '—' : rupiah(hasilTercatat)}</strong></div></section>
         </div>}
         {(bagian === 'operasional' || bagian === 'harian' || bagian === 'pendapatan') && <section className="lp-panel">
-          <div className="lp-panel-head"><div className="lp-heading"><CalendarDays /><div><h2>Rekap Harian</h2><p>Ringkasan kinerja operasional per hari.</p></div></div><div className="lp-panel-actions"><Button variant="outline" asChild><Link to="/laporan" search={{ bagian: 'riwayat' }}><History />Riwayat Closing</Link></Button><Button className="lp-closing" asChild><Link to="/laporan" search={{ bagian: 'closing' }}><ClipboardCheck />Closing Shift</Link></Button></div></div>
-          <div className="lp-table-scroll"><table className="lp-table"><thead><tr><th>Tanggal</th><th>Transaksi Baru</th><th>Penerimaan</th><th>Pengeluaran Operasional</th>{isOwner && <th>Refund</th>}<th>{labelHasil}</th><th>Aksi</th></tr></thead><tbody>
+          <div className="lp-panel-head"><div className="lp-heading"><CalendarDays /><div><h2>Rekap Harian</h2><p>Transaksi Baru dihitung dari tanggal dibuat; penerimaan dari waktu pembayaran, dan uang keluar dari waktu pengeluaran (WIB). Opex dan Prive dipisahkan dalam Ringkasan Usaha.</p></div></div><div className="lp-panel-actions"><Button variant="outline" asChild><Link to="/laporan" search={{ bagian: 'riwayat' }}><History />Riwayat Closing</Link></Button><Button className="lp-closing" asChild><Link to="/laporan" search={{ bagian: 'closing' }}><ClipboardCheck />Closing Shift</Link></Button></div></div>
+          <div className="lp-table-scroll"><table className="lp-table"><thead><tr><th>Tanggal</th><th>Transaksi Baru</th><th>Penerimaan</th><th>Total Uang Keluar</th>{isOwner && <th>Refund</th>}<th>{labelHasil}</th><th>Aksi</th></tr></thead><tbody>
             {rekap.map(r => <tr key={r.tgl}><td>{tanggalTeks(r.tgl)}</td><td>{r.transaksi} Transaksi{r.arsipDemo > 0 && <> · {r.arsipDemo} Arsip DEMO</>}</td><td>{rupiah(r.masuk)}</td><td>{rupiah(r.keluar)}</td>{isOwner && <td className="lp-negative">{rupiah(r.refund ?? 0)}</td>}<td className={(r.masuk - r.keluar - (r.refund ?? 0)) < 0 ? 'lp-negative' : 'lp-positive'}>{rupiah(r.masuk - r.keluar - (r.refund ?? 0))}</td><td><Button variant="outline" asChild><Link to="/transaksi"><Eye />Daftar operasional</Link></Button></td></tr>)}
           </tbody></table></div>
           {!rekap.length && <p className="lp-empty">{loading ? 'Memuat rekap…' : gagal ? 'Rekap belum dapat dimuat.' : 'Belum ada catatan pada periode ini.'}</p>}
