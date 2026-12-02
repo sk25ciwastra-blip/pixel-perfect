@@ -84,3 +84,20 @@ test('Operator cannot edit any money field on Closing',()=>{
  expect(closing).toContain('Finalkan Closing Otomatis');
  expect(src).toContain("rpc('close_finance_cash_session_auto'");
 });
+
+test('Finalized automatic Cash deposits cannot be edited or submitted with a client amount',()=>{
+ const src=readFileSync('src/routes/keuangan.tsx','utf8');
+ const start=src.indexOf('  async function submitAutoDeposit(sessionId: string)');
+ const end=src.indexOf('  async function submitDeposit()',start);
+ const action=src.slice(start,end);
+ expect(start).toBeGreaterThan(0);
+ expect(action).toContain("rpc('create_finance_auto_deposit'");
+ expect(action).toContain('_session_id: sessionId');
+ expect(action).toContain('_idempotency_key: autoDepositAttempt.current.key');
+ expect(action).not.toContain('_amount:');
+ expect(action).not.toContain('_method:');
+ expect(action).toContain("['DITERIMA','MENUNGGU_KONFIRMASI_OWNER']");
+ expect(src).toContain('systemFinalDepositSessions.length > 0');
+ expect(src).toContain('Ajukan Setoran Wajib');
+ expect(src).toContain("{isTraining && selectedSession && <>{pendingDepositForSession");
+});
