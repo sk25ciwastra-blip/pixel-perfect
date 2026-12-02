@@ -836,7 +836,7 @@ function HalamanKeuangan() {
                         <td className="px-3 py-3 text-right tabular-nums">{amount('expected_cash')}</td>
                         <td className="px-3 py-3 text-right tabular-nums">{amount('physical_cash_count')}</td>
                         <td className="px-3 py-3 text-right tabular-nums">{amount('setor_cash')}</td>
-                        <td className="px-3 py-3 text-right tabular-nums">{rupiah(deposits.rows
+                        <td className="px-3 py-3 text-right tabular-nums">{deposits.error || deposits.loading ? 'Belum terverifikasi' : rupiah(deposits.rows
                           .filter(d => d.session_id === session.id && d.status === 'DITERIMA' && d.method === 'CASH')
                           .reduce((sum,d) => sum + Number(d.amount), 0))}</td>
                         <td className="px-3 py-3 text-right tabular-nums">{amount('cash_difference')}</td>
