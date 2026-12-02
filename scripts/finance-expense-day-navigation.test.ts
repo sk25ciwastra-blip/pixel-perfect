@@ -23,7 +23,7 @@ test('One WIB day never straddles unintended UTC boundaries', () => {
 });
 
 test('Expense page starts at today, not a month ledger', () => {
-  expect(expense).toContain('const [day, setDay] = useState(financeExpenseDayWib)');
+  expect(expense).toContain('const [day, setDay] = useState<string>(() => financeExpenseDayWib())');
   expect(expense).toContain('const month = day.slice(0,7)');
   expect(expense).toContain('financeExpensePeriodWib(month, day)');
   expect(expense).toContain('financeExpenseDayLabel(day)');
@@ -62,7 +62,8 @@ test('Daily banner uses proper official fonts, readable contrast and counts', ()
   expect(expense).toContain('font-serif text-lg');
   expect(expense).toContain('font-sans text-left text-sm');
   expect(expense).toContain('totalRows');
-  expect(expense).toContain('Total {rupiah(sum)}');
+  expect(expense).toContain("'Total pengeluaran'");
+  expect(expense).toContain("'Total sesuai filter'");
   expect(css).toContain('.kf-expense-day-nav');
   expect(css).toContain('background:linear-gradient(155deg,#fffaf2');
   expect(css).toContain('.kf-expense-warm-table tbody td');
