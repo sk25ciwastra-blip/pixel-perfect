@@ -68,7 +68,7 @@ export function financeShiftExpenseDay(day: string, delta: number): string {
 export function financeExpenseDayForMonth(day: string, month: string, today: string): string {
   financeExpensePeriodWib(day.slice(0, 7), day);
   financeExpensePeriodWib(today.slice(0, 7), today);
-  if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error('Pilih bulan yang valid.');
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error('Pilih bulan yang valid.');
   const [year, monthNumber] = month.split('-').map(Number);
   if (year! < 2020 || year! > 2100) throw new Error('Tahun belum valid.');
   const lastDate = new Date(Date.UTC(year!, monthNumber!, 0)).getUTCDate();
