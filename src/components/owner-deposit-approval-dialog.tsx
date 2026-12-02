@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, BadgeCheck, Banknote, CalendarDays, CheckCircle2, ClipboardCheck, Clock3, Landmark, LockKeyhole, ShieldCheck, Wallet, XCircle } from 'lucide-react';
+import { AlertTriangle, CalendarDays, CheckCircle2, ClipboardCheck, Clock3, LockKeyhole, ShieldCheck, XCircle } from 'lucide-react';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { rupiah } from '@/lib/data-contoh';
