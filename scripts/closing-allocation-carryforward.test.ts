@@ -1,0 +1,65 @@
+import { test, expect } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { calculateClosingAllocation } from '../src/lib/finance-closing-allocation';
+
+const obligation=1232500;
+test('Setor first: owner request 900k, next shift carries 332.5k without creating revenue',()=>{
+  expect(calculateClosingAllocation(obligation,'SETOR','900000','CASH')).toEqual({
+    setor:900000,dibawa:332500,method:'CASH',requiresOwnerApproval:true,
+  });
+});
+test('Dibawa first: 332.5k to next session; one Transfer deposit 900k',()=>{
+  expect(calculateClosingAllocation(obligation,'DIBAWA','332500','TRANSFER')).toEqual({
+    setor:900000,dibawa:332500,method:'TRANSFER',requiresOwnerApproval:true,
+  });
+});
+test('All Cash remitted or all carried; zero obligation never creates a pending deposit',()=>{
+  expect(calculateClosingAllocation(obligation,'SETOR',String(obligation),'CASH').dibawa).toBe(0);
+  const carry=calculateClosingAllocation(obligation,'DIBAWA',String(obligation),'TRANSFER');
+  expect(carry.setor).toBe(0);
+  expect(carry.requiresOwnerApproval).toBe(false);
+  expect(calculateClosingAllocation(0,'SETOR','0','CASH')).toMatchObject({setor:0,dibawa:0,requiresOwnerApproval:false});
+});
+test('Fail closed on over-allocation, invalid methods, decimal and negative',()=>{
+  expect(()=>calculateClosingAllocation(obligation,'SETOR','1232501','CASH')).toThrow();
+  expect(()=>calculateClosingAllocation(obligation,'SETOR','-1','CASH')).toThrow();
+  expect(()=>calculateClosingAllocation(obligation,'DIBAWA','1500.5','CASH')).toThrow();
+  expect(()=>calculateClosingAllocation(obligation,'SETOR','','CASH')).toThrow();
+  expect(()=>calculateClosingAllocation(obligation,'SETOR','NaN','CASH')).toThrow();
+  expect(()=>calculateClosingAllocation(obligation,'SETOR','10000','QRIS' as never)).toThrow();
+});
+test('Read-only ledger records previous Cash balance as opening, not new gross',()=>{
+  const server=readFileSync('drizzle/migrations/0016_finance_cash_split_carryforward.sql','utf8');
+  const open=readFileSync('drizzle/migrations/0000_operational_foundation.sql','utf8');
+  const route=readFileSync('src/routes/keuangan.tsx','utf8');
+  expect(server).toContain('public.finance_auto_closing_preview(s.id)');
+  expect(server).toContain('_setor_amount + _dibawa_amount <> required_amount');
+  expect(server).toContain("'DIBAWA','CASH',_dibawa_amount");
+  expect(server).toContain("'SETOR',_setor_method,_setor_amount");
+  expect(server).toContain("'MENUNGGU_KONFIRMASI_OWNER'");
+  expect(server).toContain("'receipt_status',CASE");
+  expect(server).toContain("deposit_id");
+  expect(server).toContain("SELECT * INTO s");
+  expect(server).toContain("FOR UPDATE");
+  expect(server).toContain("auth.uid()");
+  expect(server).toContain("public.finance_training_is_restricted(actor)");
+  expect(server).toContain("REVOKE ALL ON FUNCTION public.close_finance_cash_session_allocated");
+  expect(server).not.toContain("INSERT INTO public.payments");
+  expect(server).not.toContain("INSERT INTO public.transactions");
+  expect(route).toContain("rpc('close_finance_cash_session_allocated'");
+  expect(route).not.toContain("rpc('close_finance_cash_session_auto'");
+  expect(route).toContain('setAllocationDialog({');
+  expect(route).toContain('Setor dahulu');
+  expect(route).toContain('Dibawa dahulu');
+  expect(route).toContain('Finalkan & Kirim Permintaan Setor');
+  expect(route).toContain('Finalkan & Simpan Saldo Dibawa');
+  expect(route).not.toContain("window.confirm(");
+});
+test('Never show a second auto-deposit action after split FINAL, regardless of Transfer vs Cash',()=>{
+ const s=readFileSync('src/routes/keuangan.tsx','utf8');
+ expect(s).toContain("const split = snapshot['allocation_mode'] === 'SETOR_DIBAWA'");
+ expect(s).toContain("!split && !accepted && !pending");
+ expect(s).toContain("d.session_id === session.id && d.status === 'DITERIMA'");
+ expect(s).toContain("d.session_id === session.id && d.status === 'MENUNGGU_KONFIRMASI_OWNER'");
+ expect(s).toContain("Saldo Dibawa:");
+});
