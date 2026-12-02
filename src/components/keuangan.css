@@ -215,3 +215,26 @@
 .kf-komisi-table tbody td:first-child { color: #8a5d13; font-weight: 600; }
 .kf-komisi-table tbody td:last-child { font-weight: 700; }
 .kf-komisi-table .text-muted-foreground { color: var(--premium-muted); }
+
+/* Read-only Closing ledger: every method and its payment count remains visible
+   at all widths; don't hide Expense summary through older nth-child rules. */
+.kf-closing-summary.kf-closing-summary-detailed {
+  display:grid;
+  grid-template-columns:minmax(205px,1.25fr) repeat(4,minmax(105px,.8fr)) auto;
+  gap:12px;
+}
+.kf-closing-summary-detailed > div:nth-last-child(2) { display:block; }
+.kf-closing-summary-detailed > div:not(:first-child) { min-width:0; padding-left:12px; }
+.kf-closing-summary-detailed small { display:block; margin-top:3px; line-height:1.35; }
+.kf-closing-summary-detailed > button { white-space:nowrap; }
+@media (max-width:1250px) {
+  .kf-closing-summary.kf-closing-summary-detailed { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .kf-closing-summary-detailed > div:first-child { grid-column:1 / -1; }
+  .kf-closing-summary-detailed > div:nth-last-child(2) { display:block; }
+  .kf-closing-summary-detailed > button { grid-column:1 / -1; }
+}
+@media (max-width:640px) {
+  .kf-closing-summary.kf-closing-summary-detailed { gap:10px; }
+  .kf-closing-summary-detailed > div:not(:first-child) { border-left:0; padding:6px 0 0; }
+  .kf-closing-summary-detailed > button { height:38px; }
+}

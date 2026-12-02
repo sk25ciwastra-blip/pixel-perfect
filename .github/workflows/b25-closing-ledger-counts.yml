@@ -1,0 +1,27 @@
+name: B25 Closing Breakdown Counts
+on:
+  pull_request:
+    paths:
+      - 'src/routes/keuangan.tsx'
+      - 'src/lib/closing-session-ledger.ts'
+      - 'src/components/keuangan.css'
+      - 'scripts/closing-session-ledger-counts.test.ts'
+      - '.github/workflows/b25-closing-ledger-counts.yml'
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Ledger counts and Closing contracts
+        run: |
+          bun test scripts/closing-session-ledger-counts.test.ts
+          node scripts/closing-paid-cash-commission-contract.test.mjs
+      - name: Build
+        run: bun run build
+      - name: Typecheck
+        run: bunx tsc --noEmit
