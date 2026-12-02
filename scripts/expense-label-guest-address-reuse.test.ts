@@ -40,11 +40,14 @@ test('Check-in and Reservasi share phone normalization and preserve the new addr
   expect(form).toContain('maxLength={32} value={phone}');
   expect(form).toContain('value={address}');
   expect(form).toContain('readOnly={Boolean(offer)} onChange={event => { setAddress(event.target.value)');
-  expect(form).toContain('_address: formatGuestAddress(address)');
-  expect(form).toContain('const normalizedAddress = formatGuestAddress(address)');
+  expect(form).toContain('_address: addressEdited ? formatGuestAddress(address) : address.trim()');
+  expect(form).toContain('const normalizedAddress = addressEdited ? formatGuestAddress(address) : address.trim()');
   expect(form).not.toContain('const normalizedAddress = matchedGuest?.address ?? address.trim()');
   expect(form).not.toContain('readOnly={Boolean(offer || matchedGuest)} onChange={event => { setAddress');
   expect(form).toContain('if (!address.trim())');
+  expect(form).toContain('setAddressEdited(true)');
+  expect(form).toContain('setAddressEdited(false)');
+  expect(form).toContain('if (addressEdited) setAddress(current => formatGuestAddress(current))');
   expect(form).toContain('create_reservation_offer');
   expect(form).toContain('createReservationCombined');
   expect(form).toContain("'create_reservation'");
