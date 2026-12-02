@@ -25,13 +25,6 @@ export type ClosingAutoPreview = {
   expense_cash_count: number;
 };
 
-const money = [
-  'total_gross', 'cash', 'qris', 'transfer', 'commission_due',
-  'commission_paid_cash', 'commission_reserved', 'expenses_cash_total',
-  'expenses_cash_noncommission', 'refunds_total', 'refunds_cash',
-  'opening_cash', 'owner_net', 'cash_expected', 'wajib_setor_cash', 'deficit',
-] as const;
-
 const toInteger = (raw: unknown, key: string) => {
   if (raw === null || raw === undefined || raw === '') throw Error('Kolom perhitungan Closing belum tersedia: ' + key);
   const value = Number(raw);
@@ -48,13 +41,26 @@ export function parseClosingAutoPreview(data: unknown): ClosingAutoPreview {
   // Backend publishes its canonical finance keys (cash_expenses_*, gross_count,
   // cash_count, session_status); adapt names for presentation only. Never
   // substitute zero for an absent value.
-  const serverKeys: Partial<Record<typeof money[number], string>> = {
-    expenses_cash_total: 'cash_expenses_total',
-    expenses_cash_noncommission: 'cash_expenses_noncommission',
+  const money = (key: string, alternative?: string) =>
+    toInteger(raw[key] ?? (alternative ? raw[alternative] : undefined), key);
+  const v = {
+    total_gross: money('total_gross'),
+    cash: money('cash'),
+    qris: money('qris'),
+    transfer: money('transfer'),
+    commission_due: money('commission_due'),
+    commission_paid_cash: money('commission_paid_cash'),
+    commission_reserved: money('commission_reserved'),
+    expenses_cash_total: money('expenses_cash_total', 'cash_expenses_total'),
+    expenses_cash_noncommission: money('expenses_cash_noncommission', 'cash_expenses_noncommission'),
+    refunds_total: money('refunds_total'),
+    refunds_cash: money('refunds_cash'),
+    opening_cash: money('opening_cash'),
+    owner_net: money('owner_net'),
+    cash_expected: money('cash_expected'),
+    wajib_setor_cash: money('wajib_setor_cash'),
+    deficit: money('deficit'),
   };
-  const converted = Object.fromEntries(money.map(key => [
-    key, toInteger(raw[key] ?? raw[serverKeys[key] ?? key], key),
-  ])) as Record<typeof money[number], number>;
   const countObj = raw.payment_counts;
   const counts = countObj && typeof countObj === 'object' && !Array.isArray(countObj)
     ? countObj as Record<string, unknown>
@@ -70,7 +76,6 @@ export function parseClosingAutoPreview(data: unknown): ClosingAutoPreview {
     payment_counts.total !== payment_counts.cash + payment_counts.qris + payment_counts.transfer) {
     throw Error('Jumlah pembayaran tidak konsisten');
   }
-  const v = converted;
   if (v.total_gross < 0 || v.cash < 0 || v.qris < 0 || v.transfer < 0 ||
       v.commission_due < 0 || v.commission_paid_cash < 0 || v.commission_reserved < 0 ||
       v.expenses_cash_total < 0 || v.expenses_cash_noncommission < 0 ||
