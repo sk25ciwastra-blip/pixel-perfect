@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { PDFDocument, PDFArray, PDFName, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 import { createClient } from '@supabase/supabase-js';
-import { buildPaymentConfirmation, confirmationDate, type ConfirmationInput } from '../src/lib/payment-confirmation';
+import { buildPaymentConfirmation, confirmationDate, confirmationStayDisplayTimes, type ConfirmationInput } from '../src/lib/payment-confirmation';
 import { loadPaymentConfirmation, loadCheckInSuccess } from '../src/lib/payment-confirmation-data';
 import { generatePaymentConfirmationPdf, downloadConfirmationBytes } from '../src/lib/payment-confirmation-pdf';
 import { createPaymentConfirmationActions, type ConfirmationDependencies, type ConfirmationState } from '../src/lib/payment-confirmation-actions';
@@ -116,6 +116,45 @@ test('real landscape PDF, official logo, one page when it fits, full multipage h
   expect((await PDFDocument.load(await generatePaymentConfirmationPdf(data, logo))).getPageCount()).toBeGreaterThan(many.getPageCount());
   data.guest.name = '中文';
   await expect(generatePaymentConfirmationPdf(data, logo)).rejects.toThrow('font PDF');
+});
+
+test('Walk-in Paket Malam shows stored 02 Dec 08.00 WIB deadline in Detail/PDF/JPG source, no fictional actual checkout', async () => {
+  const input = fixture();
+  input.transaction.scheduled_check_in = null;
+  input.transaction.scheduled_check_out = null;
+  input.transaction.started_at = '2026-12-01T15:25:55Z'; // 1 Dec 22:25 WIB
+  input.transaction.ends_at = '2026-12-02T01:00:00Z';   // 2 Dec 08:00 WIB
+  input.transaction.checked_out_at = null;
+  input.transaction.updated_at = input.transaction.started_at;
+  input.package.name = 'Paket Malam';
+  input.package.time_mode = 'fixed_window';
+  const proof = buildPaymentConfirmation(input);
+  expect(proof.origin).toBe('WALK_IN');
+  expect(proof.times.scheduledCheckOut).toBe('Not available');
+  expect(proof.times.actualCheckOut).toBe('Not available');
+  expect(proof.times.checkoutDeadline).toBe('02 Dec 2026, 08:00 WIB');
+  expect(confirmationStayDisplayTimes(proof.times)).toMatchObject({
+    checkIn: '01 Dec 2026, 22:25 WIB',
+    checkOut: '02 Dec 2026, 08:00 WIB',
+    actualCheckOut: false,
+  });
+  const bytes = await generatePaymentConfirmationPdf(proof, logo);
+  const pdfTextOutput = await pdfText(await PDFDocument.load(bytes));
+  expect(pdfTextOutput).toContain('Check-out Due');
+  expect(pdfTextOutput).toContain('02 Dec 2026');
+  expect(pdfTextOutput).toContain('08.00');
+  expect(pdfTextOutput).not.toContain('Not available');
+  // JPG uses this very PDF as input, so the same times appear in both.
+  input.transaction.status = 'check_out';
+  input.transaction.checked_out_at = '2026-12-02T00:40:00Z'; // actual 07:40
+  const completed = buildPaymentConfirmation(input);
+  expect(confirmationStayDisplayTimes(completed.times)).toMatchObject({
+    checkOut: '02 Dec 2026, 07:40 WIB',
+    actualCheckOut: true,
+  });
+  const completedText = await pdfText(await PDFDocument.load(await generatePaymentConfirmationPdf(completed, logo)));
+  expect(completedText).toContain('Check-out Actual');
+  expect(completedText).toContain('07.40');
 });
 
 function templateFixture(kind = 'BOOKING') {
