@@ -15,6 +15,7 @@ import { useSesiKasKonteks } from '@/lib/sesi-kas';
 import { KeuanganArus } from '@/components/keuangan-arus';
 import { RiwayatPengeluaranKeuangan } from '@/components/riwayat-pengeluaran-keuangan';
 import { RiwayatSetoranKeuangan } from '@/components/riwayat-setoran-keuangan';
+import { OwnerDepositApprovalDialog, type DepositDecision } from '@/components/owner-deposit-approval-dialog';
 import { DetailTransaksi } from '@/components/detail-transaksi';
 import { supabase } from '@/integrations/supabase/client';
 import { nomorDenganArsip } from '@/lib/demo-archive';
@@ -144,6 +145,8 @@ function HalamanKeuangan() {
   const autoDepositAttempt = useRef({ sessionId: '', key: '' });
   const depositAttempt = useRef({ fingerprint: '', key: '' });
   const [depositPopup, setDepositPopup] = useState<{ title: string; body: string } | null>(null);
+  const [ownerDepositReviewId, setOwnerDepositReviewId] = useState<string | null>(null);
+  const ownerDecisionInFlight = useRef(false);
   const [refundTransactionId, setRefundTransactionId] = useState('');
   const [refundAmount, setRefundAmount] = useState('');
   const [refundReason, setRefundReason] = useState('');
@@ -520,12 +523,39 @@ function HalamanKeuangan() {
     } finally { refundInFlight.current = false; setBusy(false); }
   }
 
-  async function decideDeposit(id: string, status: 'DITERIMA' | 'DITOLAK' | 'BELUM_DITERIMA') {
-    if (!isOwner || busy) return;
-    await run(async () => {
-      const { error } = await rpc('decide_finance_deposit', { _deposit_id: id, _status: status, _reason: status === 'DITERIMA' ? '' : 'Perlu tindak lanjut Owner' });
-      return { error };
-    });
+  /** The Owner may decide only from the premium, read-only review dialog.
+   * The server verifies the authorization, FINAL status, allocation and that
+   * a pending request cannot be decided twice. This handler never edits Cash. */
+  async function decideDeposit(id: string, status: DepositDecision, reason: string): Promise<{ok:boolean;error?:string}> {
+    if (!isOwner || busy || ownerDecisionInFlight.current || deposits.loading || Boolean(deposits.error)) {
+      return { ok:false, error:'Status Setoran belum dapat diverifikasi. Muat ulang daftar terlebih dahulu.' };
+    }
+    const target = deposits.rows.find(row => row.id === id);
+    if (!target || target.status !== 'MENUNGGU_KONFIRMASI_OWNER' || ownerDepositReviewId !== id) {
+      return { ok:false, error:'Pengajuan sudah berubah atau tidak lagi menunggu keputusan. Muat ulang daftar.' };
+    }
+    ownerDecisionInFlight.current = true;
+    setBusy(true);
+    try {
+      const { error } = await rpc('decide_finance_deposit', {
+        _deposit_id: id, _status: status, _reason: status === 'DITERIMA' ? '' : reason.trim(),
+      });
+      if (error) return { ok:false, error:error.message };
+      setMessage(status === 'DITERIMA'
+        ? 'Setoran telah diterima Owner dan dicatat dalam riwayat.'
+        : status === 'DITOLAK'
+          ? 'Pengajuan Setoran ditolak. Alasan disimpan dalam riwayat.'
+          : 'Setoran ditandai belum diterima. Alasan disimpan dalam riwayat.');
+      setOwnerDepositReviewId(null);
+      try { await refreshFinance(); }
+      catch { setMessage('Keputusan Owner sudah dicatat, tetapi daftar belum terbarui. Muat ulang sebelum memeriksa kembali; jangan ulangi keputusan.'); }
+      return { ok:true };
+    } catch (e) {
+      return { ok:false, error:e instanceof Error ? e.message : 'Status keputusan belum dapat dikonfirmasi. Muat ulang dan periksa riwayat.' };
+    } finally {
+      ownerDecisionInFlight.current = false;
+      setBusy(false);
+    }
   }
 
   async function confirmHandoff(id: string) {
@@ -869,10 +899,33 @@ function HalamanKeuangan() {
                 <label className={`${label} sm:col-span-2`}><span className="mb-1.5 block">Referensi Transfer (Opsional)</span><input value={depositProof} onChange={(e) => setDepositProof(e.target.value)} className={input} placeholder="Contoh: TRF123456789" /></label>
               </div>
               <Button className="mt-4 w-full gap-2" disabled={busy || depositInFlight.current || deposits.loading || Boolean(deposits.error) || Boolean(pendingDepositForSession) || (depositMethod === 'Transfer' && !banks.rows.some((bank) => bank.active))} onClick={() => void submitDeposit()}><Send size={16} aria-hidden="true" />Ajukan Setoran</Button></>}
-              {isOwner && deposits.rows.some((deposit) => deposit.status === 'MENUNGGU_KONFIRMASI_OWNER') && (
-                <div className="mt-5 border-t border-gold/15 pt-4">
-                  <p className="mb-3 text-xs text-muted-foreground">Setoran menunggu konfirmasi Owner</p>
-                  <ul className="space-y-2">{deposits.rows.filter((deposit) => deposit.status === 'MENUNGGU_KONFIRMASI_OWNER').map((deposit) => <li key={deposit.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-secondary px-3 py-2 text-sm"><span>{deposit.method} · {rupiah(Number(deposit.amount))}</span><span className="flex gap-2"><Button size="sm" disabled={busy} onClick={() => void decideDeposit(deposit.id, 'DITERIMA')}>Terima</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => void decideDeposit(deposit.id, 'DITOLAK')}>Tolak</Button><Button size="sm" variant="ghost" disabled={busy} onClick={() => void decideDeposit(deposit.id, 'BELUM_DITERIMA')}>Belum diterima</Button></span></li>)}</ul>
+              {isOwner && deposits.rows.some(deposit => deposit.status === 'MENUNGGU_KONFIRMASI_OWNER') && (
+                <div data-owner-pending-setoran-list className="mt-5 border-t border-gold/15 pt-4">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div><h3 className="font-semibold text-[#211c15]">Menunggu Keputusan Owner</h3>
+                      <p className="mt-1 text-xs text-[#686050]">Pilih pengajuan untuk memeriksa rincian sebelum menyetujui.</p>
+                    </div>
+                    <span className="rounded-full border border-[#c8a367]/50 bg-[#f6e7c7] px-3 py-1 text-xs font-bold text-[#79521b]">
+                      {deposits.rows.filter(d=>d.status==='MENUNGGU_KONFIRMASI_OWNER').length} pengajuan
+                    </span>
+                  </div>
+                  <ul className="space-y-2">
+                    {deposits.rows.filter(d => d.status === 'MENUNGGU_KONFIRMASI_OWNER')
+                      .sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime()).map(deposit => {
+                        const session = sessions.rows.find(row=>row.id===deposit.session_id);
+                        return <li key={deposit.id} className="kf-owner-pending-item flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3 sm:p-4">
+                          <div className="min-w-0">
+                            <p className="text-[11px] text-[#d5c2a0]">Sesi {session?.operational_date ?? 'Tidak ditemukan'} · {deposit.method.toUpperCase()==='CASH'?'Setor Cash':'Setor Transfer'}</p>
+                            <strong className="mt-1 block text-xl font-bold tabular-nums text-[#ffe5ac]">{rupiah(Number(deposit.amount))}</strong>
+                            <p className="mt-1 text-xs text-[#e8c77e]">Menunggu konfirmasi Owner</p>
+                          </div>
+                          <Button type="button" className="kf-owner-review-open min-h-10 shrink-0 gap-2" disabled={busy || deposits.loading || Boolean(deposits.error)}
+                            onClick={() => setOwnerDepositReviewId(deposit.id)}>
+                            <ClipboardCheck size={16} aria-hidden="true"/> Periksa Setoran
+                          </Button>
+                        </li>;
+                      })}
+                  </ul>
                 </div>
               )}
             </Panel>
@@ -1191,6 +1244,12 @@ function HalamanKeuangan() {
           })()}
         </AlertDialogContent>
       </AlertDialog>
+      <OwnerDepositApprovalDialog
+        selected={isOwner ? deposits.rows.find(d=>d.id===ownerDepositReviewId && d.status==='MENUNGGU_KONFIRMASI_OWNER') ?? null : null}
+        sessions={sessions.rows} deposits={deposits.rows} employees={employees.rows} banks={banks.rows}
+        busy={busy} onClose={() => { if (!busy) setOwnerDepositReviewId(null); }}
+        onDecision={decideDeposit}
+      />
       {depositPopup && <div role="presentation" className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4">
         <section role="dialog" aria-modal="true" aria-labelledby="deposit-popup-title" className="w-full max-w-md rounded-xl border border-gold/40 bg-background p-6 shadow-2xl">
           <BadgeCheck className="mb-3 text-gold" size={32} aria-hidden="true" />
