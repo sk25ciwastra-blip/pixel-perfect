@@ -1,0 +1,156 @@
+-- B25 | 2026-12-03 | Finite, atomic Closing + exactly one Setoran request.
+-- ADDITIVE migration; does not modify any existing real finance rows.
+-- A staff remittance method 'Transfer' below denotes CASH handed over via bank
+-- transfer. It is NOT a second count of the guest's already-paid Transfer/QRIS.
+CREATE OR REPLACE FUNCTION public.close_finance_cash_session_allocated(
+  _session_id uuid,
+  _expected_fingerprint text,
+  _setor_method text,
+  _setor_amount numeric,
+  _dibawa_amount numeric,
+  _idempotency_key uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public
+AS $b25$
+DECLARE
+  actor uuid := auth.uid();
+  s public.finance_cash_sessions;
+  j jsonb;
+  final_snapshot jsonb;
+  required_amount numeric;
+  deposit_id uuid := NULL;
+  received_method text;
+BEGIN
+  IF actor IS NULL THEN
+    RAISE EXCEPTION 'Login diperlukan' USING ERRCODE = '42501';
+  END IF;
+  IF public.finance_training_is_restricted(actor)
+    OR public.finance_training_context_valid(actor)
+    OR NULLIF(current_setting('app.finance_training_session_id',true),'') IS NOT NULL
+  THEN
+    RAISE EXCEPTION 'Training dilarang Final Closing' USING ERRCODE = '42501';
+  END IF;
+
+  -- Serialize Closing and idempotency against other Closing attempts.
+  SELECT * INTO s
+  FROM public.finance_cash_sessions
+  WHERE id = _session_id FOR UPDATE;
+  IF NOT FOUND OR s.status IS DISTINCT FROM 'OPEN' THEN
+    RAISE EXCEPTION 'Sesi kas tidak OPEN; periksa riwayat Closing' USING ERRCODE = '22023';
+  END IF;
+  IF s.opened_by IS DISTINCT FROM actor
+    AND NOT (public.has_role(actor,'owner'::public.app_role)
+      OR public.has_employee_position(actor, ARRAY['supervisor'::public.employee_position]))
+  THEN
+    RAISE EXCEPTION 'Tidak berwenang menutup sesi kas ini' USING ERRCODE = '42501';
+  END IF;
+  IF public.finance_training_is_restricted(s.opened_by) THEN
+    RAISE EXCEPTION 'Sesi Training tidak dapat difinalkan' USING ERRCODE = '42501';
+  END IF;
+
+  -- Same transaction locks used by existing automatic close for refund
+  -- allocation and transaction consistency. Prevent a stale gross snapshot.
+  PERFORM t.id
+  FROM public.transactions t
+  WHERE EXISTS (
+    SELECT 1 FROM public.payments p
+    WHERE p.cash_session_id = s.id AND p.transaction_id = t.id
+  )
+  ORDER BY t.id FOR UPDATE;
+  j := public.finance_auto_closing_preview(s.id);
+  IF _expected_fingerprint IS NULL OR _expected_fingerprint IS DISTINCT FROM j->>'fingerprint' THEN
+    RAISE EXCEPTION 'Angka Closing berubah. Buka kembali rincian terbaru.' USING ERRCODE = '40001';
+  END IF;
+  IF jsonb_typeof(j->'wajib_setor_cash') IS DISTINCT FROM 'number' THEN
+    RAISE EXCEPTION 'Wajib Setor sistem tidak lengkap' USING ERRCODE = '22023';
+  END IF;
+  required_amount := (j->>'wajib_setor_cash')::numeric;
+
+  -- Keep input total conserved. The employee may distribute a fixed number,
+  -- but MUST NOT change the amount that finance calculated from the ledger.
+  IF _setor_amount IS NULL OR _dibawa_amount IS NULL
+    OR _setor_amount::text IN ('NaN','Infinity','-Infinity')
+    OR _dibawa_amount::text IN ('NaN','Infinity','-Infinity')
+    OR _setor_amount < 0 OR _dibawa_amount < 0
+    OR _setor_amount <> trunc(_setor_amount)
+    OR _dibawa_amount <> trunc(_dibawa_amount)
+    OR _setor_amount + _dibawa_amount <> required_amount
+  THEN
+    RAISE EXCEPTION 'Pembagian Setor dan Dibawa harus sama persis dengan Wajib Setor Cash' USING ERRCODE = '22023';
+  END IF;
+  IF _setor_amount > 0 THEN
+    IF _setor_method NOT IN ('CASH','TRANSFER') OR _setor_method IS NULL THEN
+      RAISE EXCEPTION 'Pilih cara Setor Cash atau Transfer' USING ERRCODE = '22023';
+    END IF;
+    IF _idempotency_key IS NULL THEN
+      RAISE EXCEPTION 'Kunci pengajuan Setoran tidak tersedia' USING ERRCODE = '22023';
+    END IF;
+    IF EXISTS (
+      SELECT 1 FROM public.finance_deposits d
+      WHERE d.idempotency_key = _idempotency_key
+         OR (d.session_id = s.id AND d.status IN ('MENUNGGU_KONFIRMASI_OWNER','DITERIMA'))
+    ) THEN
+      RAISE EXCEPTION 'Pengajuan Setoran sudah dibuat; periksa Riwayat Setoran' USING ERRCODE = '23505';
+    END IF;
+  END IF;
+
+  -- Allocation rows preserve physical responsibility, not new income.
+  IF _setor_amount > 0 THEN
+    INSERT INTO public.finance_session_allocations (
+      session_id, allocation_type, method, amount, created_by
+    ) VALUES (s.id,'SETOR',_setor_method,_setor_amount,actor);
+  END IF;
+  IF _dibawa_amount > 0 THEN
+    INSERT INTO public.finance_session_allocations (
+      session_id, allocation_type, method, amount, created_by
+    ) VALUES (s.id,'DIBAWA','CASH',_dibawa_amount,actor);
+  END IF;
+
+  -- An Owner approval is still needed; pending is NOT cash received.
+  -- One request per Closing: exactly one method, never a batch of four.
+  IF _setor_amount > 0 THEN
+    received_method := CASE WHEN _setor_method='CASH' THEN 'CASH' ELSE 'Transfer' END;
+    INSERT INTO public.finance_deposits (
+      idempotency_key, session_id, method, amount, submitted_by
+    ) VALUES (_idempotency_key,s.id,received_method,_setor_amount,actor)
+    RETURNING id INTO deposit_id;
+  END IF;
+
+  final_snapshot := j || jsonb_build_object(
+    'settlement_mode','SYSTEM_CALCULATED',
+    'allocation_mode','SETOR_DIBAWA',
+    'allocation_version',2,
+    'session_status','FINAL',
+    'physical_cash_count',NULL,
+    'cash_difference',NULL,
+    'setor_cash',CASE WHEN _setor_method='CASH' THEN _setor_amount ELSE 0 END,
+    'setor_transfer',CASE WHEN _setor_method='TRANSFER' THEN _setor_amount ELSE 0 END,
+    'setoran_terencana',_setor_amount,
+    'dibawa',_dibawa_amount,
+    'opening_cash_carried',s.opening_cash,
+    'opening_source_session_id',s.opening_source_session_id,
+    'deposit_request_id',deposit_id,
+    'receipt_status',CASE WHEN deposit_id IS NOT NULL
+      THEN 'MENUNGGU_KONFIRMASI_OWNER' ELSE 'TIDAK_ADA_SETORAN' END,
+    'closed_by',actor,'closed_at',transaction_timestamp()
+  );
+  UPDATE public.finance_cash_sessions
+  SET status='FINAL', closed_by=actor, closed_at=transaction_timestamp(),
+      closing_snapshot=final_snapshot
+  WHERE id=s.id AND status='OPEN';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Sesi berubah saat Closing' USING ERRCODE='40001';
+  END IF;
+  -- Opening a new session later already follows DIBAWA from last FINAL;
+  -- never create a payment or increment the next day's revenue here.
+  RETURN final_snapshot;
+END;
+$b25$;
+
+REVOKE ALL ON FUNCTION public.close_finance_cash_session_allocated(
+  uuid,text,text,numeric,numeric,uuid
+) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.close_finance_cash_session_allocated(
+  uuid,text,text,numeric,numeric,uuid
+) TO authenticated;
