@@ -1,0 +1,63 @@
+name: B25 Booking Pindah Kamar Same Type
+on:
+  pull_request:
+    paths:
+      - 'src/routes/index.tsx'
+      - 'src/routes/booking.tsx'
+      - 'src/lib/booking-room-transfer.ts'
+      - 'supabase/pending/20261203_booking_room_transfer_same_type.sql'
+      - 'scripts/booking-room-transfer-*'
+      - '.github/workflows/b25-booking-room-transfer.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  booking-room-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Enforce transfer UI and security boundaries
+        run: node scripts/booking-room-transfer-contract.test.cjs
+      - name: Test same-type/READY/nonoverlap room candidates
+        run: bun test scripts/booking-room-transfer-candidates.test.ts
+      - name: Compile routes and TypeScript
+        run: |
+          bun run build
+          bunx tsc --noEmit
+
+  booking-room-postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Start disposable PostgreSQL 17 without LIVE credentials
+        run: |
+          set -euo pipefail
+          docker run --rm -d --name b25_booking_room_transfer -e POSTGRES_PASSWORD=only-isolated-ci -e POSTGRES_DB=postgres postgres:17
+          for i in {1..60}; do
+            if docker exec b25_booking_room_transfer pg_isready -U postgres -d postgres >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec b25_booking_room_transfer pg_isready -U postgres -d postgres
+      - name: Create synthetic rows and install guarded transfer RPC
+        run: |
+          set -euo pipefail
+          docker exec -i b25_booking_room_transfer psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/booking-room-transfer-pg-fixture.sql
+          docker exec -i b25_booking_room_transfer psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/pending/20261203_booking_room_transfer_same_type.sql
+          docker exec b25_booking_room_transfer psql -X -U postgres -d postgres -At -c "SELECT has_function_privilege('authenticated','public.reassign_booking_room(uuid,uuid,text,text)','EXECUTE')" | grep -qx t
+          docker exec b25_booking_room_transfer psql -X -U postgres -d postgres -At -c "SELECT has_function_privilege('anon','public.reassign_booking_room(uuid,uuid,text,text)','EXECUTE')" | grep -qx f
+      - name: Prove audit, concurrency guards, same-type restriction, money/status unchanged
+        run: |
+          docker exec -i b25_booking_room_transfer psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/booking-room-transfer-pg-assertions.sql
+      - name: Remove disposable database
+        if: always()
+        run: docker rm -f b25_booking_room_transfer || true
