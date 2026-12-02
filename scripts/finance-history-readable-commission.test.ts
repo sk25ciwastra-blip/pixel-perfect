@@ -4,19 +4,19 @@ import { closingCommissionFigures } from '../src/lib/finance-closing-commission-
 
 test('Legacy two-day FINAL session: 228k official corrected, zero real Cash commission payment',()=>{
  const result=closingCommissionFigures({expected_cash:1212500,physical_cash_count:1212500},228000,[],true);
- expect(result).toMatchObject({official:228000,cashPaid:0,remaining:228000,status:'Belum dibayar'});
+ expect(result).toMatchObject({official:228000,cashPaid:0,remaining:228000,status:'Pembayaran belum tercatat'});
 });
 test('Automatic 2 Dec FINAL: 149k officially reserved, not falsely described as paid',()=>{
  const result=closingCommissionFigures({
    commission_due:149000,commission_paid_cash:0,commission_reserved:149000,
  },null,[],true);
- expect(result).toMatchObject({official:149000,cashPaid:0,remaining:149000,status:'Belum dibayar'});
+ expect(result).toMatchObject({official:149000,cashPaid:0,remaining:149000,status:'Pembayaran belum tercatat'});
 });
 test('Cash commission payout is displayed separately and only when actually booked',()=>{
  const result=closingCommissionFigures({commission_due:228000},null,[
    {method:'CASH',category:'Komisi',amount:50000},
  ],true);
- expect(result).toMatchObject({official:228000,cashPaid:50000,remaining:178000,status:'Dibayar sebagian'});
+ expect(result).toMatchObject({official:228000,cashPaid:50000,remaining:178000,status:'Pembayaran tercatat sebagian'});
 });
 test('Snapshot vs real Cash expense conflict is explicit, not silently reconciled',()=>{
  const result=closingCommissionFigures({commission_due:149000,commission_paid_cash:0},null,[
@@ -50,7 +50,7 @@ test('Both Closing views display commission liability, paid Cash and remaining b
  expect(finance).not.toContain("return paid.length ? rupiah(paid.reduce((sum,e) => sum + Number(e.amount), 0)) : 'Belum tercatat'");
  expect(report).toContain('Komisi Resmi Sesi');
  expect(report).toContain('Komisi benar-benar dibayar Cash');
- expect(report).toContain('Sisa Komisi belum dibayar');
+ expect(report).toContain('Sisa Komisi belum tercatat dibayar');
 });
 test('Expense archive displays warm white ordered rows with stable page index',()=>{
  const expense=readFileSync('src/components/riwayat-pengeluaran-keuangan.tsx','utf8');
