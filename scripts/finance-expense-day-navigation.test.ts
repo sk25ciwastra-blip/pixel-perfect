@@ -28,7 +28,7 @@ test('Expense page starts at today, not a month ledger', () => {
   expect(expense).toContain('const month = day.slice(0,7)');
   expect(expense).toContain('financeExpensePeriodWib(month, day)');
   expect(expense).toContain('financeExpenseDayLabel(day)');
-  expect(expense).toContain('transaksi pengeluaran');
+  expect(expense).toContain('transaksi{hasFilter');
 });
 
 test('Sebelumnya and Berikutnya move by one consecutive WIB calendar day, including empty days', () => {
@@ -64,7 +64,7 @@ test('ALL expenses for selected day are shown without 20-row paging or silent tr
   expect(expense).not.toContain('safePage * pageSize');
   expect(expense).not.toContain('totalPages');
   expect(expense).not.toContain('setPage(');
-  expect(expense).toContain('transaksi pengeluaran');
+  expect(expense).toContain('transaksi{hasFilter');
   expect(expense).toContain('index + 1');
 });
 
