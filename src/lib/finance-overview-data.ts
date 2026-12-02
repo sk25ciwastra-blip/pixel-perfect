@@ -13,7 +13,7 @@ const DAY=24*HOUR;
 function isoDay(date: Date) { return date.toISOString().slice(0,10); }
 function validatedDate(day: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('Tanggal harus yyyy-mm-dd');
-  const [y,m,d]=day.split('-').map(Number);
+  const y=Number(day.slice(0,4)),m=Number(day.slice(5,7)),d=Number(day.slice(8,10));
   const date=new Date(Date.UTC(y,m-1,d));
   if (y<2020 || y>2100 || isoDay(date)!==day) throw new Error('Tanggal WIB tidak valid');
   return date;
