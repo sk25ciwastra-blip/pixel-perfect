@@ -933,7 +933,7 @@ function HalamanKeuangan() {
             </Panel>
           )}
           {tab === 'Setoran' && <RiwayatSetoranKeuangan
-            deposits={deposits.rows} sessions={sessions.rows} employees={employees.rows}
+            deposits={deposits.rows} sessions={sessions.rows} employees={employees.rows} banks={banks.rows}
             loading={deposits.loading} error={deposits.error}
             refresh={deposits.refresh} isOwner={isOwner}
           />}
