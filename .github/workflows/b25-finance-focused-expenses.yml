@@ -1,0 +1,31 @@
+name: B25 Finance Focused Views and Expense Archive
+on:
+  pull_request:
+    paths:
+      - 'src/routes/keuangan.tsx'
+      - 'src/routes/index.tsx'
+      - 'src/components/keuangan.css'
+      - 'src/components/riwayat-pengeluaran-keuangan.tsx'
+      - 'src/components/sesi-kas-final-closing-gate.tsx'
+      - 'src/lib/finance-expense-period.ts'
+      - 'scripts/finance-expense-period-wib.test.ts'
+      - 'scripts/finance-focused-navigation-contract.test.mjs'
+      - '.github/workflows/b25-finance-focused-expenses.yml'
+  workflow_dispatch:
+jobs:
+  verify-ui-finance-archive:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Source-only navigation and financial protection contract
+        run: node scripts/finance-focused-navigation-contract.test.mjs
+      - uses: oven-sh/setup-bun@v2
+      - name: WIB date range unit tests
+        run: |
+          bun install --frozen-lockfile
+          bun test scripts/finance-expense-period-wib.test.ts
