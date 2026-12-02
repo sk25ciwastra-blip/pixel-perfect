@@ -152,23 +152,24 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
     {data?.truncated && <p role="alert" className="mb-3 rounded-lg border border-amber-400/50 p-3 text-xs text-amber-200">Data melebihi 5.000 baris untuk periode ini. Gunakan filter tanggal lebih spesifik; total belum lengkap.</p>}
     {isPending && !isTraining && <p role="status" className="py-5 text-sm text-muted-foreground">Memuat riwayat pengeluaran dari database…</p>}
     {!isPending && !error && !isTraining && <>
-      <div className="overflow-x-auto rounded-xl border border-gold/20">
-        <table className="w-full min-w-[850px] text-left text-sm">
-          <thead className="bg-[#d9bd7f]/15 text-xs uppercase tracking-wider text-gold-light">
-            <tr><th className="px-3 py-3">Tanggal / Waktu WIB</th><th className="px-3 py-3">No. Pengeluaran</th><th className="px-3 py-3">Jenis</th>
+      <div className="kf-expense-warm-table overflow-x-auto rounded-xl border border-[#dac49d]">
+        <table className="w-full min-w-[940px] text-left text-sm">
+          <thead className="text-xs uppercase tracking-wider">
+            <tr><th scope="col" className="px-3 py-3 text-center">No.</th><th className="px-3 py-3">Tanggal / Waktu WIB</th><th className="px-3 py-3">No. Pengeluaran</th><th className="px-3 py-3">Jenis</th>
               <th className="px-3 py-3">Keperluan / Catatan</th><th className="px-3 py-3">Metode</th><th className="px-3 py-3">Sesi Kas</th>
               <th className="px-3 py-3 text-right">Nominal</th><th className="px-3 py-3 text-center">Detail</th></tr>
           </thead>
-          <tbody>{visible.map(row=><tr key={row.id} className="border-t border-gold/10 hover:bg-gold/5">
+          <tbody>{visible.map((row,index)=><tr key={row.id}>
+            <td className="whitespace-nowrap px-3 py-3 text-center font-semibold tabular-nums">{safePage * pageSize + index + 1}</td>
             <td className="whitespace-nowrap px-3 py-3 text-xs">{tanggalWib(row.created_at)}</td>
-            <td className="px-3 py-3 font-mono text-xs text-gold-light">{row.expense_number || '—'}</td>
+            <td className="px-3 py-3 font-mono text-xs font-semibold text-[#775622]">{row.expense_number || '—'}</td>
             <td className="px-3 py-3 font-semibold">{row.category}</td>
             <td className="max-w-[280px] break-words px-3 py-3">{row.note || '—'}</td>
             <td className="px-3 py-3">{row.method}</td>
             <td className="whitespace-nowrap px-3 py-3 text-xs">{sessionDate(row.session_id)}</td>
             <td className="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums">{rupiah(row.amount)}</td>
-            <td className="px-3 py-3 text-center"><Button size="sm" variant="outline" onClick={()=>setSelected(row)}>Lihat</Button></td>
-          </tr>)}{visible.length===0 && <tr><td colSpan={8} className="p-6 text-center text-muted-foreground">Tidak ada pengeluaran pada periode dan filter yang dipilih.</td></tr>}</tbody>
+            <td className="px-3 py-3 text-center"><Button size="sm" variant="outline" className="kf-expense-warm-detail" onClick={()=>setSelected(row)}>Lihat</Button></td>
+          </tr>)}{visible.length===0 && <tr><td colSpan={9} className="p-6 text-center">Tidak ada pengeluaran pada periode dan filter yang dipilih.</td></tr>}</tbody>
         </table>
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
