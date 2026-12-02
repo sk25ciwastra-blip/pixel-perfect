@@ -114,6 +114,8 @@ function HalamanKeuangan() {
   const [closingReason, setClosingReason] = useState('');
   const [physicalCashCount, setPhysicalCashCount] = useState('');
   const [countedClosingReady, setCountedClosingReady] = useState(false);
+  const [commissionClosingReady, setCommissionClosingReady] = useState(false);
+  const [commissionPaidCashConfirmed, setCommissionPaidCashConfirmed] = useState(false);
   const [expenseSearch, setExpenseSearch] = useState('');
   const [filterBuka, setFilterBuka] = useState(false);
   const [filterJenis, setFilterJenis] = useState<'' | 'Penerimaan' | 'Setoran' | 'Pengeluaran' | 'Refund'>('');
@@ -155,6 +157,18 @@ function HalamanKeuangan() {
       });
     }
     return () => { cancelled = true; };
+  }, [selectedSession?.id, isTraining]);
+
+  useEffect(() => {
+    let alive = true;
+    setCommissionClosingReady(false);
+    setCommissionPaidCashConfirmed(false);
+    if (selectedSession?.id && !isTraining) {
+      void rpc('finance_closing_commission_contract_version').then(({ data, error }) => {
+        if (alive) setCommissionClosingReady(!error && Number(data) === 1);
+      });
+    }
+    return () => { alive = false; };
   }, [selectedSession?.id, isTraining]);
 
   async function refreshFinance() {
@@ -228,7 +242,12 @@ function HalamanKeuangan() {
       return openingCash + cashReceived - cashExpenseTotal;
     })();
   const hasExpectedCash = expectedCash !== null;
-  const cashDeficit = hasExpectedCash && expectedCash < 0;
+  // Commission payable is authoritative and rounded once per session.
+  // It is deducted only when the operator confirms Cash payout at Closing.
+  const closingCommission = retroCommission.isSuccess ? retroCommission.data.payable : null;
+  const netCashExpected = expectedCash !== null && closingCommission !== null
+    ? expectedCash - closingCommission : null;
+  const cashDeficit = netCashExpected !== null && netCashExpected < 0;
 
   function showClosingError(error: string, field: 'physical' | 'allocation' | 'reason' | 'status' = 'status') {
     setClosingInlineError(error);
@@ -248,7 +267,19 @@ function HalamanKeuangan() {
   async function closeSession() {
     if (!selectedSession || busy) return;
     const allocationCash = cashDeficit ? 0 : angka(setorCash) + angka(diLaci) + angka(dibawa);
-    const review = reviewClosingCash(expectedCash, physicalCashCount, allocationCash, closingReason);
+    if (!commissionClosingReady || !retroCommission.isSuccess || netCashExpected === null) {
+      showClosingError('Kontrak Closing setelah komisi atau nominal komisi resmi belum tersedia. Closing ditahan demi keamanan.', 'status');
+      return;
+    }
+    if (closingCommission !== null && closingCommission > Math.max(expectedCash ?? 0, 0)) {
+      showClosingError('Cash tidak mencukupi untuk membayar komisi. Hubungi Owner untuk menentukan sumber dana.', 'status');
+      return;
+    }
+    if (closingCommission !== null && closingCommission > 0 && !commissionPaidCashConfirmed) {
+      showClosingError('Komisi harus dibayarkan tunai dan dikonfirmasi sebelum menghitung kas bersih.', 'status');
+      return;
+    }
+    const review = reviewClosingCash(netCashExpected, physicalCashCount, allocationCash, closingReason);
     if (!review.ok) {
       const field = !/^\d+$/.test(physicalCashCount.trim()) ? 'physical'
         : allocationCash !== Number(physicalCashCount) ? 'allocation'
@@ -277,12 +308,13 @@ function HalamanKeuangan() {
       return;
     }
     setClosingInlineError('');
-    if (!window.confirm(`Finalkan sesi kas? Hitung fisik: ${rupiah(counted)}; saldo diharapkan: ${expectedCash === null ? 'tidak tersedia' : rupiah(expectedCash)}; selisih: ${rupiah(difference)}. Sesi FINAL tidak bisa diubah.`)) return;
+    if (!window.confirm(`Finalkan sesi kas? Hitung fisik: ${rupiah(counted)}; saldo setelah komisi: ${netCashExpected === null ? 'tidak tersedia' : rupiah(netCashExpected)}; komisi dibayar Cash: ${rupiah(closingCommission ?? 0)}; selisih: ${rupiah(difference)}. Sesi FINAL tidak bisa diubah.`)) return;
     await run(async () => {
       const { error } = await rpc('close_finance_cash_session', {
         _session_id: selectedSession.id,
         _allocation: {
           physical_cash_count: counted,
+          commission_paid_cash: closingCommission ?? 0,
           setor_cash: cashDeficit ? 0 : angka(setorCash),
           setor_transfer: angka(setorTransfer),
           di_laci: cashDeficit ? 0 : angka(diLaci),
@@ -715,10 +747,24 @@ function HalamanKeuangan() {
                 <label id="closing-reason-field" className={label}><span className="mb-1.5 block">Selisih / Catatan</span><input value={closingReason} onChange={(e) => setClosingReason(e.target.value)} className={input} placeholder="Contoh: Sesuai, tidak ada selisih" /></label>
               </div>
               <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                <label className={label}><span className="mb-1.5 block">Saldo Cash Diharapkan</span><RpInput value={hasExpectedCash ? String(expectedCash) : ''} readOnly /></label>
-                <label id="closing-physical-field" className={label}><span className="mb-1.5 block">Uang Fisik Dihitung Petugas (wajib)</span><RpInput value={physicalCashCount} onChange={setPhysicalCashCount} /></label>
-                <div className="text-xs text-muted-foreground"><span className="mb-1.5 block">Selisih Hitung Fisik</span><strong className="block pt-2 text-sm">{expectedCash !== null && /^\d+$/.test(physicalCashCount.trim()) ? rupiah(Number(physicalCashCount) - expectedCash) : 'Belum dihitung'}</strong></div>
+                <label className={label}><span className="mb-1.5 block">Saldo Cash Setelah Komisi</span><RpInput value={netCashExpected !== null ? String(netCashExpected) : ''} readOnly /></label>
+                <label id="closing-physical-field" className={label}><span className="mb-1.5 block" >Cash Fisik Setelah Pembayaran Komisi (wajib)</span><RpInput value={physicalCashCount} onChange={setPhysicalCashCount} /></label>
+                <div className="text-xs text-muted-foreground"><span className="mb-1.5 block">Selisih Hitung Fisik</span><strong className="block pt-2 text-sm">{netCashExpected !== null && /^\d+$/.test(physicalCashCount.trim()) ? rupiah(Number(physicalCashCount) - netCashExpected) : 'Belum dihitung'}</strong></div>
               </div>
+              <div className="mt-4 rounded-lg border border-gold/30 bg-gold/5 p-4" data-closing-commission-breakdown>
+                <h3 className="mb-3 font-semibold text-gold-light">Perhitungan Cash & Komisi Saat Closing</h3>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between gap-3"><span>Saldo Cash sebelum komisi</span><strong>{hasExpectedCash ? rupiah(expectedCash) : '—'}</strong></div>
+                  <div className="flex justify-between gap-3"><span>Komisi resmi sesi (dibulatkan sekali)</span><strong>{closingCommission !== null ? '−' + rupiah(closingCommission) : 'Belum tersedia'}</strong></div>
+                  <div className="flex justify-between gap-3 border-t border-gold/20 pt-2"><strong>Cash bersih setelah komisi</strong><strong className="text-gold-light">{netCashExpected !== null ? rupiah(netCashExpected) : 'Belum tersedia'}</strong></div>
+                </div>
+                {closingCommission !== null && closingCommission > 0 && <label className="mt-4 flex items-start gap-2 text-sm">
+                  <input aria-label="Konfirmasi komisi telah dibayarkan tunai" type="checkbox" checked={commissionPaidCashConfirmed} onChange={e=>setCommissionPaidCashConfirmed(e.target.checked)} />
+                  <span>Komisi {rupiah(closingCommission)} sudah saya bayarkan tunai kepada penerima yang berhak sebelum uang fisik dihitung.</span>
+                </label>}
+                <p className="mt-2 text-xs text-muted-foreground">Pencatatan komisi dilakukan satu kali secara atomik saat Closing FINAL. Bila komisi sudah menjadi pengeluaran sesi, tindakan akan ditolak agar tidak terpotong ganda.</p>
+              </div>
+              {!commissionClosingReady && <p role="alert" className="mt-3 text-xs text-bahaya-foreground">Kontrak Closing setelah komisi belum aktif di backend. Final Closing ditahan agar tidak menghasilkan saldo keliru.</p>}
               {!countedClosingReady && <p role="status" className="mt-3 text-xs text-bahaya-foreground">Closing sementara dinonaktifkan sampai backend mendukung hitung kas fisik. Data sesi tidak berubah.</p>}
               {cashDeficit && <p className="mt-3 text-xs text-bahaya-foreground">Saldo minus tetap dicatat sesuai nilai aslinya. Uang fisik dan alokasi Cash wajib nol, tanpa talangan pribadi; SETOR TRANSFER tetap mengikuti penerimaan transfer.</p>}
               <div id="closing-allocation-field" className="mt-3 rounded-md border border-gold/20 bg-gold/5 px-3 py-3 text-xs text-muted-foreground">
@@ -735,10 +781,10 @@ function HalamanKeuangan() {
               <div className="mt-4 grid gap-4 md:grid-cols-[1.3fr_1fr] md:items-stretch">
                 <div className="rounded-lg border border-gold/15 bg-background/40 p-4"><p className="text-sm text-muted-foreground">Total Penerimaan</p><p className="mt-1 text-2xl font-semibold tabular-nums">{rupiah(Number(summary['payments_total'] ?? 0))}</p></div>
                 <div className="md:border-l md:border-gold/15 md:pl-4">
-                  <p className="text-xs text-muted-foreground">Penerimaan Cash adalah pembayaran bruto, bukan hasil hitung uang fisik. Saldo Cash yang diharapkan: {hasExpectedCash ? rupiah(expectedCash) : 'belum tersedia'}. Petugas wajib menghitung uang fisik dan mengisi alokasi dengan jumlah yang sama. Selisih memerlukan alasan; Closing FINAL tidak dapat diubah.</p>
+                  <p className="text-xs text-muted-foreground">Penerimaan Cash adalah pembayaran bruto, bukan hasil hitung uang fisik. Saldo Cash sesudah komisi: {netCashExpected !== null ? rupiah(netCashExpected) : 'belum tersedia'}. Petugas wajib menghitung uang fisik dan mengisi alokasi dengan jumlah yang sama. Selisih memerlukan alasan; Closing FINAL tidak dapat diubah.</p>
                   <p className="mt-3 text-xs text-gold-light">Isi uang fisik dan alokasi terlebih dahulu. Tombol ini akan memeriksa isian, menampilkan alasan bila belum valid, lalu meminta konfirmasi sebelum menutup sesi.</p>
                   {closingInlineError && <p id="closing-inline-error" role="alert" aria-live="assertive" className="mt-3 rounded-lg border border-red-500/50 bg-red-950/60 px-3 py-2.5 text-sm font-semibold text-red-100">{closingInlineError}</p>}
-                  {!isTraining && <Button className="mt-3 w-full gap-2" disabled={busy} onClick={() => void closeSession()}><Check size={16} aria-hidden="true" />{busy ? 'Memproses Closing…' : 'Periksa & Finalkan Closing'}</Button>}
+                  {!isTraining && <Button className="mt-3 w-full gap-2" disabled={busy} onClick={() => void closeSession()}><Check size={16} aria-hidden="true" />{busy ? 'Memproses Closing…' : 'Periksa Komisi & Finalkan Closing'}</Button>}
                 </div>
               </div>
               </div>
