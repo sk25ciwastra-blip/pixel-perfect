@@ -7,6 +7,8 @@ on:
       - 'src/lib/finance-expense-display.ts'
       - 'scripts/finance-expense-ledger-columns.test.ts'
       - 'src/components/keuangan.css'
+      - 'src/routes/daftar-pengeluaran.tsx'
+      - 'scripts/finance-expense-options-modal-contrast.test.ts'
       - 'src/routes/keuangan.tsx'
       - 'scripts/finance-expense-day-navigation.test.ts'
       - '.github/workflows/b25-expense-daily-session-guard.yml'
@@ -24,6 +26,7 @@ jobs:
         run: |
           bun test scripts/finance-expense-day-navigation.test.ts
           bun test scripts/finance-expense-ledger-columns.test.ts
+          bun test scripts/finance-expense-options-modal-contrast.test.ts
           node scripts/finance-focused-navigation-contract.test.mjs
       - name: Production build
         run: bun run build
