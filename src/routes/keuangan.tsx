@@ -1122,7 +1122,6 @@ function HalamanKeuangan() {
           data-closing-confirm-dialog
           className="kf-closing-confirm-dialog max-h-[min(90dvh,760px)] w-[calc(100vw-2rem)] max-w-[580px] overflow-y-auto rounded-[22px] p-0"
           onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}
-          onPointerDownOutside={(event) => event.preventDefault()}
         >
           <div className="kf-closing-confirm-head px-5 pb-5 pt-6 sm:px-7 sm:pt-7">
             <div className="mb-4 flex items-center gap-3">
@@ -1177,8 +1176,7 @@ function HalamanKeuangan() {
       }}>
         <AlertDialogContent data-closing-allocation-dialog
           className="kf-closing-confirm-dialog max-h-[min(92dvh,790px)] w-[calc(100vw-2rem)] max-w-[600px] overflow-y-auto rounded-[22px] p-0"
-          onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}
-          onPointerDownOutside={(event) => event.preventDefault()}>
+          onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}>
           <div className="kf-closing-confirm-head px-5 pb-4 pt-6 sm:px-7 sm:pt-7">
             <div className="flex items-center gap-3">
               <span className="kf-closing-confirm-seal flex size-12 shrink-0 items-center justify-center rounded-2xl"><Landmark size={24} aria-hidden="true" /></span>
