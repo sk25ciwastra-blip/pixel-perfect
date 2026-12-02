@@ -28,7 +28,7 @@ function tanggalWib(iso: string) {
 
 export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean }) {
   // Like Daftar Transaksi: today is open on arrival, not a month-long ledger.
-  const [day, setDay] = useState(financeExpenseDayWib);
+  const [day, setDay] = useState<string>(() => financeExpenseDayWib());
   const month = day.slice(0,7);
   const today = financeExpenseDayWib();
   const [search, setSearch] = useState('');
@@ -114,7 +114,8 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return;
     // Historical month: anchor to its last day. "Sebelumnya" jumps directly
     // to the previous date that actually contains expenses.
-    const [year,monthNo] = value.split('-').map(Number);
+    const year = Number(value.slice(0,4));
+    const monthNo = Number(value.slice(5,7));
     const last = new Date(Date.UTC(year,monthNo,0)).getUTCDate();
     pilihTanggal(value === today.slice(0,7) ? today : value + '-' + String(last).padStart(2,'0'));
   };
@@ -140,7 +141,7 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
           <Button type="button" variant="outline" size="icon" aria-label="Bulan berikutnya" onClick={() => updateMonth(financeShiftMonth(month, 1))}><ArrowRight size={15}/></Button>
         </div>
       </label>
-      <label className="text-xs text-muted-foreground">Tanggal tertentu (opsional)
+      <label className="text-xs text-muted-foreground">Pilih tanggal (WIB)
         <div className="relative mt-1"><CalendarDays size={15} className="pointer-events-none absolute left-3 top-3 text-gold"/>
           <input aria-label="Tanggal pengeluaran" type="date" value={day}
             onChange={e => updateDay(e.target.value)}
@@ -176,7 +177,7 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
             <p className="mt-1 text-sm">
               <strong className="tabular-nums">{isPending ? 'Memuat…' : totalRows}</strong> transaksi pengeluaran
               {!isPending && filtered.length !== totalRows ? <span> · {filtered.length} sesuai filter</span> : null}
-              {!isPending && !error && <span> · Total {rupiah(sum)}</span>}
+              {!isPending && !error && <span> · {filtered.length !== totalRows ? 'Total sesuai filter' : 'Total pengeluaran'} {rupiah(sum)}</span>}
             </p>
           </div>
         </div>
