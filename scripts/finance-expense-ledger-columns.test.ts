@@ -55,7 +55,7 @@ test('Expense history has exact requested table headers and no Method column', (
   expect(src).toContain('colSpan={8}');
   expect(thead).not.toContain('>Detail</th>');
   expect(tbody).not.toContain('kf-expense-warm-detail');
-  expect(tbody).toContain('className="kf-expense-id-button"');
+  expect(tbody).toContain('className="kf-expense-id-button inline-flex items-center justify-center"');
   expect(tbody).toContain('aria-label={`Lihat detail pengeluaran');
   expect(tbody).toContain('onClick={() => setSelected(row)}');
   expect(tbody).toContain('kf-expense-ledger-kind px-3 py-3 font-bold');
