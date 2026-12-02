@@ -34,10 +34,10 @@ markers.forEach((marker,index)=>{
 assert.ok(row.includes('aria-label={`Status kamar: ${labelStatus}`}'), 'AVS status remains readable to screen readers');
 assert.ok(row.includes('role="img" data-state={avsState}'), 'AVS is an indicator lamp, not a button');
 assert.ok(row.includes('data-state={avsState}'),'Dynamic AVS state');
-for(const state of ['occupied','booking','late','expired','overtime']){
+for(const state of ['occupied','booking','late','grace','expired','overtime']){
   assert.ok(css.includes(`[data-state="${state}"]`), 'AVS light color for '+state);
 }
-assert.ok(view.includes('sisa?.status === "expired" ? "overtime" : "occupied"'), 'Stay overdue AVS uses actual timer state');
+assert.ok(view.includes('roomAvsPresentation(Boolean(terisi), terisi ? item?.ends_at : null, sekarang, sisa?.status)'), 'Visual AVS follows actual checkout deadline');
 assert.ok(view.includes('!checkoutRoleAllowed') && view.includes('room.status !== "ready"'), 'Booking Check-in access and HK gates unchanged');
 assert.ok(row.includes('onClick={() => void navigate({ to: "/booking"'), 'Booking Check-in opens secured Booking route');
 assert.ok(row.includes('openWhatsApp(guest.phone'), 'WhatsApp action preserved');
@@ -51,4 +51,16 @@ for (const token of ['--premium-paper','--finance-paper-satin','--premium-ink','
 }
 assert.ok(css.includes('.db-panel-operasional .db-room-status-table .db-room-status-grid'), 'Theme is scoped only to the room-status table');
 assert.ok(!view.includes('data-few-rooms={'), 'Never stretch short room rows again');
-console.log('PASS: Tim & Akses styling, AVS lamp and exact compact ten-column Status Kamar; actions remain secured');
+assert.ok(view.includes('className="db-room-number font-bold tabular-nums"'), 'Room number has bold text without capsule');
+assert.ok(!view.includes('db-room-number inline-flex'), 'No capsule for No. Kamar');
+assert.ok(view.includes('db-room-timer-${avsState}'), 'Timer color tracks AVS status');
+assert.ok(css.includes('font-size: 15px;'), 'Timer enlarged for desktop');
+assert.ok(css.includes('font-size: 14px;'), 'Timer remains readable on mobile');
+assert.ok(css.includes('.db-room-trx-link') && css.includes('border: 1px solid color-mix(in oklab, var(--gold-dark) 70%'), 'Gold-lined transaction capsule');
+assert.ok(css.includes('font-weight: 800;'), 'Heading and room number have strong type weight');
+assert.ok(css.includes('[data-state="grace"]'), 'Amber status is exclusive to 15m grace');
+assert.ok(css.includes('db-room-avs-alert 1.25s ease-in-out infinite'), 'Yellow and red AVS indicators flash');
+assert.ok(css.includes('prefers-reduced-motion: reduce'), 'Animation honors reduced-motion setting');
+assert.ok(view.includes('label: "Terlambat"'), 'Late Booking legend stays');
+assert.ok(!view.includes('label: "Perlu Tindakan", warna: "var(--v0-oranye)"'), 'Orange Perlu Tindakan chip removed');
+console.log('PASS: Tim & Akses scoped styling, 10 columns, 15m AVS grace/flashing, readable Timer, no orange chip');
