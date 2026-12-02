@@ -14,63 +14,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      whatsapp_template_versions: {
-        Row: {
-          id: string
-          kind: string
-          revision: number
-          body: string
-          status: string
-          created_by: string
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          kind: string
-          revision: number
-          body: string
-          status?: string
-          created_by: string
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          kind?: string
-          revision?: number
-          body?: string
-          status?: string
-          created_by?: string
-          created_at?: string
-        }
-        Relationships: []
-      }
-      whatsapp_template_audit: {
-        Row: {
-          id: number
-          version_id: string
-          kind: string
-          action: string
-          actor_id: string
-          recorded_at: string
-        }
-        Insert: {
-          id?: number
-          version_id: string
-          kind: string
-          action: string
-          actor_id: string
-          recorded_at?: string
-        }
-        Update: {
-          id?: number
-          version_id?: string
-          kind?: string
-          action?: string
-          actor_id?: string
-          recorded_at?: string
-        }
-        Relationships: []
-      }
       activity_logs: {
         Row: {
           action: string
@@ -81,6 +24,7 @@ export type Database = {
           id: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -101,6 +45,147 @@ export type Database = {
         }
         Relationships: []
       }
+      b25_homestay_profile: {
+        Row: {
+          address: string
+          business_name: string
+          id: boolean
+          phone: string
+          updated_at: string
+          updated_by: string | null
+          whatsapp: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string
+          business_name: string
+          id?: boolean
+          phone?: string
+          updated_at?: string
+          updated_by?: string | null
+          whatsapp?: string
+        }
+        Update: {
+          address?: string
+          business_name?: string
+          id?: boolean
+          phone?: string
+          updated_at?: string
+          updated_by?: string | null
+          whatsapp?: string
+        }
+        Relationships: []
+      }
+      b25_homestay_profile_audit: {
+        Row: {
+          actor_id: string
+          created_at: string
+          id: number
+          new_value: NonNullable<Json>
+          old_value: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          created_at?: string
+          id?: never
+          new_value: NonNullable<Json>
+          old_value: NonNullable<Json>
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          id?: never
+          new_value?: NonNullable<Json>
+          old_value?: NonNullable<Json>
+        }
+        Relationships: []
+      }
+      booking_owner_events: {
+        Row: {
+          action: string
+          after_check_in: string | null
+          after_check_out: string | null
+          before_check_in: string | null
+          before_check_out: string | null
+          confirmed_number: string
+          created_at: string
+          id: string
+          original_price_snapshot: number | null
+          performed_by: string
+          prior_status: Database["public"]["Enums"]["transaction_status"]
+          reason: string
+          received_amount_snapshot: number
+          transaction_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          after_check_in?: string | null
+          after_check_out?: string | null
+          before_check_in?: string | null
+          before_check_out?: string | null
+          confirmed_number: string
+          created_at?: string
+          id?: string
+          original_price_snapshot?: number | null
+          performed_by: string
+          prior_status: Database["public"]["Enums"]["transaction_status"]
+          reason: string
+          received_amount_snapshot: number
+          transaction_id: string
+        }
+        Update: {
+          action?: string
+          after_check_in?: string | null
+          after_check_out?: string | null
+          before_check_in?: string | null
+          before_check_out?: string | null
+          confirmed_number?: string
+          created_at?: string
+          id?: string
+          original_price_snapshot?: number | null
+          performed_by?: string
+          prior_status?: Database["public"]["Enums"]["transaction_status"]
+          reason?: string
+          received_amount_snapshot?: number
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_owner_events_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dashboard_turnover_targets: {
+        Row: {
+          bonus: number
+          singleton: boolean
+          standard: number
+          updated_at: string
+          updated_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          bonus: number
+          singleton?: boolean
+          standard: number
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          bonus?: number
+          singleton?: boolean
+          standard?: number
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: []
+      }
       employee_profiles: {
         Row: {
           address: string
@@ -117,6 +202,7 @@ export type Database = {
           photo_path: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address?: string
           birth_date?: string | null
@@ -161,7 +247,7 @@ export type Database = {
         Row: {
           active: boolean
           created_at: string
-          deleted_at?: string | null
+          deleted_at: string | null
           employee_id: string
           id: string
           name: string
@@ -169,9 +255,11 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
+          deleted_at?: string | null
           employee_id: string
           id?: string
           name: string
@@ -182,6 +270,7 @@ export type Database = {
         Update: {
           active?: boolean
           created_at?: string
+          deleted_at?: string | null
           employee_id?: string
           id?: string
           name?: string
@@ -202,6 +291,7 @@ export type Database = {
           id: string
           logo_key: string
         }
+        ComputedFields: never
         Insert: {
           account_name: string
           account_number: string
@@ -239,6 +329,7 @@ export type Database = {
           operational_date: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           closed_at?: string | null
           closed_by?: string | null
@@ -292,6 +383,7 @@ export type Database = {
           processed_by: string
           transaction_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           commission_mode: string
@@ -330,6 +422,48 @@ export type Database = {
           },
         ]
       }
+      finance_closing_count_audit: {
+        Row: {
+          actor_id: string
+          cash_difference: number
+          created_at: string
+          expected_cash: number
+          id: string
+          physical_cash_count: number
+          reason: string
+          session_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          cash_difference: number
+          created_at?: string
+          expected_cash: number
+          id?: string
+          physical_cash_count: number
+          reason: string
+          session_id: string
+        }
+        Update: {
+          actor_id?: string
+          cash_difference?: number
+          created_at?: string
+          expected_cash?: number
+          id?: string
+          physical_cash_count?: number
+          reason?: string
+          session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_closing_count_audit_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: true
+            referencedRelation: "finance_cash_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       finance_commission_configs: {
         Row: {
           created_at: string
@@ -341,6 +475,7 @@ export type Database = {
           rate: number
           rounding_rule: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -363,6 +498,125 @@ export type Database = {
         }
         Relationships: []
       }
+      finance_commission_retro_adjustments: {
+        Row: {
+          approval_note: string
+          cash_session_id: string
+          commission_delta: number
+          corrected_commission: number
+          id: string
+          original_commission: number
+          payment_id: string
+          rate: number
+          recipient_user_id: string
+          recorded_at: string
+          rounding_rule: string
+          transaction_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          approval_note: string
+          cash_session_id: string
+          commission_delta: number
+          corrected_commission: number
+          id?: string
+          original_commission: number
+          payment_id: string
+          rate: number
+          recipient_user_id: string
+          recorded_at?: string
+          rounding_rule: string
+          transaction_id: string
+        }
+        Update: {
+          approval_note?: string
+          cash_session_id?: string
+          commission_delta?: number
+          corrected_commission?: number
+          id?: string
+          original_commission?: number
+          payment_id?: string
+          rate?: number
+          recipient_user_id?: string
+          recorded_at?: string
+          rounding_rule?: string
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_commission_retro_adjustments_cash_session_id_fkey"
+            columns: ["cash_session_id"]
+            isOneToOne: false
+            referencedRelation: "finance_cash_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_commission_retro_adjustments_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: true
+            referencedRelation: "payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_commission_retro_adjustments_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_commission_session_reconciliation: {
+        Row: {
+          approved_note: string
+          commission_rate: number
+          created_at: string
+          historical_commission: number
+          payable_rounded: number
+          raw_remainder: number
+          session_id: string
+          source_gross: number
+          source_payment_count: number
+          source_transaction_count: number
+          total_unrounded: number
+        }
+        ComputedFields: never
+        Insert: {
+          approved_note: string
+          commission_rate: number
+          created_at?: string
+          historical_commission: number
+          payable_rounded: number
+          raw_remainder: number
+          session_id: string
+          source_gross: number
+          source_payment_count: number
+          source_transaction_count: number
+          total_unrounded: number
+        }
+        Update: {
+          approved_note?: string
+          commission_rate?: number
+          created_at?: string
+          historical_commission?: number
+          payable_rounded?: number
+          raw_remainder?: number
+          session_id?: string
+          source_gross?: number
+          source_payment_count?: number
+          source_transaction_count?: number
+          total_unrounded?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_commission_session_reconciliation_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: true
+            referencedRelation: "finance_cash_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       finance_deposits: {
         Row: {
           amount: number
@@ -379,6 +633,7 @@ export type Database = {
           status: string
           submitted_by: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           bank_account_id?: string | null
@@ -442,6 +697,7 @@ export type Database = {
           source_session_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           actual_amount?: number | null
           allocation_id: string
@@ -489,6 +745,34 @@ export type Database = {
           },
         ]
       }
+      finance_expense_options: {
+        Row: {
+          active: boolean
+          created_at: string
+          created_by: string
+          id: string
+          kind: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          created_by?: string
+          id?: string
+          kind: string
+          name: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          created_by?: string
+          id?: string
+          kind?: string
+          name?: string
+        }
+        Relationships: []
+      }
       finance_expenses: {
         Row: {
           amount: number
@@ -502,6 +786,7 @@ export type Database = {
           recorded_by: string
           session_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           category: string
@@ -541,17 +826,18 @@ export type Database = {
           created_at: string
           created_by: string
           operation: string
-          payment_ids: Json
+          payment_ids: NonNullable<Json>
           request_fingerprint: string
           request_idempotency_key: string
           transaction_id: string | null
           transaction_number: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
           operation: string
-          payment_ids?: Json
+          payment_ids?: NonNullable<Json>
           request_fingerprint: string
           request_idempotency_key: string
           transaction_id?: string | null
@@ -561,7 +847,7 @@ export type Database = {
           created_at?: string
           created_by?: string
           operation?: string
-          payment_ids?: Json
+          payment_ids?: NonNullable<Json>
           request_fingerprint?: string
           request_idempotency_key?: string
           transaction_id?: string | null
@@ -588,6 +874,7 @@ export type Database = {
           refund_id: string
           refunded_amount: number
         }
+        ComputedFields: never
         Insert: {
           adjusted_commission?: number
           commission_delta?: number
@@ -640,6 +927,7 @@ export type Database = {
           source_type: string
           transaction_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           commission_adjustment?: number
@@ -694,6 +982,7 @@ export type Database = {
           transaction_id: string | null
           transaction_number: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -731,6 +1020,7 @@ export type Database = {
           recipient_user_id: string | null
           session_id: string
         }
+        ComputedFields: never
         Insert: {
           allocation_type: string
           amount: number
@@ -761,6 +1051,36 @@ export type Database = {
           },
         ]
       }
+      finance_session_continuation_authorizations: {
+        Row: {
+          allowed_until: string
+          owner_approval_note: string
+          recorded_at: string
+          session_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          allowed_until: string
+          owner_approval_note: string
+          recorded_at?: string
+          session_id: string
+        }
+        Update: {
+          allowed_until?: string
+          owner_approval_note?: string
+          recorded_at?: string
+          session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_session_continuation_authorizations_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: true
+            referencedRelation: "finance_cash_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       finance_settings: {
         Row: {
           id: boolean
@@ -769,6 +1089,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           id?: boolean
           minimum_dp_mode?: string
@@ -800,6 +1121,7 @@ export type Database = {
           supervisor_user_id: string
           trainee_user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -835,7 +1157,7 @@ export type Database = {
           action: string
           assignment_id: string
           created_at: string
-          details: Json
+          details: NonNullable<Json>
           entity_id: string | null
           entity_type: string
           id: string
@@ -846,11 +1168,12 @@ export type Database = {
           supervisor_id: string
           transaction_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           assignment_id: string
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           entity_id?: string | null
           entity_type: string
           id?: string
@@ -865,7 +1188,7 @@ export type Database = {
           action?: string
           assignment_id?: string
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           entity_id?: string | null
           entity_type?: string
           id?: string
@@ -919,6 +1242,7 @@ export type Database = {
           legacy: boolean
           note_type: string
         }
+        ComputedFields: never
         Insert: {
           author_id?: string | null
           author_name?: string | null
@@ -953,37 +1277,38 @@ export type Database = {
       }
       guest_profile_history: {
         Row: {
-          id: string
-          guest_id: string
-          field_name: string
-          old_value: string | null
-          new_value: string | null
+          actor_name: string | null
+          actor_role: string | null
           changed_at: string
           changed_by: string | null
-          actor_role: string | null
-          actor_name: string | null
-        }
-        Insert: {
-          id?: string
-          guest_id: string
           field_name: string
-          old_value?: string | null
-          new_value?: string | null
+          guest_id: string
+          id: string
+          new_value: string | null
+          old_value: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_name?: string | null
+          actor_role?: string | null
           changed_at?: string
           changed_by?: string | null
-          actor_role?: string | null
-          actor_name?: string | null
+          field_name: string
+          guest_id: string
+          id?: string
+          new_value?: string | null
+          old_value?: string | null
         }
         Update: {
-          id?: string
-          guest_id?: string
-          field_name?: string
-          old_value?: string | null
-          new_value?: string | null
+          actor_name?: string | null
+          actor_role?: string | null
           changed_at?: string
           changed_by?: string | null
-          actor_role?: string | null
-          actor_name?: string | null
+          field_name?: string
+          guest_id?: string
+          id?: string
+          new_value?: string | null
+          old_value?: string | null
         }
         Relationships: [
           {
@@ -998,18 +1323,19 @@ export type Database = {
       guests: {
         Row: {
           address: string
-          email: string | null
           created_at: string
+          email: string | null
           full_name: string
           id: string
           notes: string
           phone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address: string
-          email?: string | null
           created_at?: string
+          email?: string | null
           full_name: string
           id?: string
           notes?: string
@@ -1018,13 +1344,169 @@ export type Database = {
         }
         Update: {
           address?: string
-          email?: string | null
           created_at?: string
+          email?: string | null
           full_name?: string
           id?: string
           notes?: string
           phone?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      hk_issue_reports: {
+        Row: {
+          area: string | null
+          category: string
+          created_at: string
+          description: string
+          id: string
+          priority: string
+          reported_by: string
+          reported_by_name: string
+          room_id: string | null
+          room_number: string | null
+          status: string
+          supply_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          area?: string | null
+          category: string
+          created_at?: string
+          description: string
+          id?: string
+          priority: string
+          reported_by: string
+          reported_by_name: string
+          room_id?: string | null
+          room_number?: string | null
+          status?: string
+          supply_id?: string | null
+        }
+        Update: {
+          area?: string | null
+          category?: string
+          created_at?: string
+          description?: string
+          id?: string
+          priority?: string
+          reported_by?: string
+          reported_by_name?: string
+          room_id?: string | null
+          room_number?: string | null
+          status?: string
+          supply_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hk_issue_reports_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hk_issue_reports_supply_id_fkey"
+            columns: ["supply_id"]
+            isOneToOne: false
+            referencedRelation: "hk_supply_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hk_operational_events: {
+        Row: {
+          action: string
+          actor_id: string
+          actor_name: string
+          balance_after: number | null
+          balance_before: number | null
+          created_at: string
+          issue_id: string | null
+          minimum_after: number | null
+          minimum_before: number | null
+          note: string
+          request_id: string
+          request_payload: NonNullable<Json>
+          status_after: string | null
+          status_before: string | null
+          supply_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          actor_name: string
+          balance_after?: number | null
+          balance_before?: number | null
+          created_at?: string
+          issue_id?: string | null
+          minimum_after?: number | null
+          minimum_before?: number | null
+          note: string
+          request_id: string
+          request_payload: NonNullable<Json>
+          status_after?: string | null
+          status_before?: string | null
+          supply_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          actor_name?: string
+          balance_after?: number | null
+          balance_before?: number | null
+          created_at?: string
+          issue_id?: string | null
+          minimum_after?: number | null
+          minimum_before?: number | null
+          note?: string
+          request_id?: string
+          request_payload?: NonNullable<Json>
+          status_after?: string | null
+          status_before?: string | null
+          supply_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hk_operational_events_issue_id_fkey"
+            columns: ["issue_id"]
+            isOneToOne: false
+            referencedRelation: "hk_issue_reports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hk_operational_events_supply_id_fkey"
+            columns: ["supply_id"]
+            isOneToOne: false
+            referencedRelation: "hk_supply_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hk_supply_items: {
+        Row: {
+          id: string
+          minimum: number | null
+          name: string
+          quantity: number
+          unit: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          minimum?: number | null
+          name: string
+          quantity: number
+          unit: string
+        }
+        Update: {
+          id?: string
+          minimum?: number | null
+          name?: string
+          quantity?: number
+          unit?: string
         }
         Relationships: []
       }
@@ -1054,6 +1536,7 @@ export type Database = {
           tv_remote_ok: boolean
           tv_remote_reason: string
         }
+        ComputedFields: never
         Insert: {
           ashtray_ok: boolean
           ashtray_reason?: string
@@ -1128,59 +1611,6 @@ export type Database = {
           },
         ]
       }
-      hk_supply_items: {
-        Row: { id: string; name: string; unit: string; quantity: number; minimum: number | null }
-        Insert: never
-        Update: never
-        Relationships: []
-      }
-      hk_issue_reports: {
-        Row: {
-          id: string
-          room_id: string | null
-          room_number: string | null
-          area: string | null
-          supply_id: string | null
-          category: "pemakaian" | "kekurangan" | "kerusakan" | "kebersihan" | "lainnya"
-          description: string
-          priority: "rendah" | "normal" | "tinggi" | "mendesak"
-          status: "DILAPORKAN" | "DIPROSES" | "SELESAI"
-          reported_by: string
-          reported_by_name: string
-          created_at: string
-        }
-        Insert: never
-        Update: never
-        Relationships: [
-          { foreignKeyName: "hk_issue_reports_room_id_fkey"; columns: ["room_id"]; isOneToOne: false; referencedRelation: "rooms"; referencedColumns: ["id"] },
-          { foreignKeyName: "hk_issue_reports_supply_id_fkey"; columns: ["supply_id"]; isOneToOne: false; referencedRelation: "hk_supply_items"; referencedColumns: ["id"] },
-        ]
-      }
-      hk_operational_events: {
-        Row: {
-          actor_id: string
-          request_id: string
-          actor_name: string
-          created_at: string
-          action: "initial" | "adjust" | "minimum" | "report" | "follow_up"
-          supply_id: string | null
-          issue_id: string | null
-          note: string
-          balance_before: number | null
-          balance_after: number | null
-          minimum_before: number | null
-          minimum_after: number | null
-          status_before: Database["public"]["Tables"]["hk_issue_reports"]["Row"]["status"] | null
-          status_after: Database["public"]["Tables"]["hk_issue_reports"]["Row"]["status"] | null
-          request_payload: Json
-        }
-        Insert: never
-        Update: never
-        Relationships: [
-          { foreignKeyName: "hk_operational_events_supply_id_fkey"; columns: ["supply_id"]; isOneToOne: false; referencedRelation: "hk_supply_items"; referencedColumns: ["id"] },
-          { foreignKeyName: "hk_operational_events_issue_id_fkey"; columns: ["issue_id"]; isOneToOne: false; referencedRelation: "hk_issue_reports"; referencedColumns: ["id"] },
-        ]
-      }
       housekeeping_history: {
         Row: {
           action: string
@@ -1196,6 +1626,7 @@ export type Database = {
           to_status: Database["public"]["Enums"]["room_status"]
           transaction_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -1258,6 +1689,7 @@ export type Database = {
           room_id: string
           transaction_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -1308,6 +1740,7 @@ export type Database = {
           room_id: string | null
           work_type: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1357,6 +1790,7 @@ export type Database = {
           room_id: string
           transaction_id: string
         }
+        ComputedFields: never
         Insert: {
           checkout_activity_log_id: string
           created_at?: string
@@ -1410,6 +1844,7 @@ export type Database = {
           updated_at: string
           updated_by: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -1441,6 +1876,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           calendar_date: string
           event_type?: string | null
@@ -1478,6 +1914,7 @@ export type Database = {
           price_type: string
           reason: string
         }
+        ComputedFields: never
         Insert: {
           changed_at?: string
           changed_by?: string | null
@@ -1518,6 +1955,7 @@ export type Database = {
           weekday_price: number
           weekend_price: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1564,6 +2002,7 @@ export type Database = {
           weekday_price: number
           weekend_price: number
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           checkin_end_time?: string | null
@@ -1609,15 +2048,16 @@ export type Database = {
           payment_id: string
           payment_status_at_issue: string
           receipt_kind: string
-          receipt_snapshot: Json
+          receipt_snapshot: NonNullable<Json>
           schema_version: number
           served_by: string
           snapshot_hash: string | null
-          template_snapshot: Json
+          template_snapshot: NonNullable<Json>
           template_version_id: string | null
           total_paid_at_issue: number
           transaction_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           issued_at?: string
@@ -1626,11 +2066,11 @@ export type Database = {
           payment_id: string
           payment_status_at_issue: string
           receipt_kind: string
-          receipt_snapshot: Json
+          receipt_snapshot: NonNullable<Json>
           schema_version?: number
           served_by: string
           snapshot_hash?: string | null
-          template_snapshot: Json
+          template_snapshot: NonNullable<Json>
           template_version_id?: string | null
           total_paid_at_issue: number
           transaction_id: string
@@ -1643,11 +2083,11 @@ export type Database = {
           payment_id?: string
           payment_status_at_issue?: string
           receipt_kind?: string
-          receipt_snapshot?: Json
+          receipt_snapshot?: NonNullable<Json>
           schema_version?: number
           served_by?: string
           snapshot_hash?: string | null
-          template_snapshot?: Json
+          template_snapshot?: NonNullable<Json>
           template_version_id?: string | null
           total_paid_at_issue?: number
           transaction_id?: string
@@ -1695,6 +2135,7 @@ export type Database = {
           recorded_by: string
           transaction_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           cash_session_id?: string | null
@@ -1770,6 +2211,7 @@ export type Database = {
           requested_by: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           copy_label?: string
           error_code?: string | null
@@ -1810,11 +2252,11 @@ export type Database = {
       }
       receipt_template_versions: {
         Row: {
-          blocks: Json
+          blocks: NonNullable<Json>
           created_at: string
           created_by: string | null
-          footer_config: Json
-          header_config: Json
+          footer_config: NonNullable<Json>
+          header_config: NonNullable<Json>
           id: string
           language: string
           paper_width_mm: number
@@ -1824,12 +2266,13 @@ export type Database = {
           template_kind: string
           version: number
         }
+        ComputedFields: never
         Insert: {
-          blocks: Json
+          blocks: NonNullable<Json>
           created_at?: string
           created_by?: string | null
-          footer_config?: Json
-          header_config?: Json
+          footer_config?: NonNullable<Json>
+          header_config?: NonNullable<Json>
           id?: string
           language?: string
           paper_width_mm?: number
@@ -1840,11 +2283,11 @@ export type Database = {
           version: number
         }
         Update: {
-          blocks?: Json
+          blocks?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
-          footer_config?: Json
-          header_config?: Json
+          footer_config?: NonNullable<Json>
+          header_config?: NonNullable<Json>
           id?: string
           language?: string
           paper_width_mm?: number
@@ -1856,6 +2299,217 @@ export type Database = {
         }
         Relationships: []
       }
+      reservation_offer_events: {
+        Row: {
+          actor_id: string | null
+          id: number
+          occurred_at: string
+          offer_id: string
+          reason: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          id?: never
+          occurred_at?: string
+          offer_id: string
+          reason?: string | null
+          status: string
+        }
+        Update: {
+          actor_id?: string | null
+          id?: never
+          occurred_at?: string
+          offer_id?: string
+          reason?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservation_offer_events_offer_id_fkey"
+            columns: ["offer_id"]
+            isOneToOne: false
+            referencedRelation: "reservation_offers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reservation_offers: {
+        Row: {
+          booking_key: string
+          cancelled_at: string | null
+          cancelled_by: string | null
+          check_in_at: string
+          check_out_at: string
+          converted_at: string | null
+          created_at: string
+          created_by: string
+          day_mode: string
+          failed_at: string | null
+          guest_count: number
+          guest_id: string
+          guest_phone_canonical: string
+          id: string
+          minimum_dp: number
+          minimum_dp_mode: string
+          minimum_dp_value: number
+          package_id: string
+          package_name: string
+          reason: string | null
+          request_fingerprint: string
+          room_id: string
+          room_number: string
+          room_type: string
+          sent_marked_at: string | null
+          sent_marked_by: string | null
+          status: string
+          total: number
+          transaction_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          booking_key?: string
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          check_in_at: string
+          check_out_at: string
+          converted_at?: string | null
+          created_at?: string
+          created_by: string
+          day_mode: string
+          failed_at?: string | null
+          guest_count?: number
+          guest_id: string
+          guest_phone_canonical: string
+          id: string
+          minimum_dp: number
+          minimum_dp_mode: string
+          minimum_dp_value: number
+          package_id: string
+          package_name: string
+          reason?: string | null
+          request_fingerprint: string
+          room_id: string
+          room_number: string
+          room_type: string
+          sent_marked_at?: string | null
+          sent_marked_by?: string | null
+          status?: string
+          total: number
+          transaction_id?: string | null
+        }
+        Update: {
+          booking_key?: string
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          check_in_at?: string
+          check_out_at?: string
+          converted_at?: string | null
+          created_at?: string
+          created_by?: string
+          day_mode?: string
+          failed_at?: string | null
+          guest_count?: number
+          guest_id?: string
+          guest_phone_canonical?: string
+          id?: string
+          minimum_dp?: number
+          minimum_dp_mode?: string
+          minimum_dp_value?: number
+          package_id?: string
+          package_name?: string
+          reason?: string | null
+          request_fingerprint?: string
+          room_id?: string
+          room_number?: string
+          room_type?: string
+          sent_marked_at?: string | null
+          sent_marked_by?: string | null
+          status?: string
+          total?: number
+          transaction_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservation_offers_guest_id_fkey"
+            columns: ["guest_id"]
+            isOneToOne: false
+            referencedRelation: "guests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_offers_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_offers_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_offers_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: true
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      room_overtime_owner_releases: {
+        Row: {
+          action: string
+          actor_id: string
+          checkout_deadline: string
+          id: string
+          reason: string
+          released_at: string
+          room_id: string
+          transaction_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action?: string
+          actor_id: string
+          checkout_deadline: string
+          id?: string
+          reason: string
+          released_at?: string
+          room_id: string
+          transaction_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          checkout_deadline?: string
+          id?: string
+          reason?: string
+          released_at?: string
+          room_id?: string
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "room_overtime_owner_releases_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_overtime_owner_releases_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       room_types: {
         Row: {
           active: boolean
@@ -1866,6 +2520,7 @@ export type Database = {
           pricing_group: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -1899,6 +2554,7 @@ export type Database = {
           status: Database["public"]["Enums"]["room_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           base_price?: number
@@ -1935,8 +2591,6 @@ export type Database = {
       }
       transactions: {
         Row: {
-          demo_archived_at?: string | null
-          demo_archived_by?: string | null
           base_price_snapshot: number | null
           checked_out_at: string | null
           commission_mode_snapshot: string | null
@@ -1946,6 +2600,8 @@ export type Database = {
           created_at: string
           created_by: string
           day_mode: string | null
+          demo_archived_at: string | null
+          demo_archived_by: string | null
           ends_at: string | null
           extra_guest_charge: number
           extra_guest_count: number
@@ -1966,6 +2622,7 @@ export type Database = {
           transaction_number: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           base_price_snapshot?: number | null
           checked_out_at?: string | null
@@ -1976,6 +2633,8 @@ export type Database = {
           created_at?: string
           created_by?: string
           day_mode?: string | null
+          demo_archived_at?: string | null
+          demo_archived_by?: string | null
           ends_at?: string | null
           extra_guest_charge?: number
           extra_guest_count?: number
@@ -2006,6 +2665,8 @@ export type Database = {
           created_at?: string
           created_by?: string
           day_mode?: string | null
+          demo_archived_at?: string | null
+          demo_archived_by?: string | null
           ends_at?: string | null
           extra_guest_charge?: number
           extra_guest_count?: number
@@ -2056,6 +2717,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -2068,47 +2730,78 @@ export type Database = {
         }
         Relationships: []
       }
+      whatsapp_template_audit: {
+        Row: {
+          action: string
+          actor_id: string
+          id: number
+          kind: string
+          recorded_at: string
+          version_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          id?: never
+          kind: string
+          recorded_at?: string
+          version_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          id?: never
+          kind?: string
+          recorded_at?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_template_audit_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_template_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_template_versions: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string
+          id: string
+          kind: string
+          revision: number
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          created_by: string
+          id?: string
+          kind: string
+          revision: number
+          status?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          kind?: string
+          revision?: number
+          status?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      owner_save_whatsapp_template: {
-        Args: { _kind: string; _body: string }
-        Returns: string
-      }
-      read_active_whatsapp_template: {
-        Args: { _kind: string }
-        Returns: { kind: string; revision: number; body: string }[]
-      }
-      create_reservation_offer: {
-        Args: { _id: string; _name: string; _phone: string; _address: string; _room: string; _package: string; _start: string }
-        Returns: Json
-      }
-      read_reservation_offers: {
-        Args: { _guest?: string; _id?: string; _page?: number }
-        Returns: Json
-      }
-      search_reservation_guests: {
-        Args: { _field: string; _term: string }
-        Returns: { id: string; full_name: string; phone: string; address: string }[]
-      }
-      transition_reservation_offer: {
-        Args: { _id: string; _action: string; _amount?: number; _method?: string; _session?: string; _payment_verified?: boolean }
-        Returns: Json
-      }
-      get_booking_quote_minimum_dp: {
-        Args: never
-        Returns: { minimum_dp_mode: string; minimum_dp_value: number }[]
-      }
-      check_booking_quote_schedule: {
-        Args: { _room_id: string; _package_id: string; _scheduled_check_in: string }
-        Returns: { scheduled_check_in: string; scheduled_check_out: string; has_conflict: boolean }[]
-      }
-      record_hk_operational_action: {
-        Args: { _request_id: string; _action: string; _payload: Json }
-        Returns: string
-      }
       activate_receipt_template_version: {
         Args: { _template_id: string }
         Returns: undefined
@@ -2116,8 +2809,35 @@ export type Database = {
       advance_room_cleaning:
         | { Args: { _room_id: string }; Returns: undefined }
         | { Args: { _note: string; _room_id: string }; Returns: undefined }
+      allocate_b25_employee_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       apply_official_package_timing: {
         Args: { _package_id: string; _package_name: string }
+        Returns: undefined
+      }
+      b25_add_guest_categorized_note: {
+        Args: { p_body: string; p_guest_id: string; p_note_type?: string }
+        Returns: string
+      }
+      b25_read_homestay_profile: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          address: string
+          business_name: string
+          phone: string
+          updated_at: string
+          whatsapp: string
+        }[]
+      }
+      b25_save_homestay_profile: {
+        Args: {
+          _address: string
+          _business_name: string
+          _phone: string
+          _whatsapp: string
+        }
         Returns: undefined
       }
       calculate_package_stay_times: {
@@ -2139,6 +2859,15 @@ export type Database = {
       can_operate: { Args: { _user_id: string }; Returns: boolean }
       can_view_finance: { Args: { _user_id: string }; Returns: boolean }
       can_view_operations: { Args: { _user_id: string }; Returns: boolean }
+      cancel_booking_owner: {
+        Args: {
+          _ack_future?: boolean
+          _confirmation: string
+          _reason: string
+          _transaction_id: string
+        }
+        Returns: string
+      }
       change_package_prices: {
         Args: {
           _package_id: string
@@ -2147,6 +2876,18 @@ export type Database = {
           _weekend_price: number
         }
         Returns: undefined
+      }
+      check_booking_quote_schedule: {
+        Args: {
+          _package_id: string
+          _room_id: string
+          _scheduled_check_in: string
+        }
+        Returns: {
+          has_conflict: boolean
+          scheduled_check_in: string
+          scheduled_check_out: string
+        }[]
       }
       check_in_booking: { Args: { _transaction_id: string }; Returns: string }
       check_in_training_booking: {
@@ -2294,6 +3035,18 @@ export type Database = {
         }
         Returns: Json
       }
+      create_reservation_offer: {
+        Args: {
+          _address: string
+          _id: string
+          _name: string
+          _package: string
+          _phone: string
+          _room: string
+          _start: string
+        }
+        Returns: Json
+      }
       create_training_finance_deposit: {
         Args: {
           _amount: number
@@ -2363,6 +3116,10 @@ export type Database = {
         Args: { _deposit_id: string; _reason?: string; _status: string }
         Returns: undefined
       }
+      finance_closing_count_contract_version: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       finance_commission_at: {
         Args: { _at: string }
         Returns: {
@@ -2409,7 +3166,7 @@ export type Database = {
         Returns: boolean
       }
       finance_training_current_user_is_restricted: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: boolean
       }
       finance_training_is_restricted: {
@@ -2420,11 +3177,21 @@ export type Database = {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
       }
+      get_booking_quote_minimum_dp: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          minimum_dp_mode: string
+          minimum_dp_value: number
+        }[]
+      }
       get_finance_session_summary: {
         Args: { _session_id: string }
         Returns: Json
       }
-      get_finance_training_context: { Args: never; Returns: Json }
+      get_finance_training_context: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_operational_day_mode: {
         Args: { _calendar_date: string }
         Returns: string
@@ -2449,15 +3216,13 @@ export type Database = {
       }
       is_receptionist: { Args: { _user_id: string }; Returns: boolean }
       issue_payment_receipt: { Args: { _payment_id: string }; Returns: string }
-      next_expense_number: { Args: never; Returns: string }
-      next_housekeeping_number: { Args: never; Returns: string }
-      next_transaction_number: { Args: never; Returns: string }
-      owner_archive_demo: {
-        Args: { _id: string; _confirmation: string }
+      next_expense_number: { Args: Record<PropertyKey, never>; Returns: string }
+      next_housekeeping_number: {
+        Args: Record<PropertyKey, never>
         Returns: string
       }
-      owner_delete_demo: {
-        Args: { _kind: string; _id: string; _confirmation: string; _demo_confirmed: boolean }
+      next_transaction_number: {
+        Args: Record<PropertyKey, never>
         Returns: string
       }
       open_finance_cash_session: {
@@ -2467,9 +3232,70 @@ export type Database = {
       override_room_ready:
         | { Args: { _room_id: string }; Returns: undefined }
         | { Args: { _note: string; _room_id: string }; Returns: undefined }
+      owner_archive_demo: {
+        Args: { _confirmation: string; _id: string }
+        Returns: string
+      }
+      owner_delete_demo: {
+        Args: {
+          _confirmation: string
+          _demo_confirmed: boolean
+          _id: string
+          _kind: string
+        }
+        Returns: string
+      }
+      owner_save_whatsapp_reminder_template: {
+        Args: { _body: string; _kind: string }
+        Returns: string
+      }
+      owner_save_whatsapp_template: {
+        Args: { _body: string; _kind: string }
+        Returns: string
+      }
+      read_active_whatsapp_reminder_template: {
+        Args: { _kind: string }
+        Returns: {
+          body: string
+          kind: string
+          revision: number
+        }[]
+      }
+      read_active_whatsapp_template: {
+        Args: { _kind: string }
+        Returns: {
+          body: string
+          kind: string
+          revision: number
+        }[]
+      }
+      read_dashboard_turnover: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      read_finance_retro_commission: {
+        Args: { _session_id: string }
+        Returns: Json
+      }
+      read_finance_session_continuation: {
+        Args: { _session_id: string }
+        Returns: Json
+      }
       read_payment_confirmation_refunds: {
         Args: { _transaction_id: string }
         Returns: Json
+      }
+      read_reservation_offers: {
+        Args: { _guest?: string; _id?: string; _page?: number }
+        Returns: Json
+      }
+      read_visible_finance_deposit_totals: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          accepted_cash: number
+          pending_count: number
+          session_id: string
+        }[]
       }
       record_finance_expense: {
         Args: {
@@ -2480,6 +3306,10 @@ export type Database = {
           _note?: string
           _session_id: string
         }
+        Returns: string
+      }
+      record_hk_operational_action: {
+        Args: { _action: string; _payload: Json; _request_id: string }
         Returns: string
       }
       record_housekeeping_maintenance: {
@@ -2578,9 +3408,22 @@ export type Database = {
         }
         Returns: Json
       }
+      release_room_overtime_block: {
+        Args: { _reason: string; _transaction_id: string }
+        Returns: string
+      }
       request_receipt_print: {
         Args: { _idempotency_key: string; _receipt_id: string }
         Returns: Json
+      }
+      reschedule_booking_owner: {
+        Args: {
+          _confirmation: string
+          _new_scheduled_check_in: string
+          _reason: string
+          _transaction_id: string
+        }
+        Returns: string
       }
       resolve_finance_training_assignment: {
         Args: {
@@ -2594,6 +3437,10 @@ export type Database = {
         Args: { _room_id: string }
         Returns: string
       }
+      save_dashboard_turnover: {
+        Args: { _bonus: number; _standard: number }
+        Returns: Json
+      }
       save_receipt_template_version: {
         Args: {
           _blocks: Json
@@ -2604,6 +3451,15 @@ export type Database = {
         }
         Returns: string
       }
+      search_reservation_guests: {
+        Args: { _field: string; _term: string }
+        Returns: {
+          address: string
+          full_name: string
+          id: string
+          phone: string
+        }[]
+      }
       set_finance_commission_config: {
         Args: { _mode: string; _per_room_amount: number; _rate: number }
         Returns: string
@@ -2612,6 +3468,17 @@ export type Database = {
         Args: { _minimum_dp_mode: string; _minimum_dp_value: number }
         Returns: undefined
       }
+      transition_reservation_offer: {
+        Args: {
+          _action: string
+          _amount?: number
+          _id: string
+          _method?: string
+          _payment_verified?: boolean
+          _session?: string
+        }
+        Returns: Json
+      }
       update_package: {
         Args: {
           _active: boolean
@@ -2619,6 +3486,16 @@ export type Database = {
           _duration_minutes: number
           _name: string
           _package_id: string
+          _reason: string
+          _weekday_price: number
+          _weekend_price: number
+        }
+        Returns: undefined
+      }
+      update_package_room_type_price: {
+        Args: {
+          _package_id: string
+          _pricing_group: string
           _reason: string
           _weekday_price: number
           _weekend_price: number
