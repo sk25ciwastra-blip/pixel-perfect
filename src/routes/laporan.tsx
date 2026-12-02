@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
-import { BarChart3, BedDouble, CalendarDays, History, TrendingUp, Coins, Users, Layers, Settings, Download, Search, ReceiptText, Wallet, ArrowUpRight } from 'lucide-react';
+import { BarChart3, BedDouble, CalendarDays, History, TrendingUp, Coins, Layers, Settings, Download, Search, ReceiptText, Wallet, ArrowUpRight } from 'lucide-react';
 import { Kerangka } from '@/components/kerangka';
 import { Button } from '@/components/ui/button';
 import { KeuanganArus } from '@/components/keuangan-arus';
@@ -45,14 +45,13 @@ function Halaman() {
   const isOwner = peran === 'owner';
   // Laporan is a single reporting page, never a menu of linked operational features.
   const sessions = useTable('finance_cash_sessions');
-  const deposits = useTable('finance_deposits');
+  const deposits = useTable('finance_deposits', isOwner);
   const payments = useTable('payments');
   const transactions = useTable('transactions');
   const expenses = useTable('finance_expenses');
   // Cloud RLS only permits Owner to see all refund records; never pretend that
   // staff's partial refund visibility is a complete net cash-flow ledger.
   const refunds = useTable('finance_refunds', isOwner);
-  const guests = useTable('guests');
   const [pilihan, setPilihan] = useState(1);
   const [periode, setPeriode] = useState(() => rentangLaporan(1));
 
@@ -127,7 +126,7 @@ function Halaman() {
           <div className="lp-kpis">
             {[
               { label: 'Penerimaan Bruto', nilai: loading || payments.error ? '—' : rupiah(penerimaan), ikon: Coins },
-              { label: 'Uang Keluar Tercatat', nilai: loading || expenses.error ? '—' : rupiah(biaya), ikon: Wallet },
+              { label: 'Total Uang Keluar Tercatat', nilai: loading || expenses.error ? '—' : rupiah(biaya), ikon: Wallet },
               { label: 'Transaksi Baru', nilai: loading || transactions.error ? '—' : String(trxPeriode.length) + ' transaksi', ikon: BedDouble },
               { label: isOwner ? 'Arus Kas Setelah Refund' : 'Selisih Tercatat (belum termasuk Refund)', nilai: loading || gagal ? '—' : rupiah(hasilTercatat), ikon: TrendingUp },
             ].map(k => <article className="lp-kpi" key={k.label}><span className="lp-kpi-icon"><k.ikon /></span><div><p>{k.label}</p><strong>{k.nilai}</strong></div></article>)}
@@ -144,8 +143,8 @@ function Halaman() {
               <div className="lp-heading"><Layers /><div><h2>Rincian Uang Keluar</h2><p>Komisi, biaya operasional, dan pengambilan Owner dibedakan.</p></div></div>
               <dl>
                 <div><dt><Settings />Biaya Operasional (Opex)</dt><dd>{loading || expenses.error ? '—' : rupiah(opex)}</dd></div>
-                <div><dt><Wallet />Prive Owner</dt><dd>{loading || expenses.error ? '—' : rupiah(prive)}</dd></div>
-                <div><dt><ReceiptText />Komisi Dibayar Cash</dt><dd>{loading || expenses.error ? '—' : rupiah(komisiCashDibayar)}</dd></div>
+                <div><dt><Wallet />Prive / Pengambilan Owner</dt><dd>{loading || expenses.error ? '—' : rupiah(prive)}</dd></div>
+                <div><dt><ReceiptText />Komisi Karyawan Dibayarkan (Cash)</dt><dd>{loading || expenses.error ? '—' : rupiah(komisiCashDibayar)}</dd></div>
                 {pengeluaranLain !== 0 && <div><dt><ReceiptText />Pengeluaran Lain</dt><dd>{loading || expenses.error ? '—' : rupiah(pengeluaranLain)}</dd></div>}
                 {isOwner && <div><dt><ArrowUpRight />Refund Tamu</dt><dd>{loading || refunds.error ? '—' : rupiah(refundTotal ?? 0)}</dd></div>}
               </dl>
@@ -177,9 +176,9 @@ function Halaman() {
           <section className="lp-panel lp-closing-archive" id="laporan-closing" aria-labelledby="laporan-closing-title">
             <div className="lp-panel-head"><div className="lp-heading"><History /><div>
               <h2 id="laporan-closing-title">Riwayat Closing</h2>
-              <p>Seluruh sesi FINAL, terbaru lebih dulu. Tanggal sesi berbeda dari waktu Closing dan tanggal pembayaran.</p>
+              <p>Sesi FINAL yang dapat diakses, terbaru lebih dulu. Tanggal sesi berbeda dari waktu Closing dan tanggal pembayaran.</p>
             </div></div><span className="text-xs text-muted-foreground">{sessions.loading ? 'Memuat…' : sesiSelesai.length + ' sesi FINAL'}</span></div>
-            <p className="mb-3 text-xs text-muted-foreground">Arsip Closing ditampilkan lintas periode agar bukti sesi lama tetap mudah ditemukan. Nominal Setoran yang diterima Owner hanya dihitung dari pengajuan berstatus DITERIMA.</p>
+            <p className="mb-3 text-xs text-muted-foreground">Arsip Closing ditampilkan lintas periode. Data Setoran diterima Owner hanya tersedia bagi Owner dan hanya menghitung pengajuan berstatus DITERIMA.</p>
             {sessions.error ? <p role="alert" className="lp-error">Riwayat Closing gagal dibaca; tidak menampilkan angka sementara.</p>
               : sessions.loading ? <p role="status" className="lp-empty">Memuat riwayat Closing…</p>
               : sesiSelesai.length === 0 ? <p className="lp-empty">Belum ada Closing FINAL.</p>
@@ -197,9 +196,9 @@ function Halaman() {
                     <div><strong>Sesi {s.operational_date}</strong><p>FINAL · {jamWib(s.closed_at)} WIB</p></div>
                     <div><span>Cash Fisik Closing</span><strong>{uangSnapshot(snap, 'physical_cash_count')}</strong></div>
                     <div><span>Alokasi Setor Cash</span><strong>{uangSnapshot(snap, 'setor_cash')}</strong></div>
-                    <div><span>Setoran Diterima Owner</span><strong>{deposits.loading || deposits.error ? 'Belum terverifikasi' : rupiah(receivedCash)}</strong></div>
+                    <div><span>Setoran Diterima Owner</span><strong>{!isOwner ? 'Khusus Owner' : deposits.loading || deposits.error ? 'Belum terverifikasi' : rupiah(receivedCash)}</strong></div>
                   </div>
-                  {deposits.error && <p role="alert" className="lp-error">Riwayat Setoran tidak tersedia untuk sesi ini.</p>}
+                  {isOwner && deposits.error && <p role="alert" className="lp-error">Riwayat Setoran tidak tersedia untuk sesi ini.</p>}
                   <details className="lp-closing-details">
                     <summary>Lihat rincian & rekonsiliasi</summary>
                     <dl className="lp-closing-breakdown">
@@ -214,8 +213,8 @@ function Halaman() {
                       <div><dt>Alokasi Di Laci</dt><dd>{uangSnapshot(snap, 'di_laci')}</dd></div>
                       <div><dt>Alokasi Dibawa</dt><dd>{uangSnapshot(snap, 'dibawa')}</dd></div>
                       <div><dt>Alokasi Setor Transfer</dt><dd>{uangSnapshot(snap, 'setor_transfer')}</dd></div>
-                      <div><dt>Setoran Cash masih menunggu Owner</dt><dd>{deposits.loading || deposits.error ? 'Belum terverifikasi' : String(pendingCount) + ' pengajuan'}</dd></div>
-                      <div><dt>Sisa alokasi Cash dibanding Setoran diterima</dt><dd>{deposits.loading || deposits.error || allocated === null ? 'Belum terverifikasi' : rupiah(allocated - receivedCash)}</dd></div>
+                      <div><dt>Setoran Cash masih menunggu Owner</dt><dd>{!isOwner ? 'Khusus Owner' : deposits.loading || deposits.error ? 'Belum terverifikasi' : String(pendingCount) + ' pengajuan'}</dd></div>
+                      <div><dt>Sisa alokasi Cash dibanding Setoran diterima</dt><dd>{!isOwner ? 'Khusus Owner' : deposits.loading || deposits.error || allocated === null ? 'Belum terverifikasi' : rupiah(allocated - receivedCash)}</dd></div>
                     </dl>
                     <p className="lp-note">Nilai negatif pada perbandingan bukan bukti uang hilang; periksa jenis Setoran dan dokumen serah terima. Closing FINAL dan catatan historis tidak diubah.</p>
                   </details>
