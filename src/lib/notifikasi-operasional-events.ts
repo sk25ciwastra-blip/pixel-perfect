@@ -27,7 +27,7 @@ type Expense = { id: string; expense_number: string | null; category: string; cr
 type Refund = { id: string; transaction_id: string; created_at: string; amount: number };
 type Session = { id: string; opened_by: string; status: string; closed_at: string | null };
 type Allocation = { id: string; session_id: string; allocation_type: string; amount: number; created_at: string };
-type Deposit = { id: string; session_id: string; amount: number; status: string; created_at: string; confirmed_at: string | null };
+type Deposit = { id: string; session_id: string; submitted_by: string; amount: number; status: string; created_at: string; confirmed_at: string | null };
 type Handoff = { id: string; status: string; created_at: string; confirmed_at: string | null };
 type HK = { id: string; room_id: string; to_status: string | null; action: string; created_at: string };
 type Staff = { user_id: string; name: string };
@@ -150,7 +150,12 @@ export function projectOperationalNotices(
         body: cashierLabel + ' · ' + amount(a.amount) + ' telah dialokasikan',
         time: a.created_at, url: '/keuangan', category: 'finance' });
     }
-    for (const d of sources.deposits) {
+    for (const h of sources.handoffs) if (h.status === 'SELESAI' && h.confirmed_at)
+      events.push({ id: 'handoff:' + h.id, title: 'Serah Terima Kas Selesai',
+        body: 'Serah terima laci telah dikonfirmasi', time: h.confirmed_at,
+        url: '/keuangan', category: 'finance' });
+  }
+  if (bookings) for (const d of sources.deposits) {
       const cashier = sources.sessions.find(x => x.id === d.session_id)?.opened_by;
       const cashierLabel = cashier ? employeeName(cashier) : 'Sesi ' + brief(d.session_id);
       events.push({ id: 'deposit:' + d.id, title: 'Setoran Diajukan',
@@ -168,11 +173,6 @@ export function projectOperationalNotices(
         body: cashierLabel + ' · ' + amount(d.amount) + ' perlu ditinjau',
         time: d.confirmed_at, url: '/keuangan', category: 'finance', urgent: true,
       });
-    }
-    for (const h of sources.handoffs) if (h.status === 'SELESAI' && h.confirmed_at)
-      events.push({ id: 'handoff:' + h.id, title: 'Serah Terima Kas Selesai',
-        body: 'Serah terima laci telah dikonfirmasi', time: h.confirmed_at,
-        url: '/keuangan', category: 'finance' });
   }
   if (housekeeping) {
     for (const h of sources.housekeeping) {
