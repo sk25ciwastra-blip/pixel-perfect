@@ -246,7 +246,7 @@ function Halaman() {
                       <div><dt>Pengeluaran Cash (termasuk komisi bila sudah dicatat)</dt><dd>{uangSnapshot(snap, automatic ? 'expenses_cash_total' : 'cash_expenses')}</dd></div>
                       <div><dt>Komisi Resmi (kewajiban sesi)</dt><dd>{sessionCommission.official === null ? 'Belum terverifikasi' : rupiah(sessionCommission.official)}</dd></div>
                       <div><dt>Komisi benar-benar dibayar Cash</dt><dd>{sessionCommission.cashPaid === null ? 'Belum terverifikasi' : rupiah(sessionCommission.cashPaid)}</dd></div>
-                      <div><dt>Sisa Komisi belum dibayar</dt><dd>{sessionCommission.remaining === null ? 'Belum terverifikasi' : rupiah(sessionCommission.remaining)}</dd></div>
+                      <div><dt>Sisa Komisi belum tercatat dibayar</dt><dd>{sessionCommission.remaining === null ? 'Belum terverifikasi' : rupiah(sessionCommission.remaining)}</dd></div>
                       <div><dt>Status Komisi</dt><dd>{sessionCommission.status}</dd></div>
                       <div><dt>Refund Cash</dt><dd>{uangSnapshot(snap, automatic ? 'refunds_cash' : 'cash_refunds')}</dd></div>
                       <div><dt>Saldo Cash diharapkan</dt><dd>{expected === null ? 'Tidak tercatat' : rupiah(expected)}</dd></div>
