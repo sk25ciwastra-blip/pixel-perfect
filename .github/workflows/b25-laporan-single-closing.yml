@@ -1,0 +1,28 @@
+name: B25 Laporan Satu Halaman dan Riwayat Closing
+on:
+  pull_request:
+    paths:
+      - 'src/routes/laporan.tsx'
+      - 'src/components/laporan.css'
+      - 'scripts/laporan-single-page-closing-contract.test.mjs'
+      - '.github/workflows/b25-laporan-single-closing.yml'
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Laporan archive and navigation contracts
+        run: |
+          node scripts/laporan-single-page-closing-contract.test.mjs
+          node scripts/no6-report-refund-awareness.test.cjs
+          node scripts/finance-focused-navigation-contract.test.mjs
+          node scripts/closing-paid-cash-commission-contract.test.mjs
+      - name: Build and route generation
+        run: bun run build
+      - name: TypeScript verification
+        run: bunx tsc --noEmit
