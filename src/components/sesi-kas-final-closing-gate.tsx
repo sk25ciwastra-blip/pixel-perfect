@@ -34,7 +34,7 @@ export function SesiKasFinalClosingGate({ route }: { route: string }) {
         <div>
           <strong className="text-base">Final Closing wajib — sesi {activeSession.operational_date}</strong>
           <p className="mt-1 text-xs leading-relaxed">Tanggal operasional sudah berganti ke {hariWib} WIB. Hitung kas fisik, pilih alokasi Setor/Di Laci/Dibawa, lalu finalkan sesi. Setelah FINAL, buka sesi baru untuk melanjutkan transaksi.</p>
-          <a href="#keuangan-closing" className="mt-2 inline-flex rounded-lg border border-[#dfb970] px-3 py-2 font-semibold text-[#f5dba7] hover:bg-white/10">Ke Form Final Closing</a>
+          <Link to="/keuangan" search={{ view: 'Closing' }} className="mt-2 inline-flex rounded-lg border border-[#dfb970] px-3 py-2 font-semibold text-[#f5dba7] hover:bg-white/10">Buka Halaman Final Closing</Link>
         </div>
       </div>
     </div>
@@ -57,7 +57,7 @@ export function SesiKasFinalClosingGate({ route }: { route: string }) {
             <p className="flex items-center gap-2"><Landmark className="size-4 text-[#d9ba79]" /> Tentukan Setor Cash/Transfer, Di Laci, atau Dibawa</p>
             <p className="flex items-center gap-2"><LockKeyhole className="size-4 text-[#d9ba79]" /> Finalkan sesi, kemudian buka sesi kas baru</p>
           </div>
-          <Link to="/keuangan" autoFocus
+          <Link to="/keuangan" search={{ view: 'Closing' }} autoFocus
             className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#f9dfab] to-[#c7a05b] px-4 py-3.5 text-sm font-bold text-[#241d14] shadow-[0_8px_22px_rgba(198,156,80,.22)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f9dfab]">
             Buka Final Closing
           </Link>
