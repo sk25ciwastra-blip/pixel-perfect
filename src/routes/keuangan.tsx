@@ -116,6 +116,8 @@ function HalamanKeuangan() {
   const [depositBankId, setDepositBankId] = useState('');
   const [depositProof, setDepositProof] = useState('');
   const depositInFlight = useRef(false);
+  const autoDepositInFlight = useRef(false);
+  const autoDepositAttempt = useRef({ sessionId: '', key: '' });
   const depositAttempt = useRef({ fingerprint: '', key: '' });
   const [depositPopup, setDepositPopup] = useState<{ title: string; body: string } | null>(null);
   const [refundTransactionId, setRefundTransactionId] = useState('');
@@ -257,6 +259,57 @@ function HalamanKeuangan() {
       if (closingError) showClosingError(closingError.message);
       return { error: closingError };
     });
+  }
+
+  /** System-mode FINAL Setoran: neither amount nor method is supplied by the
+   * operator; the Cloud RPC reads the immutable Closing snapshot and inserts
+   * exactly one authorized pending Cash request with server-side amount. */
+  async function submitAutoDeposit(sessionId: string) {
+    if (isTraining || busy || autoDepositInFlight.current || deposits.loading || deposits.error) return;
+    const session = sessions.rows.find(s => s.id === sessionId && s.status === 'FINAL');
+    const snapshot = session?.closing_snapshot;
+    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot) ||
+      (snapshot as Record<string, unknown>)['settlement_mode'] !== 'SYSTEM_CALCULATED') {
+      setMessage('Sesi bukan Closing otomatis FINAL. Tidak dapat membuat Setoran.');
+      return;
+    }
+    const amount = Number((snapshot as Record<string, unknown>)['wajib_setor_cash']);
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      setMessage('Nominal wajib Setor Cash tidak tersedia atau bernilai nol.');
+      return;
+    }
+    if (deposits.rows.some(d => d.session_id === sessionId &&
+      ['DITERIMA','MENUNGGU_KONFIRMASI_OWNER'].includes(d.status))) {
+      setMessage('Sesi sudah memiliki pengajuan Setoran efektif. Periksa riwayat, jangan mengajukan ulang.');
+      return;
+    }
+    if (autoDepositAttempt.current.sessionId !== sessionId)
+      autoDepositAttempt.current = { sessionId, key: crypto.randomUUID() };
+    autoDepositInFlight.current = true;
+    setBusy(true);
+    setMessage('');
+    let submitted = false;
+    try {
+      const { error } = await rpc('create_finance_auto_deposit', {
+        _session_id: sessionId,
+        _idempotency_key: autoDepositAttempt.current.key,
+      });
+      if (error) throw Error(error.message);
+      submitted = true;
+      setDepositPopup({
+        title: 'Pengajuan Setoran Wajib Berhasil',
+        body: `Setoran Cash ${rupiah(amount)} sesuai Closing otomatis telah diajukan dan menunggu persetujuan Owner. Nominal tidak dapat diubah oleh karyawan.`,
+      });
+      await refreshFinance();
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'Tidak diketahui';
+      setMessage(submitted
+        ? 'Setoran sudah dibuat, tetapi daftar belum terbarui: ' + reason
+        : 'Pengajuan Setoran otomatis belum terverifikasi: ' + reason + '. Jangan membuat Setoran manual.');
+    } finally {
+      autoDepositInFlight.current = false;
+      setBusy(false);
+    }
   }
 
   async function submitDeposit() {
@@ -480,6 +533,11 @@ function HalamanKeuangan() {
       showClosingError(err instanceof Error ? err.message : 'Rincian Closing gagal dimuat ulang.');
     } finally { setClosingRefreshing(false); }
   }
+  const systemFinalDepositSessions = sessions.rows.filter(session => {
+    const snapshot = session.closing_snapshot;
+    return session.status === 'FINAL' && snapshot && typeof snapshot === 'object' &&
+      !Array.isArray(snapshot) && (snapshot as Record<string, unknown>)['settlement_mode'] === 'SYSTEM_CALCULATED';
+  }).sort((a,b)=>new Date(b.closed_at ?? 0).getTime()-new Date(a.closed_at ?? 0).getTime());
   const confirmedDeposits = sessionDeposits.filter((deposit) => deposit.status === 'DITERIMA');
   const waitingDeposits = sessionDeposits.filter((deposit) => deposit.status === 'MENUNGGU_KONFIRMASI_OWNER');
   // Owner-facing warning only: do not silently reject, accept, delete or
@@ -669,7 +727,27 @@ function HalamanKeuangan() {
                 </p>)}
                 <p className="mt-2 text-xs">Ini peringatan pemeriksaan, bukan perubahan saldo, penghapusan, atau konfirmasi otomatis.</p>
               </div>}
-              {selectedSession && <>{pendingDepositForSession && <p role="status" className="mb-3 rounded-md border border-gold/30 bg-gold/10 p-3 text-sm">Pengajuan Setoran {rupiah(Number(pendingDepositForSession.amount))} masih MENUNGGU PERSETUJUAN Owner. Tidak dapat mengajukan setoran lain pada sesi ini.</p>}{deposits.error && <p role="alert">Status Setoran gagal dimuat. Pengajuan dinonaktifkan demi keamanan.</p>}<div className="grid gap-3 sm:grid-cols-2">
+              <div className="mb-4 space-y-3" data-system-auto-deposit-list>
+                <p className="text-xs text-muted-foreground">Untuk Closing otomatis FINAL, nominal Setoran Cash diambil langsung dari snapshot resmi, bukan diketik karyawan. Pengajuan tetap perlu diterima Owner.</p>
+                {!isTraining && systemFinalDepositSessions.map(session => {
+                  const snapshot = session.closing_snapshot as Record<string, unknown>;
+                  const amount = Number(snapshot['wajib_setor_cash']);
+                  const accepted = deposits.rows.find(d => d.session_id === session.id && d.method === 'CASH' && d.status === 'DITERIMA');
+                  const pending = deposits.rows.find(d => d.session_id === session.id && d.method === 'CASH' && d.status === 'MENUNGGU_KONFIRMASI_OWNER');
+                  return <div key={session.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gold/25 bg-background/45 p-3">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Sesi {session.operational_date} · Wajib Setor Cash</p>
+                      <strong className="block text-lg tabular-nums text-gold-light">{Number.isSafeInteger(amount) && amount >= 0 ? rupiah(amount) : 'Belum terverifikasi'}</strong>
+                      <p className="mt-1 text-xs text-muted-foreground">{accepted ? 'Diterima Owner' : pending ? 'Menunggu konfirmasi Owner' : 'Belum diajukan'}</p>
+                    </div>
+                    {!accepted && !pending && Number.isSafeInteger(amount) && amount > 0 && <Button type="button" disabled={busy || autoDepositInFlight.current || deposits.loading || Boolean(deposits.error)} onClick={() => void submitAutoDeposit(session.id)}>
+                      Ajukan Setoran Wajib
+                    </Button>}
+                  </div>;
+                })}
+                {!isTraining && systemFinalDepositSessions.length === 0 && <p className="text-xs text-muted-foreground">Setoran wajib otomatis muncul setelah sesi selesai di-FINAL-kan menggunakan Closing sistem.</p>}
+              </div>
+              {isTraining && selectedSession && <>{pendingDepositForSession && <p role="status" className="mb-3 rounded-md border border-gold/30 bg-gold/10 p-3 text-sm">Pengajuan Setoran {rupiah(Number(pendingDepositForSession.amount))} masih MENUNGGU PERSETUJUAN Owner. Tidak dapat mengajukan setoran lain pada sesi ini.</p>}{deposits.error && <p role="alert">Status Setoran gagal dimuat. Pengajuan dinonaktifkan demi keamanan.</p>}<div className="grid gap-3 sm:grid-cols-2">
                 <label className={label}><span className="mb-1.5 block">Nominal Setoran</span><RpInput value={depositAmount} onChange={setDepositAmount} /></label>
                 <label className={label}><span className="mb-1.5 block">Metode Setoran</span><select value={depositMethod} onChange={(e) => setDepositMethod(e.target.value)} className={input}><option value="Transfer">Transfer Bank</option><option value="CASH">Cash</option></select></label>
                 {depositMethod === 'Transfer' && !banks.rows.some((bank) => bank.active) && <p role="alert" className="sm:col-span-2 text-xs text-bahaya-foreground">Belum ada rekening Owner aktif. Setoran Transfer belum dapat diajukan; aktifkan rekening melalui Pengaturan Keuangan terlebih dahulu.</p>}
