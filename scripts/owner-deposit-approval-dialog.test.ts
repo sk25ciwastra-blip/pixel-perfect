@@ -47,6 +47,11 @@ test('Owner cannot accept more than remaining allocated Cash',()=>{
   expect(r.acceptedAmount).toBe(600000);
   expect(r.left).toBe(549500);
 });
+test('New split mode forbids even a smaller one-off request than the official allocation',()=>{
+  const r=reviewOwnerDeposit({...one,amount:1100000},session,[{...one,amount:1100000}]);
+  expect(r.canAccept).toBe(false);
+  expect(r.problems.some(p=>p.includes('tidak sama dengan alokasi'))).toBe(true);
+});
 test('Transfer remittance compares normalized methods and displays method-specific allocation',()=>{
   const transfer={...one,method:'Transfer'};
   const transferSession={...session,closing_snapshot:{...(session.closing_snapshot as Record<string,unknown>),
