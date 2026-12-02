@@ -772,6 +772,13 @@ function HalamanKeuangan() {
                     <div className="min-w-0"><p className="text-xs text-muted-foreground">{judul}</p><p className="mt-1 break-words text-sm font-bold tabular-nums">{nilai}</p></div>
                   </div>)}
                 </div>
+                {!isTraining && !activeSession && selectedSession.status !== 'OPEN'
+                  && !sessions.rows.some(session => session.status === 'OPEN') && (
+                  <div data-panel="buka-sesi-ringkasan" className="mt-4 flex flex-wrap items-end gap-2">
+                    <label className={label}><span className="mb-1.5 block">Saldo Awal</span><RpInput value={openingCash} onChange={setOpeningCash}/></label>
+                    <Button type="button" disabled={busy} onClick={() => void openSession()}>Buka Sesi</Button>
+                  </div>
+                )}
               </> : <>
                 <p className="mb-3 text-sm text-muted-foreground">Belum ada sesi kas yang dipilih atau aktif.</p>
                 {!isTraining && !activeSession && !sessions.rows.some(session => session.status === 'OPEN') && (
