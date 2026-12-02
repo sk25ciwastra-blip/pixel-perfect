@@ -12,7 +12,7 @@ assert.ok(ledger.includes("d.session_id"),'session association visible');
 assert.ok(ledger.includes("selected.confirmed_by"),'who decided');
 assert.ok(page.includes("<RiwayatSetoranKeuangan"),'ledger mounted on focused Setoran view');
 assert.ok(page.includes("amount('setor_cash')"),'closing planned cash allocation surfaced');
-assert.ok(page.includes("d.status === 'DITERIMA' && d.method === 'CASH'"),'actual confirmed cash kept distinct');
+assert.ok(page.includes("d.status === 'DITERIMA' && (d.method === 'CASH' || d.method === 'Transfer')"),'only confirmed Cash/Transfer is counted as Owner received');
 assert.ok(pending.includes("FOR UPDATE"),'serialize concurrent submit');
 assert.ok(pending.includes("BEFORE INSERT OR UPDATE"),'protect insert and transition');
 assert.ok(!pending.includes("DELETE FROM public.finance_deposits"),'no legacy deletion');
