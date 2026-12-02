@@ -67,7 +67,7 @@ test('Daily banner uses proper official fonts, readable contrast and counts', ()
   expect(css).toContain('.kf-expense-day-nav');
   expect(css).toContain('background:linear-gradient(155deg,#fffaf2');
   expect(css).toContain('.kf-expense-warm-table tbody td');
-  expect(css).toContain('font-size:13px');
+  expect(css).toContain('font-size:14px');
 });
 
 test('Open Cash Session panel is ONLY on Finance Ringkasan after no OPEN session is confirmed', () => {
