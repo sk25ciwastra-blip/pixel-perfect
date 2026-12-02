@@ -31,17 +31,19 @@ check("Copy for no monitored rooms is explicit", room.includes(
   "Belum ada kamar yang perlu dipantau saat ini"
 ));
 check("Real-time labels include all 6 statuses", room.includes(
-  "terisi, booking, persiapan, terlambat, perlu tindakan, dan overtime"
+  "terisi, booking, persiapan, terlambat, toleransi, dan overtime"
 ));
 check("If cleaning/action is outstanding, avoid false no-rooms-to-monitor claim",
   view.includes('indikator.persiapan > 0 || (indikator.perluTindakan ?? 0) > 0') &&
   room.includes('adaKondisiKamarLain ? "Tidak ada kamar terisi atau booking hari ini"')
 );
-check("Bottom status chips remain unchanged in data source and placement",
+check("Bottom status chips remain, except the Owner-removed orange Perlu Tindakan",
   room.includes('aria-label="Indikator status kamar" className="mt-auto') &&
   room.includes("indikatorStatus.map((status) =>") &&
   view.includes('label: "Overtime"') &&
-  view.includes('label: "Perlu Tindakan"')
+  view.includes('label: "Terlambat"') &&
+  view.includes('label: "Toleransi"') &&
+  !view.includes('label: "Perlu Tindakan", warna: "var(--v0-oranye)"')
 );
 check("Existing room and booking action targets remain", room.includes(
   'Link to="/kamar" search={{ bagian: "terisi" } as never'
