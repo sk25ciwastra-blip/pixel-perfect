@@ -6,6 +6,7 @@ on:
       - 'src/components/dashboard-panel.css'
       - 'scripts/dashboard-fixed-room-panel-contract.test.mjs'
       - 'scripts/dashboard-room-proportional-hover.test.cjs'
+      - 'scripts/dashboard-room-tim-akses-avs-contract.test.cjs'
       - '.github/workflows/b25-dashboard-room-panel-scroll.yml'
   workflow_dispatch:
 jobs:
@@ -21,6 +22,8 @@ jobs:
         run: node scripts/dashboard-fixed-room-panel-contract.test.mjs
       - name: Dashboard aligned columns and Check-in hover guard
         run: node scripts/dashboard-room-proportional-hover.test.cjs
+      - name: Owner approved Tim & Akses ten-column AVS room-table contract
+        run: node scripts/dashboard-room-tim-akses-avs-contract.test.cjs
       - name: Build and generate route types
         run: bun run build
       - name: Typecheck
