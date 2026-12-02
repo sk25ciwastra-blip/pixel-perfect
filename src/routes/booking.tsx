@@ -264,7 +264,7 @@ const {
     );
     // Protect against a stale list/timer: expired or incomplete bookings must
     // not start a payment flow that the existing backend will reject.
-    if (!transaction || transaction.status !== 'booking') return;
+    if (!transaction || transaction.status !== 'booking' || readOnly || payments.loading || payments.error) return;
     const arrival = bookingArrival(transaction, Date.now());
     if (arrival.kind === 'action' || arrival.kind === 'verify') return;
 
@@ -285,12 +285,13 @@ const {
   // Payment and operator confirmation remain inside the normal secured flow.
   useEffect(() => {
     if (!bookingToCheckIn || readOnly || transactions.loading || transactions.error ||
+        payments.loading || payments.error ||
         dashboardCheckInOpened.current === bookingToCheckIn) return;
     const booking = transactions.rows.find(item => item.id === bookingToCheckIn && item.status === 'booking');
     if (!booking) return;
     dashboardCheckInOpened.current = bookingToCheckIn;
     openCheckIn(booking.id);
-  }, [bookingToCheckIn, readOnly, transactions.loading, transactions.error, transactions.rows, openCheckIn]);
+  }, [bookingToCheckIn, readOnly, transactions.loading, transactions.error, transactions.rows, payments.loading, payments.error, openCheckIn]);
 
   function closeCheckIn() {
     if (busy) return;
@@ -633,7 +634,7 @@ Terima kasih.`;
                       <>
                         <button type="button" className={tombolOutline} onClick={hubungi}><Phone className="size-3.5" />Hubungi</button>
                         {arrival.kind !== 'action' && arrival.kind !== 'verify' && (
-                          <button type="button" className={tombolOutline} onClick={() => openCheckIn(booking.id)}><Circle className="size-3.5" />Check-in</button>
+                          <button type="button" className={tombolOutline} disabled={payments.loading || Boolean(payments.error)} title={payments.error ? 'Pembayaran belum dapat diverifikasi' : payments.loading ? 'Memverifikasi pembayaran' : 'Check-in Booking'} onClick={() => openCheckIn(booking.id)}><Circle className="size-3.5" />Check-in</button>
                         )}
                       </>
                     )}
