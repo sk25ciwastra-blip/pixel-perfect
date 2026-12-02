@@ -124,7 +124,6 @@ function HalamanKeuangan() {
   const depositInFlight = useRef(false);
   const depositAttempt = useRef({ fingerprint: '', key: '' });
   const [depositPopup, setDepositPopup] = useState<{ title: string; body: string } | null>(null);
-  const [depositApprovalUid, setDepositApprovalUid] = useState<string | null>(null);
   const [refundTransactionId, setRefundTransactionId] = useState('');
   const [refundAmount, setRefundAmount] = useState('');
   const [refundReason, setRefundReason] = useState('');
@@ -139,35 +138,6 @@ function HalamanKeuangan() {
 
   const sessions = useTable('finance_cash_sessions');
   const deposits = useTable('finance_deposits');
-  // Approval is derived from server records and acknowledged per signed-in user.
-  useEffect(() => {
-    let alive = true;
-    void supabase.auth.getUser().then(({ data }) => {
-      if (alive) setDepositApprovalUid(data.user?.id ?? null);
-    });
-    return () => { alive = false; };
-  }, []);
-  useEffect(() => {
-    if (!depositApprovalUid || isOwner || deposits.loading || deposits.error || depositPopup) return;
-    const approved = deposits.rows.find(item => item.submitted_by === depositApprovalUid &&
-      item.status === 'DITERIMA' && item.confirmed_at &&
-      Date.parse(item.confirmed_at) >= Date.parse('2026-12-02T00:00:00+07:00') &&
-      !window.localStorage.getItem('b25-deposit-approved:' + depositApprovalUid + ':' + item.id));
-    if (approved) setDepositPopup({
-      title: 'Pengajuan Setoran Disetujui',
-      body: `Setoran ${rupiah(Number(approved.amount))} telah disetujui Owner.`,
-    });
-  }, [depositApprovalUid, deposits.rows, deposits.loading, deposits.error, depositPopup, isOwner]);
-  useEffect(() => {
-    if (!depositApprovalUid || !isOwner || deposits.loading || deposits.error || depositPopup) return;
-    const pending = deposits.rows.find(item => item.status === 'MENUNGGU_KONFIRMASI_OWNER' &&
-      Date.parse(item.created_at) >= Date.parse('2026-12-02T00:00:00+07:00') &&
-      !window.localStorage.getItem('b25-owner-deposit-alert:' + depositApprovalUid + ':' + item.id));
-    if (pending) setDepositPopup({
-      title: 'Pengajuan Setoran Baru',
-      body: `Pengajuan Setoran sebesar ${rupiah(Number(pending.amount))} menunggu pemeriksaan Owner. Periksa rincian sebelum memberi keputusan.`,
-    });
-  }, [depositApprovalUid, isOwner, deposits.rows, deposits.loading, deposits.error, depositPopup]);
   const pendingDepositForSession = selectedSession
     ? deposits.rows.find(item => item.session_id === selectedSession.id && item.status === 'MENUNGGU_KONFIRMASI_OWNER')
     : undefined;
@@ -895,19 +865,6 @@ function HalamanKeuangan() {
           <h2 id="deposit-popup-title" className="mb-2 text-lg font-semibold">{depositPopup.title}</h2>
           <p className="mb-5 text-sm text-muted-foreground">{depositPopup.body}</p>
           <Button className="w-full" onClick={() => {
-            if (depositPopup.title === 'Pengajuan Setoran Baru' && depositApprovalUid) {
-              const pending = deposits.rows.find(item => item.status === 'MENUNGGU_KONFIRMASI_OWNER' &&
-                Date.parse(item.created_at) >= Date.parse('2026-12-02T00:00:00+07:00') &&
-                !window.localStorage.getItem('b25-owner-deposit-alert:' + depositApprovalUid + ':' + item.id));
-              if (pending) window.localStorage.setItem('b25-owner-deposit-alert:' + depositApprovalUid + ':' + pending.id, 'read');
-              pilihTab('Setoran');
-            }
-            if (depositPopup.title === 'Pengajuan Setoran Disetujui' && depositApprovalUid) {
-              const approved = deposits.rows.find(item => item.submitted_by === depositApprovalUid &&
-                item.status === 'DITERIMA' && item.confirmed_at &&
-                !window.localStorage.getItem('b25-deposit-approved:' + depositApprovalUid + ':' + item.id));
-              if (approved) window.localStorage.setItem('b25-deposit-approved:' + depositApprovalUid + ':' + approved.id, 'read');
-            }
             setDepositPopup(null);
           }}>Mengerti</Button>
         </section>
