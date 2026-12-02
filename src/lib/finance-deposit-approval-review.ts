@@ -58,6 +58,9 @@ export function reviewOwnerDeposit(
   if (left !== null && amount !== null && amount > left) problems.push('Pengajuan melebihi sisa alokasi yang belum diterima Owner.');
   if (pendingForSession.length > 1) problems.push('Terdapat beberapa pengajuan aktif pada sesi yang sama. Periksa kemungkinan pengajuan berulang.');
   if (!splitValid) problems.push('Pembagian Setor dan Dibawa tidak cocok dengan Wajib Setor Cash.');
+  if (isSplit && requestedTotal !== null && amount !== null && amount !== requestedTotal) {
+    problems.push('Nominal pengajuan tidak sama dengan alokasi Setoran yang ditetapkan saat Final Closing.');
+  }
   if (selected.status !== 'MENUNGGU_KONFIRMASI_OWNER') problems.push('Pengajuan sudah diputuskan atau tidak lagi menunggu.');
   return {
     method, amount, allocated, acceptedAmount, receivedTotal, totalPending, left,
