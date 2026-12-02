@@ -751,8 +751,9 @@ function HalamanKeuangan() {
           Training aktif sampai {training.ends_on ?? 'tanggal selesai'}; sesi kas milik Supervisor/Owner ditentukan otomatis. Peserta tidak dapat membuka atau menutup sesi.
         </p>
       )}
-      {!activeSession && !isTraining && (
-        <div className="mb-5"><Panel judul="Sesi Kas" sub="Buka sesi kas sebelum menerima pembayaran.">
+      {tab === 'Ringkasan' && !isTraining && !sessions.loading && !sessions.error &&
+        !activeSession && selectedSession?.status !== 'OPEN' && !sessions.rows.some(session => session.status === 'OPEN') && (
+        <div className="mb-5" data-panel="buka-sesi-ringkasan"><Panel judul="Sesi Kas" sub="Buka sesi kas ketika tidak ada sesi operasional yang aktif.">
           <div className="flex items-end gap-2"><label className={label}><span className="mb-1.5 block">Saldo Awal</span><RpInput value={openingCash} onChange={setOpeningCash} /></label><Button disabled={busy} onClick={() => void openSession()}>Buka Sesi</Button></div>
         </Panel></div>
       )}

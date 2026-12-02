@@ -31,3 +31,22 @@ export function financeShiftMonth(month: string, delta: number) {
   const date = new Date(Date.UTC(year!, mm! - 1 + delta, 1));
   return date.toISOString().slice(0, 7);
 }
+
+/** YYYY-MM-DD recorded in the B25 operating timezone (WIB), not the phone timezone. */
+export function financeExpenseDayWib(date: Date | string = new Date()) {
+  const instant = typeof date === 'string' ? new Date(date) : date;
+  if (!Number.isFinite(instant.getTime())) throw new Error('Waktu pengeluaran tidak valid');
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(instant);
+  const get = (type: string) => parts.find(part => part.type === type)?.value ?? '';
+  return [get('year'),get('month'),get('day')].join('-');
+}
+
+/** Human-readable daily navigation date, with standard UI typography. */
+export function financeExpenseDayLabel(day: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('Tanggal pengeluaran tidak valid');
+  return new Date(day + 'T12:00:00+07:00').toLocaleDateString('id-ID', {
+    timeZone:'Asia/Jakarta', weekday:'long', day:'numeric', month:'long', year:'numeric',
+  });
+}

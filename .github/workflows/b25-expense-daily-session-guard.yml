@@ -1,0 +1,28 @@
+name: B25 Daily Expenses and Cash Session UI Guard
+on:
+  pull_request:
+    paths:
+      - 'src/components/riwayat-pengeluaran-keuangan.tsx'
+      - 'src/lib/finance-expense-period.ts'
+      - 'src/components/keuangan.css'
+      - 'src/routes/keuangan.tsx'
+      - 'scripts/finance-expense-day-navigation.test.ts'
+      - '.github/workflows/b25-expense-daily-session-guard.yml'
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Verify WIB daily history and single Ringkasan-only session-opening gate
+        run: |
+          bun test scripts/finance-expense-day-navigation.test.ts
+          node scripts/finance-focused-navigation-contract.test.mjs
+      - name: Production build
+        run: bun run build
+      - name: Typecheck
+        run: bunx tsc --noEmit
