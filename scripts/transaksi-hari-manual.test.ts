@@ -25,4 +25,11 @@ assert.ok(route.includes('bulan: Number(tanggal.slice(5, 7)), tahun: Number(tang
 assert.ok(query.includes("query.lt('created_at', range.mulai)"), 'Previous query strictly before selected day');
 assert.ok(query.includes("query.gte('created_at', range.akhir)"), 'Next query strictly after selected day');
 assert.ok(!query.includes('.insert(') && !query.includes('.delete(') && !query.includes('.update('), 'Read-only navigation');
-console.log('PASS: default today and manual previous/next day across WIB month/year boundaries');
+assert.equal((route.match(/data-panel="transaksi-ringkas"/g) || []).length, 1, 'Only one daily navigation card');
+assert.ok(!route.includes('className="tx-period tx-panel'), 'Remove duplicated monthly summary card');
+assert.ok(!route.includes('className="tx-day-index tx-panel'), 'Remove duplicated date-index card');
+assert.ok(route.includes("!filter.cari && <nav"), 'Previous/next controls stay together in compact header');
+assert.ok(route.includes('summary className="cursor-pointer text-xs font-medium text-gold-light">Pilih tanggal lain'), 'Optional date picker remains available');
+assert.ok(route.includes('filter.cari && <div className="mb-3'), 'Per-day group titles only shown for cross-period search');
+assert.ok(route.includes("pages > 1 && <footer"), 'Hide redundant 1 of 1 pagination for single-page days');
+console.log('PASS: default today and manual previous/next day across WIB month/year boundaries; one compact card, no repeated dates or pagination');
