@@ -5,7 +5,7 @@ const view=readFileSync('src/routes/index.tsx','utf8');
 const css=readFileSync('src/components/dashboard-panel.css','utf8');
 const existing=readFileSync('scripts/booking-dashboard-p24-contract.test.cjs','utf8');
 
-assert.ok(view.includes('db-room-status-grid w-full min-w-[740px]'), 'Restore original compact table width while retaining horizontal scroll');
+assert.ok(view.includes('db-room-status-grid w-full min-w-[768px]'), 'Restore original compact table width while retaining horizontal scroll');
 assert.ok(!view.includes('data-few-rooms={'), 'Never stretch a short room list to fill the panel');
 assert.ok(css.includes('.db-room-status-table .db-room-status-grid {\n  height: auto;'), 'Table keeps natural content height');
 assert.ok(!css.includes('.db-room-status-grid[data-few-rooms="true"]'), 'Remove forced full-height short-list rule');
@@ -14,6 +14,7 @@ assert.ok(css.includes('vertical-align: middle;'), 'Cell labels are centered ver
 assert.ok(view.includes('db-room-trx-link'), 'Transaction number has dedicated typography');
 assert.ok(view.includes('max-w-full whitespace-nowrap'), 'Do not split transaction number into multiple lines');
 assert.ok(view.includes('db-booking-checkin-action text-terisi-foreground'), 'Booking action retains blue/green status cue');
+assert.ok(view.includes('db-booking-transfer-action text-gold-krem'), 'New Booking-only transfer button uses gold');
 assert.ok(css.includes('.db-booking-checkin-action:hover:not(:disabled)'), 'Hover movement only on enabled actions');
 assert.ok(css.includes('translateY(-2px) scale(1.08)'), 'Visible but restrained hover effect');
 assert.ok(css.includes('.db-booking-checkin-action:disabled'), 'Disabled state does not animate');
