@@ -68,13 +68,18 @@ test('ALL expenses for selected day are shown without 20-row paging or silent tr
   expect(expense).toContain('index + 1');
 });
 
-test('Daily banner uses proper official fonts, readable contrast and counts', () => {
+test('Daily banner only shows count; financial total is in Nominal footer', () => {
   expect(expense).toContain('kf-expense-day-nav');
   expect(expense).toContain('font-sans text-lg');
   expect(expense).toContain('font-sans text-left text-sm');
   expect(expense).toContain('totalRows');
   expect(expense).toContain("'Total pengeluaran'");
   expect(expense).toContain("'Total sesuai filter'");
+  const banner=expense.slice(expense.indexOf('<section className="kf-expense-day-nav'), expense.indexOf('{isTraining && <p role="alert"'));
+  expect(banner).not.toContain('rupiah(sum)');
+  const footer=expense.slice(expense.indexOf('<tfoot className="kf-expense-ledger-footer">'));
+  expect(footer).toContain('kf-expense-ledger-total');
+  expect(footer).toContain('rupiah(sum)');
   expect(css).toContain('.kf-expense-day-nav');
   expect(skin).toContain('.kf-halaman .kf-expense-filters');
   expect(skin).toContain('.kf-halaman .kf-expense-day-nav h3');
