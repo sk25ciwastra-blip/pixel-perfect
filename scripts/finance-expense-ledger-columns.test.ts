@@ -64,11 +64,11 @@ test('Keperluan is dark, readable, and uses existing official font tokens', () =
   expect(src).toContain('font-sans text-left text-sm');
 });
 
-test('Changes stay display-only and preserve the prior day navigation and detail', () => {
+test('History stays read-only while previous/next use adjacent WIB calendar days', () => {
   const src=readFileSync('src/components/riwayat-pengeluaran-keuangan.tsx','utf8');
   expect(src).toContain('financeExpenseDayWib');
-  expect(src).toContain('pilihTanggal(neighbor.data.sebelumnya)');
-  expect(src).toContain('pilihTanggal(neighbor.data.berikutnya)');
+  expect(src).toContain('pilihTanggal(previousDay)');
+  expect(src).toContain('pilihTanggal(nextDay)');
   expect(src).toContain('Detail Pengeluaran');
   expect(src).not.toContain('.insert(');
   expect(src).not.toContain('.update(');
