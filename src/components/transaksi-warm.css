@@ -253,3 +253,23 @@
   .tx-luxury-3d .tx-item,
   .tx-luxury-3d .tx-actions button { transition: none; transform: none !important; }
 }
+
+/* One compact date navigation replaces separate repeated month and day cards. */
+.tx-luxury-3d .tx-compact-nav {
+  border-radius: 17px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .96), 0 6px 18px rgba(23, 15, 6, .12);
+}
+.tx-luxury-3d .tx-compact-nav nav button {
+  min-height: 35px;
+  border: 1px solid rgba(161, 123, 64, .34);
+  background: linear-gradient(170deg, #fffefa, #f2e7d2);
+  color: #493417;
+  box-shadow: inset 0 1px 0 #fff, 0 2px 4px rgba(83, 56, 18, .08);
+}
+.tx-luxury-3d .tx-compact-nav nav button:disabled {
+  opacity: .46;
+  box-shadow: none;
+}
+.tx-luxury-3d .tx-compact-nav details summary {
+  color: #8d642b;
+}
