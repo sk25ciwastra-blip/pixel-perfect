@@ -901,17 +901,17 @@ function Ringkasan() {
                 </div>
               ) : (
                 <div className="db-room-status-table mx-4 mb-3 min-h-0 min-w-0 flex-1 overflow-auto rounded-lg tabel-krem shadow-lg" aria-label="Daftar kamar terisi dan booking hari ini">
-                  <table className="pemisah-kolom db-room-status-grid w-full min-w-[780px] table-fixed text-center text-xs font-semibold [&_th]:text-center [&_td]:text-center xl:min-w-0" data-few-rooms={statusKamarBaris.length <= 4}>
+                  <table className="pemisah-kolom db-room-status-grid w-full min-w-[720px] table-fixed text-center text-xs font-semibold [&_th]:text-center [&_td]:text-center xl:min-w-0">
                     <colgroup>
                       <col className="w-[44px]" />
-                      <col className="w-[90px]" />
+                      <col className="w-[88px]" />
                       <col />
-                      <col className="w-[52px]" />
-                      <col className="w-[99px]" />
-                      <col className="w-[65px]" />
-                      <col className="w-[98px]" />
-                      <col className="w-[72px]" />
-                      <col className="w-[74px]" />
+                      <col className="w-[44px]" />
+                      <col className="w-[96px]" />
+                      <col className="w-[64px]" />
+                      <col className="w-[94px]" />
+                      <col className="w-[66px]" />
+                      <col className="w-[70px]" />
                     </colgroup>
                     <thead className="sticky top-0 z-10 bg-navy-deep text-[11px] [&_th]:normal-case [&_th]:tracking-normal [&_th]:text-foreground [&_th]:font-bold">
                       <tr className="border-b border-gold/20">
