@@ -21,7 +21,13 @@ import { Route as KeuanganRouteImport } from './routes/keuangan'
 import { Route as LaporanRouteImport } from './routes/laporan'
 import { Route as PaketRouteImport } from './routes/paket'
 import { Route as PengaturanRouteImport } from './routes/pengaturan'
+import { Route as PengaturanKeamananRouteImport } from './routes/pengaturan-keamanan'
 import { Route as PengaturanKeuanganRouteImport } from './routes/pengaturan-keuangan'
+import { Route as PengaturanManajemenKamarRouteImport } from './routes/pengaturan-manajemen-kamar'
+import { Route as PengaturanMetodePembayaranRouteImport } from './routes/pengaturan-metode-pembayaran'
+import { Route as PengaturanProfilHomestayRouteImport } from './routes/pengaturan-profil-homestay'
+import { Route as PengaturanRekeningOwnerRouteImport } from './routes/pengaturan-rekening-owner'
+import { Route as PengaturanTemplateWhatsappRouteImport } from './routes/pengaturan-template-whatsapp'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as TamuRouteImport } from './routes/tamu'
 import { Route as TipeKamarRouteImport } from './routes/tipe-kamar'
@@ -87,11 +93,45 @@ const PengaturanRoute = PengaturanRouteImport.update({
   path: '/pengaturan',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PengaturanKeamananRoute = PengaturanKeamananRouteImport.update({
+  id: '/pengaturan-keamanan',
+  path: '/pengaturan-keamanan',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PengaturanKeuanganRoute = PengaturanKeuanganRouteImport.update({
   id: '/pengaturan-keuangan',
   path: '/pengaturan-keuangan',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PengaturanManajemenKamarRoute =
+  PengaturanManajemenKamarRouteImport.update({
+    id: '/pengaturan-manajemen-kamar',
+    path: '/pengaturan-manajemen-kamar',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const PengaturanMetodePembayaranRoute =
+  PengaturanMetodePembayaranRouteImport.update({
+    id: '/pengaturan-metode-pembayaran',
+    path: '/pengaturan-metode-pembayaran',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const PengaturanProfilHomestayRoute =
+  PengaturanProfilHomestayRouteImport.update({
+    id: '/pengaturan-profil-homestay',
+    path: '/pengaturan-profil-homestay',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const PengaturanRekeningOwnerRoute = PengaturanRekeningOwnerRouteImport.update({
+  id: '/pengaturan-rekening-owner',
+  path: '/pengaturan-rekening-owner',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PengaturanTemplateWhatsappRoute =
+  PengaturanTemplateWhatsappRouteImport.update({
+    id: '/pengaturan-template-whatsapp',
+    path: '/pengaturan-template-whatsapp',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
@@ -126,7 +166,13 @@ export interface FileRoutesByFullPath {
   '/laporan': typeof LaporanRoute
   '/paket': typeof PaketRoute
   '/pengaturan': typeof PengaturanRoute
+  '/pengaturan-keamanan': typeof PengaturanKeamananRoute
   '/pengaturan-keuangan': typeof PengaturanKeuanganRoute
+  '/pengaturan-manajemen-kamar': typeof PengaturanManajemenKamarRoute
+  '/pengaturan-metode-pembayaran': typeof PengaturanMetodePembayaranRoute
+  '/pengaturan-profil-homestay': typeof PengaturanProfilHomestayRoute
+  '/pengaturan-rekening-owner': typeof PengaturanRekeningOwnerRoute
+  '/pengaturan-template-whatsapp': typeof PengaturanTemplateWhatsappRoute
   '/reset-password': typeof ResetPasswordRoute
   '/tamu': typeof TamuRoute
   '/tipe-kamar': typeof TipeKamarRoute
@@ -145,7 +191,13 @@ export interface FileRoutesByTo {
   '/laporan': typeof LaporanRoute
   '/paket': typeof PaketRoute
   '/pengaturan': typeof PengaturanRoute
+  '/pengaturan-keamanan': typeof PengaturanKeamananRoute
   '/pengaturan-keuangan': typeof PengaturanKeuanganRoute
+  '/pengaturan-manajemen-kamar': typeof PengaturanManajemenKamarRoute
+  '/pengaturan-metode-pembayaran': typeof PengaturanMetodePembayaranRoute
+  '/pengaturan-profil-homestay': typeof PengaturanProfilHomestayRoute
+  '/pengaturan-rekening-owner': typeof PengaturanRekeningOwnerRoute
+  '/pengaturan-template-whatsapp': typeof PengaturanTemplateWhatsappRoute
   '/reset-password': typeof ResetPasswordRoute
   '/tamu': typeof TamuRoute
   '/tipe-kamar': typeof TipeKamarRoute
@@ -165,7 +217,13 @@ export interface FileRoutesById {
   '/laporan': typeof LaporanRoute
   '/paket': typeof PaketRoute
   '/pengaturan': typeof PengaturanRoute
+  '/pengaturan-keamanan': typeof PengaturanKeamananRoute
   '/pengaturan-keuangan': typeof PengaturanKeuanganRoute
+  '/pengaturan-manajemen-kamar': typeof PengaturanManajemenKamarRoute
+  '/pengaturan-metode-pembayaran': typeof PengaturanMetodePembayaranRoute
+  '/pengaturan-profil-homestay': typeof PengaturanProfilHomestayRoute
+  '/pengaturan-rekening-owner': typeof PengaturanRekeningOwnerRoute
+  '/pengaturan-template-whatsapp': typeof PengaturanTemplateWhatsappRoute
   '/reset-password': typeof ResetPasswordRoute
   '/tamu': typeof TamuRoute
   '/tipe-kamar': typeof TipeKamarRoute
@@ -186,7 +244,13 @@ export interface FileRouteTypes {
     | '/laporan'
     | '/paket'
     | '/pengaturan'
+    | '/pengaturan-keamanan'
     | '/pengaturan-keuangan'
+    | '/pengaturan-manajemen-kamar'
+    | '/pengaturan-metode-pembayaran'
+    | '/pengaturan-profil-homestay'
+    | '/pengaturan-rekening-owner'
+    | '/pengaturan-template-whatsapp'
     | '/reset-password'
     | '/tamu'
     | '/tipe-kamar'
@@ -205,7 +269,13 @@ export interface FileRouteTypes {
     | '/laporan'
     | '/paket'
     | '/pengaturan'
+    | '/pengaturan-keamanan'
     | '/pengaturan-keuangan'
+    | '/pengaturan-manajemen-kamar'
+    | '/pengaturan-metode-pembayaran'
+    | '/pengaturan-profil-homestay'
+    | '/pengaturan-rekening-owner'
+    | '/pengaturan-template-whatsapp'
     | '/reset-password'
     | '/tamu'
     | '/tipe-kamar'
@@ -224,7 +294,13 @@ export interface FileRouteTypes {
     | '/laporan'
     | '/paket'
     | '/pengaturan'
+    | '/pengaturan-keamanan'
     | '/pengaturan-keuangan'
+    | '/pengaturan-manajemen-kamar'
+    | '/pengaturan-metode-pembayaran'
+    | '/pengaturan-profil-homestay'
+    | '/pengaturan-rekening-owner'
+    | '/pengaturan-template-whatsapp'
     | '/reset-password'
     | '/tamu'
     | '/tipe-kamar'
@@ -244,7 +320,13 @@ export interface RootRouteChildren {
   LaporanRoute: typeof LaporanRoute
   PaketRoute: typeof PaketRoute
   PengaturanRoute: typeof PengaturanRoute
+  PengaturanKeamananRoute: typeof PengaturanKeamananRoute
   PengaturanKeuanganRoute: typeof PengaturanKeuanganRoute
+  PengaturanManajemenKamarRoute: typeof PengaturanManajemenKamarRoute
+  PengaturanMetodePembayaranRoute: typeof PengaturanMetodePembayaranRoute
+  PengaturanProfilHomestayRoute: typeof PengaturanProfilHomestayRoute
+  PengaturanRekeningOwnerRoute: typeof PengaturanRekeningOwnerRoute
+  PengaturanTemplateWhatsappRoute: typeof PengaturanTemplateWhatsappRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   TamuRoute: typeof TamuRoute
   TipeKamarRoute: typeof TipeKamarRoute
@@ -337,11 +419,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PengaturanRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pengaturan-keamanan': {
+      id: '/pengaturan-keamanan'
+      path: '/pengaturan-keamanan'
+      fullPath: '/pengaturan-keamanan'
+      preLoaderRoute: typeof PengaturanKeamananRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pengaturan-keuangan': {
       id: '/pengaturan-keuangan'
       path: '/pengaturan-keuangan'
       fullPath: '/pengaturan-keuangan'
       preLoaderRoute: typeof PengaturanKeuanganRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pengaturan-manajemen-kamar': {
+      id: '/pengaturan-manajemen-kamar'
+      path: '/pengaturan-manajemen-kamar'
+      fullPath: '/pengaturan-manajemen-kamar'
+      preLoaderRoute: typeof PengaturanManajemenKamarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pengaturan-metode-pembayaran': {
+      id: '/pengaturan-metode-pembayaran'
+      path: '/pengaturan-metode-pembayaran'
+      fullPath: '/pengaturan-metode-pembayaran'
+      preLoaderRoute: typeof PengaturanMetodePembayaranRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pengaturan-profil-homestay': {
+      id: '/pengaturan-profil-homestay'
+      path: '/pengaturan-profil-homestay'
+      fullPath: '/pengaturan-profil-homestay'
+      preLoaderRoute: typeof PengaturanProfilHomestayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pengaturan-rekening-owner': {
+      id: '/pengaturan-rekening-owner'
+      path: '/pengaturan-rekening-owner'
+      fullPath: '/pengaturan-rekening-owner'
+      preLoaderRoute: typeof PengaturanRekeningOwnerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pengaturan-template-whatsapp': {
+      id: '/pengaturan-template-whatsapp'
+      path: '/pengaturan-template-whatsapp'
+      fullPath: '/pengaturan-template-whatsapp'
+      preLoaderRoute: typeof PengaturanTemplateWhatsappRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -388,7 +512,13 @@ const rootRouteChildren: RootRouteChildren = {
   LaporanRoute: LaporanRoute,
   PaketRoute: PaketRoute,
   PengaturanRoute: PengaturanRoute,
+  PengaturanKeamananRoute: PengaturanKeamananRoute,
   PengaturanKeuanganRoute: PengaturanKeuanganRoute,
+  PengaturanManajemenKamarRoute: PengaturanManajemenKamarRoute,
+  PengaturanMetodePembayaranRoute: PengaturanMetodePembayaranRoute,
+  PengaturanProfilHomestayRoute: PengaturanProfilHomestayRoute,
+  PengaturanRekeningOwnerRoute: PengaturanRekeningOwnerRoute,
+  PengaturanTemplateWhatsappRoute: PengaturanTemplateWhatsappRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   TamuRoute: TamuRoute,
   TipeKamarRoute: TipeKamarRoute,

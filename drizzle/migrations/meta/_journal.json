@@ -85,6 +85,13 @@
       "when": 1794770420387,
       "tag": "0011_employee_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796219676566,
+      "tag": "0012_employee_own_photo_read",
+      "breakpoints": true
     }
   ]
 }
