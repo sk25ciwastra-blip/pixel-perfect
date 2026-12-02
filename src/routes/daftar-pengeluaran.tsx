@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SubPengaturan } from '@/components/pengaturan-sub';
 import { useRef, useState, type FormEvent } from 'react';
-import { AlertTriangle, CheckCircle2, Pencil, ReceiptText, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Pencil, Trash2 } from 'lucide-react';
 import { Kerangka } from '@/components/kerangka';
 import { Button } from '@/components/ui/button';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogFooter } from '@/components/ui/alert-dialog';
@@ -156,9 +156,6 @@ function Kelompok({ judul, kind, rows, refresh }: {
     }
   }
 
-  const modalAction = dialog?.mode === 'edit' ? 'Edit'
-    : dialog?.mode === 'delete' ? 'Hapus' : '';
-
   return (
     <section className="panel-mewah rounded-2xl p-4">
       <h2 className="font-serif text-lg font-semibold text-[#2b241b]">{judul}</h2>
@@ -261,7 +258,7 @@ function Kelompok({ judul, kind, rows, refresh }: {
                 </div>
                 {refreshWarning && <p role="status" className="mt-3 text-xs text-[#efcc92]">{refreshWarning}</p>}
                 <Button type="button" className="mt-5 min-h-11 w-full bg-gradient-to-b from-[#ffe5ae] via-[#e4bd76] to-[#b68844] font-bold text-[#211707] hover:brightness-110"
-                  onClick={closeDialog}>Selesai</Button>
+                  disabled={busy} onClick={closeDialog}>Selesai</Button>
               </>}
             </div>
           </>}
