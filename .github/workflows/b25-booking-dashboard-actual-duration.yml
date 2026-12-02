@@ -1,0 +1,66 @@
+name: B25 Dashboard Booking Check-in and Actual P24 Duration
+on:
+  pull_request:
+    paths:
+      - 'src/routes/index.tsx'
+      - 'src/routes/booking.tsx'
+      - 'src/lib/transaction-checkout-deadline.ts'
+      - 'supabase/pending/20261203_booking_actual_duration_p12_p24.sql'
+      - 'scripts/booking-dashboard-p24-*'
+      - 'scripts/payment-confirmation.test.ts'
+      - '.github/workflows/b25-booking-dashboard-actual-duration.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  booking-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify secured Check-in route, payment safeguards and real P24 deadline
+        run: node scripts/booking-dashboard-p24-contract.test.cjs
+
+  isolated-postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Start disposable PostgreSQL 17, no LIVE credentials
+        run: |
+          set -euo pipefail
+          docker run --rm -d --name b25_booking_actual_p24 -e POSTGRES_PASSWORD=isolated-only -e POSTGRES_DB=postgres postgres:17
+          for i in {1..80}; do
+            if docker exec b25_booking_actual_p24 pg_isready -U postgres -d postgres >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec b25_booking_actual_p24 pg_isready -U postgres -d postgres
+      - name: Install synthetic schema, actual time engine and current Booking function
+        run: |
+          set -euo pipefail
+          docker exec -i b25_booking_actual_p24 psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/booking-dashboard-p24-fixture.sql
+          docker exec -i b25_booking_actual_p24 psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/migrations/20261003000002_package_time_engine.sql
+          docker exec -i b25_booking_actual_p24 psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/pending/20261113145045_booking_fixed_slot_boundary.sql
+          base_hash="$(docker exec b25_booking_actual_p24 psql -X -U postgres -d postgres -At -c "SELECT md5(prosrc) FROM pg_proc WHERE oid='public.check_in_booking(uuid)'::regprocedure")"
+          test "$base_hash" = "fb29b1e4d72c71f5895ef8a1a1767387"
+      - name: Apply hash-guarded patch only to disposable PostgreSQL
+        run: |
+          set -euo pipefail
+          sed "s/server_now timestamptz := now();/server_now timestamptz := current_setting('test.booking_clock')::timestamptz;/" \
+            supabase/pending/20261203_booking_actual_duration_p12_p24.sql > "$RUNNER_TEMP/b25-booking-test-clock.sql"
+          docker exec -i b25_booking_actual_p24 psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < "$RUNNER_TEMP/b25-booking-test-clock.sql"
+      - name: Prove P24 full stay, original schedule, P2 midnight cap, fixed PM, overlap rejection
+        run: |
+          docker exec -i b25_booking_actual_p24 psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/booking-dashboard-p24-assertions.sql
+      - name: Remove disposable PostgreSQL
+        if: always()
+        run: docker rm -f b25_booking_actual_p24 || true
