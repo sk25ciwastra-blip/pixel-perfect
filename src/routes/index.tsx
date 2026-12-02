@@ -901,17 +901,17 @@ function Ringkasan() {
                 </div>
               ) : (
                 <div className="db-room-status-table mx-4 mb-3 min-h-0 min-w-0 flex-1 overflow-auto rounded-lg tabel-krem shadow-lg" aria-label="Daftar kamar terisi dan booking hari ini">
-                  <table className="pemisah-kolom w-full min-w-[720px] table-fixed text-center text-xs font-semibold [&_th]:text-center [&_td]:text-center xl:min-w-0">
+                  <table className="pemisah-kolom db-room-status-grid w-full min-w-[780px] table-fixed text-center text-xs font-semibold [&_th]:text-center [&_td]:text-center xl:min-w-0" data-few-rooms={statusKamarBaris.length <= 4}>
                     <colgroup>
                       <col className="w-[44px]" />
-                      <col className="w-[96px]" />
-                      <col />
-                      <col className="w-[40px]" />
-                      <col className="w-[100px]" />
-                      <col className="w-[60px]" />
                       <col className="w-[90px]" />
-                      <col className="w-[64px]" />
-                      <col className="w-[68px]" />
+                      <col />
+                      <col className="w-[52px]" />
+                      <col className="w-[99px]" />
+                      <col className="w-[65px]" />
+                      <col className="w-[98px]" />
+                      <col className="w-[72px]" />
+                      <col className="w-[74px]" />
                     </colgroup>
                     <thead className="sticky top-0 z-10 bg-navy-deep text-[11px] [&_th]:normal-case [&_th]:tracking-normal [&_th]:text-foreground [&_th]:font-bold">
                       <tr className="border-b border-gold/20">
@@ -960,7 +960,7 @@ function Ringkasan() {
                                   <p className="truncate text-xs font-bold uppercase" title={guest.full_name}>{guest.full_name}</p>
                                 </>
                               ) : <span className="text-muted-foreground">—</span>}
-                              {item && <Button variant="link" className="mt-0.5 h-auto max-w-full whitespace-normal break-words p-0 font-mono text-[11px] font-bold tracking-tight leading-snug text-gold-krem underline-offset-2 hover:underline focus-visible:underline" onClick={() => setDetailTransactionId(item.id)}>{item.transaction_number}</Button>}
+                              {item && <Button variant="link" className="db-room-trx-link mt-0.5 h-auto max-w-full whitespace-nowrap p-0 font-mono text-[10px] font-bold tracking-tight leading-snug text-gold-krem underline-offset-2 hover:underline focus-visible:underline" onClick={() => setDetailTransactionId(item.id)}>{item.transaction_number}</Button>}
                             </td>
                             <td className="px-1 py-2">
                               {item ? (
@@ -998,7 +998,7 @@ function Ringkasan() {
                                   {!terisi && booking && <IkonAksi
                                     label={bookingCheckInReason || "Check-in Booking"}
                                     disabled={Boolean(bookingCheckInReason)}
-                                    kelas="text-terisi-foreground"
+                                    kelas="db-booking-checkin-action text-terisi-foreground"
                                     onClick={() => void navigate({ to: "/booking", search: { bagian: "semua", checkin: booking.id } })}
                                   ><LogIn className="h-4 w-4" /></IkonAksi>}
                                   {terisi && <IkonAksi
