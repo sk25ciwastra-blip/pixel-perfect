@@ -765,7 +765,7 @@ function HalamanKeuangan() {
                   {([
                     ['Tanggal Operasional', tanggalPanjang || selectedSession.operational_date, CalendarDays],
                     ['Saldo Awal', rupiah(Number(selectedSession.opening_cash)), Wallet],
-                    ['Penerimaan Sesi', summarySessionId === selectedSession.id && angkaRingkasan(summary['payments_total']) !== null ? rupiah(Number(summary['payments_total'])) : 'Belum terverifikasi', ArrowDownLeft],
+                    ['Penerimaan Sesi', summarySessionId === selectedSession.id && angkaRingkasan(summary['payments_total'] as NumericSummaryValue) !== null ? rupiah(Number(summary['payments_total'])) : 'Belum terverifikasi', ArrowDownLeft],
                     ['Saldo Cash Sesi', hasExpectedCash ? rupiah(expectedCash) : 'Belum terverifikasi', Coins],
                   ] as const).map(([judul,nilai,Icon])=><div key={judul} className="flex min-w-0 items-center gap-3 lg:px-4 lg:first:pl-0">
                     <span className="ikon-bulat h-10 w-10 shrink-0 text-gold"><Icon size={19} aria-hidden="true"/></span>
@@ -865,7 +865,7 @@ function HalamanKeuangan() {
       )}
       {tab === 'Pengeluaran' && <RiwayatPengeluaranKeuangan isTraining={isTraining} />}
       {tab !== 'Ringkasan' && tab !== 'Komisi' && tab !== 'Pengeluaran' && (
-      <div className={`kf-grille kf-focus ${tab === 'Ringkasan' ? 'kf-overview' : ''}`}>
+      <div className="kf-grille kf-focus">
         {(tab === 'Sesi Kas' || tab === 'Arus Kas') && <div className="kf-colonne">
           {selectedSession && tab === 'Sesi Kas' && (
             <Panel judul="Sesi Kas Operasional" sub="Informasi sesi kas yang sedang berjalan." kanan={<span className="flex items-center gap-2 rounded-full border border-siap-foreground/30 bg-siap/40 px-4 py-1.5 text-sm font-semibold text-siap-foreground"><span className="h-2 w-2 rounded-full bg-siap-foreground" />{selectedSession.status}</span>}>
