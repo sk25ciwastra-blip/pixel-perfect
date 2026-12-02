@@ -34,7 +34,7 @@ export const Route = createFileRoute('/booking')({
       'Pemesanan',
       'Kelola reservasi dan kedatangan tamu Baturaden 25 Homestay.',
     ),
-  validateSearch: (s: Record<string, unknown>): { bagian?: 'semua' | 'hari-ini' | 'besok' | 'mendatang'; checkin?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { bagian?: 'semua' | 'hari-ini' | 'besok' | 'mendatang' | undefined; checkin?: string | undefined } => ({
     bagian: ['semua', 'hari-ini', 'besok', 'mendatang'].includes(String(s['bagian'])) ? (s['bagian'] as 'semua') : undefined,
     checkin: typeof s['checkin'] === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s['checkin'])
       ? s['checkin'] : undefined,
