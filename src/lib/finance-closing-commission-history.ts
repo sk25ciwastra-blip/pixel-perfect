@@ -40,9 +40,9 @@ export function closingCommissionFigures(
   const status = official === null ? 'Komisi belum terverifikasi'
     : cashPaid === null ? 'Pembayaran belum terverifikasi'
     : discrepancy || expenseMismatch ? 'Perlu rekonsiliasi'
-    : remaining === 0 ? 'Sudah dibayar'
-    : cashPaid > 0 ? 'Dibayar sebagian'
-    : 'Belum dibayar';
+    : remaining === 0 ? 'Pembayaran tercatat penuh'
+    : cashPaid > 0 ? 'Pembayaran tercatat sebagian'
+    : 'Pembayaran belum tercatat';
   return { official, cashPaid, remaining, status, discrepancy, expenseMismatch,
     hasSnapshot: nonNegativeRupiah(snapshot['commission_due'] ?? snapshot['komisi_resmi']) !== null };
 }
