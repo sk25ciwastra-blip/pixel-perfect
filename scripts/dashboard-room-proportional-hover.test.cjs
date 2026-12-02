@@ -5,7 +5,7 @@ const view=readFileSync('src/routes/index.tsx','utf8');
 const css=readFileSync('src/components/dashboard-panel.css','utf8');
 const existing=readFileSync('scripts/booking-dashboard-p24-contract.test.cjs','utf8');
 
-assert.ok(view.includes('db-room-status-grid w-full min-w-[720px]'), 'Restore original compact table width while retaining horizontal scroll');
+assert.ok(view.includes('db-room-status-grid w-full min-w-[740px]'), 'Restore original compact table width while retaining horizontal scroll');
 assert.ok(!view.includes('data-few-rooms={'), 'Never stretch a short room list to fill the panel');
 assert.ok(css.includes('.db-room-status-table .db-room-status-grid {\n  height: auto;'), 'Table keeps natural content height');
 assert.ok(!css.includes('.db-room-status-grid[data-few-rooms="true"]'), 'Remove forced full-height short-list rule');
@@ -25,5 +25,8 @@ assert.ok(view.includes('aria-label="Indikator status kamar" className="mt-auto'
 assert.ok(css.includes('overflow-y: auto;'), 'Many rooms retain internal scroll');
 assert.ok(!view.includes('rowSpan={'), 'No unstable row merges introduced');
 assert.ok(!css.includes('min-height: 58px;'), 'No forced tall table rows');
-assert.ok(view.includes('<col className="w-[44px]" />'), 'Keep a compact room-number column');
-console.log('PASS: compact Status Kamar rows, centered content, active Check-in hover and long-list scroll');
+assert.ok(view.includes('<col className="w-[38px]" />'), 'Keep a compact room-number column');
+assert.ok(view.includes('className="db-room-avs" role="img"'), 'AVS lamp replaces old status text cell');
+assert.ok(view.includes('aria-label={`Status kamar: ${labelStatus}`}'), 'Lamp keeps status accessible by name');
+assert.ok(!view.includes('>Sisa Waktu</th>'), 'Timer replaces previous time header');
+console.log('PASS: 10-column compact Status Kamar, accessible AVS, Check-in hover and long-list scroll');
