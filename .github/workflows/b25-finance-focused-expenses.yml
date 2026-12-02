@@ -4,6 +4,7 @@ on:
     paths:
       - 'src/routes/keuangan.tsx'
       - 'src/routes/index.tsx'
+      - 'src/routes/laporan.tsx'
       - 'src/components/keuangan.css'
       - 'src/components/riwayat-pengeluaran-keuangan.tsx'
       - 'src/components/sesi-kas-final-closing-gate.tsx'
