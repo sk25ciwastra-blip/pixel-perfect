@@ -1,0 +1,26 @@
+name: B25 Setoran Efektif (Tanpa Duplikasi Riwayat)
+on:
+  pull_request:
+    paths:
+      - 'src/lib/setoran-efektif.ts'
+      - 'src/components/riwayat-setoran-keuangan.tsx'
+      - 'scripts/setoran-efektif-archive.test.ts'
+      - '.github/workflows/b25-setoran-efektif.yml'
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Verify effective deposits and untouched historic audit data
+        run: |
+          bun scripts/setoran-efektif-archive.test.ts
+          node scripts/issue256-deposit-ledger-contract.test.mjs
+      - name: Production build and route generation
+        run: bun run build
+      - name: TypeScript verification
+        run: bunx tsc --noEmit
