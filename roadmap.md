@@ -312,3 +312,8 @@
 
 ## Tim & Akses — hapus submenu 16 November
 - [x] Submenu posisi (Receptionist/Housekeeping/Supervisor/Inspector/Investor) dihapus dari item sidebar Tim & Akses; menu jadi satu item tunggal, daftar tim utuh (8 anggota), halaman lain tidak berubah, tanpa error konsol, tanpa publikasi.
+
+## Closing otomatis backend — 2 Desember 2026
+- [x] Tambah preview, finalisasi otomatis dan versi kontrak melalui migrasi resmi 0013; legacy dan FINAL tetap.
+- [x] Uji PostgreSQL terisolasi: rumus, refund, fingerprint, akses, Training dan atomisitas; tidak melakukan Closing LIVE.
+- [x] Verifikasi metadata migrasi, hak EXECUTE dan hash sesi OPEN/FINAL tetap; tanpa UI/publish.

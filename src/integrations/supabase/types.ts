@@ -2906,6 +2906,10 @@ export type Database = {
         Args: { _allocation: Json; _reason?: string; _session_id: string }
         Returns: Json
       }
+      close_finance_cash_session_auto: {
+        Args: { _expected_fingerprint: string; _session_id: string }
+        Returns: Json
+      }
       complete_housekeeping_checklist: {
         Args: {
           _ashtray_ok: boolean
@@ -3115,6 +3119,14 @@ export type Database = {
       decide_finance_deposit: {
         Args: { _deposit_id: string; _reason?: string; _status: string }
         Returns: undefined
+      }
+      finance_auto_closing_contract_version: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      finance_auto_closing_preview: {
+        Args: { _session_id: string }
+        Returns: Json
       }
       finance_closing_count_contract_version: {
         Args: Record<PropertyKey, never>
