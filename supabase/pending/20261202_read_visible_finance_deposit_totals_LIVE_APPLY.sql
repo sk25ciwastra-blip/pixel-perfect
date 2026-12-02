@@ -1,4 +1,8 @@
 -- B25 Report | 2026-12-02
+-- ALREADY APPLIED TO LOVABLE LIVE (direct schema DDL) on 2026-12-02.
+-- AUDIT RECORD ONLY. DO NOT replay or promote to drizzle/migrations.
+-- Lovable did not record a migration for this schema change; coordinate
+-- future schema migrations with Lovable support/agent to avoid drift.
 -- Authenticated cash-session viewers may read ONLY aggregate, Owner-confirmed
 -- Cash deposit amounts and pending request counts for sessions they can see.
 -- No bank account, submitter, proof, notes or unrelated sessions are exposed.
