@@ -13,6 +13,7 @@ import { meta } from '@/lib/meta';
 import { useSesiKasKonteks } from '@/lib/sesi-kas';
 import { KeuanganArus } from '@/components/keuangan-arus';
 import { RiwayatPengeluaranKeuangan } from '@/components/riwayat-pengeluaran-keuangan';
+import { RiwayatSetoranKeuangan } from '@/components/riwayat-setoran-keuangan';
 import { DetailTransaksi } from '@/components/detail-transaksi';
 import { supabase } from '@/integrations/supabase/client';
 import { nomorDenganArsip } from '@/lib/demo-archive';
@@ -681,7 +682,7 @@ function HalamanKeuangan() {
         </div>}
         {(tab === 'Setoran' || tab === 'Refund' || tab === 'Closing' || tab === 'Riwayat' || tab === 'Sesi Kas') && <div className="kf-colonne">
           {tab === 'Setoran' && (selectedSession || isOwner) && (
-            <Panel judul="Setoran ke Owner" sub={selectedSession ? "Ajukan setoran uang ke rekening owner." : "Konfirmasi setoran sesi FINAL tanpa membuka sesi kas baru."}>
+            <Panel judul="Setoran ke Owner" sub="Pengajuan Setoran memerlukan persetujuan Owner. Nominal saat Closing adalah alokasi kas, bukan bukti uang telah diterima.">
               {isOwner && depositAuditAlerts.length > 0 && <div role="alert" className="mb-4 rounded-xl border border-amber-500/60 bg-amber-950/30 p-4 text-sm text-amber-100">
                 <strong>Pengajuan Setoran Perlu Rekonsiliasi</strong>
                 {depositAuditAlerts.map(item => <p key={item.sessionId} className="mt-2 text-xs leading-relaxed">
@@ -707,6 +708,11 @@ function HalamanKeuangan() {
               )}
             </Panel>
           )}
+          {tab === 'Setoran' && <RiwayatSetoranKeuangan
+            deposits={deposits.rows} sessions={sessions.rows} employees={employees.rows}
+            loading={deposits.loading} error={deposits.error}
+            refresh={deposits.refresh} isOwner={isOwner}
+          />}
           {tab === 'Setoran' && handoffs.rows.filter((handoff) => handoff.status === 'MENUNGGU_HITUNG').length > 0 && <Panel judul="Serah terima DI LACI"><ul className="space-y-3">{handoffs.rows.filter((handoff) => handoff.status === 'MENUNGGU_HITUNG').map((handoff) => <li key={handoff.id} className="rounded-md bg-secondary p-3 text-sm"><p>Ekspektasi: {rupiah(Number(handoff.expected_amount))}</p><div className="mt-3 grid gap-3 sm:grid-cols-2"><RupiahInput value={handoffActual} onChange={setHandoffActual} min="0" className={input} placeholder="Hitungan aktual" /><input value={handoffReason} onChange={(e) => setHandoffReason(e.target.value)} className={input} placeholder="Alasan selisih bila ada" /><Button disabled={busy} onClick={() => void confirmHandoff(handoff.id)}>Konfirmasi</Button></div></li>)}</ul></Panel>}
           {tab === 'Refund' && isOwner && (
             <Panel judul="Refund Tamu" sub="Catat pengembalian dana kepada tamu (atas persetujuan owner).">
