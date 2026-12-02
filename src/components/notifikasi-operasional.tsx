@@ -99,7 +99,7 @@ export function OperationalNotificationProvider({ children }: { children: ReactN
       inFlight = true;
       setLoading(true);
       try {
-        const loaded = await fetchNotificationSources(posisiKode);
+        const loaded = await fetchNotificationSources(posisiKode, uid);
         if (disposed) return;
         const result = projectOperationalNotices(loaded.sources, Date.now(), posisiKode);
         setNotices(result);
@@ -160,8 +160,16 @@ export function OperationalNotificationProvider({ children }: { children: ReactN
       return next;
     });
   };
+  const depositModal = notices.find(notice => !read.has(notice.id) && (notice.id.startsWith('deposit-confirmed:') || (posisiKode === 'owner' && notice.id.startsWith('deposit:'))) && Date.parse(notice.time) >= Date.parse('2026-12-02T09:00:00+07:00'));
   return <NoticeContext.Provider value={{ notices, read, markRead, markAllRead, error, loading }}>
     {children}
+    <Dialog open={Boolean(depositModal)} onOpenChange={open => { if (!open && depositModal) markRead(depositModal.id); }}>
+      <DialogContent className="max-w-md rounded-xl border border-[#d6ba7a]/60 bg-[#171714] p-6 text-[#f6efe0]">
+        <DialogTitle className="font-serif text-xl">{depositModal?.id.startsWith('deposit-confirmed:') ? 'Pengajuan Setoran Disetujui' : 'Pengajuan Setoran Baru'}</DialogTitle>
+        <DialogDescription className="text-[#decba7]">{depositModal?.body}</DialogDescription>
+        <Button className="mt-3 w-full" onClick={() => { if (depositModal) markRead(depositModal.id); }}>Mengerti</Button>
+      </DialogContent>
+    </Dialog>
   </NoticeContext.Provider>;
 }
 
