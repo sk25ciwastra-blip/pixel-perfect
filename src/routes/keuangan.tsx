@@ -19,6 +19,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { nomorDenganArsip } from '@/lib/demo-archive';
 import { canRefundTransactionStatus, canSourceRefundFromSession } from '@/lib/finance-refund-eligibility';
 import { reviewClosingCash } from '@/lib/finance-closing-count';
+import { closingSessionLedger } from '@/lib/closing-session-ledger';
 import '@/components/keuangan.css';
 
 const POLA_NOMOR = /(BTRD[A-Z]*-\d+)/;
@@ -98,6 +99,7 @@ function HalamanKeuangan() {
   // Views are URL-addressable; switching sections changes the displayed
   // module rather than scrolling around one tall mixed finance page.
   const [closingInlineError, setClosingInlineError] = useState('');
+  const [closingRefreshing, setClosingRefreshing] = useState(false);
   // The midnight rule opens the *dedicated* Closing view; it does not jump
   // around mixed panels and never submits/finalizes physical money for staff.
   useEffect(() => {
@@ -545,6 +547,7 @@ function HalamanKeuangan() {
   const sessionDeposits = deposits.rows.filter((deposit) => deposit.session_id === sid);
   const sessionExpenses = expenses.rows.filter((expense) => expense.session_id === sid);
   const sessionRefunds = refunds.rows.filter((item) => item.source_session_id === sid);
+  const closingLedger = closingSessionLedger(sessionPayments, sessionExpenses);
   const commissionDue = retroCommission.isSuccess ? retroCommission.data.payable : null;
   const commissionPayoutRows = sessionExpenses.filter(e => e.method === 'CASH' && e.category.trim().toUpperCase() === 'KOMISI');
   const commissionPaidCash = commissionPayoutRows.reduce((sum, e) => sum + Number(e.amount), 0);
@@ -602,6 +605,21 @@ function HalamanKeuangan() {
   const totalCash = Number(summary['cash'] ?? 0);
   const totalQris = Number(summary['qris'] ?? 0);
   const totalTransfer = Number(summary['transfer'] ?? 0);
+  const closingLedgerReady = summarySessionId === selectedSession?.id &&
+    !payments.loading && !payments.error && !expenses.loading && !expenses.error;
+  const closingLedgerMismatch = closingLedgerReady && (
+    Math.abs(closingLedger.cash.amount - totalCash) > .005 ||
+    Math.abs(closingLedger.qris.amount - totalQris) > .005 ||
+    Math.abs(closingLedger.transfer.amount - totalTransfer) > .005 ||
+    Math.abs(closingLedger.pengeluaran.amount - Number(summary['expenses'] ?? 0)) > .005
+  );
+  async function refreshClosingReadOnly() {
+    if (closingRefreshing) return;
+    setClosingRefreshing(true);
+    try { await refreshFinance(); }
+    catch (err) { setClosingInlineError(err instanceof Error ? err.message : 'Rekap Closing gagal dimuat ulang.'); }
+    finally { setClosingRefreshing(false); }
+  }
   const confirmedDeposits = sessionDeposits.filter((deposit) => deposit.status === 'DITERIMA');
   const waitingDeposits = sessionDeposits.filter((deposit) => deposit.status === 'MENUNGGU_KONFIRMASI_OWNER');
   // Owner-facing warning only: do not silently reject, accept, delete or
@@ -833,22 +851,61 @@ function HalamanKeuangan() {
           </Panel>}
           {tab === 'Closing' && selectedSession && (
             <section className="kf-panel" data-panel="closing" id="keuangan-closing">
-              <div className="kf-closing-summary">
+              <div className="kf-closing-summary kf-closing-summary-detailed">
                 <div className="kf-panel-heading"><span className="ikon-bulat shrink-0 text-gold"><Layers size={23} /></span><div><h2 className="font-serif">Closing Sesi Kas</h2><p className="mt-1">Input hasil perhitungan kas di akhir sesi.</p></div></div>
-                <div><p>Penerimaan Cash (Tercatat)</p><strong className="tabular-nums">{rupiah(totalCash)}</strong></div>
-                <div><p>Total QRIS</p><strong className="tabular-nums">{rupiah(totalQris)}</strong></div>
-                <div><p>Total Transfer</p><strong className="tabular-nums">{rupiah(totalTransfer)}</strong></div>
-                <div><p>Selisih / Catatan</p><p className="mt-1 break-words">{closingReason || '—'}</p></div>
-                <span className="rounded-full border border-gold/30 bg-gold/10 px-3 py-2 text-xs font-semibold text-gold-light">Form Hitung Kas Fisik</span>
+                <div><p>Penerimaan Cash</p><strong className="tabular-nums">{rupiah(totalCash)}</strong><small className="text-xs text-muted-foreground">{closingLedgerReady ? closingLedger.cash.count + ' pembayaran' : 'Memuat jumlah…'}</small></div>
+                <div><p>Penerimaan QRIS</p><strong className="tabular-nums">{rupiah(totalQris)}</strong><small className="text-xs text-muted-foreground">{closingLedgerReady ? closingLedger.qris.count + ' pembayaran' : 'Memuat jumlah…'}</small></div>
+                <div><p>Penerimaan Transfer</p><strong className="tabular-nums">{rupiah(totalTransfer)}</strong><small className="text-xs text-muted-foreground">{closingLedgerReady ? closingLedger.transfer.count + ' pembayaran' : 'Memuat jumlah…'}</small></div>
+                <div><p>Total Pengeluaran</p><strong className="tabular-nums">{closingLedgerReady ? rupiah(closingLedger.pengeluaran.amount) : '—'}</strong><small className="text-xs text-muted-foreground">{closingLedgerReady ? closingLedger.pengeluaran.count + ' pengeluaran' : 'Memuat jumlah…'}</small></div>
+                <Button type="button" variant="outline" disabled={closingRefreshing || busy} onClick={() => void refreshClosingReadOnly()}>{closingRefreshing ? 'Memperbarui…' : 'Perbarui Angka'}</Button>
               </div>
               <div className="kf-closing-form">
               {canCloseOthers && <select aria-label="Sesi kas yang ditangani" value={selectedSession.id} onChange={(e) => selectAssistedSession(e.target.value)} className={`${input} mb-4`}>{sessions.rows.filter((session) => session.status === 'OPEN').map((session) => <option key={session.id} value={session.id}>{session.operational_date} · {nama(session.opened_by)}</option>)}</select>}
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1.5fr]">
-                <label className={label}><span className="mb-1.5 block">Penerimaan Cash (Tercatat)</span><RpInput value={String(totalCash)} readOnly /></label>
-                <label className={label}><span className="mb-1.5 block">Total QRIS</span><RpInput value={String(totalQris)} readOnly /></label>
-                <label className={label}><span className="mb-1.5 block">Total Transfer</span><RpInput value={String(totalTransfer)} readOnly /></label>
-                <label id="closing-reason-field" className={label}><span className="mb-1.5 block">Selisih / Catatan</span><input value={closingReason} onChange={(e) => setClosingReason(e.target.value)} className={input} placeholder="Contoh: Sesuai, tidak ada selisih" /></label>
+              <div data-closing-ledger-breakdown className="mb-4 rounded-xl border border-gold/25 bg-gold/5 px-4 py-3">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-semibold text-gold-light">Rincian Penerimaan & Pengeluaran Sesi</h3>
+                  <span className="text-xs text-muted-foreground">{closingLedgerReady
+                    ? closingLedger.pembayaran + ' pembayaran dari ' + closingLedger.transaksiUnik + ' transaksi · ' + closingLedger.pengeluaran.count + ' pengeluaran'
+                    : 'Memuat catatan sesi…'}</span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[480px] text-left text-sm">
+                    <thead><tr className="border-b border-gold/20 text-xs text-muted-foreground">
+                      <th className="pb-2 pr-3">Komponen</th><th className="pb-2 pr-3 text-right">Jumlah Catatan</th><th className="pb-2 text-right">Nominal</th>
+                    </tr></thead>
+                    <tbody className="tabular-nums">
+                      {([
+                        ['Cash', closingLedger.cash.count, closingLedger.cash.amount, 'pembayaran'],
+                        ['QRIS', closingLedger.qris.count, closingLedger.qris.amount, 'pembayaran'],
+                        ['Transfer', closingLedger.transfer.count, closingLedger.transfer.amount, 'pembayaran'],
+                        ['Pengeluaran Cash', closingLedger.pengeluaran.cash.count, closingLedger.pengeluaran.cash.amount, 'pengeluaran'],
+                        ['Pengeluaran QRIS', closingLedger.pengeluaran.qris.count, closingLedger.pengeluaran.qris.amount, 'pengeluaran'],
+                        ['Pengeluaran Transfer', closingLedger.pengeluaran.transfer.count, closingLedger.pengeluaran.transfer.amount, 'pengeluaran'],
+                      ] as const).map(([label, count, amount, unit]) => (
+                        <tr key={label} className="border-b border-gold/10">
+                          <td className="py-2 pr-3">{label}</td>
+                          <td className="py-2 pr-3 text-right">{closingLedgerReady ? String(count) + ' ' + unit : '—'}</td>
+                          <td className="py-2 text-right font-semibold">{closingLedgerReady ? rupiah(amount) : '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {closingLedgerReady && Object.keys(closingLedger.pengeluaran.byCategory).length > 0 && (
+                  <div className="mt-3 border-t border-gold/20 pt-3">
+                    <p className="mb-2 text-xs font-semibold text-gold-light">Rincian kategori pengeluaran (sudah termasuk dalam total di atas)</p>
+                    <div className="flex flex-wrap gap-2">
+                      {Object.entries(closingLedger.pengeluaran.byCategory).map(([category, row]) => (
+                        <span key={category} className="rounded-lg border border-gold/20 bg-background/45 px-3 py-2 text-xs">{category}: <strong>{row.count} catatan · {rupiah(row.amount)}</strong></span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <p className="mt-3 text-xs text-muted-foreground">Dihitung dari catatan pembayaran dan pengeluaran sesi kas ini, bukan jumlah tamu atau kamar. Pembayaran gabungan dapat menghasilkan lebih dari satu catatan pembayaran per transaksi. Tidak termasuk pembayaran komisi yang belum dicatat sebagai pengeluaran.</p>
+                {closingLedgerMismatch && <p role="alert" className="mt-2 text-xs font-semibold text-red-300">Jumlah ledger berbeda dari ringkasan resmi. Klik Perbarui Angka dan periksa kembali sebelum menghitung Cash fisik atau melakukan Final Closing.</p>}
+                {(payments.error || expenses.error) && <p role="alert" className="mt-2 text-xs font-semibold text-red-300">Data pembayaran/pengeluaran belum dapat dibaca lengkap. Jangan gunakan jumlah ini sebelum dimuat ulang.</p>}
               </div>
+              <label id="closing-reason-field" className={label}><span className="mb-1.5 block">Selisih / Catatan</span><input value={closingReason} onChange={(e) => setClosingReason(e.target.value)} className={input} placeholder="Contoh: Sesuai, tidak ada selisih" /></label>
               <div className="mt-3 grid gap-3 sm:grid-cols-3">
                 <label className={label}><span className="mb-1.5 block">Saldo Cash setelah Pengeluaran Tercatat</span><RpInput value={hasExpectedCash ? String(expectedCash) : ''} readOnly /></label>
                 <label id="closing-physical-field" className={label}><span className="mb-1.5 block">Uang Fisik Setelah Pembayaran Komisi (wajib)</span><RpInput value={physicalCashCount} onChange={setPhysicalCashCount} /></label>
