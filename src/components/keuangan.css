@@ -419,3 +419,115 @@
  .kf-allocation-choice {transition:none;}
  .kf-allocation-choice:hover {transform:none;}
 }
+
+/* Owner Setoran approval: legible high-contrast list on the cream paper panel,
+   with a separate 3D black-gold review dialog. No inline finance mutations. */
+.kf-owner-pending-item {
+  border:1px solid rgba(196,152,80,.62);
+  color:#fff1d4;
+  background:linear-gradient(145deg,#26221c,#171819 72%,#111214);
+  box-shadow:inset 0 1px 0 rgba(255,231,174,.17),0 8px 16px rgba(0,0,0,.28);
+}
+.kf-owner-review-open {
+  color:#251906!important;
+  border:1px solid #ecd08e!important;
+  background:linear-gradient(155deg,#ffedb7,#e9c578 57%,#b78b46)!important;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.6),0 5px 10px rgba(0,0,0,.36)!important;
+  font-size:12px;
+  font-weight:800;
+}
+.kf-owner-review-dialog {
+  color:#fff3d9;
+}
+.kf-owner-review-meta {
+  border:1px solid rgba(213,171,99,.29);
+  background:linear-gradient(155deg,rgba(243,209,144,.09),rgba(17,17,16,.48));
+  box-shadow:inset 0 1px 0 rgba(253,227,164,.13);
+}
+.kf-owner-review-meta > div {
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  gap:14px;
+  padding:8px 0;
+  border-bottom:1px solid rgba(221,175,97,.15);
+}
+.kf-owner-review-meta > div:last-child {border-bottom:0;}
+.kf-owner-review-meta span {
+  color:#c4b6a0;
+  flex:0 1 42%;
+}
+.kf-owner-review-meta strong {
+  color:#ffe5b2;
+  flex:1 1 58%;
+  min-width:0;
+  text-align:right;
+  overflow-wrap:anywhere;
+}
+.kf-owner-review-ledger {
+  color:#f8ebd1;
+  border:1px solid rgba(214,174,107,.30);
+  background:linear-gradient(145deg,#24211c,#131313);
+  box-shadow:inset 0 1px 0 rgba(255,228,171,.12),0 7px 15px rgba(0,0,0,.27);
+}
+.kf-owner-review-detail, .kf-owner-review-ledger-total {
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+  gap:14px;
+  padding:10px 0;
+  border-bottom:1px solid rgba(211,178,117,.16);
+}
+.kf-owner-review-detail dt {color:#cabb9f;font-size:12px;line-height:1.4;flex:1;}
+.kf-owner-review-detail dd {
+  color:#f8e6c1; margin:0;text-align:right;min-width:100px;
+  font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+}
+.kf-owner-review-detail dd small {display:block;color:#bdac8b;font-size:10px;font-weight:400;}
+.kf-owner-review-ledger-total {padding:13px 0 4px;border:0;}
+.kf-owner-review-ledger-total dt {color:#f5db9d;font-weight:800;font-size:12px;}
+.kf-owner-review-ledger-total dd {color:#ffe5ab;font-size:18px;font-weight:900;font-variant-numeric:tabular-nums;}
+.kf-owner-review-choice {
+  color:#ead2a7;
+  border:1px solid rgba(215,175,101,.36);
+  background:linear-gradient(165deg,#302920,#151515);
+  box-shadow:inset 0 1px 0 rgba(255,233,180,.15),0 5px 12px rgba(0,0,0,.32);
+  transition:transform .16s ease,filter .16s ease;
+}
+.kf-owner-review-choice[aria-pressed="true"] {
+  color:#2d1d09;
+  border-color:#f0d493;
+  background:linear-gradient(160deg,#fce5ad,#dcad65 64%,#aa7c3e);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.58),0 7px 15px rgba(0,0,0,.39);
+}
+.kf-owner-review-choice:not(:disabled):hover {transform:translateY(-1px);filter:brightness(1.1);}
+.kf-owner-review-choice:disabled {opacity:.40;cursor:not-allowed;}
+.kf-owner-review-choice:focus-visible {outline:2px solid #f8df99;outline-offset:2px;}
+.kf-owner-review-check {
+  color:#f4dfb8;
+  border:1px solid rgba(230,183,96,.35);
+  background:linear-gradient(150deg,rgba(194,149,72,.20),rgba(19,19,17,.78));
+}
+.kf-owner-review-warning {
+  color:#ffe1a9;
+  border:1px solid rgba(231,166,71,.54);
+  background:linear-gradient(135deg,rgba(142,84,29,.33),rgba(35,26,19,.85));
+}
+.kf-owner-review-reason {
+  color:#fff2d2;
+  border:1px solid rgba(210,166,90,.47);
+  background:#111111;
+  outline:none;
+}
+.kf-owner-review-reason:focus {border-color:#f6db9b;box-shadow:0 0 0 2px rgba(240,189,99,.18);}
+@media(max-width:450px) {
+  .kf-owner-review-meta > div {display:block;}
+  .kf-owner-review-meta strong {display:block;text-align:left;margin-top:3px;}
+  .kf-owner-review-detail {gap:7px;}
+  .kf-owner-review-detail dd {min-width:85px;font-size:12px;}
+  .kf-owner-review-ledger-total dd {font-size:16px;}
+}
+@media (prefers-reduced-motion:reduce) {
+  .kf-owner-review-choice {transition:none;}
+  .kf-owner-review-choice:hover {transform:none;}
+}
