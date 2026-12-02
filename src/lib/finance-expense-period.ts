@@ -50,3 +50,30 @@ export function financeExpenseDayLabel(day: string) {
     timeZone:'Asia/Jakarta', weekday:'long', day:'numeric', month:'long', year:'numeric',
   });
 }
+
+/** Move by a calendar day in WIB, including empty dates and month/year edges. */
+export function financeShiftExpenseDay(day: string, delta: number): string {
+  financeExpensePeriodWib(day.slice(0, 7), day);
+  if (!Number.isSafeInteger(delta) || Math.abs(delta) > 366) throw new Error('Perubahan hari tidak valid.');
+  const date = new Date(day + 'T12:00:00Z');
+  date.setUTCDate(date.getUTCDate() + delta);
+  const shifted = date.toISOString().slice(0, 10);
+  financeExpensePeriodWib(shifted.slice(0, 7), shifted);
+  return shifted;
+}
+
+/** Preserve the chosen day-of-month where possible when changing month.
+ * Clamp invalid day numbers (e.g. 31 -> 30) and never select a future WIB day.
+ */
+export function financeExpenseDayForMonth(day: string, month: string, today: string): string {
+  financeExpensePeriodWib(day.slice(0, 7), day);
+  financeExpensePeriodWib(today.slice(0, 7), today);
+  if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error('Pilih bulan yang valid.');
+  const [year, monthNumber] = month.split('-').map(Number);
+  if (year! < 2020 || year! > 2100) throw new Error('Tahun belum valid.');
+  const lastDate = new Date(Date.UTC(year!, monthNumber!, 0)).getUTCDate();
+  const proposed = month + '-' + String(Math.min(Number(day.slice(8, 10)), lastDate)).padStart(2, '0');
+  const limited = proposed > today ? today : proposed;
+  financeExpensePeriodWib(limited.slice(0, 7), limited);
+  return limited;
+}
