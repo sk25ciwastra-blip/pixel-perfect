@@ -154,3 +154,38 @@ REVOKE ALL ON FUNCTION public.close_finance_cash_session_allocated(
 GRANT EXECUTE ON FUNCTION public.close_finance_cash_session_allocated(
   uuid,text,text,numeric,numeric,uuid
 ) TO authenticated;
+
+-- Session-scoped, read-only totals for Cash AND Transfer remittances.
+-- Old read_visible_finance_deposit_totals() remains unchanged for consumers.
+CREATE OR REPLACE FUNCTION public.read_visible_finance_deposit_totals_v2()
+RETURNS TABLE(
+  session_id uuid,
+  accepted_cash numeric,
+  accepted_transfer numeric,
+  accepted_total numeric,
+  pending_count bigint
+)
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $b25$
+  SELECT s.id,
+    COALESCE(SUM(d.amount) FILTER (
+      WHERE d.status = 'DITERIMA' AND d.method = 'CASH'),0)::numeric,
+    COALESCE(SUM(d.amount) FILTER (
+      WHERE d.status = 'DITERIMA' AND d.method = 'Transfer'),0)::numeric,
+    COALESCE(SUM(d.amount) FILTER (
+      WHERE d.status = 'DITERIMA' AND d.method IN ('CASH','Transfer')),0)::numeric,
+    COUNT(d.id) FILTER (WHERE d.status='MENUNGGU_KONFIRMASI_OWNER')::bigint
+  FROM public.finance_cash_sessions s
+  LEFT JOIN public.finance_deposits d ON d.session_id=s.id
+  WHERE auth.uid() IS NOT NULL
+    AND (
+      (s.opened_by=auth.uid()
+        AND NOT public.finance_training_current_user_is_restricted())
+      OR public.finance_is_owner_or_supervisor(auth.uid())
+      OR public.finance_training_current_user_can_read_session(s.id)
+    )
+  GROUP BY s.id;
+$b25$;
+REVOKE ALL ON FUNCTION public.read_visible_finance_deposit_totals_v2() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.read_visible_finance_deposit_totals_v2() TO authenticated;
