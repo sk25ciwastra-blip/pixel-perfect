@@ -45,7 +45,7 @@ test('Expense history has exact requested table headers and no Method column', (
   expect(thead).not.toContain('>No. Pengeluaran</th>');
   expect(thead).not.toContain('Waktu (WIB)');
   expect(tbody).toContain("})} WIB</td>");
-  expect(tbody).toContain('splitExpenseNote(row.note).keperluan');
+  expect(tbody).toContain('displayPurpose(row.note)');
   expect(tbody).toContain('splitExpenseNote(row.note).catatan');
   expect(tbody).toContain('sessionEmployee(row.session_id)');
   expect(tbody).not.toContain('{row.method}</td>');

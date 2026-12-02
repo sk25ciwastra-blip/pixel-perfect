@@ -77,7 +77,7 @@ export function SetoranHistoryDetailDialog({
       const { data,error } = await rpc('read_visible_finance_deposit_totals_v2');
       if(error) throw Error(error.message);
       if(!Array.isArray(data)) throw Error('Rekonsiliasi penerimaan Setoran belum tersedia');
-      const row = data.find((item:Record<string,unknown>) => item.session_id===selected?.session_id);
+      const row = data.find((item:Record<string,unknown>) => item['session_id']===selected?.session_id);
       if(!row) throw Error('Sesi tidak ditemukan pada rekap penerimaan yang diizinkan');
       const received = Number(row.accepted_total);
       const count = Number(row.pending_count);
@@ -105,8 +105,7 @@ export function SetoranHistoryDetailDialog({
 
   return <AlertDialog open={selected!==null} onOpenChange={open=>{if(!open)onClose();}}>
     <AlertDialogContent data-deposit-history-premium
-      className="kf-closing-confirm-dialog kf-setoran-history-dialog max-h-[min(92dvh,860px)] w-[calc(100vw-1.25rem)] max-w-[690px] overflow-y-auto rounded-[23px] p-0"
-      onPointerDownOutside={event=>event.preventDefault()}>
+      className="kf-closing-confirm-dialog kf-setoran-history-dialog max-h-[min(92dvh,860px)] w-[calc(100vw-1.25rem)] max-w-[690px] overflow-y-auto rounded-[23px] p-0">
       {selected && <div>
         <header className="kf-closing-confirm-head px-5 pb-5 pt-6 sm:px-7 sm:pt-7">
           <div className="flex items-center gap-3">

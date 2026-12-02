@@ -21,7 +21,7 @@ test('An explicit controlled premium confirmation is required before DELETE', ()
   expect(page).toContain("Konfirmasi Hapus");
   expect(page).toContain("Apakah Anda yakin ingin menghapus pilihan ini?");
   expect(page).toContain("Ya, Hapus Pilihan");
-  expect(page).toContain("onPointerDownOutside={event => event.preventDefault()}");
+  expect(page).toContain("onEscapeKeyDown={event => { if (busy) event.preventDefault(); }}");
   const deleteCall = page.indexOf("tabel().delete().eq('id', current.item.id).eq('kind', kind).select('id')");
   expect(deleteCall).toBeGreaterThan(-1);
   expect(page.indexOf("async function simpanDialog()")).toBeLessThan(deleteCall);
@@ -39,7 +39,8 @@ test('Edit validates a nonblank unique name and writes only the matched Owner op
 
 test('Success feedback is after a verified server write and supports Edit, Delete and Add', () => {
   expect(page).toContain("if (!Array.isArray(data) || data.length !== 1)");
-  expect(page).toContain("await finishSuccess(current.mode,");
+  expect(page).toContain("await finishSuccess('edit', name)");
+  expect(page).toContain("await finishSuccess('delete', current.item.name)");
   expect(page).toContain("await finishSuccess('add', name)");
   expect(page).toContain("mode: 'success'");
   expect(page).toContain("Pilihan berhasil dihapus");

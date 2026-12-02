@@ -78,8 +78,7 @@ export function OwnerDepositApprovalDialog({
   }}>
     <AlertDialogContent data-owner-setoran-approval-dialog
       className="kf-closing-confirm-dialog kf-owner-review-dialog max-h-[min(92dvh,850px)] w-[calc(100vw-1.5rem)] max-w-[620px] overflow-y-auto rounded-[24px] p-0"
-      onEscapeKeyDown={(event) => { if (busy || pending) event.preventDefault(); }}
-      onPointerDownOutside={(event) => event.preventDefault()}>
+      onEscapeKeyDown={(event) => { if (busy || pending) event.preventDefault(); }}>
       <div className="kf-closing-confirm-head px-5 pb-5 pt-6 sm:px-7 sm:pt-7">
         <div className="flex items-center gap-3">
           <span className="kf-closing-confirm-seal flex size-12 shrink-0 items-center justify-center rounded-2xl">
@@ -112,8 +111,8 @@ export function OwnerDepositApprovalDialog({
 
         <h3 className="mt-5 text-sm font-bold text-[#f5d99b]">Rekonsiliasi dengan Closing</h3>
         <dl className="kf-owner-review-ledger mt-2 rounded-xl p-4">
-          <SnapshotDetail label="Total Pendapatan Sesi" value={review.snapshot?.total_gross}/>
-          <SnapshotDetail label="Komisi Resmi Sesi" value={review.snapshot?.commission_due}/>
+          <SnapshotDetail label="Total Pendapatan Sesi" value={review.snapshot?.['total_gross']}/>
+          <SnapshotDetail label="Komisi Resmi Sesi" value={review.snapshot?.['commission_due']}/>
           <AmountDetail label="Wajib Setor Cash dari sistem" amount={review.wajibSetor}/>
           <AmountDetail label="Saldo Dibawa ke sesi berikutnya" amount={review.dibawa}/>
           <AmountDetail label="Alokasi Setor sesuai metode" amount={review.allocated} note={review.method === 'TRANSFER'?'Dana Cash yang disetorkan via Transfer':'Setor tunai'}/>

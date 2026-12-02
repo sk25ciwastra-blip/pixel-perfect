@@ -21,10 +21,10 @@ export function reviewOwnerDeposit(
   deposits: Deposit[],
 ) {
   const snapshot = snapshotOf(session);
-  const isSplit = snapshot?.allocation_mode === 'SETOR_DIBAWA';
+  const isSplit = snapshot?.['allocation_mode'] === 'SETOR_DIBAWA';
   const method = selected.method.toUpperCase();
   const amount = cashInteger(selected.amount);
-  const allocated = cashInteger(method === 'CASH' ? snapshot?.setor_cash : method === 'TRANSFER' ? snapshot?.setor_transfer : null);
+  const allocated = cashInteger(method === 'CASH' ? snapshot?.['setor_cash'] : method === 'TRANSFER' ? snapshot?.['setor_transfer'] : null);
   const pendingForSession = deposits.filter(row => row.session_id === selected.session_id && row.status === 'MENUNGGU_KONFIRMASI_OWNER');
   const acceptedForMethod = deposits.filter(row => row.session_id === selected.session_id &&
     row.status === 'DITERIMA' && row.method.toUpperCase() === method);
@@ -33,11 +33,11 @@ export function reviewOwnerDeposit(
     .reduce((sum, row) => sum + Number(row.amount), 0);
   const totalPending = pendingForSession.reduce((sum, row) => sum + Number(row.amount), 0);
   const left = allocated === null ? null : allocated - acceptedAmount;
-  const wajibSetor = cashInteger(snapshot?.wajib_setor_cash);
-  const dibawa = isSplit ? cashInteger(snapshot?.dibawa) : cashInteger(snapshot?.dibawa ?? 0);
-  const requestedTotal = isSplit ? cashInteger(snapshot?.setoran_terencana) : null;
-  const plannedCash = cashInteger(snapshot?.setor_cash);
-  const plannedTransfer = cashInteger(snapshot?.setor_transfer);
+  const wajibSetor = cashInteger(snapshot?.['wajib_setor_cash']);
+  const dibawa = isSplit ? cashInteger(snapshot?.['dibawa']) : cashInteger(snapshot?.['dibawa'] ?? 0);
+  const requestedTotal = isSplit ? cashInteger(snapshot?.['setoran_terencana']) : null;
+  const plannedCash = cashInteger(snapshot?.['setor_cash']);
+  const plannedTransfer = cashInteger(snapshot?.['setor_transfer']);
   const splitValid = !isSplit || (
     wajibSetor !== null && dibawa !== null && requestedTotal !== null &&
     plannedCash !== null && plannedTransfer !== null &&
