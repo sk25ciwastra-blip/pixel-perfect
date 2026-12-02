@@ -3,7 +3,7 @@ import { openWhatsApp } from '@/lib/whatsapp';
 import { DetailTransaksi } from '@/components/detail-transaksi';
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarPlus, X, Search, CalendarDays, ArrowUpDown, User, Phone, Clock, Circle, ChevronRight, Settings2 } from 'lucide-react';
+import { CalendarPlus, X, Search, CalendarDays, ArrowUpDown, User, Phone, Clock, Circle, ChevronRight, Settings2, ArrowLeftRight } from 'lucide-react';
 import { Kerangka } from '@/components/kerangka';
 import { RupiahInput } from '@/components/rupiah-input';
 import { FormulirPemesanan } from '@/components/formulir-pemesanan';
@@ -23,6 +23,7 @@ import {
 } from '@/lib/combined-payments';
 import { featureFlags } from '@/lib/feature-flags';
 import { isBookingRescheduleWindowClosed, isNewBookingCheckInTooNear } from '@/lib/booking-reschedule-window';
+import { bookingTransferCandidates } from '@/lib/booking-room-transfer';
 import { choosePaymentMethods, amountAfterPaymentSwitch } from '@/lib/payment-method-choice';
 import { usePaymentConfirmation } from '@/lib/use-payment-confirmation';
 import { DialogCheckInBerhasil } from '@/components/konfirmasi-pembayaran';
@@ -34,10 +35,12 @@ export const Route = createFileRoute('/booking')({
       'Pemesanan',
       'Kelola reservasi dan kedatangan tamu Baturaden 25 Homestay.',
     ),
-  validateSearch: (s: Record<string, unknown>): { bagian?: 'semua' | 'hari-ini' | 'besok' | 'mendatang' | undefined; checkin?: string | undefined } => ({
+  validateSearch: (s: Record<string, unknown>): { bagian?: 'semua' | 'hari-ini' | 'besok' | 'mendatang' | undefined; checkin?: string | undefined; pindah?: string | undefined } => ({
     bagian: ['semua', 'hari-ini', 'besok', 'mendatang'].includes(String(s['bagian'])) ? (s['bagian'] as 'semua') : undefined,
     checkin: typeof s['checkin'] === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s['checkin'])
       ? s['checkin'] : undefined,
+    pindah: typeof s['pindah'] === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s['pindah'])
+      ? s['pindah'] : undefined,
   }),
   component: Halaman,
 });
@@ -85,7 +88,7 @@ function bookingArrival(
 
 function Halaman() {
   const paymentConfirmation = usePaymentConfirmation();
-  const { bagian = 'semua', checkin: bookingToCheckIn } = Route.useSearch();
+  const { bagian = 'semua', checkin: bookingToCheckIn, pindah: bookingToMove } = Route.useSearch();
   const cocokJadwal = (t: { scheduled_check_in: string | null }) => {
     if (bagian === 'semua') return true;
     if (!t.scheduled_check_in) return false;
@@ -110,6 +113,13 @@ function Halaman() {
   const [open, setOpen] = useState(false);
   const [selectedBookingId, setSelectedBookingId] = useState('');
   const dashboardCheckInOpened = useRef<string | null>(null);
+  const dashboardMoveOpened = useRef<string | null>(null);
+  const [transferBookingId, setTransferBookingId] = useState('');
+  const [transferTargetRoomId, setTransferTargetRoomId] = useState('');
+  const [transferConfirmation, setTransferConfirmation] = useState('');
+  const [transferReason, setTransferReason] = useState('');
+  const [transferError, setTransferError] = useState('');
+  const [transferBusy, setTransferBusy] = useState(false);
 const [detailBookingId, setDetailBookingId] = useState('');
   const [paymentMethods, setPaymentMethods] = useState<MetodePembayaran[]>(['QRIS']);
   const [paymentAmounts, setPaymentAmounts] = useState<Partial<Record<MetodePembayaran, string>>>({ QRIS: '' });
@@ -142,6 +152,15 @@ const {
   loading: paymentSessionLoading,
   error: paymentSessionError,
 } = useSesiKasKonteks();
+  // Operator can reassign only an active Booking to a READY room of the same type.
+  const canTransferBooking = !readOnly && !isTraining
+    && ['owner', 'receptionist', 'supervisor'].includes(posisiKode ?? '');
+  const transferBooking = transactions.rows.find(item => item.id === transferBookingId && item.status === 'booking');
+  const transferSourceRoom = rooms.rows.find(room => room.id === transferBooking?.room_id);
+  const transferOptions = useMemo(
+    () => bookingTransferCandidates(transferBooking, rooms.rows, transactions.rows),
+    [transferBooking, rooms.rows, transactions.rows],
+  );
 
   const selectedBooking = transactions.rows.find(
     (item) => item.id === selectedBookingId,
