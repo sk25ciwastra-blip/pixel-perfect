@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const laporan = readFileSync('src/routes/laporan.tsx', 'utf8');
+const closing = laporan.slice(laporan.indexOf('id="laporan-closing"'));
+assert.ok(laporan.includes('lp-laporan-tunggal'), 'Single-page Laporan');
+assert.ok(!laporan.includes('<nav className="lp-tabs"'), 'No nested module tabs');
+assert.ok(!laporan.includes('<Link to='), 'No redirection-only buttons');
+assert.ok(laporan.includes('onClick={exportCsv}'), 'Preserve CSV export');
+assert.ok(laporan.includes('rentangLaporan(pilihan)'), 'Preserve date filter');
+assert.ok(laporan.includes('const rekap = useMemo('), 'Real daily report remains');
+assert.ok(laporan.includes('perMetode'), 'Payment method breakdown remains');
+assert.ok(laporan.includes('const deposits = useTable(\'finance_deposits\', isOwner)'), 'Only Owner reads deposit ledger');
+assert.ok(laporan.includes("s.status === 'FINAL'"), 'Show only FINAL Closing sessions');
+assert.ok(laporan.includes("String(b.closed_at ?? b.created_at ?? '')"), 'Newest FINAL first');
+assert.ok(closing.includes('riwayatSnapshot(s.closing_snapshot)'), 'Read immutable session snapshot');
+assert.ok(closing.includes("'physical_cash_count'"), 'Show actual recorded physical cash');
+assert.ok(closing.includes("'cash_expenses'"), 'Show recorded Cash expenses');
+assert.ok(closing.includes("'cash_difference'"), 'Show physical Cash variance');
+assert.ok(closing.includes("'setor_cash'"), 'Show planned Cash allocation separately');
+assert.ok(closing.includes("d.status === 'DITERIMA' && d.method === 'CASH'"), 'Only confirmed Cash deposits count as Owner received');
+assert.ok(closing.includes('!isOwner ? \'Khusus Owner\''), 'Staff cannot see deceptive partial Owner totals');
+assert.ok(closing.includes('Komisi Cash tercatat di pengeluaran'), 'Commission history is actual Cash payout only');
+assert.ok(!closing.includes('rpc('), 'Report is read-only');
+assert.ok(!closing.includes('.insert(') && !closing.includes('.update(') && !closing.includes('.delete('), 'No finance writes');
+console.log('PASS Laporan single page, real Closing history, Owner deposit reconciliation (21 checks)');
