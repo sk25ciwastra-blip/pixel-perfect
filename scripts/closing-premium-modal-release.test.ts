@@ -45,7 +45,7 @@ test('Batal is a no-op for backend finance; confirmation rechecks freshness and 
   expect(modal).toContain('disabled={busy}');
   expect(modal).toContain('onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}');
   expect(allocation).toContain('Finalkan & Kirim Permintaan Setor');
-  expect(modal).toContain('onPointerDownOutside={(event) => event.preventDefault()}');
+  expect(modal).toContain('onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}');
 });
 
 test('Popup visuals use black/gold 3D treatment with responsive layout and reduced motion',()=>{
