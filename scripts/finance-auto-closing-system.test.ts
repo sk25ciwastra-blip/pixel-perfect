@@ -26,6 +26,20 @@ test('LIVE 2 Dec 2026: gross 2,135m 149k commission, QRIS 510k, cash expenses 24
    payment_counts:{cash:17,qris:4,transfer:0,total:21},expense_cash_count:12});
  expect(p.wajib_setor_cash).toBe(1232500);
 });
+test('LIVE SQL returns canonical flat counts and cash_expenses_ keys',()=>{
+ const {status,payment_counts,expense_cash_count,expenses_cash_total,expenses_cash_noncommission,...rest}=base;
+ const p=parseClosingAutoPreview({
+   ...rest, session_status:status,
+   cash_count:payment_counts.cash,qris_count:payment_counts.qris,
+   transfer_count:payment_counts.transfer,gross_count:payment_counts.total,
+   cash_expenses_count:expense_cash_count,
+   cash_expenses_total:expenses_cash_total,
+   cash_expenses_noncommission:expenses_cash_noncommission,
+ });
+ expect(p.wajib_setor_cash).toBe(1500000);
+ expect(p.payment_counts.total).toBe(17);
+ expect(p.expense_cash_count).toBe(3);
+});
 test('Cash-paid commission already in expense ledger must not be deducted twice',()=>{
  const p=parseClosingAutoPreview({...base,commission_paid_cash:140000,commission_reserved:0,
    expenses_cash_total:340000,expenses_cash_noncommission:200000});
