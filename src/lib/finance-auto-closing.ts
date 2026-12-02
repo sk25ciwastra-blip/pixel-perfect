@@ -43,19 +43,29 @@ const toInteger = (raw: unknown, key: string) => {
 export function parseClosingAutoPreview(data: unknown): ClosingAutoPreview {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('Rincian Closing resmi tidak valid');
   const raw = data as Record<string, unknown>;
-  if (raw.status !== 'OPEN') throw Error('Sesi kas bukan OPEN. Muat ulang halaman.');
+  if ((raw.status ?? raw.session_status) !== 'OPEN') throw Error('Sesi kas bukan OPEN. Muat ulang halaman.');
   if (typeof raw.fingerprint !== 'string' || raw.fingerprint.length < 12) throw Error('Bukti versi Closing belum tersedia');
-  const converted = Object.fromEntries(money.map(key => [key, toInteger(raw[key], key)])) as Record<typeof money[number], number>;
+  // Backend publishes its canonical finance keys (cash_expenses_*, gross_count,
+  // cash_count, session_status); adapt names for presentation only. Never
+  // substitute zero for an absent value.
+  const serverKeys: Partial<Record<typeof money[number], string>> = {
+    expenses_cash_total: 'cash_expenses_total',
+    expenses_cash_noncommission: 'cash_expenses_noncommission',
+  };
+  const converted = Object.fromEntries(money.map(key => [
+    key, toInteger(raw[key] ?? raw[serverKeys[key] ?? key], key),
+  ])) as Record<typeof money[number], number>;
   const countObj = raw.payment_counts;
-  if (!countObj || typeof countObj !== 'object' || Array.isArray(countObj)) throw Error('Jumlah pembayaran resmi belum tersedia');
-  const counts = countObj as Record<string, unknown>;
+  const counts = countObj && typeof countObj === 'object' && !Array.isArray(countObj)
+    ? countObj as Record<string, unknown>
+    : { cash: raw.cash_count, qris: raw.qris_count, transfer: raw.transfer_count, total: raw.gross_count };
   const payment_counts = {
     cash: toInteger(counts.cash,'count_cash'),
     qris: toInteger(counts.qris,'count_qris'),
     transfer: toInteger(counts.transfer,'count_transfer'),
     total: toInteger(counts.total,'count_total'),
   };
-  const expense_cash_count = toInteger(raw.expense_cash_count, 'count_expense_cash');
+  const expense_cash_count = toInteger(raw.expense_cash_count ?? raw.cash_expenses_count, 'count_expense_cash');
   if (Object.values(payment_counts).some(x => x < 0) || expense_cash_count < 0 ||
     payment_counts.total !== payment_counts.cash + payment_counts.qris + payment_counts.transfer) {
     throw Error('Jumlah pembayaran tidak konsisten');
