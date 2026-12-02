@@ -1019,7 +1019,7 @@ function Ringkasan() {
             </section>
 
             {/* Transaksi terbaru */}
-            <section className="panel-mewah db-panel-operasional db-recent-transactions-panel flex min-w-0 flex-col p-4" aria-labelledby="judul-trx-terbaru">
+            <section className="panel-mewah db-panel-operasional db-recent-transactions-panel flex min-h-0 min-w-0 flex-col overflow-hidden p-4" aria-labelledby="judul-trx-terbaru">
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="ikon-bulat size-10 shrink-0 text-gold"><FileText className="size-5" strokeWidth={1.6} /></span>
@@ -1043,13 +1043,13 @@ function Ringkasan() {
                   </div>
                 </div>
               ) : (
-                <ol className="db-transaksi-list mt-1 max-h-[330px] overflow-y-auto pr-2 divide-y divide-gold/15">
+                <ol className="db-transaksi-list mt-1 min-h-0 flex-1 overflow-y-auto overflow-x-hidden pr-2 divide-y divide-gold/15" aria-label="Daftar transaksi terbaru yang dapat digulir">
                   {transaksiTerbaru.map((t) => {
                     const metodeKode = t.metode.toLowerCase();
                     const warnaMetode = metodeKode === "qris" ? "var(--v0-info)" : metodeKode === "transfer" ? "var(--v0-ungu)" : "var(--gold)";
                     const labelMetode = metodeKode === "qris" ? "QRIS" : metodeKode === "transfer" ? "TRANSFER" : "CASH";
                     return (
-                      <li key={t.id} className="db-recent-row py-2.5">
+                      <li key={t.id} className="db-recent-row py-1.5">
                         <span aria-hidden="true" className={`inline-flex size-9 shrink-0 items-center justify-center rounded-lg border ${t.jenis === "masuk" ? "border-siap/40 bg-siap/10 text-siap-foreground" : "border-bahaya/40 bg-bahaya/10 text-bahaya-foreground"}`}>
                           {t.jenis === "masuk" ? <ArrowDownLeft className="size-4" strokeWidth={2} /> : <ArrowUpRight className="size-4" strokeWidth={2} />}
                         </span>
