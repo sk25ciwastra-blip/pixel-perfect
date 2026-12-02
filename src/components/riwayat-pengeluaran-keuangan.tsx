@@ -99,14 +99,14 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
   const totalRows = data?.rows.length ?? 0;
   const hasFilter = Boolean(search.trim() || method || category);
   const pilihTanggal = (value: string) => {
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value) || value > today || value < '2020-01-01') return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value > today || value < '2020-01-01') return;
     try { financeExpensePeriodWib(value.slice(0, 7), value); }
     catch { return; }
     setDay(value);
     setSelected(null);
   };
   const updateMonth = (value: string) => {
-    if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(value) || value < '2020-01' || value > today.slice(0, 7)) return;
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value) || value < '2020-01' || value > today.slice(0, 7)) return;
     try { pilihTanggal(financeExpenseDayForMonth(day, value, today)); }
     catch { return; }
   };
@@ -208,7 +208,7 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
             <td className="kf-expense-ledger-session max-w-[180px] break-words px-3 py-3">{sessionEmployee(row.session_id)}</td>
             <td className="kf-expense-ledger-amount whitespace-nowrap px-3 py-3 text-right tabular-nums">{rupiah(row.amount)}</td>
             <td className="px-3 py-3 text-center"><Button size="sm" variant="outline" className="kf-expense-warm-detail" onClick={()=>setSelected(row)}>Lihat</Button></td>
-          </tr>)}{visible.length===0 && <tr><td colSpan={9} className="p-6 text-center"> {totalRows > 0 && hasFilter ? 'Tidak ada pengeluaran yang sesuai filter pada ' : 'Belum ada riwayat pengeluaran pada '}{financeExpenseDayLabel(day)}.</td></tr>}</tbody>
+          </tr>)}{visible.length===0 && <tr><td colSpan={9} className="p-6 text-center">{totalRows > 0 && hasFilter ? 'Tidak ada pengeluaran yang sesuai filter pada ' : 'Belum ada riwayat pengeluaran pada '}{financeExpenseDayLabel(day)}.</td></tr>}</tbody>
         </table>
       </div>
     </>}
