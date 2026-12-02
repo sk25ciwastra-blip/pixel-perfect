@@ -1,5 +1,7 @@
 import { CheckCircle2, ClipboardList, History, ReceiptText, ShieldCheck, UserRound, Wallet, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { rpc } from '@/lib/data-live';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogFooter } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { rupiah } from '@/lib/data-contoh';
@@ -69,16 +71,33 @@ export function SetoranHistoryDetailDialog({
     : 'Owner (Pemilik)';
   const bank = selected?.bank_account_id
     ? banks.find(item=>item.id===selected.bank_account_id) : undefined;
-  const sameSession = selected ? deposits.filter(item=>item.session_id===selected.session_id) : [];
-  const received = sameSession.filter(item=>item.status==='DITERIMA')
-    .reduce((sum,item)=>sum+Number(item.amount),0);
-  const pending = sameSession.filter(item=>item.status==='MENUNGGU_KONFIRMASI_OWNER')
-    .reduce((sum,item)=>sum+Number(item.amount),0);
+  const officialSetoran = useQuery({
+    queryKey:['finance-setoran-history-session-total',selected?.session_id],
+    enabled: Boolean(selected),
+    queryFn: async () => {
+      const { data,error } = await rpc('read_visible_finance_deposit_totals_v2');
+      if(error) throw Error(error.message);
+      if(!Array.isArray(data)) throw Error('Rekonsiliasi penerimaan Setoran belum tersedia');
+      const row = data.find((item:Record<string,unknown>) => item.session_id===selected?.session_id);
+      if(!row) throw Error('Sesi tidak ditemukan pada rekap penerimaan yang diizinkan');
+      const received = Number(row.accepted_total);
+      const count = Number(row.pending_count);
+      if(!Number.isSafeInteger(received) || received<0 ||
+         !Number.isSafeInteger(count) || count<0) throw Error('Rekap Setoran belum dapat diverifikasi');
+      return { received, pendingCount:count };
+    },
+    staleTime:15_000,
+    refetchOnWindowFocus:true,
+  });
+  // Raw deposit rows may be RLS-filtered by employee. Use the authorized
+  // session aggregate rather than presenting a partial set as total received.
+  const received = officialSetoran.data?.received ?? null;
+  const pendingCount = officialSetoran.data?.pendingCount ?? null;
   const split = snap['allocation_mode']==='SETOR_DIBAWA';
   const planned = nilai(split ? snap['setoran_terencana'] : snap['setor_cash']);
   const carried = nilai(snap['dibawa']);
   const officialCash = nilai(isAuto ? snap['wajib_setor_cash'] : snap['physical_cash_count']);
-  const remaining = planned === null ? null : planned-received;
+  const remaining = planned === null || received === null ? null : planned-received;
   const sameMethod = method==='TRANSFER' ? nilai(snap['setor_transfer']) : nilai(snap['setor_cash']);
 
   return <AlertDialog open={selected!==null} onOpenChange={open=>{if(!open)onClose();}}>
@@ -130,7 +149,7 @@ export function SetoranHistoryDetailDialog({
               <Detail name="Alokasi Setor metode ini" value={rupiahResmi(sameMethod)}/>
               <Detail name="Saldo Dibawa ke sesi berikutnya" value={rupiahResmi(carried)}/>
               <Detail name="Setoran yang sudah diterima Owner (sesi ini)" value={rupiahResmi(received)}/>
-              <Detail name="Setoran masih menunggu Owner (sesi ini)" value={rupiahResmi(pending)}/>
+              <Detail name="Jumlah pengajuan menunggu (sesi ini)" value={pendingCount===null?'Belum terverifikasi':String(pendingCount)+' pengajuan'}/>
               <Detail name="Sisa Setoran setelah persetujuan Owner" value={remaining===null?'Belum terverifikasi':rupiah(remaining)}/>
             </dl>
             <p className="mt-3 text-xs leading-relaxed text-[#cdbb9a]">
@@ -138,6 +157,7 @@ export function SetoranHistoryDetailDialog({
                 'Ini adalah Closing dengan format historis. Komponen yang tidak tersedia pada snapshot lama ditandai Belum tercatat, bukan diisi dengan perkiraan.'}
             </p>
           </section>
+          {officialSetoran.isError && <p role="alert" className="mt-3 text-xs text-amber-200">Total Setoran sesi belum dapat diverifikasi. Periksa kembali akses atau jaringan. Tidak ada angka yang diisi dengan perkiraan.</p>}
           <section className="kf-setoran-history-section mt-4">
             <h3 className="kf-setoran-history-section-title"><History size={16} aria-hidden="true"/>Identitas Audit</h3>
             <dl>
