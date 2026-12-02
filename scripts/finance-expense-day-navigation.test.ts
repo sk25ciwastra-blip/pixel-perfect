@@ -72,7 +72,7 @@ test('Daily banner uses proper official fonts, readable contrast and counts', ()
 
 test('Open Cash Session panel is ONLY on Finance Ringkasan after no OPEN session is confirmed', () => {
   expect(finance).toContain("tab === 'Ringkasan' && !isTraining && !sessions.loading && !sessions.error");
-  expect(finance).toContain("!activeSession && !sessions.rows.some(session => session.status === 'OPEN')");
+  expect(finance).toContain("!activeSession && selectedSession?.status !== 'OPEN' && !sessions.rows.some(session => session.status === 'OPEN')");
   expect(finance).toContain('data-panel="buka-sesi-ringkasan"');
   expect(finance).not.toContain('      {!activeSession && !isTraining && (');
   expect(finance).toContain("rpc('open_finance_cash_session'");
