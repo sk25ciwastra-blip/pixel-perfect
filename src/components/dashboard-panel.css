@@ -375,3 +375,48 @@
     max-height: 26rem;
   }
 }
+
+
+/* Status Kamar: the header stays at the top, and a short list spreads evenly
+ * through the available panel instead of leaving a large empty lower area.
+ * Long lists retain the existing internal scroll and fixed dashboard height. */
+.db-room-status-table .db-room-status-grid[data-few-rooms="true"] {
+  height: 100%;
+}
+.db-room-status-table .db-room-status-grid :is(th, td) {
+  text-align: center;
+  vertical-align: middle;
+}
+.db-room-status-table .db-room-status-grid tbody td {
+  min-height: 58px;
+}
+.db-room-status-table .db-room-trx-link {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+}
+
+/* A READY Booking gets a clear but restrained raised/glowing hover, matching
+ * the other action icons; DIRTY/CLEANING/occupied bookings stay disabled. */
+.db-panel-operasional .db-room-status-table button.db-booking-checkin-action:not(:disabled) {
+  background: color-mix(in oklab, currentColor 8%, var(--premium-surface));
+  transition: transform 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+.db-panel-operasional .db-room-status-table button.db-booking-checkin-action:hover:not(:disabled),
+.db-panel-operasional .db-room-status-table button.db-booking-checkin-action:focus-visible:not(:disabled) {
+  background: color-mix(in oklab, currentColor 15%, var(--premium-surface));
+  transform: translateY(-2px) scale(1.08);
+  box-shadow: 0 5px 14px color-mix(in oklab, currentColor 22%, transparent);
+}
+.db-panel-operasional .db-room-status-table button.db-booking-checkin-action:disabled {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .db-panel-operasional .db-room-status-table button.db-booking-checkin-action {
+    transition: none;
+  }
+  .db-panel-operasional .db-room-status-table button.db-booking-checkin-action:hover,
+  .db-panel-operasional .db-room-status-table button.db-booking-checkin-action:focus-visible {
+    transform: none;
+  }
+}
