@@ -822,12 +822,12 @@ function HalamanKeuangan() {
             </Panel>
           )}
           {tab === 'Sesi Kas' && sessions.rows.some(session => session.status === 'FINAL') && (
-            <Panel judul="Riwayat Closing" sub="Arsip sesi yang sudah FINAL. Tanggal operasional sesi tidak selalu sama dengan satu tanggal pembayaran.">
+            <Panel judul="Riwayat Closing" sub="Arsip sesi FINAL. Cash sebelum komisi, pembayaran komisi, dan Cash bersih dicatat terpisah bila tersedia pada snapshot resmi. Sesi lama tidak ditulis ulang.">
               <div className="overflow-x-auto rounded-xl border border-gold/20">
                 <table className="w-full min-w-[700px] text-left text-sm">
                   <thead className="bg-gold/10 text-xs text-gold-light"><tr>
                     <th className="px-3 py-3">Tanggal Sesi</th><th className="px-3 py-3">Waktu FINAL (WIB)</th>
-                    <th className="px-3 py-3 text-right">Cash Diharapkan</th><th className="px-3 py-3 text-right">Cash Fisik Tercatat</th>
+                    <th className="px-3 py-3 text-right">Cash Sebelum Komisi</th><th className="px-3 py-3 text-right">Komisi Dibayar Cash</th><th className="px-3 py-3 text-right">Cash Bersih Diharapkan</th><th className="px-3 py-3 text-right">Cash Fisik Tercatat</th>
                     <th className="px-3 py-3 text-right">Selisih</th><th className="px-3 py-3">Status</th>
                   </tr></thead>
                   <tbody>{sessions.rows.filter(session => session.status === 'FINAL')
@@ -842,6 +842,8 @@ function HalamanKeuangan() {
                       return <tr key={session.id} className="border-t border-gold/10">
                         <td className="whitespace-nowrap px-3 py-3 font-semibold">{session.operational_date}</td>
                         <td className="whitespace-nowrap px-3 py-3 text-xs">{session.closed_at ? new Date(session.closed_at).toLocaleString('id-ID', {timeZone:'Asia/Jakarta',dateStyle:'medium',timeStyle:'short'}) + ' WIB' : '—'}</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{amount('cash_before_commission')}</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{amount('commission_paid_cash')}</td>
                         <td className="px-3 py-3 text-right tabular-nums">{amount('expected_cash')}</td>
                         <td className="px-3 py-3 text-right tabular-nums">{amount('physical_cash_count')}</td>
                         <td className="px-3 py-3 text-right tabular-nums">{amount('cash_difference')}</td>
