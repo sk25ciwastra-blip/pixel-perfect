@@ -1,0 +1,27 @@
+name: B25 Closing Cash Net of Commission
+on:
+  pull_request:
+    paths:
+      - 'src/routes/keuangan.tsx'
+      - 'supabase/pending/20261202_closing_commission_cash_net_RELEASE_GATE.sql'
+      - 'scripts/closing-commission-net-cash-contract.test.mjs'
+      - '.github/workflows/b25-closing-commission-net-cash.yml'
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Source and finance safety contract
+        run: node scripts/closing-commission-net-cash-contract.test.mjs
+      - name: Typecheck
+        run: bunx tsc --noEmit
+      - name: Production build
+        run: bun run build
