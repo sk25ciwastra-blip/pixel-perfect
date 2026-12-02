@@ -4,6 +4,8 @@ on:
     paths:
       - 'src/components/riwayat-pengeluaran-keuangan.tsx'
       - 'src/lib/finance-expense-period.ts'
+      - 'src/lib/finance-expense-display.ts'
+      - 'scripts/finance-expense-ledger-columns.test.ts'
       - 'src/components/keuangan.css'
       - 'src/routes/keuangan.tsx'
       - 'scripts/finance-expense-day-navigation.test.ts'
@@ -21,6 +23,7 @@ jobs:
       - name: Verify WIB daily history and single Ringkasan-only session-opening gate
         run: |
           bun test scripts/finance-expense-day-navigation.test.ts
+          bun test scripts/finance-expense-ledger-columns.test.ts
           node scripts/finance-focused-navigation-contract.test.mjs
       - name: Production build
         run: bun run build
