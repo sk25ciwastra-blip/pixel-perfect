@@ -99,6 +99,13 @@
       "when": 1796233393863,
       "tag": "0013_finance_auto_closing_contract_v1",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796233728475,
+      "tag": "0014_finance_auto_closing_preview_json_keys",
+      "breakpoints": true
     }
   ]
 }

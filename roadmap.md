@@ -317,3 +317,7 @@
 - [x] Tambah preview, finalisasi otomatis dan versi kontrak melalui migrasi resmi 0013; legacy dan FINAL tetap.
 - [x] Uji PostgreSQL terisolasi: rumus, refund, fingerprint, akses, Training dan atomisitas; tidak melakukan Closing LIVE.
 - [x] Verifikasi metadata migrasi, hak EXECUTE dan hash sesi OPEN/FINAL tetap; tanpa UI/publish.
+
+## Kontrak JSON preview Closing — 2 Desember 2026
+- [x] Tambah nama kunci dan payment_counts sesuai Owner melalui migrasi resmi 0014 fungsi saja; tanpa UI/data.
+- [x] 42 tes PostgreSQL lokal PASS; nama, tipe, nilai, fingerprint dan akses teruji; hash sesi OPEN/FINAL existing tetap.

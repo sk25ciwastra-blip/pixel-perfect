@@ -200,11 +200,41 @@ class Contract(unittest.TestCase):
         result=sql('BEGIN;'+seed()+actor()+f"SELECT public.finance_auto_closing_preview('{S}')->>'fingerprint' AS old_fp\n\\gset\nRESET ROLE;"+expense(1)+f"SET LOCAL ROLE authenticated;SELECT public.close_finance_cash_session_auto('{S}',:'old_fp');ROLLBACK;")
         self.assertNotEqual(result.returncode,0)
         self.assertIn('Fingerprint Closing berubah',result.stderr)
+    def test_39_preview_required_top_level_keys_and_types(self):
+        j=self.run_case()[0]
+        self.assertIsInstance(j['fingerprint'],str)
+        self.assertEqual(j['status'],'OPEN')
+        for key in ['total_gross','cash','qris','transfer','commission_due','commission_paid_cash',
+                    'commission_reserved','expenses_cash_total','expenses_cash_noncommission',
+                    'refunds_total','refunds_cash','opening_cash','owner_net','cash_expected',
+                    'wajib_setor_cash','deficit','expense_cash_count']:
+            self.assertIn(type(j[key]),(int,float),key)
+        self.assertEqual(j['payment_counts'],{'cash':1,'qris':0,'transfer':0,'total':1})
+        for key,value in j['payment_counts'].items():self.assertEqual(type(value),int,key)
+    def test_40_preview_cash_expense_contract_values(self):
+        j=self.run_case(expense(3000,'KOMISI')+expense(5000))[0]
+        self.assertEqual(j['expenses_cash_total'],8000)
+        self.assertEqual(j['expenses_cash_noncommission'],5000)
+        self.assertEqual(j['expense_cash_count'],2)
+        self.assertEqual(j['expenses_cash_total'],j['cash_expenses_total'])
+        self.assertEqual(j['expenses_cash_noncommission'],j['cash_expenses_noncommission'])
+    def test_41_preview_nested_payment_counts_all_methods(self):
+        setup=f"INSERT INTO public.payments(transaction_id,cash_session_id,method,amount) VALUES ('{T}','{S}','QRIS',40000),('{T}','{S}','Transfer',20000);"
+        j=self.run_case(setup)[0]
+        self.assertEqual(j['payment_counts'],{'cash':1,'qris':1,'transfer':1,'total':3})
+    def test_42_preview_empty_ledger_numeric_zero_counts(self):
+        j=self.run_case('DELETE FROM public.payments;')[0]
+        self.assertEqual(j['payment_counts'],{'cash':0,'qris':0,'transfer':0,'total':0})
+        self.assertEqual(j['expense_cash_count'],0)
+        self.assertEqual(j['expenses_cash_total'],0)
+        self.assertEqual(j['expenses_cash_noncommission'],0)
+        self.assertEqual(j['status'],'OPEN')
 
 if __name__=='__main__':
-    if len(sys.argv)!=2:
-        raise SystemExit('Usage: python3 scripts/finance-auto-closing-disposable.test.py <exact-migration.sql> (fresh localhost:55439 only)')
-    migration=Path(sys.argv.pop()).resolve()
+    if len(sys.argv)<2:
+        raise SystemExit('Usage: python3 scripts/finance-auto-closing-disposable.test.py <migration.sql> [followup.sql ...] (fresh localhost:55439 only)')
+    migrations=[Path(arg).resolve() for arg in sys.argv[1:]]
+    sys.argv=sys.argv[:1]
     bootstrap=CMD.copy();bootstrap[bootstrap.index('-d')+1]='postgres'
     created=subprocess.run(bootstrap,input=f'CREATE DATABASE {DATABASE};',text=True,capture_output=True,env=ENV)
     if created.returncode:raise SystemExit(created.stderr)
@@ -212,7 +242,7 @@ if __name__=='__main__':
     legacy=(ROOT/'supabase/migrations/20261201120000_commission_session_total_rounding.sql').read_text()
     start=legacy.index('create or replace function public.read_finance_retro_commission(')
     end=legacy.index('$commission$;',start)+len('$commission$;')
-    result=sql(fixture+legacy[start:end]+migration.read_text())
+    result=sql(fixture+legacy[start:end]+''.join(migration.read_text() for migration in migrations))
     if result.returncode:raise SystemExit(result.stderr)
     try:
         unittest.main(verbosity=2)
