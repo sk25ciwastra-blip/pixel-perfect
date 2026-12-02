@@ -52,17 +52,19 @@ check("Transient alerts and overtime actions remain", room.includes("dashboardMe
   && room.includes("bookingPeringatan.length > 0 &&")
   && room.includes("overtimePerluTindakan.length > 0 &&")
 );
-check("Populated room table grows toward the bottom indicators", room.includes(
-  'db-room-status-table mx-4 mb-3 min-w-0 flex-1 overflow-auto'
+check("Populated room table fills remaining fixed-height viewport", room.includes(
+  'db-room-status-table mx-4 mb-3 min-h-0 min-w-0 flex-1 overflow-auto'
 ) && !room.includes('max-h-[400px]'));
-check("Long room lists remain scrollable in their own viewport",
+check("Long room lists scroll without increasing paired card height",
   css.includes('.db-room-status-table {') &&
-  css.includes('max-height: min(70dvh, 42rem);') &&
-  css.includes('overscroll-behavior: contain;'));
+  css.includes('max-height: none;') &&
+  css.includes('overflow: auto;') &&
+  css.includes('overscroll-behavior: contain;') &&
+  css.includes('height: 32rem;'));
 check("Empty state fills remainder before bottom chips", css.includes(
   ".db-room-status-empty {"
-) && css.includes("flex: 1 1 auto;") && css.includes("min-height: 13rem;"));
-check("Mobile empty state uses limited minimum height", css.includes(
+) && css.includes("flex: 1 1 auto;") && css.includes("min-height: 0;"));
+check("Mobile status panel is height-bounded", css.includes(
   "@media (max-width: 640px)"
-) && css.includes("min-height: 11rem;"));
+) && css.includes("height: 26rem;"));
 console.log(passed + " dashboard status presentation guards PASS");

@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const dashboard=readFileSync('src/routes/index.tsx','utf8');
+const css=readFileSync('src/components/dashboard-panel.css','utf8');
+assert.ok(dashboard.includes('db-room-transactions-row mt-5 grid'), 'Room and recent activity share the same grid');
+assert.ok(dashboard.includes('db-room-status-panel flex min-w-0 flex-col overflow-hidden'), 'Room panel is a flex column with clipped outer overflow');
+assert.ok(dashboard.includes('db-recent-transactions-panel flex min-w-0 flex-col'), 'Recent activity is same grid row');
+assert.ok(dashboard.includes('db-room-status-table mx-4 mb-3 min-h-0'), 'Room table can shrink before scrolling');
+assert.ok(dashboard.includes('aria-label="Indikator status kamar"'), 'Keep indicators outside scrollable table');
+assert.ok(dashboard.includes('className="sticky top-0 z-10'), 'Keep the room table header visible while scrolling');
+assert.ok(dashboard.includes('statusKamarBaris.map('), 'All room entries are still rendered (not truncated)');
+assert.ok(css.includes('.db-room-transactions-row {\n    height: 32rem;'), 'Desktop panel row has fixed height');
+assert.ok(css.includes('.db-room-transactions-row > .db-panel-operasional'), 'Both panels have identical height');
+assert.ok(css.includes('grid-template-rows: minmax(0, 1fr);'), 'Grid row can shrink');
+assert.ok(css.includes('.db-room-status-table {\n  min-height: 0;\n  max-height: none;\n  flex: 1 1 auto;\n  overflow: auto;'), 'Only table is scrollable');
+assert.ok(css.includes('overscroll-behavior: contain;'), 'Wheel scroll is contained in the table');
+assert.ok(css.includes('@media (max-width: 640px)'), 'Mobile height is bounded');
+assert.ok(!css.includes('max-height: min(70dvh, 42rem)'), 'Remove old table height that grows with room count');
+console.log('PASS dashboard fixed equal-height panels and internal room scroll (14 assertions)');

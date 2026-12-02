@@ -854,7 +854,7 @@ function Ringkasan() {
             )}
           </div>
           {/* Tabel kamar (kiri) + Transaksi terbaru (kanan) */}
-          <div className="mt-5 grid grid-cols-1 items-stretch gap-5 xl:grid-cols-[minmax(0,1.95fr)_minmax(320px,1fr)]">
+          <div className="db-room-transactions-row mt-5 grid grid-cols-1 items-stretch gap-5 xl:grid-cols-[minmax(0,1.95fr)_minmax(320px,1fr)]">
             <section className="panel-mewah db-panel-operasional db-room-status-panel flex min-w-0 flex-col overflow-hidden" aria-labelledby="judul-status-kamar">
               <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3 pt-4">
                 <div className="flex min-w-0 items-center gap-3">
@@ -899,7 +899,7 @@ function Ringkasan() {
                   </div>
                 </div>
               ) : (
-                <div className="db-room-status-table mx-4 mb-3 min-w-0 flex-1 overflow-auto rounded-lg tabel-krem shadow-lg" aria-label="Daftar kamar terisi dan booking hari ini">
+                <div className="db-room-status-table mx-4 mb-3 min-h-0 min-w-0 flex-1 overflow-auto rounded-lg tabel-krem shadow-lg" aria-label="Daftar kamar terisi dan booking hari ini">
                   <table className="pemisah-kolom w-full min-w-[720px] table-fixed text-center text-xs font-semibold [&_th]:text-center [&_td]:text-center xl:min-w-0">
                     <colgroup>
                       <col className="w-[44px]" />
@@ -1019,7 +1019,7 @@ function Ringkasan() {
             </section>
 
             {/* Transaksi terbaru */}
-            <section className="panel-mewah db-panel-operasional flex min-w-0 flex-col p-4" aria-labelledby="judul-trx-terbaru">
+            <section className="panel-mewah db-panel-operasional db-recent-transactions-panel flex min-w-0 flex-col p-4" aria-labelledby="judul-trx-terbaru">
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="ikon-bulat size-10 shrink-0 text-gold"><FileText className="size-5" strokeWidth={1.6} /></span>

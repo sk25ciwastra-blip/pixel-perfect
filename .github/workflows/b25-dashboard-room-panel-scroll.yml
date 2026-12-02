@@ -1,0 +1,24 @@
+name: B25 Dashboard Kamar Panel Tetap dan Scroll
+on:
+  pull_request:
+    paths:
+      - 'src/routes/index.tsx'
+      - 'src/components/dashboard-panel.css'
+      - 'scripts/dashboard-fixed-room-panel-contract.test.mjs'
+      - '.github/workflows/b25-dashboard-room-panel-scroll.yml'
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Dashboard fixed-height and scroll regression contract
+        run: node scripts/dashboard-fixed-room-panel-contract.test.mjs
+      - name: Build and generate route types
+        run: bun run build
+      - name: Typecheck
+        run: bunx tsc --noEmit
