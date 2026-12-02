@@ -1,4 +1,5 @@
-import { CalendarDays, CheckCircle2, ClipboardList, History, Landmark, ReceiptText, ShieldCheck, UserRound, Wallet } from 'lucide-react';
+import { CheckCircle2, ClipboardList, History, ReceiptText, ShieldCheck, UserRound, Wallet, type LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogFooter } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { rupiah } from '@/lib/data-contoh';
@@ -38,7 +39,7 @@ function Detail({name,value}: {name:string;value:string}) {
     <dt>{name}</dt><dd>{value}</dd>
   </div>;
 }
-function Group({title,icon:Icon,children}:{title:string;icon:typeof Wallet;children:React.ReactNode}) {
+function Group({title,icon:Icon,children}:{title:string;icon:LucideIcon;children:ReactNode}) {
   return <section className="kf-setoran-history-section">
     <h3 className="kf-setoran-history-section-title"><Icon size={16} aria-hidden="true"/>{title}</h3>
     <dl>{children}</dl>
