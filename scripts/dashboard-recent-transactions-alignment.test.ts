@@ -8,7 +8,7 @@ const block=page.slice(start,end);
 test('recent dashboard transaction uses aligned four-column layout and EXPENSE badge',()=>{
   expect(start).toBeGreaterThan(-1);
   expect(end).toBeGreaterThan(start);
-  expect(block).toContain('className="db-recent-row py-2.5"');
+  expect(block).toContain('className="db-recent-row py-1.5"');
   expect(block).toContain('className="db-recent-identity min-w-0"');
   expect(block).toContain('className="db-recent-status');
   expect(block).toContain('className="db-recent-amount');

@@ -5,7 +5,7 @@ const dashboard=readFileSync('src/routes/index.tsx','utf8');
 const css=readFileSync('src/components/dashboard-panel.css','utf8');
 assert.ok(dashboard.includes('db-room-transactions-row mt-5 grid'), 'Room and recent activity share the same grid');
 assert.ok(dashboard.includes('db-room-status-panel flex min-w-0 flex-col overflow-hidden'), 'Room panel is a flex column with clipped outer overflow');
-assert.ok(dashboard.includes('db-recent-transactions-panel flex min-w-0 flex-col'), 'Recent activity is same grid row');
+assert.ok(dashboard.includes('db-recent-transactions-panel flex min-h-0 min-w-0 flex-col overflow-hidden'), 'Recent activity is same grid row');
 assert.ok(dashboard.includes('db-room-status-table mx-4 mb-3 min-h-0'), 'Room table can shrink before scrolling');
 assert.ok(dashboard.includes('aria-label="Indikator status kamar"'), 'Keep indicators outside scrollable table');
 assert.ok(dashboard.includes('className="sticky top-0 z-10'), 'Keep the room table header visible while scrolling');

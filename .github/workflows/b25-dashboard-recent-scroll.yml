@@ -1,0 +1,28 @@
+name: B25 Dashboard Transaksi Terbaru Full-height Scroll
+on:
+  pull_request:
+    paths:
+      - 'src/routes/index.tsx'
+      - 'src/components/dashboard-panel.css'
+      - 'scripts/dashboard-recent-scroll-contract.test.mjs'
+      - 'scripts/dashboard-recent-transactions-alignment.test.ts'
+      - '.github/workflows/b25-dashboard-recent-scroll.yml'
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Recent transaction scroll and alignment
+        run: |
+          node scripts/dashboard-recent-scroll-contract.test.mjs
+          bun test scripts/dashboard-recent-transactions-alignment.test.ts
+          node scripts/dashboard-fixed-room-panel-contract.test.mjs
+      - name: Production build and route generation
+        run: bun run build
+      - name: Typecheck
+        run: bunx tsc --noEmit
