@@ -828,6 +828,7 @@ function HalamanKeuangan() {
         </div>}
       </div>
       )}
+      </div>
       {detailTrx && <DetailTransaksi key={detailTrx} transactionId={detailTrx} onClose={() => setDetailTrx(null)} />}
     </Kerangka>
   );
