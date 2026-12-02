@@ -20,6 +20,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { nomorDenganArsip } from '@/lib/demo-archive';
 import { canRefundTransactionStatus, canSourceRefundFromSession } from '@/lib/finance-refund-eligibility';
 import { parseClosingAutoPreview } from '@/lib/finance-auto-closing';
+import { calculateClosingAllocation, type ClosingAllocationPriority, type ClosingRemittanceMethod } from '@/lib/finance-closing-allocation';
 import '@/components/keuangan.css';
 
 const POLA_NOMOR = /(BTRD[A-Z]*-\d+)/;
@@ -30,6 +31,16 @@ function NomorTeks({ teks }: { teks: string }) {
 
 const VIEWS = ['Ringkasan', 'Sesi Kas', 'Pengeluaran', 'Setoran', 'Refund', 'Komisi', 'Arus Kas', 'Riwayat', 'Closing'] as const;
 type KeuanganView = typeof VIEWS[number];
+type ClosingAllocationDetails = {
+  sessionId: string;
+  operationalDate: string;
+  fingerprint: string;
+  requiredCash: number;
+  priority: ClosingAllocationPriority;
+  firstAmount: string;
+  method: ClosingRemittanceMethod;
+  idempotencyKey: string;
+};
 type ClosingConfirmDetails = {
   sessionId: string;
   operationalDate: string;
@@ -109,6 +120,8 @@ function HalamanKeuangan() {
   const [closingInlineError, setClosingInlineError] = useState('');
   const [closingConfirm, setClosingConfirm] = useState<ClosingConfirmDetails | null>(null);
   const [closingConfirmError, setClosingConfirmError] = useState('');
+  const [allocationDialog, setAllocationDialog] = useState<ClosingAllocationDetails | null>(null);
+  const [allocationError, setAllocationError] = useState('');
   const closingConfirmInFlight = useRef(false);
   // The midnight rule opens the *dedicated* Closing view; it does not jump
   // around mixed panels and never submits/finalizes physical money for staff.
@@ -175,6 +188,8 @@ function HalamanKeuangan() {
     setClosingInlineError('');
     setClosingConfirm(null);
     setClosingConfirmError('');
+    setAllocationDialog(null);
+    setAllocationError('');
     if (selectedSession) {
       const sessionId = selectedSession.id;
       void rpc(isTraining ? 'get_training_finance_session_summary' : 'get_finance_session_summary', { _session_id: sessionId }).then(({ data, error }) => {
@@ -269,10 +284,8 @@ function HalamanKeuangan() {
     });
   }
 
-  // Step two is the ONLY place permitted to finalize. Verify server-side
-  // numbers again on the actual click, preserve optimistic stale protection,
-  // and keep the dialog visible on failure. The database also recomputes
-  // under its own lock; the UI never writes a physical cash figure.
+  // The premium confirmation is only STEP ONE. Cash is not marked FINAL
+  // until the cashier chooses a conserved Setor/Dibawa split and submits it.
   async function confirmCloseSession() {
     const details = closingConfirm;
     if (!details || busy || closingConfirmInFlight.current ||
@@ -282,28 +295,88 @@ function HalamanKeuangan() {
     setBusy(true);
     setClosingConfirmError('');
     try {
-      const { data, error: previewError } = await rpc('finance_auto_closing_preview', {
-        _session_id: details.sessionId,
-      });
-      if (previewError) throw new Error('Gagal memeriksa ulang angka Closing: ' + previewError.message);
+      const { data, error } = await rpc('finance_auto_closing_preview', { _session_id: details.sessionId });
+      if (error) throw Error('Angka Closing tidak dapat diverifikasi: '+error.message);
       const current = parseClosingAutoPreview(data);
       if (current.fingerprint !== details.fingerprint) {
         setClosingConfirm(null);
         void autoClosing.refetch();
-        showClosingError('Data pembayaran atau pengeluaran berubah sejak popup dibuka. Periksa angka Closing terbaru sebelum mencoba lagi.');
+        showClosingError('Pembayaran atau pengeluaran berubah. Periksa nilai Wajib Setor terbaru.');
         return;
       }
-      const { error: finalError } = await rpc('close_finance_cash_session_auto', {
+      setAllocationDialog({
+        sessionId: details.sessionId,
+        operationalDate: details.operationalDate,
+        fingerprint: details.fingerprint,
+        requiredCash: details.wajibSetorCash,
+        priority: details.wajibSetorCash > 0 ? 'SETOR' : 'DIBAWA',
+        firstAmount: String(details.wajibSetorCash),
+        method: 'CASH',
+        idempotencyKey: crypto.randomUUID(),
+      });
+      setAllocationError('');
+      setClosingConfirm(null);
+    } catch(err) {
+      setClosingConfirmError(err instanceof Error ? err.message : 'Angka Closing belum dapat diverifikasi');
+    } finally {
+      closingConfirmInFlight.current = false;
+      setBusy(false);
+    }
+  }
+
+  // The sole FINAL write. The server locks the OPEN session, recomputes
+  // fingerprint and atomically records allocations + one pending Owner
+  // deposit. Never consider the cash received before Owner approval.
+  async function finalizeAllocatedClosing() {
+    const details = allocationDialog;
+    if (!details || busy || closingConfirmInFlight.current ||
+      isTraining || selectedSession?.id !== details.sessionId ||
+      selectedSession.status !== 'OPEN') return;
+    let allocation;
+    try {
+      allocation = calculateClosingAllocation(
+        details.requiredCash, details.priority, details.firstAmount, details.method);
+    } catch(err) {
+      setAllocationError(err instanceof Error ? err.message : 'Pembagian uang tidak valid');
+      return;
+    }
+    closingConfirmInFlight.current = true;
+    setBusy(true);
+    setAllocationError('');
+    let saved = false;
+    try {
+      const { data, error: previewError } = await rpc('finance_auto_closing_preview', {
+        _session_id: details.sessionId,
+      });
+      if (previewError) throw Error('Verifikasi Closing gagal: ' + previewError.message);
+      const current = parseClosingAutoPreview(data);
+      if (current.fingerprint !== details.fingerprint ||
+        current.wajib_setor_cash !== details.requiredCash) {
+        setAllocationDialog(null);
+        void autoClosing.refetch();
+        showClosingError('Saldo Closing berubah. Pilih ulang Setor dan Dibawa berdasarkan angka terbaru.');
+        return;
+      }
+      const { error: finalError } = await rpc('close_finance_cash_session_allocated', {
         _session_id: details.sessionId,
         _expected_fingerprint: details.fingerprint,
+        _setor_method: allocation.method,
+        _setor_amount: allocation.setor,
+        _dibawa_amount: allocation.dibawa,
+        _idempotency_key: details.idempotencyKey,
       });
-      if (finalError) throw new Error(finalError.message);
-      setClosingConfirm(null);
-      setMessage('Closing otomatis telah difinalkan. Pengajuan Setoran Wajib tetap menunggu konfirmasi Owner.');
+      if (finalError) throw Error(finalError.message);
+      saved = true;
+      setAllocationDialog(null);
+      setDepositPopup({
+        title: 'Final Closing Berhasil',
+        body: `Sesi ${details.operationalDate} berhasil FINAL. Permintaan Setor ${rupiah(allocation.setor)} ${allocation.setor > 0 ? 'telah dikirim ke Owner dan menunggu persetujuan' : '(tidak ada Setoran)'}; saldo Dibawa ${rupiah(allocation.dibawa)} akan menjadi saldo awal sesi kas berikutnya, bukan pendapatan baru.`,
+      });
       try { await refreshFinance(); }
-      catch { setMessage('Closing berhasil FINAL, tetapi tampilan belum terbarui. Muat ulang untuk melihat status terbaru; jangan ulangi Final Closing.'); }
-    } catch (error) {
-      setClosingConfirmError(error instanceof Error ? error.message : 'Final Closing belum berhasil. Periksa catatan terbaru sebelum mengulang.');
+      catch { setMessage('Closing sudah FINAL, tetapi daftar belum dimuat ulang. Periksa Riwayat sebelum mencoba tindakan lainnya.'); }
+    } catch(err) {
+      setAllocationError((saved ? 'Closing berhasil tetapi data perlu diperiksa: ' : 'Closing belum berhasil: ') +
+        (err instanceof Error ? err.message : 'Gangguan tidak diketahui'));
     } finally {
       closingConfirmInFlight.current = false;
       setBusy(false);
@@ -1027,6 +1100,92 @@ function HalamanKeuangan() {
               </AlertDialogFooter>
             </div>
           )}
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={allocationDialog !== null} onOpenChange={(open) => {
+        if (!open && !busy) { setAllocationDialog(null); setAllocationError(''); }
+      }}>
+        <AlertDialogContent data-closing-allocation-dialog
+          className="kf-closing-confirm-dialog max-h-[min(92dvh,790px)] w-[calc(100vw-2rem)] max-w-[600px] overflow-y-auto rounded-[22px] p-0"
+          onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}
+          onPointerDownOutside={(event) => event.preventDefault()}>
+          <div className="kf-closing-confirm-head px-5 pb-4 pt-6 sm:px-7 sm:pt-7">
+            <div className="flex items-center gap-3">
+              <span className="kf-closing-confirm-seal flex size-12 shrink-0 items-center justify-center rounded-2xl"><Landmark size={24} aria-hidden="true" /></span>
+              <div>
+                <span className="kf-closing-confirm-eyebrow block text-[10px] font-bold uppercase tracking-[.19em]">Baturaden 25 Homestay · Langkah terakhir</span>
+                <AlertDialogTitle className="mt-1 font-serif text-[25px] font-semibold leading-tight">Pembagian Setor & Dibawa</AlertDialogTitle>
+              </div>
+            </div>
+            <AlertDialogDescription className="mt-3 text-[13px] leading-relaxed">
+              Pilih uang yang disetor dan uang yang dibawa. Jumlah keduanya wajib sama dengan Wajib Setor Cash dari sistem.
+            </AlertDialogDescription>
+            <p className="kf-closing-confirm-session mt-3 text-xs">Sesi {allocationDialog?.operationalDate}</p>
+          </div>
+          {allocationDialog && (() => {
+            let breakdown: ReturnType<typeof calculateClosingAllocation> | null = null;
+            try { breakdown = calculateClosingAllocation(allocationDialog.requiredCash,allocationDialog.priority,
+              allocationDialog.firstAmount,allocationDialog.method); } catch { /* Show validation on click. */ }
+            return <div className="px-5 pb-6 sm:px-7 sm:pb-7">
+              <div className="kf-closing-confirm-hero rounded-2xl px-5 py-4 text-center">
+                <p className="text-xs font-semibold uppercase tracking-[.13em]">Total Cash yang harus dipertanggungjawabkan</p>
+                <strong className="mt-1 block text-[clamp(25px,6vw,36px)] font-black tabular-nums">{rupiah(allocationDialog.requiredCash)}</strong>
+              </div>
+              <div role="group" aria-label="Pilih prioritas pembagian" className="mt-4 grid grid-cols-2 gap-2">
+                {(['SETOR','DIBAWA'] as const).map(choice => (
+                  <button key={choice} type="button" disabled={busy}
+                    aria-pressed={allocationDialog.priority===choice}
+                    className={`kf-allocation-choice rounded-xl px-3 py-3 text-sm font-bold ${allocationDialog.priority===choice ? 'kf-allocation-selected' : ''}`}
+                    onClick={() => {
+                      setAllocationDialog(prev => prev ? {...prev,priority:choice,
+                        firstAmount:String(choice==='SETOR'?breakdown?.setor ?? 0:breakdown?.dibawa ?? 0)} : null);
+                      setAllocationError('');
+                    }}>
+                    {choice==='SETOR'?'Setor dahulu':'Dibawa dahulu'}
+                  </button>
+                ))}
+              </div>
+              <label className="mt-4 block text-sm">
+                <span className="mb-2 block font-semibold">{allocationDialog.priority==='SETOR'?'Nominal yang disetor':'Nominal yang dibawa karyawan'}</span>
+                <span className="kf-allocation-input flex items-center gap-2 rounded-xl border border-[#b49053]/40 bg-black/30 px-4 py-3">
+                  <span className="text-sm text-[#dbbd83]">Rp</span>
+                  <RupiahInput aria-label="Nominal pembagian" value={allocationDialog.firstAmount} min="0"
+                    onChange={amount => { setAllocationDialog(prev => prev ? {...prev,firstAmount:amount}:null);setAllocationError(''); }}
+                    className="w-full min-w-0 bg-transparent text-lg font-bold tabular-nums text-[#fff1ce] outline-none" />
+                </span>
+              </label>
+              {breakdown && breakdown.setor > 0 && (
+                <fieldset className="mt-4">
+                  <legend className="mb-2 text-sm font-semibold">Cara menyetorkan uang</legend>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(['CASH','TRANSFER'] as const).map(method => (
+                      <button type="button" key={method} disabled={busy}
+                        aria-pressed={allocationDialog.method===method}
+                        className={`kf-allocation-choice rounded-xl px-3 py-3 text-sm font-semibold ${allocationDialog.method===method ? 'kf-allocation-selected' : ''}`}
+                        onClick={() => setAllocationDialog(prev => prev ? {...prev,method}:null)}>
+                        {method==='CASH'?'Setor Cash':'Setor Transfer'}
+                      </button>
+                    ))}
+                  </div>
+                  {allocationDialog.method==='TRANSFER' && <p className="mt-2 text-xs text-[#e4c99d]">Setor Transfer adalah penyetoran uang tunai karyawan melalui bank, bukan pembayaran Transfer dari tamu. Status menunggu verifikasi Owner.</p>}
+                </fieldset>
+              )}
+              <div className="kf-allocation-breakdown mt-4 rounded-xl border border-[#bd985a]/30 p-4 text-sm">
+                <div className="flex justify-between gap-3"><span>Setor ke Owner {breakdown?.setor ? '('+(allocationDialog.method==='CASH'?'Cash':'Transfer')+')':''}</span><strong className="tabular-nums">{breakdown ? rupiah(breakdown.setor) : 'Periksa nominal'}</strong></div>
+                <div className="mt-3 flex justify-between gap-3"><span>Dibawa ke sesi berikutnya</span><strong className="tabular-nums">{breakdown ? rupiah(breakdown.dibawa) : '—'}</strong></div>
+                <div className="mt-3 flex justify-between gap-3 border-t border-[#c7a365]/30 pt-3 font-bold text-[#ffe0a1]"><span>Total dialokasikan</span><strong className="tabular-nums">{breakdown ? rupiah(breakdown.setor+breakdown.dibawa):'—'}</strong></div>
+              </div>
+              <p className="mt-3 text-xs leading-relaxed text-[#d9c7a7]">Saldo Dibawa otomatis menjadi saldo awal sesi kas berikutnya tanpa menambah pendapatan atau omzet. Permintaan Setor dicatat <strong>menunggu persetujuan Owner</strong>, bukan langsung diterima.</p>
+              {allocationError && <p role="alert" aria-live="assertive" className="mt-3 rounded-lg border border-red-400/50 bg-red-950/50 p-3 text-xs text-red-100">{allocationError}</p>}
+              <AlertDialogFooter className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:space-x-0">
+                <Button type="button" variant="outline" className="kf-closing-confirm-cancel min-h-11 sm:min-w-[125px]" disabled={busy} onClick={() => {setAllocationDialog(null);setAllocationError('');}}>Batal</Button>
+                <Button type="button" className="kf-closing-confirm-action min-h-11 gap-2 sm:min-w-[255px]" disabled={busy || !breakdown}
+                  onClick={() => void finalizeAllocatedClosing()}>
+                  <ShieldCheck size={17} aria-hidden="true" />{busy?'Menyimpan…':breakdown?.setor?'Finalkan & Kirim Permintaan Setor':'Finalkan & Simpan Saldo Dibawa'}
+                </Button>
+              </AlertDialogFooter>
+            </div>;
+          })()}
         </AlertDialogContent>
       </AlertDialog>
       {depositPopup && <div role="presentation" className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4">
