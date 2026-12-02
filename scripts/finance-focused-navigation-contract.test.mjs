@@ -30,7 +30,7 @@ assert.ok(expenses.includes("supabase.from('finance_expenses')"), 'Ledger reads 
 assert.ok(expenses.includes(".gte('created_at', period.startIso)"));
 assert.ok(expenses.includes(".lt('created_at', period.endIso)"));
 assert.ok(expenses.includes('for (let offset = 0; offset < limit; offset += pageSize)'), 'Query all pages, not only first page');
-assert.ok(expenses.includes("new Set((data?.rows ?? []).map(row => row.category))"), 'Filter by category');
+assert.ok(expenses.includes("new Set((data?.rows ?? []).map(row => displayCategory(row.category)))"), 'Filter by category');
 assert.ok(expenses.includes('Total sesuai filter'), 'Real total, no approximation from one page');
 assert.ok(expenses.includes('Sesi Kas'), 'Display original operational date');
 assert.ok(expenses.includes('role="dialog"'), 'Expense detail popup');
