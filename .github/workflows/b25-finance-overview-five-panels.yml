@@ -1,0 +1,34 @@
+name: B25 Keuangan Ringkasan Lima Panel
+on:
+  pull_request:
+    paths:
+      - 'src/routes/keuangan.tsx'
+      - 'src/components/keuangan-ringkasan-grafik.tsx'
+      - 'src/components/keuangan-ringkasan-grafik.css'
+      - 'src/lib/finance-overview-data.ts'
+      - 'scripts/finance-overview-five-panels-contract.test.cjs'
+      - 'scripts/finance-overview-period-analytics.test.ts'
+      - '.github/workflows/b25-finance-overview-five-panels.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  finance-overview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Verify accurate WIB aggregation and split payments
+        run: bun test scripts/finance-overview-period-analytics.test.ts
+      - name: Verify finance Ringkasan isolation, read-only RLS queries and existing tabs
+        run: node scripts/finance-overview-five-panels-contract.test.cjs
+      - name: Production build
+        run: bun run build
+      - name: Typecheck
+        run: bunx tsc --noEmit
