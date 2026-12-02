@@ -6,7 +6,7 @@
 
 /* Same paper/ink, Plus Jakarta Sans and metallic gold as .ta-halaman/.ta-isi. */
 .kf-halaman {
-  font-family: var(--font-sans);
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
   color: var(--premium-ink);
   color-scheme: light;
   --background: var(--premium-paper);
@@ -27,7 +27,7 @@
   --finance-panel-relief: var(--finance-paper-relief);
   --shadow-lembut: var(--premium-panel-shadow);
 }
-.kf-halaman :where(.font-serif, .font-sans) { font-family: var(--font-sans); }
+.kf-halaman :where(.font-serif, .font-sans) { font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif); }
 .kf-halaman :is(.text-gold, .text-gold-light) { color: var(--success-ink); }
 .kf-halaman .text-siap-foreground { color: var(--premium-success); }
 .kf-halaman .text-bahaya-foreground { color: var(--premium-danger); }
@@ -39,7 +39,7 @@
   border: 1px solid var(--premium-line);
   color: var(--premium-ink);
   border-radius: 8px;
-  font-family: var(--font-sans);
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
   font-size: 13px;
   font-weight: 600;
   box-shadow: var(--premium-panel-shadow);
@@ -61,7 +61,7 @@
   border: 1px solid var(--premium-line);
   border-radius: 8px;
   box-shadow: var(--finance-paper-relief);
-  font-family: var(--font-sans);
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
 }
 .kf-halaman .kf-kpis > button > span,
 .kf-halaman .kf-kpis > div > span {
@@ -73,7 +73,7 @@
 .kf-halaman .kf-kpis > button > span svg { stroke-width: 1.6; }
 .kf-halaman .kf-kpis p:first-child {
   color: var(--premium-ink);
-  font-family: var(--font-sans);
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
   font-size: 14px;
   font-weight: 600;
   line-height: 1.3;
@@ -99,9 +99,9 @@
   border-radius: 8px;
   color: var(--premium-ink);
   box-shadow: var(--premium-panel-shadow), var(--finance-paper-relief);
-  font-family: var(--font-sans);
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
 }
-.kf-halaman .kf-panel :where(h2, h3) { font-family: var(--font-sans); color: var(--premium-ink); }
+.kf-halaman .kf-panel :where(h2, h3) { font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif); color: var(--premium-ink); }
 .kf-halaman .kf-panel h2 { font-size: 17px; font-weight: 700; line-height: 1.35; }
 .kf-halaman .kf-panel h3 { font-size: 14px; font-weight: 700; }
 .kf-halaman .kf-panel-head p,
@@ -134,7 +134,7 @@
   color: var(--premium-ink);
   border-color: var(--premium-line);
   box-shadow: var(--finance-field-inset);
-  font-family: var(--font-sans);
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
   font-size: 13px;
   color-scheme: light;
 }
@@ -143,8 +143,8 @@
 .kf-halaman :where(input, textarea)::placeholder { color: var(--premium-muted); }
 .kf-halaman :where(input, select, textarea):focus-visible,
 .kf-halaman button:focus-visible { outline: 2px solid var(--gold-krem); outline-offset: 2px; }
-.kf-halaman :where(label) { font-family: var(--font-sans); font-size: 13px; font-weight: 600; color: var(--premium-ink); }
-.kf-halaman button { font-family: var(--font-sans); font-size: 13px; font-weight: 600; border-radius: 8px; }
+.kf-halaman :where(label) { font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif); font-size: 13px; font-weight: 600; color: var(--premium-ink); }
+.kf-halaman button { font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif); font-size: 13px; font-weight: 600; border-radius: 8px; }
 .kf-halaman :where(button:disabled) { opacity: .62; cursor: not-allowed; }
 .kf-halaman .kf-paper > button,
 .kf-halaman .kf-closing-summary > button,
@@ -166,7 +166,7 @@
 .kf-halaman .kf-periode button { color: var(--premium-ink); font-size: 12px; }
 
 /* TA table stock & hierarchy. Keep all original columns, alignment, filters and scroll. */
-.kf-halaman :where(.kf-panel, .kf-expense-warm-table) table { font-family: var(--font-sans); font-size: 13px; color: var(--premium-ink); }
+.kf-halaman :where(.kf-panel, .kf-expense-warm-table) table { font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif); font-size: 13px; color: var(--premium-ink); }
 .kf-halaman :where(.kf-panel, .kf-expense-warm-table) table thead,
 .kf-halaman :where(.kf-panel, .kf-expense-warm-table) table thead th {
   background: var(--finance-paper-satin);
@@ -175,7 +175,7 @@
   box-shadow: inset 0 1px 0 var(--premium-surface), inset 0 -1px 0 var(--premium-line);
 }
 .kf-halaman :where(.kf-panel, .kf-expense-warm-table) table th {
-  font-family: var(--font-sans);
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0;
@@ -194,7 +194,7 @@
   background: color-mix(in oklab, var(--premium-highlight) 45%, var(--premium-surface));
 }
 .kf-halaman :where(.kf-panel, .kf-expense-warm-table) table td {
-  font-family: var(--font-sans);
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
   font-size: 13px;
   font-weight: 500;
   line-height: 1.5;
@@ -269,7 +269,7 @@
 /* Radix dialogs render in a portal, outside .kf-halaman. Match TA design
  * using the pre-existing finance dialog classes; never restyle other modules. */
 .kf-closing-confirm-dialog {
-  font-family: var(--font-sans);
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
   font-size: 13px;
   color: var(--premium-ink);
   color-scheme: light;
@@ -283,7 +283,7 @@
   scrollbar-color: var(--gold-krem) var(--premium-paper);
 }
 .kf-closing-confirm-dialog::before { background: var(--success-metal); opacity: .5; }
-.kf-closing-confirm-dialog .font-serif { font-family: var(--font-sans); }
+.kf-closing-confirm-dialog .font-serif { font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif); }
 .kf-closing-confirm-head {
   background: var(--finance-paper-satin);
   border-bottom: 1px solid var(--premium-line);
@@ -291,7 +291,7 @@
 .kf-closing-confirm-head h2,
 .kf-closing-confirm-dialog [data-radix-alert-dialog-title] {
   color: var(--premium-ink);
-  font-family: var(--font-sans);
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
   font-size: 20px;
   font-weight: 700;
   text-shadow: none;
@@ -332,7 +332,7 @@
 }
 .kf-closing-confirm-note svg,
 .kf-closing-confirm-note strong { color: var(--premium-ink); }
-.kf-closing-confirm-dialog :where(label, legend, h3) { color: var(--premium-ink); font-family: var(--font-sans); font-size: 13px; }
+.kf-closing-confirm-dialog :where(label, legend, h3) { color: var(--premium-ink); font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif); font-size: 13px; }
 .kf-closing-confirm-dialog [class*="text-[#"] { color: var(--premium-muted); }
 .kf-closing-confirm-dialog h3[class*="text-[#"],
 .kf-closing-confirm-dialog [class*="font-bold"][class*="text-[#"] { color: var(--premium-ink); }
@@ -360,7 +360,7 @@
   border: 1px solid var(--premium-line);
   background: var(--premium-paper);
   box-shadow: var(--premium-panel-shadow);
-  font-family: var(--font-sans);
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
   font-size: 13px;
 }
 .kf-closing-confirm-dialog .kf-allocation-selected,
@@ -376,7 +376,7 @@
   border: 1px solid var(--premium-line);
   box-shadow: var(--finance-field-inset);
 }
-.kf-closing-confirm-dialog .kf-allocation-input input { color: var(--premium-ink); font-family: var(--font-sans); }
+.kf-closing-confirm-dialog .kf-allocation-input input { color: var(--premium-ink); font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif); }
 .kf-closing-confirm-dialog .kf-allocation-input > span { color: var(--success-ink); }
 .kf-closing-confirm-dialog .kf-owner-review-meta span,
 .kf-closing-confirm-dialog .kf-owner-review-detail dt,
@@ -393,7 +393,7 @@
   background: var(--premium-surface);
   border-color: var(--premium-line);
   box-shadow: var(--finance-field-inset);
-  font-family: var(--font-sans);
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
   font-size: 13px;
 }
 .kf-closing-confirm-dialog .kf-setoran-history-section-title { color: var(--premium-ink); font-size: 14px; }
@@ -414,7 +414,7 @@
 /* Non-Radix feedback/detail overlays also adopt TA paper — selectors are unique. */
 .kf-halaman .kf-expense-detail-dialog,
 .kf-deposit-feedback-dialog {
-  font-family: var(--font-sans);
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
   font-size: 13px;
   color: var(--premium-ink);
   background: var(--success-surface);
@@ -426,7 +426,7 @@
   --muted-foreground: var(--premium-muted);
 }
 .kf-halaman .kf-expense-detail-dialog .font-serif,
-.kf-deposit-feedback-dialog .font-serif { font-family: var(--font-sans); }
+.kf-deposit-feedback-dialog .font-serif { font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif); }
 .kf-halaman .kf-expense-detail-dialog :is(h3, dd),
 .kf-deposit-feedback-dialog :is(h2, strong) { color: var(--premium-ink); }
 .kf-halaman .kf-expense-detail-dialog h3,
