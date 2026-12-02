@@ -2,11 +2,13 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { rupiah } from '@/lib/data-contoh';
 import { nilaiSetoran, setoranEfektif } from '@/lib/setoran-efektif';
+import { SetoranHistoryDetailDialog } from '@/components/setoran-history-detail-dialog';
 import type { Database } from '@/integrations/supabase/types';
 
 type Deposit = Database['public']['Tables']['finance_deposits']['Row'];
 type CashSession = Database['public']['Tables']['finance_cash_sessions']['Row'];
 type Employee = Database['public']['Tables']['employees']['Row'];
+type Bank = Database['public']['Tables']['finance_bank_accounts']['Row'];
 
 const wib = (date?: string | null) => date
   ? new Date(date).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }) + ' WIB'
@@ -17,8 +19,8 @@ const labels: Record<string, string> = {
   DITOLAK: 'DITOLAK',
   BELUM_DITERIMA: 'BELUM DITERIMA',
 };
-export function RiwayatSetoranKeuangan({ deposits, sessions, employees, loading, error, refresh, isOwner }: {
-  deposits: Deposit[]; sessions: CashSession[]; employees: Employee[];
+export function RiwayatSetoranKeuangan({ deposits, sessions, employees, banks, loading, error, refresh, isOwner }: {
+  deposits: Deposit[]; sessions: CashSession[]; employees: Employee[]; banks: Bank[];
   loading: boolean; error: string; refresh: () => Promise<unknown>; isOwner: boolean;
 }) {
   const [filter, setFilter] = useState('SEMUA');
@@ -88,22 +90,8 @@ export function RiwayatSetoranKeuangan({ deposits, sessions, employees, loading,
           <Button size="sm" variant="outline" disabled={(page+1)*15>=visible.length} onClick={()=>setPage(p=>p+1)}>Berikutnya</Button></div>
       </div>
     </>}
-    {selected && <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/70 p-4">
-      <section role="dialog" aria-modal="true" aria-label="Detail Riwayat Setoran" className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-xl border border-gold/40 bg-background p-5 shadow-2xl">
-        <h3 className="mb-3 font-serif text-xl">Detail Riwayat Setoran</h3>
-        {[
-          ['Nominal',rupiah(Number(selected.amount))],['Status',labels[selected.status] ?? selected.status],
-          ['Sesi',bySession.get(selected.session_id)?.operational_date ?? selected.session_id],
-          ['Petugas',byUser.get(selected.submitted_by) ?? selected.submitted_by],
-          ['Diajukan',wib(selected.created_at)],['Diputuskan',wib(selected.confirmed_at)],
-          ['Dikonfirmasi oleh',byUser.get(selected.confirmed_by ?? '') ?? (selected.confirmed_by || '—')],
-          ['Metode',selected.method],['Referensi',selected.proof_ref || '—'],
-          ['Alasan keputusan',selected.decision_reason || '—'],
-          ['ID pengajuan',selected.id],
-        ].map(([key,value])=><div key={key} className="flex justify-between gap-4 border-b border-gold/10 py-2 text-sm"><span className="text-muted-foreground">{key}</span><span className="max-w-[60%] break-all text-right">{value}</span></div>)}
-        <Button className="mt-5 w-full" onClick={()=>setSelected(null)}>Tutup</Button>
-      </section>
-    </div>}
+    <SetoranHistoryDetailDialog selected={selected} onClose={() => setSelected(null)}
+      deposits={deposits} sessions={sessions} employees={employees} banks={banks}/>
     {!isOwner && <p className="mt-2 text-xs text-muted-foreground">Riwayat mengikuti hak akses akun yang sedang masuk.</p>}
   </section>;
 }
