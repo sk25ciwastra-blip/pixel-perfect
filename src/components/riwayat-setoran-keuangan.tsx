@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { rupiah } from '@/lib/data-contoh';
+import { nilaiSetoran, setoranEfektif } from '@/lib/setoran-efektif';
 import type { Database } from '@/integrations/supabase/types';
 
 type Deposit = Database['public']['Tables']['finance_deposits']['Row'];
@@ -16,9 +17,6 @@ const labels: Record<string, string> = {
   DITOLAK: 'DITOLAK',
   BELUM_DITERIMA: 'BELUM DITERIMA',
 };
-function total(rows: Deposit[]) {
-  return rows.reduce((sum, item) => sum + Number(item.amount), 0);
-}
 export function RiwayatSetoranKeuangan({ deposits, sessions, employees, loading, error, refresh, isOwner }: {
   deposits: Deposit[]; sessions: CashSession[]; employees: Employee[];
   loading: boolean; error: string; refresh: () => Promise<unknown>; isOwner: boolean;
@@ -29,7 +27,9 @@ export function RiwayatSetoranKeuangan({ deposits, sessions, employees, loading,
   const [page, setPage] = useState(0);
   const bySession = useMemo(() => new Map(sessions.map(x => [x.id, x])), [sessions]);
   const byUser = useMemo(() => new Map(employees.map(x => [x.user_id, x.name])), [employees]);
-  const sorted = useMemo(() => [...deposits].sort((a,b) => Date.parse(b.created_at)-Date.parse(a.created_at)), [deposits]);
+  // No rejected attempts in operating totals or the default ledger.
+  // The original finance_deposits rows are never changed or deleted.
+  const sorted = useMemo(() => setoranEfektif(deposits), [deposits]);
   const visible = sorted.filter(d => {
     const session = bySession.get(d.session_id);
     const match = [d.id, d.method, d.proof_ref, session?.operational_date ?? '', byUser.get(d.submitted_by) ?? ''].join(' ').toLowerCase();
@@ -41,26 +41,25 @@ export function RiwayatSetoranKeuangan({ deposits, sessions, employees, loading,
   return <section data-panel="riwayat-setoran" className="kf-panel mt-5">
     <div className="kf-panel-head"><div className="kf-panel-heading"><div>
       <h2 className="font-serif">Riwayat Setoran Cash & Transfer</h2>
-      <p className="text-muted-foreground">Arsip lintas sesi, termasuk sesi FINAL. Closing bukan bukti dana sudah diterima Owner.</p>
+      <p className="text-muted-foreground">Setoran diterima dan pengajuan yang masih menunggu, lintas sesi termasuk FINAL. Pengajuan yang ditolak tidak dihitung.</p>
     </div></div></div>
     {error ? <p role="alert" className="mb-4 rounded-lg border border-red-500/40 p-3 text-sm">Riwayat Setoran tidak dapat dimuat: {error}. Total tidak ditampilkan agar tidak menyesatkan.</p>
     : loading ? <p role="status">Memuat riwayat Setoran…</p>
     : <>
-      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+      <div className="mb-4 grid gap-3 sm:grid-cols-2">
         {[
-          ['Diterima Owner', total(approved), approved.length],
-          ['Menunggu keputusan', total(pending), pending.length],
-          ['Total pengajuan', total(sorted), sorted.length],
+          ['Diterima Owner', nilaiSetoran(approved), approved.length],
+          ['Menunggu keputusan', nilaiSetoran(pending), pending.length],
         ].map(([label, amount, count]) => <div key={String(label)} className="rounded-lg border border-gold/20 bg-secondary p-4">
           <p className="text-xs text-muted-foreground">{label}</p>
           <strong className="mt-1 block text-lg tabular-nums">{rupiah(Number(amount))}</strong>
-          <p className="text-xs text-muted-foreground">{count} pengajuan</p>
+          <p className="text-xs text-muted-foreground">{count} setoran</p>
         </div>)}
       </div>
       <div className="mb-3 flex flex-wrap gap-2">
         <select aria-label="Filter status Setoran" className="rounded-md border border-gold/20 bg-background px-3 py-2 text-sm" value={filter} onChange={e=>{setFilter(e.target.value);setPage(0);}}>
           <option value="SEMUA">Semua status</option>
-          {Object.entries(labels).map(([status,label])=><option key={status} value={status}>{label}</option>)}
+          {(['DITERIMA', 'MENUNGGU_KONFIRMASI_OWNER'] as const).map(status => <option key={status} value={status}>{labels[status]}</option>)}
         </select>
         <input aria-label="Cari Setoran" className="min-w-0 flex-1 rounded-md border border-gold/20 bg-background px-3 py-2 text-sm" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}} placeholder="Cari sesi, operator, metode, atau referensi" />
         <Button variant="outline" onClick={()=>void refresh()}>Muat ulang</Button>
@@ -84,7 +83,7 @@ export function RiwayatSetoranKeuangan({ deposits, sessions, employees, loading,
         </tbody></table>
       </div>
       <div className="mt-3 flex items-center justify-between gap-3 text-sm">
-        <span>{visible.length} pengajuan ditemukan · Halaman {page+1}</span>
+        <span>{visible.length} setoran ditampilkan · Halaman {page+1}</span>
         <div className="flex gap-2"><Button size="sm" variant="outline" disabled={page===0} onClick={()=>setPage(p=>p-1)}>Sebelumnya</Button>
           <Button size="sm" variant="outline" disabled={(page+1)*15>=visible.length} onClick={()=>setPage(p=>p+1)}>Berikutnya</Button></div>
       </div>
