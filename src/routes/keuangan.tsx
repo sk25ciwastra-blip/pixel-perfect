@@ -817,7 +817,9 @@ function HalamanKeuangan() {
                   <thead className="bg-gold/10 text-xs text-gold-light"><tr>
                     <th className="px-3 py-3">Tanggal Sesi</th><th className="px-3 py-3">Waktu FINAL (WIB)</th>
                     <th className="px-3 py-3 text-right">Cash Diharapkan</th><th className="px-3 py-3 text-right">Cash Fisik Tercatat</th>
-                    <th className="px-3 py-3 text-right">Selisih</th><th className="px-3 py-3">Status</th>
+                    <th className="px-3 py-3 text-right">Alokasi Setor Cash</th>
+                    <th className="px-3 py-3 text-right">Setoran Diterima Owner</th>
+                    <th className="px-3 py-3 text-right">Selisih Cash</th><th className="px-3 py-3">Status</th>
                   </tr></thead>
                   <tbody>{sessions.rows.filter(session => session.status === 'FINAL')
                     .sort((a,b) => new Date(b.closed_at ?? 0).getTime() - new Date(a.closed_at ?? 0).getTime())
@@ -833,6 +835,10 @@ function HalamanKeuangan() {
                         <td className="whitespace-nowrap px-3 py-3 text-xs">{session.closed_at ? new Date(session.closed_at).toLocaleString('id-ID', {timeZone:'Asia/Jakarta',dateStyle:'medium',timeStyle:'short'}) + ' WIB' : '—'}</td>
                         <td className="px-3 py-3 text-right tabular-nums">{amount('expected_cash')}</td>
                         <td className="px-3 py-3 text-right tabular-nums">{amount('physical_cash_count')}</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{amount('setor_cash')}</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{rupiah(deposits.rows
+                          .filter(d => d.session_id === session.id && d.status === 'DITERIMA' && d.method === 'CASH')
+                          .reduce((sum,d) => sum + Number(d.amount), 0))}</td>
                         <td className="px-3 py-3 text-right tabular-nums">{amount('cash_difference')}</td>
                         <td className="px-3 py-3 text-siap-foreground">FINAL</td>
                       </tr>;
