@@ -30,7 +30,6 @@ test('Fail closed on over-allocation, invalid methods, decimal and negative',()=
 });
 test('Read-only ledger records previous Cash balance as opening, not new gross',()=>{
   const server=readFileSync('drizzle/migrations/0016_finance_cash_split_carryforward.sql','utf8');
-  const open=readFileSync('drizzle/migrations/0000_operational_foundation.sql','utf8');
   const route=readFileSync('src/routes/keuangan.tsx','utf8');
   expect(server).toContain('public.finance_auto_closing_preview(s.id)');
   expect(server).toContain('_setor_amount + _dibawa_amount <> required_amount');
