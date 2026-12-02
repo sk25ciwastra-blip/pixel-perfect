@@ -67,6 +67,7 @@ export function projectOperationalNotices(
   sources: NotificationSources,
   now: number,
   role: string,
+  userId?: string,
 ): OperationalNotice[] {
   const events: OperationalNotice[] = [];
   const byTrx = new Map(sources.transactions.map(item => [item.id, item]));
@@ -156,6 +157,8 @@ export function projectOperationalNotices(
         url: '/keuangan', category: 'finance' });
   }
   if (bookings) for (const d of sources.deposits) {
+      // The event projector must also enforce role isolation for fixture, stale cache and client reuse.
+      if (!finance && (!userId || d.submitted_by !== userId)) continue;
       const cashier = sources.sessions.find(x => x.id === d.session_id)?.opened_by;
       const cashierLabel = cashier ? employeeName(cashier) : 'Sesi ' + brief(d.session_id);
       events.push({ id: 'deposit:' + d.id, title: 'Setoran Diajukan',
