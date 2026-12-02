@@ -40,18 +40,25 @@ check('reject missing or malformed counts, unsafe or negative amounts',()=>{
 check('allocation cannot exceed physical amount',()=>{
   assert.equal(review(97000,'95000',97000,'Selisih').ok,false);
 });
-check('UI fails closed until counted-cash backend contract is present',()=>{
-  assert.ok(route.includes("rpc('finance_closing_count_contract_version')"));
-  assert.ok(route.includes('setCountedClosingReady(false)'));
-  assert.ok(route.includes('!countedClosingReady'));
+check('current UI uses server preview and allocated FINAL, not legacy physical count modal',()=>{
+  assert.ok(route.includes("rpc('finance_auto_closing_preview'"));
+  assert.ok(route.includes('parseClosingAutoPreview(data)'));
+  assert.ok(route.includes("rpc('close_finance_cash_session_allocated'"));
+  assert.ok(route.includes('calculateClosingAllocation('));
+  assert.ok(!route.includes("rpc('close_finance_cash_session'"));
+  // Preserve tests of the legacy backend migration separately: existing FINAL guards still matter.
   assert.ok(sql.includes('finance_closing_count_contract_version()'));
   assert.ok(sql.includes('GRANT EXECUTE ON FUNCTION public.finance_closing_count_contract_version() TO authenticated'));
 });
-check('UI passes count to server, does not finalize without confirmation',()=>{
-  assert.ok(route.includes('reviewClosingCash(expectedCash, physicalCashCount, allocationCash, closingReason)'));
-  assert.ok(route.includes('physical_cash_count: counted'));
-  assert.ok(route.includes('window.confirm('));
-  assert.ok(route.includes('setPhysicalCashCount(\'\')'));
+check('current UI requires premium confirmation, fingerprint and conserved allocation',()=>{
+  assert.ok(route.includes('setClosingConfirm({'));
+  assert.ok(route.includes('setAllocationDialog({'));
+  assert.ok(route.includes('current.fingerprint !== details.fingerprint'));
+  assert.ok(route.includes('_setor_amount: allocation.setor'));
+  assert.ok(route.includes('_dibawa_amount: allocation.dibawa'));
+  assert.ok(route.includes('_expected_fingerprint: details.fingerprint'));
+  assert.ok(route.includes('closingConfirmInFlight.current = true'));
+  assert.ok(!route.includes('window.confirm('));
 });
 check('SQL uses session lock and preserves FINAL guard/actual actor',()=>{
   assert.ok(sql.includes('FOR UPDATE'));

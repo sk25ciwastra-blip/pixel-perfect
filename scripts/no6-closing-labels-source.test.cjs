@@ -4,21 +4,28 @@ const fs = require('node:fs');
 const finance = fs.readFileSync('src/routes/keuangan.tsx', 'utf8');
 const chart = fs.readFileSync('src/components/keuangan-arus.tsx', 'utf8');
 const cases = [
-  ['gross cash no longer called physical counted cash', () => {
-    assert.ok(finance.includes('Penerimaan Cash (Tercatat)'));
+  ['session income and expected cash are not mislabeled physical counted cash', () => {
+    assert.ok(finance.includes("'Penerimaan Sesi'"));
+    assert.ok(finance.includes("'Saldo Cash Sesi'"));
+    assert.ok(finance.includes('Cash Diharapkan'));
+    assert.ok(finance.includes('Cash Fisik / Wajib Setor Sistem'));
     assert.ok(!finance.includes('Total Cash (Fisik)'));
   }],
-  ['expected cash remains separate from gross cash', () => {
-    assert.ok(finance.includes('Saldo Cash yang diharapkan:'));
+  ['expected session cash is kept distinct from total session revenue', () => {
+    assert.ok(finance.includes("summary['payments_total']"));
     assert.ok(finance.includes('rupiah(expectedCash)'));
-    assert.ok(finance.includes('const totalCash = Number(summary[\'cash\'] ?? 0)'));
+    assert.ok(finance.includes("rpc('finance_auto_closing_preview'"));
+    assert.ok(finance.includes('fresh.fingerprint !== autoClosing.data.fingerprint'));
   }],
-  ['closing RPC and negative cash protection preserved', () => {
-    assert.ok(finance.includes("rpc('close_finance_cash_session'"));
-    assert.ok(finance.includes('cashDeficit ? 0 : angka(setorCash)'));
-    assert.ok(finance.includes('cashDeficit ? 0 : angka(diLaci)'));
-    assert.ok(finance.includes('cashDeficit ? 0 : angka(dibawa)'));
-    assert.ok(finance.includes('readOnly'));
+  ['current FINAL path uses fingerprint-locked allocation, not legacy manual split', () => {
+    assert.ok(finance.includes("rpc('close_finance_cash_session_allocated'"));
+    assert.ok(finance.includes('calculateClosingAllocation('));
+    assert.ok(finance.includes('current.fingerprint !== details.fingerprint'));
+    assert.ok(finance.includes('_setor_amount: allocation.setor'));
+    assert.ok(finance.includes('_dibawa_amount: allocation.dibawa'));
+    assert.ok(finance.includes('_idempotency_key: details.idempotencyKey'));
+    assert.ok(finance.includes('isTraining'));
+    assert.ok(!finance.includes("rpc('close_finance_cash_session'"));
   }],
   ['actor fallback distinguishes absent audit id from unresolved employee', () => {
     assert.ok(finance.includes("'Identitas petugas tidak tercatat'"));
