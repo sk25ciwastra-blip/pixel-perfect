@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
-import { BarChart3, BedDouble, CalendarDays, ClipboardCheck, History, TrendingUp, Coins, Users, UserRound, Layers, UserRoundPlus, Settings, Download, Search, Eye, ReceiptText } from 'lucide-react';
+import { BarChart3, BedDouble, CalendarDays, ClipboardCheck, History, TrendingUp, Coins, Users, UserRound, Layers, UserRoundPlus, Settings, Download, Search, Eye, ReceiptText, Wallet, ArrowUpRight } from 'lucide-react';
 import { Kerangka } from '@/components/kerangka';
 import { Button } from '@/components/ui/button';
 import { KeuanganArus } from '@/components/keuangan-arus';
