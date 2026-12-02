@@ -1,6 +1,6 @@
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
-import { BarChart3, BedDouble, CalendarDays, ClipboardCheck, History, TrendingUp, Coins, Users, UserRound, Layers, UserRoundPlus, Settings, Download, Search, Eye, ReceiptText, Wallet, ArrowUpRight } from 'lucide-react';
+import { BarChart3, BedDouble, CalendarDays, History, TrendingUp, Coins, Users, Layers, Settings, Download, Search, ReceiptText, Wallet, ArrowUpRight } from 'lucide-react';
 import { Kerangka } from '@/components/kerangka';
 import { Button } from '@/components/ui/button';
 import { KeuanganArus } from '@/components/keuangan-arus';
@@ -15,17 +15,10 @@ import { transaksiBelumDiarsipkan } from '@/lib/demo-archive';
 import '@/components/laporan.css';
 
 type Bagian = 'operasional' | 'closing' | 'riwayat' | 'harian' | 'pendapatan';
-const daftarBagian: { kode: Bagian; label: string; ikon: typeof History }[] = [
-  { kode: 'operasional', label: 'Operasional', ikon: BarChart3 },
-  { kode: 'pendapatan', label: 'Pendapatan', ikon: Coins },
-  { kode: 'harian', label: 'Rekap Harian', ikon: CalendarDays },
-  { kode: 'closing', label: 'Closing Shift', ikon: ClipboardCheck },
-  { kode: 'riwayat', label: 'Riwayat Closing', ikon: History },
-];
 
 export const Route = createFileRoute('/laporan')({
   validateSearch: (s: Record<string, unknown>): { bagian?: Bagian | undefined } => ({
-    bagian: daftarBagian.some((b) => b.kode === s['bagian']) ? (s['bagian'] as Bagian) : undefined,
+    bagian: ['operasional', 'closing', 'riwayat', 'harian', 'pendapatan'].includes(String(s['bagian'])) ? s['bagian'] as Bagian : undefined,
   }),
   head: () => meta('Laporan Operasional', 'Closing shift, riwayat closing, dan rekap operasional Baturaden 25 Homestay.'),
   component: Halaman,
@@ -33,13 +26,26 @@ export const Route = createFileRoute('/laporan')({
 
 const jamWib = (iso?: string | null) => iso ? new Date(iso).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }) : '—';
 const tanggalTeks = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('id-ID', { timeZone: 'UTC', day: '2-digit', month: 'short', year: 'numeric' });
+const angkaSnapshot = (value: unknown): number | null => {
+  if (typeof value !== 'number' && typeof value !== 'string') return null;
+  if (typeof value === 'string' && !value.trim()) return null;
+  const angka = Number(value);
+  return Number.isFinite(angka) ? angka : null;
+};
+const riwayatSnapshot = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+const uangSnapshot = (s: Record<string, unknown>, key: string) => {
+  const nominal = angkaSnapshot(s[key]);
+  return nominal === null ? 'Tidak tercatat' : rupiah(nominal);
+};
+
 
 function Halaman() {
-  const { peran, posisiKode } = usePeran();
+  const { peran } = usePeran();
   const isOwner = peran === 'owner';
-  const canViewHousekeeping = peran === 'owner' || ['supervisor', 'housekeeping', 'inspector'].includes(posisiKode ?? '');
-  const { bagian = 'operasional' } = Route.useSearch();
+  // Laporan is a single reporting page, never a menu of linked operational features.
   const sessions = useTable('finance_cash_sessions');
+  const deposits = useTable('finance_deposits');
   const payments = useTable('payments');
   const transactions = useTable('transactions');
   const expenses = useTable('finance_expenses');
@@ -50,8 +56,7 @@ function Halaman() {
   const [pilihan, setPilihan] = useState(1);
   const [periode, setPeriode] = useState(() => rentangLaporan(1));
 
-  const sesiTerbuka = sessions.rows.filter((s) => s.status === 'OPEN');
-  const sesiSelesai = useMemo(() => sessions.rows.filter((s) => s.status !== 'OPEN')
+  const sesiSelesai = useMemo(() => sessions.rows.filter((s) => s.status === 'FINAL')
     .sort((a, b) => String(b.closed_at ?? b.created_at ?? '').localeCompare(String(a.closed_at ?? a.created_at ?? ''))), [sessions.rows]);
 
   const bayarPeriode = payments.rows.filter(p => dalamPeriode(p.created_at, periode));
@@ -104,91 +109,120 @@ function Halaman() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-
   return (
-    <Kerangka judul="Laporan Operasional" keterangan="Analisis aktivitas, pendapatan, dan kinerja operasional homestay.">
-      <div className="lp-halaman">
-      <nav className="lp-tabs" aria-label="Bagian laporan">
-        {daftarBagian.filter(b => b.kode !== 'riwayat').map((b) => (
-          <span key={b.kode} className="contents">
-            {b.kode === 'harian' && <><Link to="/transaksi"><ReceiptText />Transaksi</Link><Link to={canViewHousekeeping ? '/housekeeping' : '/kamar'}><BedDouble />{canViewHousekeeping ? 'Kamar & Housekeeping' : 'Kamar'}</Link></>}
-            <Link to="/laporan" search={{ bagian: b.kode }} aria-current={bagian === b.kode ? 'page' : undefined}><b.ikon />{b.label}</Link>
-          </span>
-        ))}
-      </nav>
-      <section className="lp-contenu">
-        <div className="lp-toolbar">
-          <strong>Periode Laporan :</strong>
-          <label className="lp-select"><CalendarDays /><select aria-label="Periode laporan" value={pilihan} onChange={e => setPilihan(Number(e.target.value))}><option value={1}>Hari Ini</option><option value={7}>7 Hari Terakhir</option><option value={30}>30 Hari Terakhir</option></select></label>
-          <div className="lp-dates"><CalendarDays />{tanggalTeks(periode.awal)} – {tanggalTeks(periode.akhir)}</div>
-          <Button className="lp-afficher" onClick={() => setPeriode(rentangLaporan(pilihan))}><Search />Tampilkan Laporan</Button>
-          <Button className="lp-export" variant="outline" disabled={loading || Boolean(gagal)} onClick={exportCsv} title="Unduh rekap operasional periode ini dalam CSV"><Download />Ekspor CSV</Button>
-        </div>
-        {gagal && <p className="lp-error" role="alert">Sebagian laporan belum dapat dimuat. Silakan muat ulang halaman.</p>}
-        {bagian !== 'closing' && bagian !== 'riwayat' && <p className="mb-2 text-xs text-muted-foreground">Total historis mencakup transaksi Arsip DEMO dan pembayaran yang tercatat pada periode laporan.</p>}
-        <div className="lp-kpis">
-          {[{ label: 'Penerimaan Bruto', nilai: loading || payments.error ? '—' : rupiah(penerimaan), ikon: Coins },
-            { label: 'Total Transaksi Baru', nilai: loading || transactions.error ? '—' : `${trxPeriode.length} Transaksi${jumlahArsip ? ` · ${jumlahArsip} Arsip DEMO` : ''}`, ikon: BedDouble },
-            { label: 'Total Tamu Baru', nilai: guests.loading || guests.error ? '—' : `${guests.rows.filter(g => dalamPeriode(g.created_at, periode)).length} Tamu`, ikon: Users },
-            { label: 'Total Tamu Lama', nilai: '—', ikon: UserRound }].map(k => <article className="lp-kpi" key={k.label}><span className="lp-kpi-icon"><k.ikon /></span><div><p>{k.label}</p><strong>{k.nilai}</strong></div></article>)}
-        </div>
-        {(bagian === 'operasional' || bagian === 'pendapatan') && <div className="lp-grid">
-          <section className="lp-panel lp-chart"><div className="lp-panel-head"><div className="lp-heading"><BarChart3 /><div><h2>Kinerja Operasional</h2><p>Perbandingan penerimaan dan pengeluaran operasional.</p></div></div></div>
-            {loading ? <div className="kf-chart-empty">Memuat laporan…</div> : gagal ? <div className="kf-chart-empty">Grafik belum dapat dimuat.</div> : <KeuanganArus penerimaan={bayarPeriode} pengeluaran={biayaPeriode} />}
-            <p className="mt-2 text-xs text-muted-foreground">Grafik menunjukkan penerimaan bruto dan pengeluaran tercatat, belum mengurangi Refund.</p>
-          </section>
-          <section className="lp-panel lp-summary"><div className="lp-heading"><Layers /><div><h2>Ringkasan Usaha</h2><p>Rangkuman penerimaan dan biaya operasional.</p></div></div><dl>
-            <div><dt><BedDouble />Pendapatan Kamar</dt><dd>—</dd></div>
-            <div><dt><UserRoundPlus />Tamu Tambahan</dt><dd>—</dd></div>
-            <div><dt><Settings />Biaya Operasional (Opex)</dt><dd className="lp-negative">{loading || expenses.error ? '—' : rupiah(opex)}</dd></div>
-            <div><dt><Wallet />Prive / Pengambilan Owner</dt><dd className="lp-negative">{loading || expenses.error ? '—' : rupiah(prive)}</dd></div>
-            {komisiCashDibayar > 0 && <div><dt><ReceiptText />Komisi Karyawan Dibayarkan (Cash)</dt><dd className="lp-negative">{loading || expenses.error ? '—' : rupiah(komisiCashDibayar)}</dd></div>}
-            {pengeluaranLain > 0 && <div><dt><ReceiptText />Uang Keluar Jenis Lain</dt><dd className="lp-negative">{loading || expenses.error ? '—' : rupiah(pengeluaranLain)}</dd></div>}
-            <div><dt><ArrowUpRight />Total Uang Keluar</dt><dd className="lp-negative">{loading || expenses.error ? '—' : rupiah(biaya)}</dd></div>
-            {isOwner && <div><dt><ReceiptText />Refund Tamu</dt><dd className="lp-negative">{loading || refunds.error ? '—' : rupiah(refundTotal ?? 0)}</dd></div>}
-          </dl><div className="lp-result"><span><TrendingUp />{labelHasil}</span><strong>{loading || gagal ? '—' : rupiah(hasilTercatat)}</strong></div></section>
-        </div>}
-        {(bagian === 'operasional' || bagian === 'harian' || bagian === 'pendapatan') && <section className="lp-panel">
-          <div className="lp-panel-head"><div className="lp-heading"><CalendarDays /><div><h2>Rekap Harian</h2><p>Transaksi Baru dihitung dari tanggal dibuat; penerimaan dari waktu pembayaran, dan uang keluar dari waktu pengeluaran (WIB). Opex dan Prive dipisahkan dalam Ringkasan Usaha.</p></div></div><div className="lp-panel-actions"><Button variant="outline" asChild><Link to="/laporan" search={{ bagian: 'riwayat' }}><History />Riwayat Closing</Link></Button><Button className="lp-closing" asChild><Link to="/laporan" search={{ bagian: 'closing' }}><ClipboardCheck />Closing Shift</Link></Button></div></div>
-          <div className="lp-table-scroll"><table className="lp-table"><thead><tr><th>Tanggal</th><th>Transaksi Baru</th><th>Penerimaan</th><th>Total Uang Keluar</th>{isOwner && <th>Refund</th>}<th>{labelHasil}</th><th>Aksi</th></tr></thead><tbody>
-            {rekap.map(r => <tr key={r.tgl}><td>{tanggalTeks(r.tgl)}</td><td>{r.transaksi} Transaksi{r.arsipDemo > 0 && <> · {r.arsipDemo} Arsip DEMO</>}</td><td>{rupiah(r.masuk)}</td><td>{rupiah(r.keluar)}</td>{isOwner && <td className="lp-negative">{rupiah(r.refund ?? 0)}</td>}<td className={(r.masuk - r.keluar - (r.refund ?? 0)) < 0 ? 'lp-negative' : 'lp-positive'}>{rupiah(r.masuk - r.keluar - (r.refund ?? 0))}</td><td><Button variant="outline" asChild><Link to="/transaksi"><Eye />Daftar operasional</Link></Button></td></tr>)}
-          </tbody></table></div>
-          {!rekap.length && <p className="lp-empty">{loading ? 'Memuat rekap…' : gagal ? 'Rekap belum dapat dimuat.' : 'Belum ada catatan pada periode ini.'}</p>}
-        </section>}
+    <Kerangka judul="Laporan Operasional" keterangan="Ringkasan kinerja, rekap harian, dan arsip Closing berdasarkan data asli yang tercatat.">
+      <div className="lp-halaman lp-laporan-tunggal">
+        <div className="lp-contenu">
+          <div className="lp-toolbar">
+            <strong>Periode laporan</strong>
+            <label className="lp-select"><CalendarDays /><select aria-label="Periode laporan" value={pilihan} onChange={e => setPilihan(Number(e.target.value))}>
+              <option value={1}>Hari Ini</option><option value={7}>7 Hari Terakhir</option><option value={30}>30 Hari Terakhir</option>
+            </select></label>
+            <div className="lp-dates"><CalendarDays />{tanggalTeks(periode.awal)} – {tanggalTeks(periode.akhir)}</div>
+            <Button className="lp-afficher" onClick={() => setPeriode(rentangLaporan(pilihan))}><Search />Tampilkan</Button>
+            <Button className="lp-export" variant="outline" disabled={loading || Boolean(gagal)} onClick={exportCsv} title="Unduh rekap harian periode terpilih dalam CSV"><Download />Ekspor CSV</Button>
+          </div>
+          {gagal && <p className="lp-error" role="alert">Sebagian laporan belum dapat dimuat. Periksa koneksi dan muat ulang sebelum menggunakan angka.</p>}
+          <p className="mb-3 text-xs text-muted-foreground">Periode menggunakan WIB. Penerimaan dihitung berdasarkan waktu pembayaran, transaksi menurut tanggal dibuat. Arsip DEMO historis tetap ditandai, tidak dihapus.</p>
+          <div className="lp-kpis">
+            {[
+              { label: 'Penerimaan Bruto', nilai: loading || payments.error ? '—' : rupiah(penerimaan), ikon: Coins },
+              { label: 'Uang Keluar Tercatat', nilai: loading || expenses.error ? '—' : rupiah(biaya), ikon: Wallet },
+              { label: 'Transaksi Baru', nilai: loading || transactions.error ? '—' : String(trxPeriode.length) + ' transaksi', ikon: BedDouble },
+              { label: isOwner ? 'Arus Kas Setelah Refund' : 'Selisih Tercatat (belum termasuk Refund)', nilai: loading || gagal ? '—' : rupiah(hasilTercatat), ikon: TrendingUp },
+            ].map(k => <article className="lp-kpi" key={k.label}><span className="lp-kpi-icon"><k.ikon /></span><div><p>{k.label}</p><strong>{k.nilai}</strong></div></article>)}
+          </div>
+          <div className="lp-grid">
+            <section className="lp-panel lp-chart">
+              <div className="lp-panel-head"><div className="lp-heading"><BarChart3 /><div><h2>Kinerja Keuangan</h2><p>Penerimaan dan uang keluar berdasarkan catatan periode.</p></div></div></div>
+              {loading ? <div className="kf-chart-empty">Memuat laporan…</div>
+                : gagal ? <div className="kf-chart-empty">Grafik belum dapat dimuat.</div>
+                : <KeuanganArus penerimaan={bayarPeriode} pengeluaran={biayaPeriode} />}
+              <p className="mt-2 text-xs text-muted-foreground">Grafik penerimaan bruto dan pengeluaran tercatat; nilai ini tidak sama dengan uang fisik di laci.</p>
+            </section>
+            <section className="lp-panel lp-summary">
+              <div className="lp-heading"><Layers /><div><h2>Rincian Uang Keluar</h2><p>Komisi, biaya operasional, dan pengambilan Owner dibedakan.</p></div></div>
+              <dl>
+                <div><dt><Settings />Biaya Operasional (Opex)</dt><dd>{loading || expenses.error ? '—' : rupiah(opex)}</dd></div>
+                <div><dt><Wallet />Prive Owner</dt><dd>{loading || expenses.error ? '—' : rupiah(prive)}</dd></div>
+                <div><dt><ReceiptText />Komisi Dibayar Cash</dt><dd>{loading || expenses.error ? '—' : rupiah(komisiCashDibayar)}</dd></div>
+                {pengeluaranLain !== 0 && <div><dt><ReceiptText />Pengeluaran Lain</dt><dd>{loading || expenses.error ? '—' : rupiah(pengeluaranLain)}</dd></div>}
+                {isOwner && <div><dt><ArrowUpRight />Refund Tamu</dt><dd>{loading || refunds.error ? '—' : rupiah(refundTotal ?? 0)}</dd></div>}
+              </dl>
+              <div className="lp-result"><span>Selisih Penerimaan dan Uang Keluar</span><strong>{loading || gagal ? '—' : rupiah(hasilTercatat)}</strong></div>
+              <p className="mt-2 text-xs text-muted-foreground">Selisih kas operasional bukan laba bersih akuntansi.</p>
+            </section>
+          </div>
 
-      {bagian === 'closing' && (
-        <div className="lp-sessions">
-          <section className="lp-panel"><div className="lp-panel-head"><div className="lp-heading"><ClipboardCheck /><h2>Sesi Kas Terbuka</h2></div></div>
-            {sesiTerbuka.length === 0 ? <p className="text-sm text-muted-foreground">Tidak ada sesi kas terbuka saat ini.</p> : (
-              <ul>{sesiTerbuka.map((s) => (
-                <li key={s.id} className="lp-session-row">
-                  <p className="font-semibold">{s.operational_date ?? '—'}</p>
-                  <p className="text-xs text-muted-foreground">Dibuka {jamWib(s.opened_at ?? s.created_at)}</p>
-                </li>))}</ul>
-            )}
-          </section>
-          <section className="lp-panel"><div className="lp-panel-head"><div className="lp-heading"><ClipboardCheck /><h2>Lakukan Closing</h2></div></div>
-            <p className="lp-note">Closing shift memakai perhitungan kas resmi di halaman Keuangan, agar angka setoran tetap satu sumber.</p>
-            <div className="lp-panel-actions mt-4"><Button asChild className="lp-closing"><Link to="/keuangan">Buka Closing Shift</Link></Button></div>
-          </section>
-        </div>
-      )}
-
-      {bagian === 'riwayat' && (
-        <section className="lp-panel"><div className="lp-panel-head"><div className="lp-heading"><History /><h2>Riwayat Closing</h2></div></div>
-          {sesiSelesai.length === 0 ? <p className="text-sm text-muted-foreground">Belum ada closing tercatat.</p> : (
+          <section className="lp-panel" aria-labelledby="laporan-rekap">
+            <div className="lp-panel-head"><div className="lp-heading"><CalendarDays /><div><h2 id="laporan-rekap">Rekap Harian</h2><p>Seluruh angka dari transaksi dan uang masuk/keluar, bukan tautan ke fitur lain.</p></div></div></div>
             <div className="lp-table-scroll"><table className="lp-table">
-              <thead><tr className="border-b border-border text-left text-xs text-muted-foreground"><th className="py-2 pr-3">Tanggal</th><th className="py-2 pr-3">Status</th><th className="py-2 pr-3">Ditutup</th></tr></thead>
-              <tbody>{sesiSelesai.map((s) => (
-                <tr key={s.id} className="border-b border-border/50"><td className="py-2.5 pr-3 font-semibold">{s.operational_date ?? '—'}</td><td className="py-2.5 pr-3 text-gold-light">{s.status}</td><td className="py-2.5 pr-3 text-muted-foreground">{jamWib(s.closed_at)}</td></tr>
-              ))}</tbody>
+              <thead><tr><th>Tanggal WIB</th><th>Transaksi Baru</th><th>Penerimaan</th><th>Uang Keluar</th>{isOwner && <th>Refund</th>}<th>{labelHasil}</th></tr></thead>
+              <tbody>{rekap.map(r => <tr key={r.tgl}>
+                <td>{tanggalTeks(r.tgl)}</td>
+                <td>{r.transaksi} transaksi{r.arsipDemo > 0 ? ' · ' + r.arsipDemo + ' Arsip DEMO' : ''}</td>
+                <td>{rupiah(r.masuk)}</td><td>{rupiah(r.keluar)}</td>
+                {isOwner && <td>{rupiah(r.refund ?? 0)}</td>}
+                <td className={r.masuk - r.keluar - (r.refund ?? 0) < 0 ? 'lp-negative' : 'lp-positive'}>{rupiah(r.masuk - r.keluar - (r.refund ?? 0))}</td>
+              </tr>)}</tbody>
             </table></div>
-          )}
-        </section>
-      )}
+            {!rekap.length && <p className="lp-empty">{loading ? 'Memuat rekap…' : gagal ? 'Rekap belum tersedia.' : 'Belum ada catatan pada periode ini.'}</p>}
+            <div className="lp-method-summary">
+              <strong>Penerimaan menurut metode</strong>
+              {Object.keys(perMetode).length === 0 ? <span>{loading ? 'Memuat…' : 'Belum tercatat'}</span> : Object.entries(perMetode).map(([metode, nominal]) =>
+                <span key={metode}>{metode}: <b>{rupiah(nominal)}</b></span>)}
+            </div>
+          </section>
 
-      {bagian === 'harian' && <section className="lp-panel mt-3"><div className="lp-panel-head"><div className="lp-heading"><Coins /><h2>Penerimaan per Metode</h2></div></div><dl>{Object.entries(perMetode).map(([m, v]) => <div className="lp-session-row" key={m}><dt>{m}</dt><dd className="lp-positive">{rupiah(v)}</dd></div>)}</dl>{!Object.keys(perMetode).length && <p className="lp-empty">Belum ada penerimaan pada periode ini.</p>}<div className="lp-session-row"><span>Booking : {trxPeriode.filter(t => t.status === 'booking').length}</span><span>Check-in : {trxPeriode.filter(t => t.status === 'check_in').length}</span></div></section>}
-      </section>
+          <section className="lp-panel lp-closing-archive" id="laporan-closing" aria-labelledby="laporan-closing-title">
+            <div className="lp-panel-head"><div className="lp-heading"><History /><div>
+              <h2 id="laporan-closing-title">Riwayat Closing</h2>
+              <p>Seluruh sesi FINAL, terbaru lebih dulu. Tanggal sesi berbeda dari waktu Closing dan tanggal pembayaran.</p>
+            </div></div><span className="text-xs text-muted-foreground">{sessions.loading ? 'Memuat…' : sesiSelesai.length + ' sesi FINAL'}</span></div>
+            <p className="mb-3 text-xs text-muted-foreground">Arsip Closing ditampilkan lintas periode agar bukti sesi lama tetap mudah ditemukan. Nominal Setoran yang diterima Owner hanya dihitung dari pengajuan berstatus DITERIMA.</p>
+            {sessions.error ? <p role="alert" className="lp-error">Riwayat Closing gagal dibaca; tidak menampilkan angka sementara.</p>
+              : sessions.loading ? <p role="status" className="lp-empty">Memuat riwayat Closing…</p>
+              : sesiSelesai.length === 0 ? <p className="lp-empty">Belum ada Closing FINAL.</p>
+              : <div className="lp-closing-list">{sesiSelesai.map(s => {
+                const snap = riwayatSnapshot(s.closing_snapshot);
+                const acceptedCash = deposits.rows.filter(d => d.session_id === s.id && d.status === 'DITERIMA' && d.method === 'CASH');
+                const receivedCash = acceptedCash.reduce((sum, d) => sum + Number(d.amount), 0);
+                const pendingCount = deposits.rows.filter(d => d.session_id === s.id && d.status === 'MENUNGGU_KONFIRMASI_OWNER').length;
+                const paidCommission = expenses.rows.filter(e => e.session_id === s.id && e.method === 'CASH' && e.category?.trim().toLowerCase() === 'komisi');
+                const paidCommissionTotal = paidCommission.reduce((sum,e) => sum + Number(e.amount), 0);
+                const expected = angkaSnapshot(snap['expected_cash']);
+                const allocated = angkaSnapshot(snap['setor_cash']);
+                return <article key={s.id} className="lp-closing-item">
+                  <div className="lp-closing-main">
+                    <div><strong>Sesi {s.operational_date}</strong><p>FINAL · {jamWib(s.closed_at)} WIB</p></div>
+                    <div><span>Cash Fisik Closing</span><strong>{uangSnapshot(snap, 'physical_cash_count')}</strong></div>
+                    <div><span>Alokasi Setor Cash</span><strong>{uangSnapshot(snap, 'setor_cash')}</strong></div>
+                    <div><span>Setoran Diterima Owner</span><strong>{deposits.loading || deposits.error ? 'Belum terverifikasi' : rupiah(receivedCash)}</strong></div>
+                  </div>
+                  {deposits.error && <p role="alert" className="lp-error">Riwayat Setoran tidak tersedia untuk sesi ini.</p>}
+                  <details className="lp-closing-details">
+                    <summary>Lihat rincian & rekonsiliasi</summary>
+                    <dl className="lp-closing-breakdown">
+                      <div><dt>Saldo awal</dt><dd>{uangSnapshot(snap, 'opening_cash')}</dd></div>
+                      <div><dt>Penerimaan Cash</dt><dd>{uangSnapshot(snap, 'cash_received')}</dd></div>
+                      <div><dt>Pengeluaran Cash (termasuk komisi bila sudah dicatat)</dt><dd>{uangSnapshot(snap, 'cash_expenses')}</dd></div>
+                      <div><dt>Komisi Cash tercatat di pengeluaran</dt><dd>{expenses.loading || expenses.error ? 'Belum terverifikasi' : paidCommission.length ? rupiah(paidCommissionTotal) : 'Tidak tercatat terpisah'}</dd></div>
+                      <div><dt>Refund Cash</dt><dd>{uangSnapshot(snap, 'cash_refunds')}</dd></div>
+                      <div><dt>Saldo Cash diharapkan</dt><dd>{expected === null ? 'Tidak tercatat' : rupiah(expected)}</dd></div>
+                      <div><dt>Cash fisik dihitung petugas</dt><dd>{uangSnapshot(snap, 'physical_cash_count')}</dd></div>
+                      <div><dt>Selisih hitung fisik</dt><dd>{uangSnapshot(snap, 'cash_difference')}</dd></div>
+                      <div><dt>Alokasi Di Laci</dt><dd>{uangSnapshot(snap, 'di_laci')}</dd></div>
+                      <div><dt>Alokasi Dibawa</dt><dd>{uangSnapshot(snap, 'dibawa')}</dd></div>
+                      <div><dt>Alokasi Setor Transfer</dt><dd>{uangSnapshot(snap, 'setor_transfer')}</dd></div>
+                      <div><dt>Setoran Cash masih menunggu Owner</dt><dd>{deposits.loading || deposits.error ? 'Belum terverifikasi' : String(pendingCount) + ' pengajuan'}</dd></div>
+                      <div><dt>Sisa alokasi Cash dibanding Setoran diterima</dt><dd>{deposits.loading || deposits.error || allocated === null ? 'Belum terverifikasi' : rupiah(allocated - receivedCash)}</dd></div>
+                    </dl>
+                    <p className="lp-note">Nilai negatif pada perbandingan bukan bukti uang hilang; periksa jenis Setoran dan dokumen serah terima. Closing FINAL dan catatan historis tidak diubah.</p>
+                  </details>
+                </article>;
+              })}</div>}
+          </section>
+        </div>
       </div>
     </Kerangka>
   );
