@@ -1,0 +1,28 @@
+name: B25 Owner Setoran Approval Modal
+on:
+  pull_request:
+    paths:
+      - 'src/routes/keuangan.tsx'
+      - 'src/components/keuangan.css'
+      - 'src/components/owner-deposit-approval-dialog.tsx'
+      - 'src/lib/finance-deposit-approval-review.ts'
+      - 'scripts/owner-deposit-approval-dialog.test.ts'
+      - '.github/workflows/b25-owner-deposit-review.yml'
+  workflow_dispatch:
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Reconciliation and modal regression
+        run: |
+          bun test scripts/owner-deposit-approval-dialog.test.ts
+          bun test scripts/closing-allocation-carryforward.test.ts
+      - name: Build
+        run: bun run build
+      - name: Typecheck
+        run: bunx tsc --noEmit
