@@ -901,29 +901,31 @@ function Ringkasan() {
                 </div>
               ) : (
                 <div className="db-room-status-table mx-4 mb-3 min-h-0 min-w-0 flex-1 overflow-auto rounded-lg tabel-krem shadow-lg" aria-label="Daftar kamar terisi dan booking hari ini">
-                  <table className="pemisah-kolom db-room-status-grid w-full min-w-[720px] table-fixed text-center text-xs font-semibold [&_th]:text-center [&_td]:text-center xl:min-w-0">
+                  <table className="pemisah-kolom db-room-status-grid w-full min-w-[740px] table-fixed text-center text-xs font-semibold [&_th]:text-center [&_td]:text-center xl:min-w-0">
                     <colgroup>
-                      <col className="w-[44px]" />
-                      <col className="w-[88px]" />
+                      <col className="w-[38px]" />
+                      <col className="w-[89px]" />
+                      <col className="w-[62px]" />
                       <col />
-                      <col className="w-[44px]" />
-                      <col className="w-[96px]" />
-                      <col className="w-[64px]" />
-                      <col className="w-[94px]" />
+                      <col className="w-[126px]" />
                       <col className="w-[66px]" />
+                      <col className="w-[52px]" />
+                      <col className="w-[52px]" />
+                      <col className="w-[90px]" />
                       <col className="w-[70px]" />
                     </colgroup>
                     <thead className="sticky top-0 z-10 bg-navy-deep text-[11px] [&_th]:normal-case [&_th]:tracking-normal [&_th]:text-foreground [&_th]:font-bold">
                       <tr className="border-b border-gold/20">
-                        <th className="px-1 py-2 font-semibold">Kamar</th>
-                        <th className="px-1 py-2 font-semibold">Tipe</th>
-                        <th className="px-1 py-2 font-semibold">Tamu</th>
-                        <th className="px-1 py-2 font-semibold">Paket</th>
-                        <th className="px-1 py-2 font-semibold">Status</th>
-                        <th className="px-1 py-2 whitespace-nowrap font-semibold">Check-in</th>
-                        <th className="px-1 py-2 font-semibold">Sisa Waktu</th>
-                        <th className="px-1 py-2 whitespace-nowrap font-semibold">Check-out</th>
-                        <th className="px-1 py-2 text-center font-semibold">Aksi</th>
+                        <th scope="col" className="px-1 py-2 font-semibold" title="Alarm Visual Status">AVS</th>
+                        <th scope="col" className="px-1 py-2 font-semibold">Tipe Kamar</th>
+                        <th scope="col" className="px-1 py-2 font-semibold">No. Kamar</th>
+                        <th scope="col" className="px-1 py-2 font-semibold">Nama Tamu</th>
+                        <th scope="col" className="px-1 py-2 font-semibold">ID Transaksi</th>
+                        <th scope="col" className="px-1 py-2 font-semibold">Kode Paket</th>
+                        <th scope="col" className="px-1 py-2 whitespace-nowrap font-semibold">CI</th>
+                        <th scope="col" className="px-1 py-2 whitespace-nowrap font-semibold">CO</th>
+                        <th scope="col" className="px-1 py-2 font-semibold">Timer</th>
+                        <th scope="col" className="px-1 py-2 text-center font-semibold">Aksi</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gold/10">
@@ -932,7 +934,9 @@ function Ringkasan() {
                         const guest = terisi?.guest ?? guests.rows.find((guestItem) => guestItem.id === booking?.guest_id);
                         const sisa = terisi ? formatSisaWaktu(item?.ends_at ?? null, sekarang) : booking?.scheduled_check_in && booking?.scheduled_check_out ? formatStatusBooking(booking.scheduled_check_in, booking.scheduled_check_out, sekarang) : null;
                         const labelStatus = terisi ? sisa?.status === "expired" ? "Overtime" : "Terisi" : sisa?.status === "late" ? "Terlambat Datang" : sisa?.status === "expired" ? "Booking kedaluwarsa" : "Booking";
-                        const kelasStatus = terisi ? "text-bahaya-foreground" : sisa?.status === "late" || sisa?.status === "expired" ? "text-v0-warning" : "text-terisi-foreground";
+                        const avsState = terisi
+                          ? sisa?.status === "expired" ? "overtime" : "occupied"
+                          : sisa?.status === "late" ? "late" : sisa?.status === "expired" ? "expired" : "booking";
                         const batasTimer = terisi ? item?.ends_at : sisa?.status === "booking" ? item?.scheduled_check_in : item?.scheduled_check_out;
                         const packageItem = item ? packages.rows.find((p) => p.id === item.package_id) : undefined;
                         const phoneNumber = guest?.phone ? normalizeWhatsAppNumber(guest.phone) : "";
@@ -951,38 +955,63 @@ function Ringkasan() {
                         return (
                           <tr key={room.id} className="transition hover:bg-gold/[0.04]">
                             <td className="px-1 py-2">
-                              <span className="inline-flex min-w-9 justify-center rounded-full bg-[var(--pil)] px-2 py-0.5 font-bold tabular-nums text-[var(--pil-teks)]">{room.room_number}</span>
+                              <span className="db-room-avs" role="img" data-state={avsState}
+                                aria-label={`Status kamar: ${labelStatus}`}
+                                title={`${labelStatus} · Kamar ${room.room_number}`}>
+                                <span className="db-room-avs-light" aria-hidden="true" />
+                              </span>
                             </td>
-                            <td className="whitespace-normal px-1 py-2.5 font-bold leading-snug" title={roomType?.name}>{roomType?.name || "—"}</td>
+                            <td className="px-1 py-2 font-semibold leading-snug" title={roomType?.name}>
+                              {roomType?.name || "—"}
+                            </td>
                             <td className="px-1 py-2">
-                              {guest ? (
-                                <>
-                                  <p className="truncate text-xs font-bold uppercase" title={guest.full_name}>{guest.full_name}</p>
-                                </>
-                              ) : <span className="text-muted-foreground">—</span>}
-                              {item && <Button variant="link" className="db-room-trx-link mt-0.5 h-auto max-w-full whitespace-nowrap p-0 font-mono text-[10px] font-bold tracking-tight leading-snug text-gold-krem underline-offset-2 hover:underline focus-visible:underline" onClick={() => setDetailTransactionId(item.id)}>{item.transaction_number}</Button>}
+                              <span className="db-room-number inline-flex items-center justify-center rounded-full px-2 py-0.5 font-bold tabular-nums">
+                                {room.room_number}
+                              </span>
+                            </td>
+                            <td className="px-1 py-2">
+                              {guest
+                                ? <p className="db-room-guest truncate font-semibold uppercase" title={guest.full_name}>{guest.full_name}</p>
+                                : <span className="text-muted-foreground">—</span>}
+                            </td>
+                            <td className="px-1 py-2">
+                              {item
+                                ? <Button type="button" variant="link"
+                                    className="db-room-trx-link h-auto max-w-full whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-bold leading-snug"
+                                    aria-label={`Lihat detail transaksi ${item.transaction_number}`}
+                                    onClick={() => setDetailTransactionId(item.id)}>
+                                    {item.transaction_number}
+                                  </Button>
+                                : <span className="text-muted-foreground">—</span>}
                             </td>
                             <td className="px-1 py-2">
                               {item ? (
-                                <>
-                                  <p className="font-bold">{kodePaket(packageItem?.name)}</p>
-                                  {bookingBerikutnya && <p className="mt-1 text-[10px] text-gold-light">Booking berikutnya {jamWib(bookingBerikutnya.scheduled_check_in ?? bookingBerikutnya.created_at)}</p>}
-                                </>
+                                <div className="flex flex-col items-center gap-0.5">
+                                  <span className="font-bold">{kodePaket(packageItem?.name)}</span>
+                                  {bookingBerikutnya && (
+                                    <span className="db-room-next-booking" role="img"
+                                      aria-label={`Booking berikutnya ${jamWib(bookingBerikutnya.scheduled_check_in ?? bookingBerikutnya.created_at)}`}
+                                      title={`Booking berikutnya ${jamWib(bookingBerikutnya.scheduled_check_in ?? bookingBerikutnya.created_at)}`}>
+                                      <Clock3 className="size-3" aria-hidden="true" />
+                                    </span>
+                                  )}
+                                </div>
                               ) : <span className="text-muted-foreground">—</span>}
                             </td>
-                            <td className="px-1 py-2">
-                              <span className={`inline-flex max-w-full items-center justify-center gap-1.5 leading-tight ${kelasStatus}`}>
-                                <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
-                                <span className="text-xs font-bold">{labelStatus}</span>
-                              </span>
+                            <td className="px-1 py-2 whitespace-nowrap tabular-nums">
+                              {terisi ? item?.started_at ? jamWib(item.started_at) : "—" : item?.scheduled_check_in ? jamWib(item.scheduled_check_in) : "—"}
                             </td>
-                            <td className="px-1 py-2 whitespace-nowrap tabular-nums">{terisi ? item?.started_at ? jamWib(item.started_at) : "—" : item?.scheduled_check_in ? jamWib(item.scheduled_check_in) : "—"}</td>
+                            <td className="px-1 py-2 whitespace-nowrap tabular-nums">
+                              {terisi ? item?.ends_at ? jamWib(item.ends_at) : "—" : item?.scheduled_check_out ? jamWib(item.scheduled_check_out) : "—"}
+                            </td>
                             <td className="px-1 py-2">
                               {sisa ? (
-                                <span className={`whitespace-nowrap font-sans text-[13px] font-extrabold leading-none tracking-[0.01em] tabular-nums sm:text-sm ${sisa.status === "expired" ? "text-bahaya-foreground" : "text-[#31291d]"}`} style={{ fontVariantNumeric: "tabular-nums lining-nums" }}>{formatSisaTabel(batasTimer ?? null, sekarang)}</span>
+                                <span className={`db-room-timer whitespace-nowrap font-extrabold leading-none tabular-nums ${sisa.status === "expired" ? "db-room-timer-expired" : ""}`}
+                                  style={{ fontVariantNumeric: "tabular-nums lining-nums" }}>
+                                  {formatSisaTabel(batasTimer ?? null, sekarang)}
+                                </span>
                               ) : <span className="text-muted-foreground">—</span>}
                             </td>
-                            <td className="px-1 py-2 whitespace-nowrap tabular-nums">{terisi ? item?.ends_at ? jamWib(item.ends_at) : "—" : item?.scheduled_check_out ? jamWib(item.scheduled_check_out) : "—"}</td>
                             <td className="px-1 py-2">
                               {item ? (
                                 <div className="flex justify-center gap-1">
