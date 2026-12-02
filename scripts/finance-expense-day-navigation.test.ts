@@ -53,7 +53,7 @@ test('ALL expenses for selected day are shown without 20-row paging or silent tr
   expect(expense).not.toContain('safePage * pageSize');
   expect(expense).not.toContain('totalPages');
   expect(expense).not.toContain('setPage(');
-  expect(expense).toContain('Jumlah pengeluaran');
+  expect(expense).toContain('transaksi pengeluaran');
   expect(expense).toContain('index + 1');
 });
 
