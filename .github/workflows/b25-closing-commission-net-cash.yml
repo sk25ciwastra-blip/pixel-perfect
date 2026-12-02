@@ -21,7 +21,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Source and finance safety contract
         run: node scripts/closing-commission-net-cash-contract.test.mjs
-      - name: Typecheck
-        run: bunx tsc --noEmit
-      - name: Production build
+      - name: Production build (generates route types)
         run: bun run build
+      - name: Typecheck after route generation
+        run: bunx tsc --noEmit
