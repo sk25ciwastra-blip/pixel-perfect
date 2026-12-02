@@ -98,7 +98,6 @@ function HalamanKeuangan() {
   // Views are URL-addressable; switching sections changes the displayed
   // module rather than scrolling around one tall mixed finance page.
   const [closingInlineError, setClosingInlineError] = useState('');
-  const [closingRefreshing, setClosingRefreshing] = useState(false);
   // The midnight rule opens the *dedicated* Closing view; it does not jump
   // around mixed panels and never submits/finalizes physical money for staff.
   useEffect(() => {
@@ -522,17 +521,6 @@ function HalamanKeuangan() {
   const tanggalPanjang = selectedSession
     ? new Date(`${selectedSession.operational_date}T00:00:00+07:00`).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' })
     : '';
-  async function refreshClosingReadOnly() {
-    if (closingRefreshing) return;
-    setClosingRefreshing(true);
-    setClosingInlineError('');
-    try {
-      await refreshFinance();
-      await autoClosing.refetch();
-    } catch (err) {
-      showClosingError(err instanceof Error ? err.message : 'Rincian Closing gagal dimuat ulang.');
-    } finally { setClosingRefreshing(false); }
-  }
   const systemFinalDepositSessions = sessions.rows.filter(session => {
     const snapshot = session.closing_snapshot;
     return session.status === 'FINAL' && snapshot && typeof snapshot === 'object' &&
@@ -797,9 +785,6 @@ function HalamanKeuangan() {
                     <p className="mt-1 text-xs text-muted-foreground">Perhitungan terkunci berdasarkan pembayaran dan pengeluaran yang sudah tercatat.</p>
                   </div>
                 </div>
-                <Button type="button" variant="outline" disabled={closingRefreshing || busy} onClick={() => void refreshClosingReadOnly()}>
-                  {closingRefreshing ? 'Memperbarui…' : 'Perbarui Angka'}
-                </Button>
               </div>
               {canCloseOthers && <select aria-label="Sesi kas yang ditangani" value={selectedSession.id} onChange={(e) => selectAssistedSession(e.target.value)} className={`${input} mt-4`}>
                 {sessions.rows.filter(session => session.status === 'OPEN').map(session => <option key={session.id} value={session.id}>{session.operational_date} · {nama(session.opened_by)}</option>)}
@@ -836,7 +821,7 @@ function HalamanKeuangan() {
                 </div>
               )}
               {closingInlineError && <p id="closing-inline-error" role="alert" aria-live="assertive" className="mt-3 rounded-lg border border-red-500/50 bg-red-950/60 px-3 py-2.5 text-sm font-semibold text-red-100">{closingInlineError}</p>}
-              {!isTraining && <Button className="mt-4 w-full gap-2" disabled={busy || closingRefreshing || !autoClosing.isSuccess || selectedSession.status !== 'OPEN'} onClick={() => void closeSession()}>
+              {!isTraining && <Button className="mt-4 w-full gap-2" disabled={busy || !autoClosing.isSuccess || selectedSession.status !== 'OPEN'} onClick={() => void closeSession()}>
                 <Check size={16} aria-hidden="true"/>{busy ? 'Memproses…' : 'Finalkan Closing Otomatis'}
               </Button>}
             </section>
