@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 const page = readFileSync('src/routes/keuangan.tsx','utf8');
 const expenses = readFileSync('src/components/riwayat-pengeluaran-keuangan.tsx','utf8');
 const dashboard = readFileSync('src/routes/index.tsx','utf8');
+const reports = readFileSync('src/routes/laporan.tsx','utf8');
 const gate = readFileSync('src/components/sesi-kas-final-closing-gate.tsx','utf8');
 const css = readFileSync('src/components/keuangan.css','utf8');
 const expectedTabs = ["'Ringkasan'","'Sesi Kas'","'Pengeluaran'","'Setoran'","'Komisi'","'Arus Kas'","'Riwayat'","'Closing'"];
@@ -34,4 +35,9 @@ assert.ok(expenses.includes('Total sesuai filter'), 'Real total, no approximatio
 assert.ok(expenses.includes('Sesi Kas'), 'Display original operational date');
 assert.ok(expenses.includes('role="dialog"'), 'Expense detail popup');
 assert.ok(!/rpc\('record_finance_expense'/.test(expenses), 'History view must remain read only');
+assert.ok(reports.includes("p.category?.toLowerCase() === 'opex'"), 'Explicit Opex tally');
+assert.ok(reports.includes("p.category?.toLowerCase() === 'prive'"), 'Separate Owner draws from operational expenses');
+assert.ok(reports.includes('Biaya Operasional (Opex)') && reports.includes('Prive / Pengambilan Owner'), 'No misleading category label');
+assert.ok(reports.includes('Total Uang Keluar'), 'Cash out still includes both types');
+assert.ok(reports.includes('const biaya = biayaPeriode.reduce'), 'Gross cash-flow expense total preserved');
 console.log('PASS: focused finance navigation, expense history, single Closing action and deposit audit warning');
