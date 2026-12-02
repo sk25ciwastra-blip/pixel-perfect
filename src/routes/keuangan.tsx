@@ -2,8 +2,9 @@ import { rpc } from "@/lib/data-live";
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Wallet, Banknote, QrCode, Landmark, Percent, RotateCcw, ArrowUpRight, ArrowDownLeft, ClipboardCheck, CalendarDays, ReceiptText, Coins, Check, Search, SlidersHorizontal, Send, BadgeCheck, Clock, Upload, Info, ChartNoAxesCombined, ChevronRight, Layers, type LucideIcon } from 'lucide-react';
+import { Wallet, Banknote, QrCode, Landmark, Percent, RotateCcw, ArrowUpRight, ArrowDownLeft, ClipboardCheck, CalendarDays, ReceiptText, Coins, Check, Search, SlidersHorizontal, Send, BadgeCheck, Clock, Upload, Info, ChartNoAxesCombined, ChevronRight, Layers, ShieldCheck, LockKeyhole, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter } from '@/components/ui/alert-dialog';
 import { Kerangka } from '@/components/kerangka';
 import { RupiahInput } from '@/components/rupiah-input';
 import { useTable } from '@/lib/data-live';
@@ -29,6 +30,14 @@ function NomorTeks({ teks }: { teks: string }) {
 
 const VIEWS = ['Ringkasan', 'Sesi Kas', 'Pengeluaran', 'Setoran', 'Refund', 'Komisi', 'Arus Kas', 'Riwayat', 'Closing'] as const;
 type KeuanganView = typeof VIEWS[number];
+type ClosingConfirmDetails = {
+  sessionId: string;
+  operationalDate: string;
+  wajibSetorCash: number;
+  commissionDue: number;
+  transfer: number;
+  fingerprint: string;
+};
 
 export const Route = createFileRoute('/keuangan')({
   validateSearch: (search: Record<string, unknown>): { view?: KeuanganView | undefined } => ({
@@ -98,6 +107,9 @@ function HalamanKeuangan() {
   // Views are URL-addressable; switching sections changes the displayed
   // module rather than scrolling around one tall mixed finance page.
   const [closingInlineError, setClosingInlineError] = useState('');
+  const [closingConfirm, setClosingConfirm] = useState<ClosingConfirmDetails | null>(null);
+  const [closingConfirmError, setClosingConfirmError] = useState('');
+  const closingConfirmInFlight = useRef(false);
   // The midnight rule opens the *dedicated* Closing view; it does not jump
   // around mixed panels and never submits/finalizes physical money for staff.
   useEffect(() => {
@@ -161,6 +173,8 @@ function HalamanKeuangan() {
     setSummary({});
     setSummarySessionId('');
     setClosingInlineError('');
+    setClosingConfirm(null);
+    setClosingConfirmError('');
     if (selectedSession) {
       const sessionId = selectedSession.id;
       void rpc(isTraining ? 'get_training_finance_session_summary' : 'get_finance_session_summary', { _session_id: sessionId }).then(({ data, error }) => {
@@ -216,16 +230,16 @@ function HalamanKeuangan() {
     window.requestAnimationFrame(() => document.getElementById('closing-inline-error')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
   }
 
-  // No amount, counted cash, transfer allocation or notes can be entered by
-  // the operator. The new server contract locks the session and recalculates
-  // the ledger atomically; these values only prepare a read-only preview.
+  // Step one is read-only: verify the server's current amounts and show a
+  // branded confirmation dialog. Never finalize from dialog-opening click.
   async function closeSession() {
-    if (!selectedSession || busy || isTraining || selectedSession.status !== 'OPEN') return;
+    if (!selectedSession || busy || closingConfirm || isTraining || selectedSession.status !== 'OPEN') return;
     if (!autoClosing.isSuccess) {
       showClosingError('Perhitungan Closing resmi belum tersedia. Tidak ada angka yang boleh diisi secara manual.');
       return;
     }
-    const { data, error } = await rpc('finance_auto_closing_preview', { _session_id: selectedSession.id });
+    const session = selectedSession;
+    const { data, error } = await rpc('finance_auto_closing_preview', { _session_id: session.id });
     if (error) {
       showClosingError('Gagal memeriksa ulang perhitungan resmi: ' + error.message);
       return;
@@ -241,23 +255,59 @@ function HalamanKeuangan() {
       showClosingError('Ada pembayaran atau pengeluaran yang berubah. Angka diperbarui; periksa kembali sebelum Final Closing.');
       return;
     }
-    const agree = window.confirm(
-      `Finalkan Closing otomatis untuk sesi ${selectedSession.operational_date}?\n\n` +
-      `Wajib setor Cash: ${rupiah(fresh.wajib_setor_cash)}\n` +
-      `Komisi sesi: ${rupiah(fresh.commission_due)}\n` +
-      `Transfer tercatat: ${rupiah(fresh.transfer)}\n\n` +
-      'Angka dihitung sistem dan tidak bisa diedit. Ini kewajiban setor, BUKAN bukti uang fisik sudah diterima Owner. Sesi FINAL tidak bisa diubah.'
-    );
-    if (!agree) return;
+    // A different session may have been selected while the preview loaded.
+    if (session.id !== selectedSession.id) return;
     setClosingInlineError('');
-    await run(async () => {
-      const { error: closingError } = await rpc('close_finance_cash_session_auto', {
-        _session_id: selectedSession.id,
-        _expected_fingerprint: fresh.fingerprint,
-      });
-      if (closingError) showClosingError(closingError.message);
-      return { error: closingError };
+    setClosingConfirmError('');
+    setClosingConfirm({
+      sessionId: session.id,
+      operationalDate: session.operational_date,
+      wajibSetorCash: fresh.wajib_setor_cash,
+      commissionDue: fresh.commission_due,
+      transfer: fresh.transfer,
+      fingerprint: fresh.fingerprint,
     });
+  }
+
+  // Step two is the ONLY place permitted to finalize. Verify server-side
+  // numbers again on the actual click, preserve optimistic stale protection,
+  // and keep the dialog visible on failure. The database also recomputes
+  // under its own lock; the UI never writes a physical cash figure.
+  async function confirmCloseSession() {
+    const details = closingConfirm;
+    if (!details || busy || closingConfirmInFlight.current ||
+      isTraining || !selectedSession || selectedSession.status !== 'OPEN' ||
+      selectedSession.id !== details.sessionId) return;
+    closingConfirmInFlight.current = true;
+    setBusy(true);
+    setClosingConfirmError('');
+    try {
+      const { data, error: previewError } = await rpc('finance_auto_closing_preview', {
+        _session_id: details.sessionId,
+      });
+      if (previewError) throw new Error('Gagal memeriksa ulang angka Closing: ' + previewError.message);
+      const current = parseClosingAutoPreview(data);
+      if (current.fingerprint !== details.fingerprint) {
+        setClosingConfirm(null);
+        void autoClosing.refetch();
+        showClosingError('Data pembayaran atau pengeluaran berubah sejak popup dibuka. Periksa angka Closing terbaru sebelum mencoba lagi.');
+        return;
+      }
+      const { error: finalError } = await rpc('close_finance_cash_session_auto', {
+        _session_id: details.sessionId,
+        _expected_fingerprint: details.fingerprint,
+      });
+      if (finalError) throw new Error(finalError.message);
+      setClosingConfirm(null);
+      setMessage('Closing otomatis telah difinalkan. Pengajuan Setoran Wajib tetap menunggu konfirmasi Owner.');
+      try { await refreshFinance(); }
+      catch { setMessage('Closing berhasil FINAL, tetapi tampilan belum terbarui. Muat ulang untuk melihat status terbaru; jangan ulangi Final Closing.'); }
+    } catch (error) {
+      setClosingConfirmError(error instanceof Error ? error.message : 'Final Closing belum berhasil. Periksa catatan terbaru sebelum mengulang.');
+    } finally {
+      closingConfirmInFlight.current = false;
+      setBusy(false);
+    }
   }
 
   /** System-mode FINAL Setoran: neither amount nor method is supplied by the
@@ -922,6 +972,63 @@ function HalamanKeuangan() {
       </div>
       )}
       </div>
+      <AlertDialog open={closingConfirm !== null} onOpenChange={(open) => {
+        if (!open && !busy) { setClosingConfirm(null); setClosingConfirmError(''); }
+      }}>
+        <AlertDialogContent
+          data-closing-confirm-dialog
+          className="kf-closing-confirm-dialog max-h-[min(90dvh,760px)] w-[calc(100vw-2rem)] max-w-[580px] overflow-y-auto rounded-[22px] p-0"
+          onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}
+          onPointerDownOutside={(event) => event.preventDefault()}
+        >
+          <div className="kf-closing-confirm-head px-5 pb-5 pt-6 sm:px-7 sm:pt-7">
+            <div className="mb-4 flex items-center gap-3">
+              <span className="kf-closing-confirm-seal flex size-12 shrink-0 items-center justify-center rounded-2xl"><ShieldCheck size={24} aria-hidden="true" /></span>
+              <div className="min-w-0">
+                <span className="kf-closing-confirm-eyebrow block text-[10px] font-bold uppercase tracking-[.19em]">Baturaden 25 Homestay</span>
+                <AlertDialogTitle className="mt-1 font-serif text-[25px] font-semibold leading-tight sm:text-[29px]">Konfirmasi Final Closing</AlertDialogTitle>
+              </div>
+            </div>
+            <AlertDialogDescription className="text-[13px] leading-relaxed">
+              Periksa nominal kewajiban setor sebelum mengakhiri sesi kas. Nominal dihitung sistem dan tidak bisa diubah.
+            </AlertDialogDescription>
+            <div className="kf-closing-confirm-session mt-4 flex items-center gap-2 text-xs">
+              <CalendarDays size={14} aria-hidden="true" />
+              <span>Sesi operasional: <strong>{closingConfirm?.operationalDate}</strong></span>
+            </div>
+          </div>
+          {closingConfirm && (
+            <div className="px-5 pb-5 sm:px-7 sm:pb-7">
+              <div className="kf-closing-confirm-hero rounded-2xl px-5 py-5 text-center">
+                <p className="text-xs font-semibold uppercase tracking-[.14em]">Wajib Setor Cash</p>
+                <strong className="mt-2 block text-[clamp(26px,6vw,36px)] font-black tabular-nums leading-tight">{rupiah(closingConfirm.wajibSetorCash)}</strong>
+                <span className="mt-2 block text-xs">Nominal resmi berdasarkan Closing otomatis</span>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <div className="kf-closing-confirm-mini rounded-xl p-3 sm:p-4">
+                  <span className="block text-xs">Komisi Sesi</span>
+                  <strong className="mt-2 block text-base font-semibold tabular-nums sm:text-lg">{rupiah(closingConfirm.commissionDue)}</strong>
+                </div>
+                <div className="kf-closing-confirm-mini rounded-xl p-3 sm:p-4">
+                  <span className="block text-xs">Transfer Tercatat</span>
+                  <strong className="mt-2 block text-base font-semibold tabular-nums sm:text-lg">{rupiah(closingConfirm.transfer)}</strong>
+                </div>
+              </div>
+              <div className="kf-closing-confirm-note mt-4 flex gap-3 rounded-xl p-4 text-xs leading-relaxed">
+                <LockKeyhole className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <p>Closing akan menjadi <strong>FINAL dan tidak dapat diubah</strong>. Angka Wajib Setor adalah kewajiban karyawan, <strong>bukan bukti uang fisik telah diterima Owner</strong>. Penerimaan tetap harus dikonfirmasi Owner melalui Setoran.</p>
+              </div>
+              {closingConfirmError && <p role="alert" aria-live="assertive" className="mt-3 rounded-lg border border-red-400/40 bg-red-950/45 p-3 text-xs text-red-100">{closingConfirmError}</p>}
+              <AlertDialogFooter className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:space-x-0">
+                <Button type="button" variant="outline" className="kf-closing-confirm-cancel min-h-11 sm:min-w-[130px]" disabled={busy} onClick={() => { setClosingConfirm(null); setClosingConfirmError(''); }}>Batal</Button>
+                <Button type="button" className="kf-closing-confirm-action min-h-11 gap-2 sm:min-w-[240px]" disabled={busy} onClick={() => void confirmCloseSession()}>
+                  <ShieldCheck size={17} aria-hidden="true" />{busy ? 'Memproses Closing…' : 'Ya, Finalkan Closing'}
+                </Button>
+              </AlertDialogFooter>
+            </div>
+          )}
+        </AlertDialogContent>
+      </AlertDialog>
       {depositPopup && <div role="presentation" className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4">
         <section role="dialog" aria-modal="true" aria-labelledby="deposit-popup-title" className="w-full max-w-md rounded-xl border border-gold/40 bg-background p-6 shadow-2xl">
           <BadgeCheck className="mb-3 text-gold" size={32} aria-hidden="true" />

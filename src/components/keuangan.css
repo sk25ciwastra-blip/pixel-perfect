@@ -289,3 +289,99 @@
   .kf-auto-closing-row dd { min-width:105px; font-size:13px; }
   .kf-auto-closing-total dd { font-size:22px; }
 }
+
+/* Final Closing confirmation: restrained black-gold 3D luxury styling,
+   consistently inside the app's accessible Radix confirmation layer. */
+.kf-closing-confirm-dialog {
+  color:#fff4de;
+  border:1px solid rgba(237,193,102,.72);
+  background:
+    radial-gradient(ellipse 75% 35% at 80% 0%,rgba(232,178,85,.18),transparent 78%),
+    linear-gradient(145deg,#1e1b16 0%,#121212 55%,#0b0b0c 100%);
+  box-shadow:
+    0 32px 95px rgba(0,0,0,.82),
+    0 10px 28px rgba(0,0,0,.45),
+    inset 0 1px 0 rgba(255,241,190,.30),
+    inset 0 -2px 0 rgba(0,0,0,.55),
+    0 0 0 5px rgba(161,119,44,.08);
+  scrollbar-width:thin;
+  scrollbar-color:#96713b #171410;
+}
+.kf-closing-confirm-dialog::before {
+  content:'';
+  position:absolute;
+  top:0;
+  left:7%;
+  right:7%;
+  height:1px;
+  pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(255,229,154,.9),transparent);
+}
+.kf-closing-confirm-head {
+  border-bottom:1px solid rgba(236,196,115,.23);
+  background:linear-gradient(165deg,rgba(255,225,143,.09),rgba(255,255,255,0) 75%);
+}
+.kf-closing-confirm-head h2 {
+  color:#fff8e8;
+  text-shadow:0 2px 12px rgba(0,0,0,.7);
+}
+.kf-closing-confirm-head [data-radix-alert-dialog-description] {
+  color:#cbbfae;
+}
+.kf-closing-confirm-eyebrow {color:#d4aa5b;}
+.kf-closing-confirm-session {color:#d2c4aa;}
+.kf-closing-confirm-session strong {color:#fbe0a0;}
+.kf-closing-confirm-seal {
+  color:#f6d587;
+  border:1px solid rgba(238,189,96,.65);
+  background:linear-gradient(145deg,#594321,#201b13 64%,#19160e);
+  box-shadow:inset 0 1px 0 rgba(255,231,152,.32),0 8px 17px rgba(0,0,0,.4),0 0 0 4px rgba(227,179,82,.07);
+}
+.kf-closing-confirm-hero {
+  color:#fce4af;
+  border:1px solid rgba(232,184,96,.56);
+  background:
+    radial-gradient(ellipse at 50% -35%,rgba(255,231,164,.22),transparent 65%),
+    linear-gradient(150deg,#3f3019 0%,#282115 58%,#201c15 100%);
+  box-shadow:inset 0 2px 0 rgba(255,239,171,.27),inset 0 -1px 0 rgba(0,0,0,.55),0 10px 23px rgba(0,0,0,.4);
+}
+.kf-closing-confirm-hero p {color:#e1bd76;}
+.kf-closing-confirm-hero strong {text-shadow:0 2px 10px rgba(0,0,0,.55);}
+.kf-closing-confirm-hero span {color:#d7c9b0;}
+.kf-closing-confirm-mini {
+  color:#fff0cb;
+  background:linear-gradient(145deg,#25221d,#161718);
+  border:1px solid rgba(225,183,105,.25);
+  box-shadow:inset 0 1px 0 rgba(255,241,195,.10),0 5px 12px rgba(0,0,0,.23);
+}
+.kf-closing-confirm-mini span {color:#beaf99;}
+.kf-closing-confirm-note {
+  color:#e2d2b4;
+  background:linear-gradient(160deg,rgba(190,143,61,.13),rgba(27,24,19,.5));
+  border:1px solid rgba(225,177,91,.30);
+}
+.kf-closing-confirm-note svg {color:#f3ce85;}
+.kf-closing-confirm-note strong {color:#ffe6aa;}
+.kf-closing-confirm-dialog .kf-closing-confirm-cancel {
+  color:#f0e2c5;
+  border:1px solid rgba(223,181,108,.4);
+  background:linear-gradient(180deg,#35312c,#201e1d);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.11),0 4px 9px rgba(0,0,0,.27);
+}
+.kf-closing-confirm-dialog .kf-closing-confirm-action {
+  color:#251808;
+  font-weight:800;
+  border:1px solid #f6d481;
+  background:linear-gradient(165deg,#ffebb3 0%,#edc36b 44%,#b78439 100%);
+  box-shadow:inset 0 2px 1px rgba(255,255,255,.62),inset 0 -2px 1px rgba(89,52,11,.23),0 6px 15px rgba(0,0,0,.4);
+  transition:transform .16s ease,filter .16s ease;
+}
+.kf-closing-confirm-dialog .kf-closing-confirm-action:not(:disabled):hover {
+  transform:translateY(-1px);
+  filter:brightness(1.06);
+}
+.kf-closing-confirm-dialog button:disabled {opacity:.62;cursor:wait;}
+@media (prefers-reduced-motion:reduce) {
+  .kf-closing-confirm-dialog .kf-closing-confirm-action {transition:none;}
+  .kf-closing-confirm-dialog .kf-closing-confirm-action:hover {transform:none;}
+}

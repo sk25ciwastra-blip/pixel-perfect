@@ -1,0 +1,29 @@
+name: B25 Closing Premium Confirmation Modal
+on:
+  pull_request:
+    paths:
+      - 'src/routes/keuangan.tsx'
+      - 'src/components/keuangan.css'
+      - 'scripts/closing-premium-confirm-dialog.test.mjs'
+      - '.github/workflows/b25-closing-premium-dialog.yml'
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install pinned dependencies
+        run: bun install --frozen-lockfile
+      - name: Confirm modal and Closing safety
+        run: |
+          node scripts/closing-premium-confirm-dialog.test.mjs
+          bun test scripts/finance-auto-closing-system.test.ts
+          node scripts/closing-paid-cash-commission-contract.test.mjs
+          node scripts/finance-focused-navigation-contract.test.mjs
+      - name: Production build
+        run: bun run build
+      - name: TypeScript
+        run: bunx tsc --noEmit
