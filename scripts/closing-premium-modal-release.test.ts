@@ -35,7 +35,7 @@ test('Batal is a no-op for backend finance; confirmation rechecks freshness and 
   expect(actions).toContain('fresh.fingerprint !== autoClosing.data.fingerprint');
   expect(actions).toContain('closingConfirmInFlight.current = true;');
   expect(actions).toContain('current.fingerprint !== details.fingerprint');
-  expect(actions).toContain("rpc('close_finance_cash_session_auto'");
+  expect(actions).toContain("rpc('close_finance_cash_session_allocated'");
   expect(actions).toContain('_expected_fingerprint: details.fingerprint');
   expect(actions).toContain('closingConfirmInFlight.current = false;');
   expect(modal).toContain('disabled={busy}');
