@@ -417,3 +417,160 @@
     transform: none;
   }
 }
+
+/* Status Kamar ONLY: copy Tim & Akses table typography and satin-paper
+ * palette. Header/panel/chips elsewhere on Dashboard remain unchanged.
+ * Keep rows content-sized; never stretch the table to its viewport height. */
+.db-panel-operasional .db-room-status-table .db-room-status-grid {
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  background: var(--premium-paper);
+  color: var(--premium-ink);
+  font-size: 12px;
+  font-weight: 600;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.db-panel-operasional .db-room-status-table .db-room-status-grid thead th {
+  background: var(--finance-paper-satin);
+  color: var(--premium-ink);
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0;
+  padding: 9px 3px;
+  border-bottom: 1px solid var(--premium-line);
+  box-shadow: inset 0 1px 0 var(--premium-surface), inset 0 -1px 0 var(--premium-line);
+  white-space: normal;
+}
+.db-panel-operasional .db-room-status-table .db-room-status-grid tbody td {
+  background: var(--premium-paper);
+  color: var(--premium-ink);
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  padding: 7px 3px;
+  border-bottom: 1px solid var(--premium-line);
+}
+.db-panel-operasional .db-room-status-table .db-room-status-grid tbody tr:nth-child(even) td {
+  background: color-mix(in oklab, var(--premium-highlight) 14%, var(--premium-paper));
+}
+.db-panel-operasional .db-room-status-table .db-room-status-grid tbody tr:hover td {
+  background: color-mix(in oklab, var(--premium-highlight) 45%, var(--premium-surface));
+}
+.db-room-status-table .db-room-status-grid .db-room-guest {
+  font-size: 12px;
+  color: var(--premium-ink);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.db-room-status-table .db-room-status-grid .db-room-number {
+  min-width: 37px;
+  border: 1px solid var(--premium-line);
+  background: var(--finance-paper-satin);
+  color: var(--premium-ink);
+  border-radius: 20px;
+  box-shadow: var(--premium-panel-shadow);
+  font-size: 11px;
+  font-weight: 700;
+}
+.db-room-status-table .db-room-status-grid .db-room-trx-link {
+  color: var(--success-ink);
+  background: var(--finance-paper-satin);
+  border: 1px solid var(--premium-line);
+  border-radius: 20px;
+  box-shadow: var(--premium-panel-shadow);
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  letter-spacing: -0.02em;
+}
+.db-room-status-table .db-room-status-grid .db-room-trx-link:hover,
+.db-room-status-table .db-room-status-grid .db-room-trx-link:focus-visible {
+  color: var(--premium-ink);
+  background: var(--premium-highlight);
+  border-color: var(--gold-krem);
+  text-decoration: none;
+}
+.db-room-status-table .db-room-status-grid .db-room-trx-link:focus-visible {
+  outline: 2px solid var(--gold-krem);
+  outline-offset: 2px;
+}
+.db-room-status-table .db-room-status-grid .db-room-next-booking {
+  color: var(--gold-krem);
+  cursor: help;
+}
+.db-room-status-table .db-room-status-grid .db-room-timer {
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--premium-ink);
+  letter-spacing: .005em;
+}
+.db-room-status-table .db-room-status-grid .db-room-timer-expired {
+  color: var(--premium-danger);
+}
+
+/* AVS lamp: same green/blue/gold/red status semantics as Dashboard legend.
+ * Names stay in a screen-reader label and native hover tooltip. */
+.db-room-status-table .db-room-status-grid .db-room-avs {
+  --avs-light: var(--premium-muted);
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--premium-line);
+  border-radius: 50%;
+  background: var(--finance-paper-satin);
+  box-shadow: var(--premium-panel-shadow);
+}
+.db-room-status-table .db-room-status-grid .db-room-avs[data-state="occupied"] {
+  --avs-light: var(--premium-success);
+}
+.db-room-status-table .db-room-status-grid .db-room-avs[data-state="booking"] {
+  --avs-light: var(--premium-info);
+}
+.db-room-status-table .db-room-status-grid .db-room-avs[data-state="late"] {
+  --avs-light: var(--gold-dark);
+}
+.db-room-status-table .db-room-status-grid .db-room-avs:is([data-state="expired"], [data-state="overtime"]) {
+  --avs-light: var(--premium-danger);
+}
+.db-room-status-table .db-room-status-grid .db-room-avs-light {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--avs-light);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--avs-light) 18%, transparent),
+              0 0 6px color-mix(in oklab, var(--avs-light) 50%, transparent);
+}
+.db-room-status-table .db-room-status-grid .db-room-avs[data-state="overtime"] .db-room-avs-light {
+  animation: db-room-avs-overdue 1.5s ease-in-out infinite;
+}
+@keyframes db-room-avs-overdue {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 2px color-mix(in oklab, var(--avs-light) 18%, transparent); }
+  50% { opacity: .65; box-shadow: 0 0 0 5px color-mix(in oklab, var(--avs-light) 13%, transparent); }
+}
+
+/* Existing WA, Check-in and Check-out targets are untouched; only colors
+ * adapt to the Tim & Akses paper cells. */
+.db-panel-operasional .db-room-status-table .db-room-status-grid td:last-child button {
+  background: var(--premium-surface);
+  border: 1px solid var(--premium-line);
+  box-shadow: var(--premium-panel-shadow);
+}
+.db-panel-operasional .db-room-status-table .db-room-status-grid td:last-child button[aria-label="Hubungi tamu via WhatsApp"] {
+  color: var(--premium-success);
+}
+.db-panel-operasional .db-room-status-table .db-room-status-grid td:last-child button.db-booking-checkin-action {
+  color: var(--premium-info);
+}
+.db-panel-operasional .db-room-status-table .db-room-status-grid td:last-child button[aria-label="Check-out"] {
+  color: var(--premium-danger);
+}
+@media (prefers-reduced-motion: reduce) {
+  .db-room-status-table .db-room-status-grid .db-room-avs-light { animation: none; }
+}
