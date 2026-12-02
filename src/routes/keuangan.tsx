@@ -21,6 +21,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { nomorDenganArsip } from '@/lib/demo-archive';
 import { canRefundTransactionStatus, canSourceRefundFromSession } from '@/lib/finance-refund-eligibility';
 import { parseClosingAutoPreview } from '@/lib/finance-auto-closing';
+import { closingCommissionFigures, useFinalClosingCommission } from '@/lib/finance-closing-commission-history';
 import { calculateClosingAllocation, type ClosingAllocationPriority, type ClosingRemittanceMethod } from '@/lib/finance-closing-allocation';
 import '@/components/keuangan.css';
 
@@ -608,6 +609,7 @@ function HalamanKeuangan() {
     refetchInterval: 20_000,
     staleTime: 10_000,
   });
+  const commissionHistory = useFinalClosingCommission(sessions.rows, !isTraining && (tab === 'Sesi Kas' || tab === 'Riwayat'));
   const retroReady = retroCommission.isSuccess;
   const retroTotal = retroCommission.isSuccess ? retroCommission.data.total : 0;
   // Canonical payable commission is the sum of ALL percentage events (including
@@ -931,7 +933,7 @@ function HalamanKeuangan() {
             </Panel>
           )}
           {tab === 'Setoran' && <RiwayatSetoranKeuangan
-            deposits={deposits.rows} sessions={sessions.rows} employees={employees.rows}
+            deposits={deposits.rows} sessions={sessions.rows} employees={employees.rows} banks={banks.rows}
             loading={deposits.loading} error={deposits.error}
             refresh={deposits.refresh} isOwner={isOwner}
           />}
@@ -1037,11 +1039,12 @@ function HalamanKeuangan() {
           )}
           {tab === 'Sesi Kas' && sessions.rows.some(session => session.status === 'FINAL') && (
             <Panel judul="Riwayat Closing" sub="Arsip sesi yang sudah FINAL. Tanggal operasional sesi tidak selalu sama dengan satu tanggal pembayaran.">
+              <p className="mb-3 text-xs text-muted-foreground">Komisi resmi adalah kewajiban hasil perhitungan sesi (termasuk koreksi historis dan pembulatan akhir). Dibayar Cash hanya jika tercatat sebagai pembayaran komisi. Sisa Komisi bukan penerimaan atau pengeluaran baru.</p>
               <div className="overflow-x-auto rounded-xl border border-gold/20">
-                <table className="w-full min-w-[700px] text-left text-sm">
+                <table className="w-full min-w-[1250px] text-left text-sm">
                   <thead className="bg-gold/10 text-xs text-gold-light"><tr>
                     <th className="px-3 py-3">Tanggal Sesi</th><th className="px-3 py-3">Waktu FINAL (WIB)</th>
-                    <th className="px-3 py-3 text-right">Cash Diharapkan</th><th className="px-3 py-3 text-right">Komisi Cash Tercatat</th><th className="px-3 py-3 text-right">Cash Fisik / Wajib Setor Sistem</th>
+                    <th className="px-3 py-3 text-right">Cash Diharapkan</th><th className="px-3 py-3 text-right">Komisi Resmi</th><th className="px-3 py-3 text-right">Dibayar Cash</th><th className="px-3 py-3 text-right">Sisa Komisi</th><th className="px-3 py-3 text-right">Cash Fisik / Wajib Setor Sistem</th>
                     <th className="px-3 py-3 text-right">Alokasi Setor Cash/Transfer</th>
                     <th className="px-3 py-3 text-right">Setoran Diterima Owner (Cash/Transfer)</th>
                     <th className="px-3 py-3 text-right">Selisih Cash</th><th className="px-3 py-3">Status</th>
@@ -1052,6 +1055,11 @@ function HalamanKeuangan() {
                       const snapshot = session.closing_snapshot && typeof session.closing_snapshot === 'object' &&
                         !Array.isArray(session.closing_snapshot) ? session.closing_snapshot as Record<string, unknown> : null;
                       const automatic = snapshot?.['settlement_mode'] === 'SYSTEM_CALCULATED';
+                      const sessionCommission = closingCommissionFigures(
+                        snapshot, commissionHistory.data?.[session.id]?.amount ?? null,
+                        expenses.rows.filter(e => e.session_id === session.id),
+                        !expenses.loading && !expenses.error,
+                      );
                       const amount = (key: string) => {
                         const value = snapshot?.[key];
                         return value === null || value === undefined || !Number.isFinite(Number(value)) ? '—' : rupiah(Number(value));
@@ -1060,10 +1068,15 @@ function HalamanKeuangan() {
                         <td className="whitespace-nowrap px-3 py-3 font-semibold">{session.operational_date}</td>
                         <td className="whitespace-nowrap px-3 py-3 text-xs">{session.closed_at ? new Date(session.closed_at).toLocaleString('id-ID', {timeZone:'Asia/Jakarta',dateStyle:'medium',timeStyle:'short'}) + ' WIB' : '—'}</td>
                         <td className="px-3 py-3 text-right tabular-nums">{amount('expected_cash')}</td>
-                        <td className="px-3 py-3 text-right tabular-nums">{expenses.error || expenses.loading ? '—' : (() => {
-                          const paid = expenses.rows.filter(e => e.session_id === session.id && e.method === 'CASH' && e.category.trim().toUpperCase() === 'KOMISI');
-                          return paid.length ? rupiah(paid.reduce((sum,e) => sum + Number(e.amount), 0)) : 'Belum tercatat';
-                        })()}</td>
+                        <td className="px-3 py-3 text-right tabular-nums">
+                          <strong>{sessionCommission.official === null ? 'Belum terverifikasi' : rupiah(sessionCommission.official)}</strong>
+                          {commissionHistory.data?.[session.id]?.error && <span className="mt-1 block text-[11px] text-amber-300">Rekonsiliasi belum dapat dibaca</span>}
+                        </td>
+                        <td className="px-3 py-3 text-right tabular-nums">{sessionCommission.cashPaid === null ? 'Belum terverifikasi' : rupiah(sessionCommission.cashPaid)}</td>
+                        <td className="px-3 py-3 text-right tabular-nums">
+                          {sessionCommission.remaining === null ? 'Belum terverifikasi' : rupiah(sessionCommission.remaining)}
+                          <small className="mt-1 block text-[11px] text-muted-foreground">{sessionCommission.status}</small>
+                        </td>
                         <td className="px-3 py-3 text-right tabular-nums">{automatic ? amount('wajib_setor_cash') : amount('physical_cash_count')}</td>
                         <td className="px-3 py-3 text-right tabular-nums">{automatic && snapshot?.['allocation_mode'] === 'SETOR_DIBAWA' ? amount('setoran_terencana') : amount('setor_cash')}</td>
                         <td className="px-3 py-3 text-right tabular-nums">{deposits.error || deposits.loading ? 'Belum terverifikasi' : rupiah(deposits.rows
