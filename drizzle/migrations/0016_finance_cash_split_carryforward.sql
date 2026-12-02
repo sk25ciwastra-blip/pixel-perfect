@@ -214,3 +214,62 @@ AS $b25$
 $b25$;
 REVOKE ALL ON FUNCTION public.read_visible_finance_deposit_totals_v2() FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.read_visible_finance_deposit_totals_v2() TO authenticated;
+
+-- Owner acceptance correctness: finance_session_allocations.method stores
+-- uppercase 'TRANSFER', while finance_deposits.method stores 'Transfer'.
+-- Normalize on comparison only. Preserve the legacy decision guard,
+-- lock order, status workflow, and all existing/previous deposit rows.
+CREATE OR REPLACE FUNCTION public.decide_finance_deposit(
+  _deposit_id uuid, _status text, _reason text DEFAULT ''
+) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
+AS $b25$
+DECLARE
+  current_status text;
+  deposit_row public.finance_deposits;
+  session_row public.finance_cash_sessions;
+  allocated_amount numeric;
+  accepted_amount numeric;
+BEGIN
+  IF NOT public.has_role(auth.uid(),'owner') THEN
+    RAISE EXCEPTION 'Hanya Owner yang dapat mengonfirmasi setoran';
+  END IF;
+  IF _status NOT IN ('DITERIMA','DITOLAK','BELUM_DITERIMA') THEN
+    RAISE EXCEPTION 'Status setoran tidak valid';
+  END IF;
+  SELECT * INTO deposit_row FROM public.finance_deposits WHERE id = _deposit_id FOR UPDATE;
+  current_status := deposit_row.status;
+  IF current_status IS NULL OR current_status <> 'MENUNGGU_KONFIRMASI_OWNER' THEN
+    RAISE EXCEPTION 'Setoran sudah diputuskan';
+  END IF;
+
+  SELECT * INTO session_row FROM public.finance_cash_sessions
+  WHERE id=deposit_row.session_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Sesi setoran tidak ditemukan'; END IF;
+
+  IF _status='DITERIMA' THEN
+    IF session_row.status <> 'FINAL' THEN
+      RAISE EXCEPTION 'Setoran hanya dapat diterima setelah sesi kas FINAL';
+    END IF;
+    SELECT coalesce(sum(a.amount),0) INTO allocated_amount
+    FROM public.finance_session_allocations a
+    WHERE a.session_id=deposit_row.session_id
+      AND a.allocation_type='SETOR'
+      AND upper(a.method)=upper(deposit_row.method);
+    SELECT coalesce(sum(d.amount),0) INTO accepted_amount
+    FROM public.finance_deposits d
+    WHERE d.session_id=deposit_row.session_id
+      AND upper(d.method)=upper(deposit_row.method)
+      AND d.status='DITERIMA'
+      AND d.id<>deposit_row.id;
+    IF allocated_amount<=0 OR accepted_amount+deposit_row.amount>allocated_amount THEN
+      RAISE EXCEPTION 'Nominal setoran tidak sesuai alokasi SETOR pada closing';
+    END IF;
+  END IF;
+
+  UPDATE public.finance_deposits
+  SET status=_status,confirmed_by=auth.uid(),confirmed_at=now(),
+      decision_reason=trim(coalesce(_reason,''))
+  WHERE id=_deposit_id;
+END;
+$b25$;
