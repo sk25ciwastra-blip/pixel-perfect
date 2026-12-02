@@ -261,6 +261,27 @@ function HalamanKeuangan() {
       showClosingError('Komisi wajib dihitung dan dibayar tunai terlebih dahulu, lalu dicatat di Pengeluaran Komisi. Tidak boleh Closing sebelum rekonsiliasi berhasil.', 'status');
       return;
     }
+    // Re-read both the official commission and expected balance at the moment
+    // of Closing, so new payments/expenses in another device cannot be hidden
+    // by a 20-second UI cache.
+    const [freshCommission, freshSummary, freshCashOut] = await Promise.all([
+      rpc('read_finance_retro_commission', { _session_id: selectedSession.id }),
+      rpc('get_finance_session_summary', { _session_id: selectedSession.id }),
+      supabase.from('finance_expenses').select('category,method,amount,note').eq('session_id', selectedSession.id),
+    ]);
+    const latestPayable = Number(freshCommission.data?.payable_total);
+    const latestExpectedCash = Number(freshSummary.data?.expected_cash);
+    const latestPaidCash = (freshCashOut.data ?? [])
+      .filter(e => e.method === 'CASH' && e.category.trim().toUpperCase() === 'KOMISI')
+      .reduce((sum,e) => sum + Number(e.amount), 0);
+    const latestAmbiguous = (freshCashOut.data ?? []).some(e => e.category.trim().toUpperCase() !== 'KOMISI' && /komisi/i.test(e.note || ''));
+    if (freshCommission.error || freshSummary.error || freshCashOut.error ||
+      !Number.isSafeInteger(latestPayable) || !Number.isFinite(latestExpectedCash) ||
+      latestPayable !== commissionDue || latestPaidCash !== latestPayable ||
+      latestExpectedCash !== expectedCash || latestAmbiguous) {
+      showClosingError('Saldo atau komisi berubah atau belum dapat diverifikasi. Muat ulang sesi sebelum Final Closing, jangan mengubah angka uang fisik secara manual.', 'status');
+      return;
+    }
     const allocationCash = cashDeficit ? 0 : angka(setorCash) + angka(diLaci) + angka(dibawa);
     const review = reviewClosingCash(expectedCash, physicalCashCount, allocationCash, closingReason);
     if (!review.ok) {
@@ -327,6 +348,11 @@ function HalamanKeuangan() {
     }
     if (commissionDue > expectedCash) {
       showClosingError('Cash sesi tidak cukup membayar komisi. Jangan menggunakan talangan pribadi; minta Owner menentukan sumber dana.', 'status');
+      return;
+    }
+    const { data: liveCommission, error: liveCommissionError } = await rpc('read_finance_retro_commission', { _session_id: selectedSession.id });
+    if (liveCommissionError || Number(liveCommission?.payable_total) !== commissionDue) {
+      showClosingError('Komisi sesi telah berubah. Muat ulang dan periksa nominal terbaru sebelum uang diserahkan.', 'status');
       return;
     }
     const payee = nama(commissionRecipientIds[0]);
