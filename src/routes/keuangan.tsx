@@ -1044,7 +1044,7 @@ function HalamanKeuangan() {
                 <table className="w-full min-w-[1250px] text-left text-sm">
                   <thead className="bg-gold/10 text-xs text-gold-light"><tr>
                     <th className="px-3 py-3">Tanggal Sesi</th><th className="px-3 py-3">Waktu FINAL (WIB)</th>
-                    <th className="px-3 py-3 text-right">Cash Diharapkan</th><th className="px-3 py-3 text-right">Komisi Resmi</th><th className="px-3 py-3 text-right">Dibayar Cash</th><th className="px-3 py-3 text-right">Sisa Komisi</th><th className="px-3 py-3 text-right">Cash Fisik / Wajib Setor Sistem</th>
+                    <th className="px-3 py-3 text-right">Cash Diharapkan</th><th className="px-3 py-3 text-right">Komisi Resmi</th><th className="px-3 py-3 text-right">Dibayar Cash (Tercatat)</th><th className="px-3 py-3 text-right">Sisa Komisi</th><th className="px-3 py-3 text-right">Cash Fisik / Wajib Setor Sistem</th>
                     <th className="px-3 py-3 text-right">Alokasi Setor Cash/Transfer</th>
                     <th className="px-3 py-3 text-right">Setoran Diterima Owner (Cash/Transfer)</th>
                     <th className="px-3 py-3 text-right">Selisih Cash</th><th className="px-3 py-3">Status</th>
