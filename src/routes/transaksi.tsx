@@ -135,7 +135,6 @@ function Halaman() {
     groups.set(date, [...(groups.get(date) ?? []), tr]);
   }
   const tahun = [...new Set([...tahunTersedia, filter.tahun])].sort((a, b) => b - a);
-  const judulPeriode = filter.cari ? 'Hasil pencarian seluruh periode' : `${filter.bulan ? NAMA_BULAN[filter.bulan - 1] : 'Semua bulan'} ${filter.tahun}`;
   const tampilTanggal = (date: string) => new Date(`${date}T12:00:00+07:00`).toLocaleDateString('id-ID', {
     timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
   });
@@ -161,51 +160,59 @@ function Halaman() {
       <div className="space-y-2"><label className="text-xs text-muted-foreground" htmlFor="tahun-transaksi">Tahun</label><Select value={String(filter.tahun)} onValueChange={v => ubah({ tahun: Number(v), tanggal: '', halaman: 1 })}><SelectTrigger id="tahun-transaksi" className="h-11 bg-background/70 [&>span]:flex [&>span]:items-center"><span className="flex items-center gap-2"><CalendarDays className="size-4 text-gold" /><SelectValue /></span></SelectTrigger><SelectContent>{tahun.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}</SelectContent></Select></div>
       <form onSubmit={e => { e.preventDefault(); ubah({ cari, tanggal: '' }); }} className="tx-search col-span-2 flex h-11 min-w-0 items-center gap-2 rounded-md border border-gold/30 bg-background/70 pl-3 pr-1 lg:col-span-1"><Search className="size-4 shrink-0 text-muted-foreground" /><input aria-label="Pencarian transaksi" placeholder="Cari Nomor Transaksi..." value={cari} onChange={e => setCari(e.target.value)} className="h-full w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted-foreground" /><Button type="submit" size="sm" className="shrink-0">Cari</Button></form>
     </div>
-    <div className="tx-period tx-panel my-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gold/50 bg-primary-soft/30 px-4 py-3">
-      <div className="flex min-w-0 items-center gap-3"><span className="tx-period-icon" aria-hidden="true"><CalendarDays className="size-6 shrink-0 text-gold" /></span><div><h2 className="text-sm font-bold text-gold-light">{judulPeriode}</h2><p className="mt-0.5 text-xs text-muted-foreground">{filter.cari ? `Nomor transaksi: ${filter.cari}` : `Menampilkan riwayat ${tampilTanggal(tanggalTampil)}. Gunakan Sebelumnya/Berikutnya untuk menelusuri hari lain.`}</p></div></div><div className="flex flex-wrap items-center gap-4"><span className="text-sm">{data.total} transaksi</span>{showDetails && paginasi()}</div>
-    </div>
-    {!filter.cari && (
-      <section className="tx-day-index tx-panel rounded-xl border border-gold/25 bg-card/50 p-4" aria-label="Navigasi manual hari transaksi">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="font-serif text-lg text-foreground">Riwayat {tampilTanggal(tanggalTampil)}</h3>
-            <p className="text-xs text-muted-foreground">Transaksi hari yang dipilih tampil langsung di bawah. Tombol Sebelumnya dapat ditekan berkali-kali, bahkan melewati bulan atau tahun.</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="outline" size="sm"
-              disabled={navigasiHari.isPending || navigasiHari.isError || !tanggalSebelumnya}
-              onClick={() => tanggalSebelumnya && pilihTanggal(tanggalSebelumnya)}>
-              <ChevronLeft className="mr-1 size-4" />Sebelumnya
-            </Button>
-            <Button type="button" variant="outline" size="sm"
-              disabled={navigasiHari.isPending || navigasiHari.isError || !tanggalBerikutnya}
-              onClick={() => tanggalBerikutnya && pilihTanggal(tanggalBerikutnya)}>
-              Berikutnya<ChevronRight className="ml-1 size-4" />
-            </Button>
-            {tanggalTampil !== hariIni && <Button type="button" size="sm" onClick={() => pilihTanggal(hariIni)}>Hari Ini</Button>}
+    <section data-panel="transaksi-ringkas" className="tx-compact-nav tx-panel mt-3 rounded-xl border border-gold/25 px-3 py-3 sm:px-4" aria-label={filter.cari ? 'Hasil pencarian transaksi' : 'Navigasi manual hari transaksi'}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-gold/25 bg-gold/10" aria-hidden="true"><CalendarDays className="size-5 text-gold" /></span>
+          <div className="min-w-0">
+            <h2 className="font-serif text-lg font-semibold leading-tight text-foreground">
+              {filter.cari ? 'Hasil Pencarian Transaksi' : tampilTanggal(tanggalTampil)}
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {filter.cari ? 'Nomor: ' + filter.cari + ' · ' : ''}{data.total} transaksi
+            </p>
           </div>
         </div>
-        {navigasiHari.isError && <p role="alert" className="mt-3 text-xs text-bahaya-foreground">Navigasi hari belum dapat dimuat. <button type="button" className="underline" onClick={() => void navigasiHari.refetch()}>Coba lagi</button></p>}
-        <details className="mt-3 border-t border-gold/15 pt-3">
-          <summary className="cursor-pointer text-sm font-medium text-gold-light">Pilih tanggal lain dari {judulPeriode}</summary>
+        {!filter.cari && <nav className="flex flex-wrap items-center gap-2" aria-label="Navigasi tanggal transaksi">
+          <Button type="button" variant="outline" size="sm"
+            disabled={navigasiHari.isPending || navigasiHari.isError || !tanggalSebelumnya}
+            onClick={() => tanggalSebelumnya && pilihTanggal(tanggalSebelumnya)}>
+            <ChevronLeft className="mr-1 size-4" />Sebelumnya
+          </Button>
+          <Button type="button" variant="outline" size="sm"
+            disabled={navigasiHari.isPending || navigasiHari.isError || !tanggalBerikutnya}
+            onClick={() => tanggalBerikutnya && pilihTanggal(tanggalBerikutnya)}>
+            Berikutnya<ChevronRight className="ml-1 size-4" />
+          </Button>
+          {tanggalTampil !== hariIni && <Button type="button" size="sm" onClick={() => pilihTanggal(hariIni)}>Hari Ini</Button>}
+        </nav>}
+      </div>
+      {!filter.cari && <>
+        {navigasiHari.isError && <p role="alert" className="mt-2 text-xs text-bahaya-foreground">
+          Navigasi tanggal belum dapat dimuat. <button type="button" className="underline" onClick={() => void navigasiHari.refetch()}>Coba lagi</button>
+        </p>}
+        <details className="mt-2 border-t border-gold/15 pt-2">
+          <summary className="cursor-pointer text-xs font-medium text-gold-light">Pilih tanggal lain</summary>
           {tanggalBulan.data.length === 0
-            ? <p className="py-3 text-sm text-muted-foreground">Tidak ada transaksi pada bulan/tahun ini. Gunakan Sebelumnya untuk melihat riwayat sebelum periode ini.</p>
+            ? <p className="py-2 text-xs text-muted-foreground">Tidak ada transaksi pada bulan/tahun ini. Gunakan Sebelumnya untuk melihat riwayat terdahulu.</p>
             : <div className="tx-date-pills mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {tanggalBulan.data.map(day => (
                 <button key={day.tanggal} type="button" onClick={() => pilihTanggal(day.tanggal)}
                   aria-pressed={day.tanggal === tanggalTampil}
-                  className={`tx-date-choice flex min-w-0 items-center justify-between gap-2 rounded-lg border px-3 py-3 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold ${day.tanggal === tanggalTampil ? 'border-gold bg-gold/20' : 'border-gold/20 bg-background/65 hover:border-gold/60'}`}>
+                  className={day.tanggal === tanggalTampil
+                    ? 'tx-date-choice flex min-w-0 items-center justify-between gap-2 rounded-lg border border-gold bg-gold/20 px-3 py-2 text-left'
+                    : 'tx-date-choice flex min-w-0 items-center justify-between gap-2 rounded-lg border border-gold/20 bg-background/65 px-3 py-2 text-left hover:border-gold/60'}>
                   <span className="min-w-0 text-xs font-semibold">{tampilTanggal(day.tanggal)}</span>
                   <span className="shrink-0 rounded-md border border-gold/30 bg-gold/10 px-1.5 py-0.5 text-xs font-bold tabular-nums text-gold-light">{day.total}</span>
                 </button>
               ))}
             </div>}
         </details>
-      </section>
-    )}
+      </>}
+    </section>
     {showDetails && !data.rows.length && <div className="tx-empty tx-panel rounded-lg border border-border py-12 text-center text-sm text-muted-foreground">{filter.cari ? 'Nomor transaksi tidak ditemukan.' : `Tidak ada transaksi pada ${tampilTanggal(tanggalTampil)}. Gunakan Sebelumnya untuk melihat transaksi terdahulu.`}</div>}
     {showDetails && <div className="mt-4 space-y-4">{[...groups].map(([date, rows]) => <section key={date} className="tx-day tx-panel rounded-lg border border-gold/20 bg-card/40 p-3 sm:p-4" aria-label={`Transaksi ${date}`}>
-      <div className="mb-3 flex items-center gap-3"><h3 className="text-sm font-bold">{new Date(date + 'T12:00:00+07:00').toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', year: 'numeric' })}</h3><span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">{rows.length} transaksi</span></div>
+      {filter.cari && <div className="mb-3 flex items-center gap-3"><h3 className="text-sm font-bold">{new Date(date + 'T12:00:00+07:00').toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', year: 'numeric' })}</h3><span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">{rows.length} transaksi</span></div>}
       <ul className="space-y-2">{rows.map(tr => {
         const phone = tr.guests?.phone?.replace(/\D/g, '').slice(-4) || '—';
         return <li key={tr.id} className="tx-item grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-lg border border-gold/25 bg-background/70 p-2.5 transition-colors hover:border-gold/50 sm:grid-cols-[74px_minmax(0,1fr)_minmax(175px,.85fr)_110px_120px_auto] sm:gap-x-4 sm:p-3">
@@ -229,7 +236,7 @@ function Halaman() {
         </li>;
       })}</ul>
     </section>)}</div>}
-    {showDetails && <footer className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground"><span>{data.total ? `${(data.halaman - 1) * 20 + 1}–${Math.min(data.halaman * 20, data.total)} dari ${data.total} transaksi` : '0 transaksi'} · 20 per halaman</span>{paginasi(true)}</footer>}
+    {pages > 1 && <footer className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground"><span>{data.total ? `${(data.halaman - 1) * 20 + 1}–${Math.min(data.halaman * 20, data.total)} dari ${data.total} transaksi` : '0 transaksi'} · 20 per halaman</span>{paginasi(true)}</footer>}
     {detail && <DetailTransaksi transactionId={detail} onClose={() => setDetail(null)} onDeleted={() => refreshSetelahHapus(detail)} />}
     </div>
   </Kerangka>;
