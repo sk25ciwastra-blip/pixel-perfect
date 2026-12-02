@@ -385,3 +385,37 @@
   .kf-closing-confirm-dialog .kf-closing-confirm-action {transition:none;}
   .kf-closing-confirm-dialog .kf-closing-confirm-action:hover {transform:none;}
 }
+
+/* Closing step 2 — premium 3D allocation controls; no changes to global form styles. */
+.kf-allocation-choice {
+  color:#e4d0aa;
+  border:1px solid rgba(207,168,101,.31);
+  background:linear-gradient(150deg,#2d2821,#171612);
+  box-shadow:inset 0 1px 0 rgba(255,233,178,.1),0 4px 11px rgba(0,0,0,.27);
+  transition:transform .16s ease,box-shadow .16s ease,background .16s ease;
+}
+.kf-allocation-choice.kf-allocation-selected {
+  color:#25190b;
+  border-color:#f0d18c;
+  background:linear-gradient(145deg,#ffe8ac,#ddb46d 62%,#b88643);
+  box-shadow:inset 0 2px 0 rgba(255,251,228,.75),0 7px 16px rgba(0,0,0,.35);
+}
+.kf-allocation-choice:focus-visible {
+  outline:2px solid #f6dc9b;
+  outline-offset:3px;
+}
+.kf-allocation-choice:not(:disabled):hover { transform:translateY(-1px); }
+.kf-allocation-choice:disabled {cursor:wait;opacity:.65;}
+.kf-allocation-input {
+  box-shadow:inset 0 2px 7px rgba(0,0,0,.4),0 1px 0 rgba(247,210,138,.10);
+}
+.kf-allocation-input:focus-within { border-color:#f8d994;box-shadow:0 0 0 2px rgba(226,178,90,.18); }
+.kf-allocation-input input:focus-visible { outline:0; }
+.kf-allocation-breakdown {
+  background:linear-gradient(145deg,rgba(208,159,83,.12),rgba(22,20,17,.72));
+  box-shadow:inset 0 1px 0 rgba(246,220,158,.11),0 5px 14px rgba(0,0,0,.2);
+}
+@media (prefers-reduced-motion:reduce) {
+ .kf-allocation-choice {transition:none;}
+ .kf-allocation-choice:hover {transform:none;}
+}
