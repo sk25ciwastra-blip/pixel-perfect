@@ -30,7 +30,7 @@ assert.ok(closing.includes('setoranClosing.data?.[s.id]'), 'Row receives session
 assert.ok(!closing.includes('Khusus Owner'), 'Confirmed Cash is visible to every authorized staff role');
 assert.ok(closing.includes('Komisi Resmi (kewajiban sesi)'), 'Official commission liability remains visible');
 assert.ok(closing.includes('Komisi benar-benar dibayar Cash'), 'Commission paid remains distinct from liability');
-assert.ok(closing.includes('Sisa Komisi belum dibayar'), 'Unpaid commission is explicitly reported');
+assert.ok(closing.includes('Sisa Komisi belum tercatat dibayar'), 'Unpaid commission is explicitly reported');
 assert.ok(laporan.includes('useFinalClosingCommission('), 'Legacy FINAL commission is derived from the authorized reconciliation RPC');
 assert.ok(!closing.includes('rpc('), 'Report is read-only');
 assert.ok(!closing.includes('.insert(') && !closing.includes('.update(') && !closing.includes('.delete('), 'No finance writes');
