@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const source = readFileSync('src/routes/index.tsx','utf8');
+const css = readFileSync('src/components/dashboard-panel.css','utf8');
+const section = source.slice(source.indexOf('{/* Transaksi terbaru */}'),source.indexOf('{/* Tiga modul analitik berjajar */}'));
+assert.ok(section.includes('db-recent-transactions-panel flex min-h-0 min-w-0 flex-col overflow-hidden'), 'right panel has height-safe flex layout');
+assert.ok(section.includes('db-transaksi-list mt-1 min-h-0 flex-1 overflow-y-auto overflow-x-hidden'), 'right list fills remaining card height and scrolls');
+assert.ok(section.includes('aria-label="Daftar transaksi terbaru yang dapat digulir"'), 'scrolling region identified');
+assert.ok(!section.includes('max-h-[330px]'), 'remove legacy 330px list cap causing cutoff');
+assert.ok(section.includes('className="db-recent-row py-1.5"'), 'fit each transaction into the available card height');
+assert.ok(section.includes('transaksiTerbaru.map((t)'), 'all latest source records remain accessible');
+assert.ok(section.includes('rupiah(t.nominal)') && section.includes('jamWib(t.waktu)'), 'amount/time remain intact');
+assert.ok(section.includes('setDetailTransactionId(t.trxId)') && section.includes('setDetailExpenseId(t.expenseId)'), 'detail buttons remain active');
+assert.ok(css.includes('height: 32rem;') && css.includes('.db-room-transactions-row > .db-panel-operasional'), 'both desktop panels remain equal height');
+assert.ok(css.includes('.db-recent-transactions-panel .db-transaksi-list {'), 'right scrolling is scoped');
+assert.ok(css.includes('max-height: none;') && css.includes('overflow-y: auto;'), 'desktop right list can use entire available height');
+assert.ok(css.includes('min-height: 66px;'), 'six rows can fit with compact padding');
+assert.ok(css.includes('max-height: min(70dvh, 32rem);'), 'stacked panel remains bounded and scrollable');
+assert.ok(css.includes('overscroll-behavior-y: contain;'), 'wheel scroll is contained');
+console.log('PASS Dashboard recent transactions: full-height scroll, compact rows, equal paired panels, no data mutation (14 assertions)');
