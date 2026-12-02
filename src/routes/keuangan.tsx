@@ -799,7 +799,7 @@ function HalamanKeuangan() {
                 <table className="w-full min-w-[700px] text-left text-sm">
                   <thead className="bg-gold/10 text-xs text-gold-light"><tr>
                     <th className="px-3 py-3">Tanggal Sesi</th><th className="px-3 py-3">Waktu FINAL (WIB)</th>
-                    <th className="px-3 py-3 text-right">Cash Diharapkan</th><th className="px-3 py-3 text-right">Komisi Cash Tercatat</th><th className="px-3 py-3 text-right">Cash Fisik Tercatat</th>
+                    <th className="px-3 py-3 text-right">Cash Diharapkan</th><th className="px-3 py-3 text-right">Komisi Cash Tercatat</th><th className="px-3 py-3 text-right">Cash Fisik / Wajib Setor Sistem</th>
                     <th className="px-3 py-3 text-right">Alokasi Setor Cash</th>
                     <th className="px-3 py-3 text-right">Setoran Diterima Owner</th>
                     <th className="px-3 py-3 text-right">Selisih Cash</th><th className="px-3 py-3">Status</th>
@@ -809,6 +809,7 @@ function HalamanKeuangan() {
                     .slice(0, 15).map(session => {
                       const snapshot = session.closing_snapshot && typeof session.closing_snapshot === 'object' &&
                         !Array.isArray(session.closing_snapshot) ? session.closing_snapshot as Record<string, unknown> : null;
+                      const automatic = snapshot?.['settlement_mode'] === 'SYSTEM_CALCULATED';
                       const amount = (key: string) => {
                         const value = snapshot?.[key];
                         return value === null || value === undefined || !Number.isFinite(Number(value)) ? '—' : rupiah(Number(value));
@@ -821,13 +822,13 @@ function HalamanKeuangan() {
                           const paid = expenses.rows.filter(e => e.session_id === session.id && e.method === 'CASH' && e.category.trim().toUpperCase() === 'KOMISI');
                           return paid.length ? rupiah(paid.reduce((sum,e) => sum + Number(e.amount), 0)) : 'Belum tercatat';
                         })()}</td>
-                        <td className="px-3 py-3 text-right tabular-nums">{amount('physical_cash_count')}</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{automatic ? amount('wajib_setor_cash') : amount('physical_cash_count')}</td>
                         <td className="px-3 py-3 text-right tabular-nums">{amount('setor_cash')}</td>
                         <td className="px-3 py-3 text-right tabular-nums">{deposits.error || deposits.loading ? 'Belum terverifikasi' : rupiah(deposits.rows
                           .filter(d => d.session_id === session.id && d.status === 'DITERIMA' && d.method === 'CASH')
                           .reduce((sum,d) => sum + Number(d.amount), 0))}</td>
-                        <td className="px-3 py-3 text-right tabular-nums">{amount('cash_difference')}</td>
-                        <td className="px-3 py-3 text-siap-foreground">FINAL</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{automatic ? 'Menunggu verifikasi penerimaan' : amount('cash_difference')}</td>
+                        <td className="px-3 py-3 text-siap-foreground">{automatic ? 'FINAL · SISTEM' : 'FINAL'}</td>
                       </tr>;
                     })}</tbody>
                 </table>
