@@ -789,7 +789,7 @@ function Ringkasan() {
               <ul className="divide-y divide-border text-sm">
                 {hasilTransaksi.map((t) => <li key={t.id}><Button variant="ghost" className="h-auto w-full justify-start whitespace-normal py-3 text-left" onClick={() => setDetailTransactionId(t.id)}><Receipt className="text-gold" /><span className="font-mono text-gold">{t.transaction_number}</span> — {guests.rows.find((g) => g.id === t.guest_id)?.full_name ?? "Tamu"}</Button></li>)}
                 {hasilHk.map((h) => <li key={h.id}><Link to="/housekeeping" search={{ bagian: "riwayat" }} className="flex items-center gap-2 py-3 text-gold-light"><Sparkles className="size-4" />{h.job_number} — Kamar {kamar.find((r) => r.id === h.room_id)?.room_number ?? "—"}</Link></li>)}
-                {hasilPengeluaran.map((e) => <li key={e.id}><Link to="/keuangan" className="flex items-center gap-2 py-3 text-gold-light"><ArrowUpRight className="size-4" />{e.expense_number} — {e.category} · {rupiah(e.amount)}</Link></li>)}
+                {hasilPengeluaran.map((e) => <li key={e.id}><Link to="/keuangan" search={{ view: 'Pengeluaran' }} className="flex items-center gap-2 py-3 text-gold-light"><ArrowUpRight className="size-4" />{e.expense_number} — {e.category} · {rupiah(e.amount)}</Link></li>)}
               </ul>
               {hasilTransaksi.length + hasilHk.length + hasilPengeluaran.length === 0 && <p className="py-3 text-sm text-muted-foreground">Tidak ada hasil pada data yang dapat Anda akses.</p>}
             </section>
@@ -1080,7 +1080,7 @@ function Ringkasan() {
           {/* Tiga modul analitik berjajar */}
           <div className="db-analytic-grid mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-3">
             <section className="panel-mewah db-analytic-panel flex min-w-0 flex-col p-4" aria-labelledby="judul-komposisi">
-              <JudulModul id="judul-komposisi" ikon={CircleDollarSign} judul="Pendapatan Hari Ini" sub="Komposisi berdasarkan metode pembayaran" aksi={peran === "owner" ? <Link to="/keuangan" className="shrink-0 text-xs font-semibold text-gold hover:text-gold-light">Lihat Detail ›</Link> : undefined} />
+              <JudulModul id="judul-komposisi" ikon={CircleDollarSign} judul="Pendapatan Hari Ini" sub="Komposisi berdasarkan metode pembayaran" aksi={peran === "owner" ? <Link to="/keuangan" search={{ view: 'Ringkasan' }} className="shrink-0 text-xs font-semibold text-gold hover:text-gold-light">Buka Keuangan ›</Link> : undefined} />
               <Donat data={komposisi} totalPemasukan={totalPemasukanHariIni} />
             </section>
 

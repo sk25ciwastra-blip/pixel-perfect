@@ -1,5 +1,5 @@
 import { rpc } from "@/lib/data-live";
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Wallet, Banknote, QrCode, Landmark, Percent, RotateCcw, ArrowUpRight, ArrowDownLeft, ClipboardCheck, CalendarDays, ReceiptText, Coins, Check, Search, SlidersHorizontal, Send, BadgeCheck, Clock, Upload, Info, ChartNoAxesCombined, ChevronRight, Layers, type LucideIcon } from 'lucide-react';
@@ -12,6 +12,7 @@ import { rupiah } from '@/lib/data-contoh';
 import { meta } from '@/lib/meta';
 import { useSesiKasKonteks } from '@/lib/sesi-kas';
 import { KeuanganArus } from '@/components/keuangan-arus';
+import { RiwayatPengeluaranKeuangan } from '@/components/riwayat-pengeluaran-keuangan';
 import { DetailTransaksi } from '@/components/detail-transaksi';
 import { supabase } from '@/integrations/supabase/client';
 import { nomorDenganArsip } from '@/lib/demo-archive';
@@ -25,8 +26,14 @@ function NomorTeks({ teks }: { teks: string }) {
   return <>{teks.split(POLA_NOMOR).map((bagian, i) => (i % 2 ? <span key={i} className="font-mono text-gold">{bagian}</span> : <span key={i}>{bagian}</span>))}</>;
 }
 
+const VIEWS = ['Ringkasan', 'Sesi Kas', 'Pengeluaran', 'Setoran', 'Refund', 'Komisi', 'Arus Kas', 'Riwayat', 'Closing'] as const;
+type KeuanganView = typeof VIEWS[number];
+
 export const Route = createFileRoute('/keuangan')({
-  head: () => meta('Keuangan', 'Sesi kas, penerimaan, closing, dan pengawasan keuangan.'),
+  validateSearch: (search: Record<string, unknown>): { view?: KeuanganView | undefined } => ({
+    view: VIEWS.find(view => view === search['view']) ?? undefined,
+  }),
+  head: () => meta('Keuangan', 'Sesi kas, penerimaan, pengeluaran, closing, dan pengawasan keuangan.'),
   component: HalamanKeuangan,
 });
 
@@ -53,7 +60,7 @@ function angka(value: string) {
 const panelIcons: Record<string, LucideIcon> = {
   'Sesi Kas': Wallet, 'Sesi Kas Operasional': Wallet, 'Closing Sesi Kas': Layers, 'Aktivitas Keuangan': ReceiptText,
   'Setoran ke Owner': Upload, 'Serah terima DI LACI': Wallet, 'Refund Tamu': RotateCcw, 'Ringkasan Hari Ini': Clock,
-  'Arus Kas Operasional': ChartNoAxesCombined,
+  'Arus Kas Operasional': ChartNoAxesCombined, 'Riwayat Closing': ClipboardCheck,
 };
 const panelKeys: Record<string, string> = { 'Sesi Kas Operasional': 'sesi', 'Closing Sesi Kas': 'closing', 'Aktivitas Keuangan': 'aktivitas', 'Setoran ke Owner': 'setoran', 'Refund Tamu': 'refund', 'Ringkasan Hari Ini': 'ringkasan', 'Serah terima DI LACI': 'handoff', 'Arus Kas Operasional': 'arus' };
 
@@ -73,6 +80,12 @@ function Panel({ judul, sub, kanan, children }: { judul: string; sub?: string; k
 }
 
 function HalamanKeuangan() {
+  const { view: tab = 'Ringkasan' } = Route.useSearch();
+  const navigate = useNavigate({ from: '/keuangan' });
+  const pilihTab = (view: KeuanganView) => {
+    void navigate({ search: { view } });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
   const { posisiKode, training } = usePeran();
   const isTraining = training.is_training;
   const isOwner = posisiKode === 'owner' && !isTraining;
@@ -81,19 +94,15 @@ function HalamanKeuangan() {
   const activeSession = isTraining ? selectedSession : ownSession;
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState('Ringkasan');
-  const [closingBuka, setClosingBuka] = useState(false);
+  // Views are URL-addressable; switching sections changes the displayed
+  // module rather than scrolling around one tall mixed finance page.
   const [closingInlineError, setClosingInlineError] = useState('');
-  // At 00:00 WIB (or on resume from sleep), the operator must see the existing
-  // physical cash Final Closing form, never a new session or silent auto-close.
+  // The midnight rule opens the *dedicated* Closing view; it does not jump
+  // around mixed panels and never submits/finalizes physical money for staff.
   useEffect(() => {
-    if (!selectedSession || !pastMidnight || isTraining) return;
-    setClosingBuka(true);
-    const frame = window.requestAnimationFrame(() => {
-      document.getElementById('keuangan-closing')?.scrollIntoView({ behavior: 'instant', block: 'start' });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [selectedSession?.id, pastMidnight, isTraining]);
+    if (!selectedSession || !pastMidnight || isTraining || tab === 'Closing') return;
+    void navigate({ search: { view: 'Closing' }, replace: true });
+  }, [selectedSession?.id, pastMidnight, isTraining, tab, navigate]);
   const [summary, setSummary] = useState<Summary>({});
   const [summarySessionId, setSummarySessionId] = useState('');
   const [openingCash, setOpeningCash] = useState('0');
@@ -223,7 +232,6 @@ function HalamanKeuangan() {
 
   function showClosingError(error: string, field: 'physical' | 'allocation' | 'reason' | 'status' = 'status') {
     setClosingInlineError(error);
-    setClosingBuka(true);
     // Errors belong next to the Closing form, not only in the message box at
     // the top of Keuangan (far outside the operator's viewport).
     const elementId = field === 'physical' ? 'closing-physical-field'
@@ -466,6 +474,24 @@ function HalamanKeuangan() {
   const totalTransfer = Number(summary['transfer'] ?? 0);
   const confirmedDeposits = sessionDeposits.filter((deposit) => deposit.status === 'DITERIMA');
   const waitingDeposits = sessionDeposits.filter((deposit) => deposit.status === 'MENUNGGU_KONFIRMASI_OWNER');
+  // Owner-facing warning only: do not silently reject, accept, delete or
+  // deduplicate financial requests. Compare all pending requests against the
+  // immutable FINAL snapshot for the same session.
+  const pendingBySession = new Map<string, { count: number; amount: number }>();
+  for (const item of deposits.rows.filter(deposit => deposit.status === 'MENUNGGU_KONFIRMASI_OWNER')) {
+    const prev = pendingBySession.get(item.session_id) ?? { count: 0, amount: 0 };
+    pendingBySession.set(item.session_id, { count: prev.count + 1, amount: prev.amount + Number(item.amount) });
+  }
+  const depositAuditAlerts = [...pendingBySession.entries()].flatMap(([sessionId, pending]) => {
+    const session = sessions.rows.find(item => item.id === sessionId);
+    if (!session || session.status !== 'FINAL') return [];
+    const snapshot = session.closing_snapshot && typeof session.closing_snapshot === 'object' &&
+      !Array.isArray(session.closing_snapshot) ? session.closing_snapshot as Record<string, unknown> : null;
+    if (!snapshot) return [];
+    const plannedCash = Number(snapshot['setor_cash']);
+    if (!Number.isFinite(plannedCash) || pending.amount <= plannedCash) return [];
+    return [{ sessionId, day: session.operational_date, ...pending, plannedCash }];
+  });
 
   type Aktivitas = { id: string; transactionId?: string; waktu: string; jenis: 'Penerimaan' | 'Setoran' | 'Pengeluaran' | 'Refund'; ket: string; metode: string; nominal: number; petugas: string };
   const aktivitas: Aktivitas[] = [
@@ -495,14 +521,20 @@ function HalamanKeuangan() {
       <div className="kf-halaman">
       <nav className="kf-tabs" aria-label="Bagian Keuangan">
         {([
-          ['Ringkasan', ChartNoAxesCombined, ''], ['Sesi Kas', Wallet, 'sesi'], ['Setoran', Upload, 'setoran'],
-          ['Refund', RotateCcw, 'refund'], ['Komisi', Percent, 'komisi'], ['Arus Kas', ChartNoAxesCombined, 'arus'], ['Riwayat', ReceiptText, 'aktivitas'],
-        ] as const).filter(([label]) => label !== 'Refund' || isOwner).map(([label, Icon, target]) => <Button key={label} variant="outline" aria-pressed={tab === label} onClick={() => {
-          setTab(label);
-          if (target) requestAnimationFrame(() => document.getElementById(`keuangan-${target}`)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' }));
-        }}><Icon size={17} aria-hidden="true" />{label}</Button>)}
+          ['Ringkasan', ChartNoAxesCombined], ['Sesi Kas', Wallet], ['Pengeluaran', ArrowUpRight], ['Setoran', Upload],
+          ['Refund', RotateCcw], ['Komisi', Percent], ['Arus Kas', ChartNoAxesCombined],
+          ['Riwayat', ReceiptText], ['Closing', ClipboardCheck],
+        ] as const).filter(([label]) => label !== 'Refund' || isOwner).map(([label, Icon]) =>
+          <Button key={label} type="button" variant="outline" aria-pressed={tab === label}
+            onClick={() => pilihTab(label)}><Icon size={17} aria-hidden="true" />{label}</Button>)}
       </nav>
       {needsAssistedContext && <p role="alert" className="mb-4 rounded-md bg-secondary px-3 py-2 text-sm">Pilih sesi kas OPEN melalui Bantu Sesi Aktif. Sesi tidak dialihkan otomatis.</p>}
+      {isOwner && tab === 'Ringkasan' && depositAuditAlerts.length > 0 && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/60 bg-amber-950/25 p-4 text-sm text-amber-100">
+          <div><strong>Setoran perlu diaudit sebelum konfirmasi</strong><p className="mt-1 text-xs">Ada pengajuan setoran pada sesi FINAL yang totalnya melebihi alokasi Cash Closing. Jangan langsung menyetujui permintaan berulang.</p></div>
+          <Button type="button" variant="outline" onClick={() => pilihTab('Setoran')}>Periksa Pengajuan Setoran</Button>
+        </div>
+      )}
       {message && <p role="alert" className="mb-4 rounded-md bg-secondary px-3 py-2 text-sm">{message}</p>}
       {isTraining && (
         <p className="mb-4 rounded-md bg-perlu px-3 py-2 text-sm text-perlu-foreground">
@@ -514,7 +546,7 @@ function HalamanKeuangan() {
           <div className="flex items-end gap-2"><label className={label}><span className="mb-1.5 block">Saldo Awal</span><RpInput value={openingCash} onChange={setOpeningCash} /></label><Button disabled={busy} onClick={() => void openSession()}>Buka Sesi</Button></div>
         </Panel></div>
       )}
-      {selectedSession && (
+      {selectedSession && (tab === 'Ringkasan' || tab === 'Sesi Kas') && (
         <div className="kf-kpis grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7">
           {([
             ['Penerimaan Sesi', summary['payments_total'], sessionPayments.length, ArrowDownLeft, 'bg-siap text-siap-foreground', 'pembayaran'],
@@ -525,14 +557,15 @@ function HalamanKeuangan() {
             ['Refund', summary['refunds'], sessionRefunds.length, RotateCcw, 'bg-bahaya text-bahaya-foreground', 'refund'],
             ['Pengeluaran', summary['expenses'], sessionExpenses.length, ArrowUpRight, 'bg-bahaya text-bahaya-foreground', 'pengeluaran'],
           ] as const).map(([judul, nilai, jumlah, Icon, warna, satuan]) => (
-            <div key={judul} className="panel-mewah flex min-w-0 flex-col gap-2 p-3.5">
+            <button type="button" key={judul} onClick={() => pilihTab(judul === 'Komisi' ? 'Komisi' : judul === 'Pengeluaran' ? 'Pengeluaran' : judul === 'Refund' && isOwner ? 'Refund' : 'Riwayat')}
+              title={`Buka rincian ${judul}`} className="panel-mewah flex min-w-0 flex-col gap-2 p-3.5 text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold">
               <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${warna}`}><Icon size={18} aria-hidden="true" /></span>
               <div className="min-w-0">
                 <p className="truncate text-sm leading-snug text-foreground">{judul}</p>
                 <p className="mt-1 whitespace-nowrap text-lg font-semibold leading-snug tabular-nums">{judul === 'Komisi' && !retroReady ? '—' : rupiah(Number(nilai ?? 0))}</p>
                 <p className="text-xs text-muted-foreground">{judul === 'Komisi' && !retroReady ? '—' : jumlah} {satuan}</p>
               </div>
-            </div>
+            </button>
           ))}
         </div>
       )}
@@ -591,9 +624,11 @@ function HalamanKeuangan() {
           <p className="mt-3 text-xs text-muted-foreground">Komisi Awal adalah snapshot asli saat pembayaran. Koreksi retro dicatat terpisah tanpa mengubah struk historis. Nominal per baris merupakan komisi mentah; pembulatan Rp1.000 hanya dilakukan sekali pada jumlah total komisi persentase sesi. Mode per kamar tetap mengikuti nominal tetap.</p>
         </section>
       )}
-      <div className="kf-grille">
-        <div className="kf-colonne">
-          {selectedSession && (
+      {tab === 'Pengeluaran' && <RiwayatPengeluaranKeuangan isTraining={isTraining} />}
+      {tab !== 'Komisi' && tab !== 'Pengeluaran' && (
+      <div className={`kf-grille kf-focus ${tab === 'Ringkasan' ? 'kf-overview' : ''}`}>
+        {(tab === 'Ringkasan' || tab === 'Sesi Kas' || tab === 'Arus Kas') && <div className="kf-colonne">
+          {selectedSession && (tab === 'Ringkasan' || tab === 'Sesi Kas') && (
             <Panel judul="Sesi Kas Operasional" sub="Informasi sesi kas yang sedang berjalan." kanan={<span className="flex items-center gap-2 rounded-full border border-siap-foreground/30 bg-siap/40 px-4 py-1.5 text-sm font-semibold text-siap-foreground"><span className="h-2 w-2 rounded-full bg-siap-foreground" />{selectedSession.status}</span>}>
               <div className="kf-session-strip grid sm:grid-cols-2 lg:grid-cols-4">
                 {([
@@ -610,13 +645,22 @@ function HalamanKeuangan() {
               </div>
             </Panel>
           )}
-          {selectedSession && <Panel judul="Arus Kas Operasional" sub="Pergerakan penerimaan dan pengeluaran sesi kas.">
+          {selectedSession && (tab === 'Ringkasan' || tab === 'Arus Kas') && <Panel judul="Arus Kas Operasional" sub="Pergerakan penerimaan dan pengeluaran sesi kas.">
             <KeuanganArus penerimaan={sessionPayments} pengeluaran={sessionExpenses} />
           </Panel>}
-        </div>
-        <div className="kf-colonne">
-          {(selectedSession || isOwner) && (
+        </div>}
+        {(tab === 'Setoran' || tab === 'Refund' || tab === 'Closing' || tab === 'Riwayat' || tab === 'Sesi Kas') && <div className="kf-colonne">
+          {tab === 'Setoran' && (selectedSession || isOwner) && (
             <Panel judul="Setoran ke Owner" sub={selectedSession ? "Ajukan setoran uang ke rekening owner." : "Konfirmasi setoran sesi FINAL tanpa membuka sesi kas baru."}>
+              {isOwner && depositAuditAlerts.length > 0 && <div role="alert" className="mb-4 rounded-xl border border-amber-500/60 bg-amber-950/30 p-4 text-sm text-amber-100">
+                <strong>Pengajuan Setoran Perlu Rekonsiliasi</strong>
+                {depositAuditAlerts.map(item => <p key={item.sessionId} className="mt-2 text-xs leading-relaxed">
+                  Sesi {item.day} sudah FINAL: {item.count} pengajuan menunggu sebesar <b>{rupiah(item.amount)}</b>,
+                  sedangkan alokasi Setor Cash pada snapshot Closing <b>{rupiah(item.plannedCash)}</b>.
+                  Selisih <b>{rupiah(item.amount - item.plannedCash)}</b>. Verifikasi bukti dan permintaan yang berulang sebelum menekan Terima.
+                </p>)}
+                <p className="mt-2 text-xs">Ini peringatan pemeriksaan, bukan perubahan saldo, penghapusan, atau konfirmasi otomatis.</p>
+              </div>}
               {selectedSession && <><div className="grid gap-3 sm:grid-cols-2">
                 <label className={label}><span className="mb-1.5 block">Nominal Setoran</span><RpInput value={depositAmount} onChange={setDepositAmount} /></label>
                 <label className={label}><span className="mb-1.5 block">Metode Setoran</span><select value={depositMethod} onChange={(e) => setDepositMethod(e.target.value)} className={input}><option value="Transfer">Transfer Bank</option><option value="CASH">Cash</option></select></label>
@@ -633,8 +677,8 @@ function HalamanKeuangan() {
               )}
             </Panel>
           )}
-          {handoffs.rows.filter((handoff) => handoff.status === 'MENUNGGU_HITUNG').length > 0 && <Panel judul="Serah terima DI LACI"><ul className="space-y-3">{handoffs.rows.filter((handoff) => handoff.status === 'MENUNGGU_HITUNG').map((handoff) => <li key={handoff.id} className="rounded-md bg-secondary p-3 text-sm"><p>Ekspektasi: {rupiah(Number(handoff.expected_amount))}</p><div className="mt-3 grid gap-3 sm:grid-cols-2"><RupiahInput value={handoffActual} onChange={setHandoffActual} min="0" className={input} placeholder="Hitungan aktual" /><input value={handoffReason} onChange={(e) => setHandoffReason(e.target.value)} className={input} placeholder="Alasan selisih bila ada" /><Button disabled={busy} onClick={() => void confirmHandoff(handoff.id)}>Konfirmasi</Button></div></li>)}</ul></Panel>}
-          {isOwner && (
+          {tab === 'Setoran' && handoffs.rows.filter((handoff) => handoff.status === 'MENUNGGU_HITUNG').length > 0 && <Panel judul="Serah terima DI LACI"><ul className="space-y-3">{handoffs.rows.filter((handoff) => handoff.status === 'MENUNGGU_HITUNG').map((handoff) => <li key={handoff.id} className="rounded-md bg-secondary p-3 text-sm"><p>Ekspektasi: {rupiah(Number(handoff.expected_amount))}</p><div className="mt-3 grid gap-3 sm:grid-cols-2"><RupiahInput value={handoffActual} onChange={setHandoffActual} min="0" className={input} placeholder="Hitungan aktual" /><input value={handoffReason} onChange={(e) => setHandoffReason(e.target.value)} className={input} placeholder="Alasan selisih bila ada" /><Button disabled={busy} onClick={() => void confirmHandoff(handoff.id)}>Konfirmasi</Button></div></li>)}</ul></Panel>}
+          {tab === 'Refund' && isOwner && (
             <Panel judul="Refund Tamu" sub="Catat pengembalian dana kepada tamu (atas persetujuan owner).">
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className={label}><span className="mb-1.5 block">Pilih Transaksi Check-in / Selesai</span><select value={refundTransactionId} onChange={(e) => setRefundTransactionId(e.target.value)} className={input}><option value="">Pilih transaksi</option>{transactions.rows.filter((transaction) => canRefundTransactionStatus(transaction.status)).map((transaction) => <option key={transaction.id} value={transaction.id}>{nomorDenganArsip(transaction)}</option>)}</select></label>
@@ -648,12 +692,11 @@ function HalamanKeuangan() {
               <Button className="mt-4 w-full gap-2" disabled={!isOwner || busy || !refundTransactionId || !(angka(refundAmount) > 0) || !refundReason.trim()} onClick={() => void refund()}><RotateCcw size={16} aria-hidden="true" />Catat Refund</Button>
             </Panel>
           )}
-        </div>
-          {isOwner && <Panel judul="Riwayat Refund Owner" sub="Seluruh sumber dana sesuai hak akses, termasuk Dana Owner tanpa sesi. Tidak mengubah saldo atau snapshot sesi lama.">
+          {tab === 'Refund' && isOwner && <Panel judul="Riwayat Refund Owner" sub="Seluruh sumber dana sesuai hak akses, termasuk Dana Owner tanpa sesi. Tidak mengubah saldo atau snapshot sesi lama.">
             <div className="mb-3 flex gap-2"><Button variant="outline" disabled={ownerRefundHistory.isFetching} onClick={() => void ownerRefundHistory.refetch()}>Muat ulang Refund</Button></div>
             {ownerRefundHistory.isPending ? <p role="status">Memuat riwayat Refund…</p> : ownerRefundHistory.error ? <p role="alert">Riwayat Refund belum dapat dimuat. Coba muat ulang.</p> : <><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>Waktu WIB</th><th>Transaksi</th><th>Nominal</th><th>Sumber</th><th>Alasan</th></tr></thead><tbody>{ownerRefundHistory.data?.rows.map(row => <tr key={row.id} className="border-t border-gold/10"><td className="px-2 py-2">{new Date(row.created_at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })}</td><td><button type="button" className="text-gold underline" onClick={() => setDetailTrx(row.transaction_id)}>{nomorTrx(row.transaction_id)}</button></td><td>{rupiah(Number(row.amount))} · {row.refund_method}</td><td>{row.source_type === 'OWNER_FUNDS' ? 'Dana Owner' : row.source_type}</td><td>{row.reason}</td></tr>)}</tbody></table></div>{!ownerRefundHistory.data?.rows.length && <p>Belum ada Refund tercatat.</p>}<div className="mt-3 flex items-center gap-3"><Button variant="outline" disabled={refundPage === 0 || ownerRefundHistory.isFetching} onClick={() => setRefundPage(page => page - 1)}>Refund sebelumnya</Button><span>Halaman {refundPage + 1}</span><Button variant="outline" disabled={!ownerRefundHistory.data?.hasNext || ownerRefundHistory.isFetching} onClick={() => setRefundPage(page => page + 1)}>Refund berikutnya</Button></div></>}
           </Panel>}
-          {selectedSession && (
+          {tab === 'Closing' && selectedSession && (
             <section className="kf-panel" data-panel="closing" id="keuangan-closing">
               <div className="kf-closing-summary">
                 <div className="kf-panel-heading"><span className="ikon-bulat shrink-0 text-gold"><Layers size={23} /></span><div><h2 className="font-serif">Closing Sesi Kas</h2><p className="mt-1">Input hasil perhitungan kas di akhir sesi.</p></div></div>
@@ -661,9 +704,9 @@ function HalamanKeuangan() {
                 <div><p>Total QRIS</p><strong className="tabular-nums">{rupiah(totalQris)}</strong></div>
                 <div><p>Total Transfer</p><strong className="tabular-nums">{rupiah(totalTransfer)}</strong></div>
                 <div><p>Selisih / Catatan</p><p className="mt-1 break-words">{closingReason || '—'}</p></div>
-                <Button variant="outline" aria-expanded={closingBuka} onClick={() => setClosingBuka(value => !value)}>Proses Closing<ChevronRight size={16} /></Button>
+                <span className="rounded-full border border-gold/30 bg-gold/10 px-3 py-2 text-xs font-semibold text-gold-light">Form Hitung Kas Fisik</span>
               </div>
-              <div className={`kf-closing-form ${closingBuka ? '' : 'kf-hidden'}`}>
+              <div className="kf-closing-form">
               {canCloseOthers && <select aria-label="Sesi kas yang ditangani" value={selectedSession.id} onChange={(e) => selectAssistedSession(e.target.value)} className={`${input} mb-4`}>{sessions.rows.filter((session) => session.status === 'OPEN').map((session) => <option key={session.id} value={session.id}>{session.operational_date} · {nama(session.opened_by)}</option>)}</select>}
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1.5fr]">
                 <label className={label}><span className="mb-1.5 block">Penerimaan Cash (Tercatat)</span><RpInput value={String(totalCash)} readOnly /></label>
@@ -731,6 +774,37 @@ function HalamanKeuangan() {
               </div>
             </Panel>
           )}
+          {tab === 'Sesi Kas' && sessions.rows.some(session => session.status === 'FINAL') && (
+            <Panel judul="Riwayat Closing" sub="Arsip sesi yang sudah FINAL. Tanggal operasional sesi tidak selalu sama dengan satu tanggal pembayaran.">
+              <div className="overflow-x-auto rounded-xl border border-gold/20">
+                <table className="w-full min-w-[700px] text-left text-sm">
+                  <thead className="bg-gold/10 text-xs text-gold-light"><tr>
+                    <th className="px-3 py-3">Tanggal Sesi</th><th className="px-3 py-3">Waktu FINAL (WIB)</th>
+                    <th className="px-3 py-3 text-right">Cash Diharapkan</th><th className="px-3 py-3 text-right">Cash Fisik Tercatat</th>
+                    <th className="px-3 py-3 text-right">Selisih</th><th className="px-3 py-3">Status</th>
+                  </tr></thead>
+                  <tbody>{sessions.rows.filter(session => session.status === 'FINAL')
+                    .sort((a,b) => new Date(b.closed_at ?? 0).getTime() - new Date(a.closed_at ?? 0).getTime())
+                    .slice(0, 15).map(session => {
+                      const snapshot = session.closing_snapshot && typeof session.closing_snapshot === 'object' &&
+                        !Array.isArray(session.closing_snapshot) ? session.closing_snapshot as Record<string, unknown> : null;
+                      const amount = (key: string) => {
+                        const value = snapshot?.[key];
+                        return value === null || value === undefined || !Number.isFinite(Number(value)) ? '—' : rupiah(Number(value));
+                      };
+                      return <tr key={session.id} className="border-t border-gold/10">
+                        <td className="whitespace-nowrap px-3 py-3 font-semibold">{session.operational_date}</td>
+                        <td className="whitespace-nowrap px-3 py-3 text-xs">{session.closed_at ? new Date(session.closed_at).toLocaleString('id-ID', {timeZone:'Asia/Jakarta',dateStyle:'medium',timeStyle:'short'}) + ' WIB' : '—'}</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{amount('expected_cash')}</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{amount('physical_cash_count')}</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{amount('cash_difference')}</td>
+                        <td className="px-3 py-3 text-siap-foreground">FINAL</td>
+                      </tr>;
+                    })}</tbody>
+                </table>
+              </div>
+            </Panel>
+          )}
           {selectedSession && tab === 'Sesi Kas' && (
             <Panel judul="Ringkasan Hari Ini" kanan={<span className="text-sm text-muted-foreground">{tanggalPanjang}</span>}>
               <ul className="divide-y divide-gold/10 rounded-lg border border-gold/15 bg-background/40 text-sm">
@@ -751,7 +825,9 @@ function HalamanKeuangan() {
               </ul>
             </Panel>
           )}
+        </div>}
       </div>
+      )}
       </div>
       {detailTrx && <DetailTransaksi key={detailTrx} transactionId={detailTrx} onClose={() => setDetailTrx(null)} />}
     </Kerangka>

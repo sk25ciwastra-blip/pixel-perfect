@@ -1,0 +1,33 @@
+/** Convert an Indonesian calendar month/day to an exact [start,end) UTC
+ * window. Baturaden 25 Homestay financial history always uses WIB (UTC+7),
+ * including when the visitor's browser is in a different timezone.
+ */
+export function financeExpensePeriodWib(month: string, day = ''): { startIso: string; endIso: string } {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error('Pilih bulan yang valid.');
+  const [yearText, monthText] = month.split('-');
+  const year = Number(yearText), mo = Number(monthText);
+  if (year < 2020 || year > 2100) throw new Error('Tahun belum valid.');
+  const startMonth = new Date(Date.UTC(year, mo - 1, 1, -7)).toISOString();
+  const endMonth = new Date(Date.UTC(year, mo, 1, -7)).toISOString();
+  if (!day) return { startIso: startMonth, endIso: endMonth };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !day.startsWith(month + '-')) {
+    throw new Error('Tanggal harus berada pada bulan yang dipilih.');
+  }
+  const start = new Date(day + 'T00:00:00+07:00');
+  if (!Number.isFinite(start.getTime()) || start.toISOString() < startMonth || start.toISOString() >= endMonth ||
+      new Date(start.getTime() + 7 * 3600_000).toISOString().slice(0, 10) !== day) {
+    throw new Error('Tanggal tidak valid.');
+  }
+  return { startIso: start.toISOString(), endIso: new Date(start.getTime() + 86_400_000).toISOString() };
+}
+
+export function financeMonthWibToday(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit' }).formatToParts(now);
+  return parts.find(p => p.type === 'year')?.value + '-' + parts.find(p => p.type === 'month')?.value;
+}
+
+export function financeShiftMonth(month: string, delta: number) {
+  const [year, mm] = month.split('-').map(Number);
+  const date = new Date(Date.UTC(year!, mm! - 1 + delta, 1));
+  return date.toISOString().slice(0, 7);
+}
