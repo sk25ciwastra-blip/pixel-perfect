@@ -102,7 +102,7 @@ export function SetoranHistoryDetailDialog({
           <div className="kf-closing-confirm-hero rounded-2xl px-4 py-5 text-center">
             <p className="text-xs font-semibold uppercase tracking-[.14em]">Nominal Setoran</p>
             <strong className="mt-1 block text-[clamp(27px,6vw,40px)] font-black tabular-nums">{rupiahResmi(selected.amount)}</strong>
-            <span className="kf-setoran-history-status mt-3 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold">
+            <span data-status={selected.status} className="kf-setoran-history-status mt-3 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold">
               <CheckCircle2 size={15} aria-hidden="true"/>{statusNames[selected.status] ?? selected.status}
             </span>
           </div>
