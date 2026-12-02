@@ -31,7 +31,8 @@ test('Edit validates a nonblank unique name and writes only the matched Owner op
   expect(page).toContain("name.length < 1 || name.length > 60");
   expect(page).toContain("duplicate(name, current.item.id)");
   expect(page).toContain("name === current.item.name.trim()");
-  expect(page).toContain("tabel().update({ name }).eq('id', current.item.id).eq('kind', kind).select('id')");
+  expect(page).toContain("rpc('rename_finance_expense_option'");
+  expect(page).toContain('_kind: kind, _new_name: name');
   expect(page).toContain("Simpan Perubahan");
   expect(page).not.toContain(".update({ kind");
 });
