@@ -663,7 +663,7 @@
   color:#322a20;
 }
 .kf-expense-warm-table tbody td:nth-child(4),
-.kf-expense-warm-table tbody td:nth-child(5) {font-size:13.5px;}
+.kf-expense-warm-table tbody td:nth-child(5) {font-size:14px;}
 @media (max-width:640px) {
   .kf-expense-day-nav nav {width:100%;}
   .kf-expense-day-nav .kf-expense-day-button {flex:1;}
