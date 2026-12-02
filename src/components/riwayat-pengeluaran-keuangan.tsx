@@ -135,7 +135,7 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
       <label className="text-xs text-muted-foreground">Tanggal
         <div className="relative mt-1"><CalendarDays size={15} className="pointer-events-none absolute left-3 top-3 text-gold"/>
           <input aria-label="Tanggal pengeluaran" type="date" min="2020-01-01" max={today} value={day}
-            onChange={e => updateDay(e.target.value)}
+            onChange={e => pilihTanggal(e.target.value)}
             className="h-10 w-full rounded-lg border border-gold/20 bg-background/65 pl-9 pr-2 text-sm text-foreground" /></div>
       </label>
       <label className="text-xs text-muted-foreground">Jenis pengeluaran
