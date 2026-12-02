@@ -665,7 +665,8 @@ function HalamanKeuangan() {
     const snapshot = session.closing_snapshot && typeof session.closing_snapshot === 'object' &&
       !Array.isArray(session.closing_snapshot) ? session.closing_snapshot as Record<string, unknown> : null;
     if (!snapshot) return [];
-    const plannedCash = Number(snapshot['setor_cash']);
+    const plannedCash = Number(snapshot['allocation_mode'] === 'SETOR_DIBAWA'
+      ? snapshot['setoran_terencana'] : snapshot['setor_cash']);
     if (!Number.isFinite(plannedCash) || pending.amount <= plannedCash) return [];
     return [{ sessionId, day: session.operational_date, ...pending, plannedCash }];
   });
@@ -842,16 +843,18 @@ function HalamanKeuangan() {
                 <p className="text-xs text-muted-foreground">Untuk Closing otomatis FINAL, nominal Setoran Cash diambil langsung dari snapshot resmi, bukan diketik karyawan. Pengajuan tetap perlu diterima Owner.</p>
                 {!isTraining && systemFinalDepositSessions.map(session => {
                   const snapshot = session.closing_snapshot as Record<string, unknown>;
-                  const amount = Number(snapshot['wajib_setor_cash']);
-                  const accepted = deposits.rows.find(d => d.session_id === session.id && d.method === 'CASH' && d.status === 'DITERIMA');
-                  const pending = deposits.rows.find(d => d.session_id === session.id && d.method === 'CASH' && d.status === 'MENUNGGU_KONFIRMASI_OWNER');
+                  const split = snapshot['allocation_mode'] === 'SETOR_DIBAWA';
+                  const amount = Number(split ? snapshot['setoran_terencana'] : snapshot['wajib_setor_cash']);
+                  const carryAmount = Number(split ? snapshot['dibawa'] : 0);
+                  const accepted = deposits.rows.find(d => d.session_id === session.id && d.status === 'DITERIMA');
+                  const pending = deposits.rows.find(d => d.session_id === session.id && d.status === 'MENUNGGU_KONFIRMASI_OWNER');
                   return <div key={session.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gold/25 bg-background/45 p-3">
                     <div>
-                      <p className="text-xs text-muted-foreground">Sesi {session.operational_date} · Wajib Setor Cash</p>
+                      <p className="text-xs text-muted-foreground">Sesi {session.operational_date} · {split ? 'Alokasi Setoran' : 'Wajib Setor Cash'}</p>
                       <strong className="block text-lg tabular-nums text-gold-light">{Number.isSafeInteger(amount) && amount >= 0 ? rupiah(amount) : 'Belum terverifikasi'}</strong>
-                      <p className="mt-1 text-xs text-muted-foreground">{accepted ? 'Diterima Owner' : pending ? 'Menunggu konfirmasi Owner' : 'Belum diajukan'}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{accepted ? 'Diterima Owner' : pending ? 'Menunggu konfirmasi Owner' : split && amount === 0 ? 'Seluruhnya Dibawa' : split ? 'Periksa status permintaan Setor' : 'Belum diajukan'}{split && Number.isSafeInteger(carryAmount) && <span className="block mt-1">Saldo Dibawa: {rupiah(carryAmount)} · otomatis menjadi saldo awal sesi berikutnya</span>}</p>
                     </div>
-                    {!accepted && !pending && Number.isSafeInteger(amount) && amount > 0 && <Button type="button" disabled={busy || autoDepositInFlight.current || deposits.loading || Boolean(deposits.error)} onClick={() => void submitAutoDeposit(session.id)}>
+                    {!split && !accepted && !pending && Number.isSafeInteger(amount) && amount > 0 && <Button type="button" disabled={busy || autoDepositInFlight.current || deposits.loading || Boolean(deposits.error)} onClick={() => void submitAutoDeposit(session.id)}>
                       Ajukan Setoran Wajib
                     </Button>}
                   </div>;
@@ -932,7 +935,7 @@ function HalamanKeuangan() {
                       <div className="kf-auto-closing-row"><dt>Cash setelah potongan komisi</dt><dd>{rupiah(autoClosing.data.cash - autoClosing.data.commission_due)}</dd></div>
                       <div className="kf-auto-closing-row"><dt>Pengeluaran Cash (di luar komisi)</dt><dd>− {rupiah(autoClosing.data.expenses_cash_noncommission)}<small>{autoClosing.data.expense_cash_count} catatan pengeluaran Cash (termasuk komisi bila sudah dibayar)</small></dd></div>
                       {autoClosing.data.refunds_cash > 0 && <div className="kf-auto-closing-row"><dt>Refund dari Kas Cash</dt><dd>− {rupiah(autoClosing.data.refunds_cash)}</dd></div>}
-                      {autoClosing.data.opening_cash > 0 && <div className="kf-auto-closing-row"><dt>Saldo Awal Cash yang terbawa</dt><dd>+ {rupiah(autoClosing.data.opening_cash)}</dd></div>}
+                      {autoClosing.data.opening_cash > 0 && <div className="kf-auto-closing-row"><dt>Saldo Dibawa dari sesi sebelumnya {selectedSession.opening_source_session_id ? '(' + (sessions.rows.find(x=>x.id===selectedSession.opening_source_session_id)?.operational_date ?? 'sesi sebelumnya') + ')' : ''}</dt><dd>+ {rupiah(autoClosing.data.opening_cash)}<small>Saldo awal, bukan penerimaan atau omzet baru</small></dd></div>}
                       <div className="kf-auto-closing-row kf-auto-closing-total"><dt>WAJIB SETOR CASH</dt><dd>{rupiah(autoClosing.data.wajib_setor_cash)}</dd></div>
                     </dl>
                   </div>
@@ -940,7 +943,7 @@ function HalamanKeuangan() {
                   <p className="mt-3 text-xs text-muted-foreground">Total Pendapatan adalah jumlah uang yang benar-benar dicatat sebagai pembayaran, termasuk tambahan tamu, overtime, atau extend bila sudah dibayarkan; tidak dihitung dua kali. Pembayaran Transfer dan QRIS tidak termasuk Cash yang dibawa karyawan.</p>
                   {autoClosing.data.commission_reserved > 0 && <p className="mt-2 text-xs text-gold-light">Komisi yang disisihkan tetapi belum tercatat dibayarkan: {rupiah(autoClosing.data.commission_reserved)}. Angka tersebut bukan Setoran Owner dan bukan bukti pembayaran komisi.</p>}
                   {autoClosing.data.commission_paid_cash > 0 && <p className="mt-2 text-xs text-muted-foreground">Komisi yang sudah tercatat dibayarkan tunai: {rupiah(autoClosing.data.commission_paid_cash)}. Sudah termasuk pemotongan komisi, tidak dikurangi dua kali.</p>}
-                  <p className="mt-4 rounded-lg border border-gold/20 bg-background/40 p-3 text-xs">Nominal <strong>Wajib Setor Cash</strong> dihitung otomatis dan tidak dapat diedit. Ini adalah kewajiban berdasarkan pembukuan, bukan konfirmasi bahwa uang fisik telah diserahkan. Setoran baru dinyatakan diterima setelah Owner mengonfirmasi penerimaannya.</p>
+                  <p className="mt-4 rounded-lg border border-gold/20 bg-background/40 p-3 text-xs">Nominal <strong>Wajib Setor Cash</strong> dihitung otomatis dan tidak dapat diedit. Sesudah konfirmasi, pilih pembagian Setor dan Dibawa pada popup berikutnya. Permintaan Setor baru dinyatakan diterima setelah Owner menyetujuinya.</p>
                 </div>
               )}
               {closingInlineError && <p id="closing-inline-error" role="alert" aria-live="assertive" className="mt-3 rounded-lg border border-red-500/50 bg-red-950/60 px-3 py-2.5 text-sm font-semibold text-red-100">{closingInlineError}</p>}
@@ -986,8 +989,8 @@ function HalamanKeuangan() {
                   <thead className="bg-gold/10 text-xs text-gold-light"><tr>
                     <th className="px-3 py-3">Tanggal Sesi</th><th className="px-3 py-3">Waktu FINAL (WIB)</th>
                     <th className="px-3 py-3 text-right">Cash Diharapkan</th><th className="px-3 py-3 text-right">Komisi Cash Tercatat</th><th className="px-3 py-3 text-right">Cash Fisik / Wajib Setor Sistem</th>
-                    <th className="px-3 py-3 text-right">Alokasi Setor Cash</th>
-                    <th className="px-3 py-3 text-right">Setoran Diterima Owner</th>
+                    <th className="px-3 py-3 text-right">Alokasi Setor Cash/Transfer</th>
+                    <th className="px-3 py-3 text-right">Setoran Diterima Owner (Cash/Transfer)</th>
                     <th className="px-3 py-3 text-right">Selisih Cash</th><th className="px-3 py-3">Status</th>
                   </tr></thead>
                   <tbody>{sessions.rows.filter(session => session.status === 'FINAL')
@@ -1009,9 +1012,9 @@ function HalamanKeuangan() {
                           return paid.length ? rupiah(paid.reduce((sum,e) => sum + Number(e.amount), 0)) : 'Belum tercatat';
                         })()}</td>
                         <td className="px-3 py-3 text-right tabular-nums">{automatic ? amount('wajib_setor_cash') : amount('physical_cash_count')}</td>
-                        <td className="px-3 py-3 text-right tabular-nums">{amount('setor_cash')}</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{automatic && snapshot?.['allocation_mode'] === 'SETOR_DIBAWA' ? amount('setoran_terencana') : amount('setor_cash')}</td>
                         <td className="px-3 py-3 text-right tabular-nums">{deposits.error || deposits.loading ? 'Belum terverifikasi' : rupiah(deposits.rows
-                          .filter(d => d.session_id === session.id && d.status === 'DITERIMA' && d.method === 'CASH')
+                          .filter(d => d.session_id === session.id && d.status === 'DITERIMA' && (d.method === 'CASH' || d.method === 'Transfer'))
                           .reduce((sum,d) => sum + Number(d.amount), 0))}</td>
                         <td className="px-3 py-3 text-right tabular-nums">{automatic ? 'Menunggu verifikasi penerimaan' : amount('cash_difference')}</td>
                         <td className="px-3 py-3 text-siap-foreground">{automatic ? 'FINAL · SISTEM' : 'FINAL'}</td>
