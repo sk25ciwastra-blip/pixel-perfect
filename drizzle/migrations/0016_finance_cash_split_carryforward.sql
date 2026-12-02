@@ -32,12 +32,32 @@ BEGIN
     RAISE EXCEPTION 'Training dilarang Final Closing' USING ERRCODE = '42501';
   END IF;
 
-  -- Serialize Closing and idempotency against other Closing attempts.
+  IF _idempotency_key IS NULL THEN
+    RAISE EXCEPTION 'Kunci permintaan Closing wajib ada' USING ERRCODE = '22023';
+  END IF;
+  -- Serialize Closing and idempotency against concurrent submissions.
   SELECT * INTO s
   FROM public.finance_cash_sessions
   WHERE id = _session_id FOR UPDATE;
-  IF NOT FOUND OR s.status IS DISTINCT FROM 'OPEN' THEN
-    RAISE EXCEPTION 'Sesi kas tidak OPEN; periksa riwayat Closing' USING ERRCODE = '22023';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Sesi kas tidak ditemukan' USING ERRCODE = '22023';
+  END IF;
+  -- Exact repeat of a previously successful attempt is safe: no second deposit.
+  IF s.status = 'FINAL'
+     AND s.closing_snapshot->>'allocation_mode' = 'SETOR_DIBAWA'
+     AND s.closing_snapshot->>'allocation_idempotency_key' = _idempotency_key::text
+     AND (s.closing_snapshot->>'setoran_terencana')::numeric IS NOT DISTINCT FROM _setor_amount
+     AND (s.closing_snapshot->>'dibawa')::numeric IS NOT DISTINCT FROM _dibawa_amount
+     AND (
+       (coalesce((s.closing_snapshot->>'setor_cash')::numeric,0)>0 AND _setor_method='CASH') OR
+       (coalesce((s.closing_snapshot->>'setor_transfer')::numeric,0)>0 AND _setor_method='TRANSFER') OR
+       (_setor_amount=0)
+     )
+  THEN
+    RETURN s.closing_snapshot;
+  END IF;
+  IF s.status IS DISTINCT FROM 'OPEN' THEN
+    RAISE EXCEPTION 'Sesi kas bukan OPEN; periksa riwayat Closing' USING ERRCODE = '22023';
   END IF;
   IF s.opened_by IS DISTINCT FROM actor
     AND NOT (public.has_role(actor,'owner'::public.app_role)
@@ -83,9 +103,6 @@ BEGIN
     IF _setor_method NOT IN ('CASH','TRANSFER') OR _setor_method IS NULL THEN
       RAISE EXCEPTION 'Pilih cara Setor Cash atau Transfer' USING ERRCODE = '22023';
     END IF;
-    IF _idempotency_key IS NULL THEN
-      RAISE EXCEPTION 'Kunci pengajuan Setoran tidak tersedia' USING ERRCODE = '22023';
-    END IF;
     IF EXISTS (
       SELECT 1 FROM public.finance_deposits d
       WHERE d.idempotency_key = _idempotency_key
@@ -93,6 +110,13 @@ BEGIN
     ) THEN
       RAISE EXCEPTION 'Pengajuan Setoran sudah dibuat; periksa Riwayat Setoran' USING ERRCODE = '23505';
     END IF;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.finance_deposits d WHERE d.session_id=s.id
+      AND d.status IN ('DITERIMA','MENUNGGU_KONFIRMASI_OWNER')
+  ) THEN
+    RAISE EXCEPTION 'Masih ada pengajuan Setoran aktif pada sesi ini' USING ERRCODE='22023';
   END IF;
 
   -- Allocation rows preserve physical responsibility, not new income.
@@ -121,6 +145,7 @@ BEGIN
     'settlement_mode','SYSTEM_CALCULATED',
     'allocation_mode','SETOR_DIBAWA',
     'allocation_version',2,
+    'allocation_idempotency_key',_idempotency_key,
     'session_status','FINAL',
     'physical_cash_count',NULL,
     'cash_difference',NULL,
