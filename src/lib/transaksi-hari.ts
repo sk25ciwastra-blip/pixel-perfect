@@ -5,7 +5,7 @@ type HariTransaksi = { tanggal: string; total: number };
 
 /** The date of the list is always grounded in WIB, including after reload. */
 export function tanggalHariIniWib(now = new Date()) {
-  return tanggalTransaksi(now);
+  return tanggalTransaksi(now.toISOString());
 }
 
 /** Default to today, or to the newest available recorded day in a chosen historical period. */
@@ -33,7 +33,7 @@ export function pilihHariAwalTransaksi(
 export function rentangHariTransaksiWib(tanggal: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) throw new Error('Tanggal transaksi tidak valid');
   const start = new Date(`${tanggal}T00:00:00+07:00`);
-  if (!Number.isFinite(start.getTime()) || tanggalTransaksi(start) !== tanggal) {
+  if (!Number.isFinite(start.getTime()) || tanggalTransaksi(start.toISOString()) !== tanggal) {
     throw new Error('Tanggal transaksi tidak valid');
   }
   return {
