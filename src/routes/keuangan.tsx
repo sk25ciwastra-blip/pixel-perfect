@@ -60,7 +60,7 @@ function angka(value: string) {
 const panelIcons: Record<string, LucideIcon> = {
   'Sesi Kas': Wallet, 'Sesi Kas Operasional': Wallet, 'Closing Sesi Kas': Layers, 'Aktivitas Keuangan': ReceiptText,
   'Setoran ke Owner': Upload, 'Serah terima DI LACI': Wallet, 'Refund Tamu': RotateCcw, 'Ringkasan Hari Ini': Clock,
-  'Arus Kas Operasional': ChartNoAxesCombined,
+  'Arus Kas Operasional': ChartNoAxesCombined, 'Riwayat Closing': ClipboardCheck,
 };
 const panelKeys: Record<string, string> = { 'Sesi Kas Operasional': 'sesi', 'Closing Sesi Kas': 'closing', 'Aktivitas Keuangan': 'aktivitas', 'Setoran ke Owner': 'setoran', 'Refund Tamu': 'refund', 'Ringkasan Hari Ini': 'ringkasan', 'Serah terima DI LACI': 'handoff', 'Arus Kas Operasional': 'arus' };
 
@@ -474,6 +474,24 @@ function HalamanKeuangan() {
   const totalTransfer = Number(summary['transfer'] ?? 0);
   const confirmedDeposits = sessionDeposits.filter((deposit) => deposit.status === 'DITERIMA');
   const waitingDeposits = sessionDeposits.filter((deposit) => deposit.status === 'MENUNGGU_KONFIRMASI_OWNER');
+  // Owner-facing warning only: do not silently reject, accept, delete or
+  // deduplicate financial requests. Compare all pending requests against the
+  // immutable FINAL snapshot for the same session.
+  const pendingBySession = new Map<string, { count: number; amount: number }>();
+  for (const item of deposits.rows.filter(deposit => deposit.status === 'MENUNGGU_KONFIRMASI_OWNER')) {
+    const prev = pendingBySession.get(item.session_id) ?? { count: 0, amount: 0 };
+    pendingBySession.set(item.session_id, { count: prev.count + 1, amount: prev.amount + Number(item.amount) });
+  }
+  const depositAuditAlerts = [...pendingBySession.entries()].flatMap(([sessionId, pending]) => {
+    const session = sessions.rows.find(item => item.id === sessionId);
+    if (!session || session.status !== 'FINAL') return [];
+    const snapshot = session.closing_snapshot && typeof session.closing_snapshot === 'object' &&
+      !Array.isArray(session.closing_snapshot) ? session.closing_snapshot as Record<string, unknown> : null;
+    if (!snapshot) return [];
+    const plannedCash = Number(snapshot['setor_cash']);
+    if (!Number.isFinite(plannedCash) || pending.amount <= plannedCash) return [];
+    return [{ sessionId, day: session.operational_date, ...pending, plannedCash }];
+  });
 
   type Aktivitas = { id: string; transactionId?: string; waktu: string; jenis: 'Penerimaan' | 'Setoran' | 'Pengeluaran' | 'Refund'; ket: string; metode: string; nominal: number; petugas: string };
   const aktivitas: Aktivitas[] = [
@@ -511,6 +529,12 @@ function HalamanKeuangan() {
             onClick={() => pilihTab(label)}><Icon size={17} aria-hidden="true" />{label}</Button>)}
       </nav>
       {needsAssistedContext && <p role="alert" className="mb-4 rounded-md bg-secondary px-3 py-2 text-sm">Pilih sesi kas OPEN melalui Bantu Sesi Aktif. Sesi tidak dialihkan otomatis.</p>}
+      {isOwner && tab === 'Ringkasan' && depositAuditAlerts.length > 0 && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/60 bg-amber-950/25 p-4 text-sm text-amber-100">
+          <div><strong>Setoran perlu diaudit sebelum konfirmasi</strong><p className="mt-1 text-xs">Ada pengajuan setoran pada sesi FINAL yang totalnya melebihi alokasi Cash Closing. Jangan langsung menyetujui permintaan berulang.</p></div>
+          <Button type="button" variant="outline" onClick={() => pilihTab('Setoran')}>Periksa Pengajuan Setoran</Button>
+        </div>
+      )}
       {message && <p role="alert" className="mb-4 rounded-md bg-secondary px-3 py-2 text-sm">{message}</p>}
       {isTraining && (
         <p className="mb-4 rounded-md bg-perlu px-3 py-2 text-sm text-perlu-foreground">
@@ -628,6 +652,15 @@ function HalamanKeuangan() {
         {(tab === 'Setoran' || tab === 'Refund' || tab === 'Closing' || tab === 'Riwayat' || tab === 'Sesi Kas') && <div className="kf-colonne">
           {tab === 'Setoran' && (selectedSession || isOwner) && (
             <Panel judul="Setoran ke Owner" sub={selectedSession ? "Ajukan setoran uang ke rekening owner." : "Konfirmasi setoran sesi FINAL tanpa membuka sesi kas baru."}>
+              {isOwner && depositAuditAlerts.length > 0 && <div role="alert" className="mb-4 rounded-xl border border-amber-500/60 bg-amber-950/30 p-4 text-sm text-amber-100">
+                <strong>Pengajuan Setoran Perlu Rekonsiliasi</strong>
+                {depositAuditAlerts.map(item => <p key={item.sessionId} className="mt-2 text-xs leading-relaxed">
+                  Sesi {item.day} sudah FINAL: {item.count} pengajuan menunggu sebesar <b>{rupiah(item.amount)}</b>,
+                  sedangkan alokasi Setor Cash pada snapshot Closing <b>{rupiah(item.plannedCash)}</b>.
+                  Selisih <b>{rupiah(item.amount - item.plannedCash)}</b>. Verifikasi bukti dan permintaan yang berulang sebelum menekan Terima.
+                </p>)}
+                <p className="mt-2 text-xs">Ini peringatan pemeriksaan, bukan perubahan saldo, penghapusan, atau konfirmasi otomatis.</p>
+              </div>}
               {selectedSession && <><div className="grid gap-3 sm:grid-cols-2">
                 <label className={label}><span className="mb-1.5 block">Nominal Setoran</span><RpInput value={depositAmount} onChange={setDepositAmount} /></label>
                 <label className={label}><span className="mb-1.5 block">Metode Setoran</span><select value={depositMethod} onChange={(e) => setDepositMethod(e.target.value)} className={input}><option value="Transfer">Transfer Bank</option><option value="CASH">Cash</option></select></label>
@@ -738,6 +771,37 @@ function HalamanKeuangan() {
                     ))}
                     {aktivitas.length === 0 && <tr><td colSpan={6} className="px-4 py-6 text-center text-sm text-muted-foreground">Belum ada aktivitas keuangan pada sesi ini.</td></tr>}
                   </tbody>
+                </table>
+              </div>
+            </Panel>
+          )}
+          {tab === 'Sesi Kas' && sessions.rows.some(session => session.status === 'FINAL') && (
+            <Panel judul="Riwayat Closing" sub="Arsip sesi yang sudah FINAL. Tanggal operasional sesi tidak selalu sama dengan satu tanggal pembayaran.">
+              <div className="overflow-x-auto rounded-xl border border-gold/20">
+                <table className="w-full min-w-[700px] text-left text-sm">
+                  <thead className="bg-gold/10 text-xs text-gold-light"><tr>
+                    <th className="px-3 py-3">Tanggal Sesi</th><th className="px-3 py-3">Waktu FINAL (WIB)</th>
+                    <th className="px-3 py-3 text-right">Cash Diharapkan</th><th className="px-3 py-3 text-right">Cash Fisik Tercatat</th>
+                    <th className="px-3 py-3 text-right">Selisih</th><th className="px-3 py-3">Status</th>
+                  </tr></thead>
+                  <tbody>{sessions.rows.filter(session => session.status === 'FINAL')
+                    .sort((a,b) => new Date(b.closed_at ?? 0).getTime() - new Date(a.closed_at ?? 0).getTime())
+                    .slice(0, 15).map(session => {
+                      const snapshot = session.closing_snapshot && typeof session.closing_snapshot === 'object' &&
+                        !Array.isArray(session.closing_snapshot) ? session.closing_snapshot as Record<string, unknown> : null;
+                      const amount = (key: string) => {
+                        const value = snapshot?.[key];
+                        return value === null || value === undefined || !Number.isFinite(Number(value)) ? '—' : rupiah(Number(value));
+                      };
+                      return <tr key={session.id} className="border-t border-gold/10">
+                        <td className="whitespace-nowrap px-3 py-3 font-semibold">{session.operational_date}</td>
+                        <td className="whitespace-nowrap px-3 py-3 text-xs">{session.closed_at ? new Date(session.closed_at).toLocaleString('id-ID', {timeZone:'Asia/Jakarta',dateStyle:'medium',timeStyle:'short'}) + ' WIB' : '—'}</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{amount('expected_cash')}</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{amount('physical_cash_count')}</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{amount('cash_difference')}</td>
+                        <td className="px-3 py-3 text-siap-foreground">FINAL</td>
+                      </tr>;
+                    })}</tbody>
                 </table>
               </div>
             </Panel>
