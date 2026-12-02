@@ -49,11 +49,10 @@ function Group({title,icon:Icon,children}:{title:string;icon:LucideIcon;children
 }
 
 export function SetoranHistoryDetailDialog({
-  selected,onClose,deposits,sessions,employees,banks,
+  selected,onClose,sessions,employees,banks,
 }: {
   selected:Deposit|null;
   onClose:()=>void;
-  deposits:readonly Deposit[];
   sessions:readonly Session[];
   employees:readonly Employee[];
   banks:readonly Bank[];
