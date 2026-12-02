@@ -47,6 +47,7 @@ BEGIN
     SELECT 1 FROM public.finance_deposits d
     WHERE d.session_id = NEW.session_id
       AND d.status = 'MENUNGGU_KONFIRMASI_OWNER'
+      AND (TG_OP <> 'UPDATE' OR d.id <> NEW.id)
   ) THEN
     RAISE EXCEPTION 'Masih ada pengajuan Setoran menunggu keputusan Owner untuk sesi ini';
   END IF;
@@ -56,7 +57,7 @@ $func$;
 
 DROP TRIGGER IF EXISTS b25_one_pending_finance_deposit ON public.finance_deposits;
 CREATE TRIGGER b25_one_pending_finance_deposit
-BEFORE INSERT ON public.finance_deposits
+BEFORE INSERT OR UPDATE OF status, session_id ON public.finance_deposits
 FOR EACH ROW EXECUTE FUNCTION public.b25_guard_one_pending_finance_deposit();
 
 REVOKE ALL ON FUNCTION public.b25_guard_one_pending_finance_deposit() FROM PUBLIC;
