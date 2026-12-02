@@ -10,6 +10,14 @@ on:
       - 'scripts/closing-paid-cash-commission-contract.test.mjs'
       - 'scripts/closing-session-ledger-counts.test.ts'
       - '.github/workflows/b25-closing-auto-system.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/routes/keuangan.tsx'
+      - 'src/lib/finance-auto-closing.ts'
+      - 'src/components/keuangan.css'
+      - 'drizzle/migrations/0015_finance_auto_deposit_final_snapshot.sql'
+      - '.github/workflows/b25-closing-auto-system.yml'
   workflow_dispatch:
 jobs:
   verify:
