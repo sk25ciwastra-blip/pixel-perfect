@@ -1,0 +1,32 @@
+// Read-only UI contract. Old Sesi Kas, Closing, Setoran, Refund and Arus Kas
+// must stay on their dedicated tabs; only Ringkasan gets the new dashboard.
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const route=readFileSync('src/routes/keuangan.tsx','utf8');
+const charts=readFileSync('src/components/keuangan-ringkasan-grafik.tsx','utf8');
+const css=readFileSync('src/components/keuangan-ringkasan-grafik.css','utf8');
+assert.ok(route.includes("<KeuanganRingkasanGrafik isTraining={isTraining}/>"));
+assert.ok(route.includes("{tab === 'Ringkasan' && (\n        <div className=\"kf-ringkasan-lima-panel\""));
+assert.ok(route.includes('<Panel judul="Sesi Kas" sub="Status dan posisi kas sesi operasional yang dipilih."'));
+assert.ok(route.includes('Buka Detail Sesi Kas'), 'Sesi Kas actions stay accessible');
+assert.ok(route.includes("selectedSession.status !== 'OPEN'"), 'New cash session remains possible after FINAL without another OPEN session');
+assert.ok(route.includes("{selectedSession && tab === 'Sesi Kas' && (\n        <div className=\"kf-kpis"), 'Old 7 KPIs move to Sesi Kas tab only');
+assert.ok(route.includes("{selectedSession && tab === 'Arus Kas' && <Panel judul=\"Arus Kas Operasional\""), 'Old Arus Kas stays available');
+assert.ok(route.includes("{tab !== 'Ringkasan' && tab !== 'Komisi' && tab !== 'Pengeluaran'"), 'Avoid blank old Overview grid');
+for(const title of ['Grafik Pendapatan','Diagram Pengeluaran','Grafik Transaksi','Diagram Metode Pembayaran']) assert.ok(charts.includes(`title="${title}"`));
+for(const table of ["'payments'","'finance_expenses'","'transactions'","'finance_charge_events'"]) assert.ok(charts.includes(`supabase.from(${table})`));
+assert.ok(charts.includes(".eq('kind','extend')"), 'Extend is persisted as charge event, not a new transaction');
+assert.ok(charts.includes(".gte('started_at',range.startIso)"), 'Historical Booking check-ins must be counted when they actually occurred');
+assert.ok(charts.includes(".is('demo_archived_at',null)"), 'Exclude demo archives');
+assert.ok(charts.includes('if(error) throw new Error(error.message)'), 'Failed finance reads must not become fake zeroes');
+assert.ok(charts.includes('throw new Error(\'Data periode melebihi batas 20.000 catatan.'), 'Do not silently claim truncated totals');
+assert.ok(charts.includes('refetchInterval:60_000'), 'Keep charts updated from source');
+assert.ok(charts.includes('displayExpenseOptionName'), 'Honor renamed expense categories');
+assert.ok(charts.includes('aria-pressed={value===period}'), 'One shared period selector');
+assert.ok(charts.includes('Tanggal acuan grafik WIB'), 'Calendar selector is accessible');
+assert.ok(charts.includes('isTraining ?'), 'Training cannot browse aggregated history');
+assert.ok(!charts.includes('.insert(') && !charts.includes('.update(') && !charts.includes('.delete(') && !charts.includes('rpc('), 'No mutations from charts');
+assert.ok(css.includes('.kf-halaman .kf-overview-dashboard') && css.includes('.kf-halaman .kf-overview-four-grid'), 'Styles are Scoped to Keuangan Ringkasan');
+assert.ok(css.includes('grid-template-columns: repeat(2,minmax(0,1fr))'));
+assert.ok(css.includes('grid-template-columns: minmax(0,1fr)'), 'Mobile uses one column');
+console.log('PASS: Sesi Kas + four charts; no duplicate KPI; financial permissions and operational tabs untouched');

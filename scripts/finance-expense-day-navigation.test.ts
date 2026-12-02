@@ -88,9 +88,9 @@ test('Daily banner only shows count; financial total is in Nominal footer', () =
   expect(css).toContain('font-size:14px');
 });
 
-test('Open Cash Session panel is ONLY on Finance Ringkasan after no OPEN session is confirmed', () => {
-  expect(finance).toContain("tab === 'Ringkasan' && !isTraining && !sessions.loading && !sessions.error");
-  expect(finance).toContain("!activeSession && selectedSession?.status !== 'OPEN' && !sessions.rows.some(session => session.status === 'OPEN')");
+test('Open Cash Session remains inside Ringkasan only when no OPEN session exists', () => {
+  expect(finance).toContain("{tab === 'Ringkasan' && (");
+  expect(finance).toContain("!isTraining && !activeSession && !sessions.rows.some(session => session.status === 'OPEN')");
   expect(finance).toContain('data-panel="buka-sesi-ringkasan"');
   expect(finance).not.toContain('      {!activeSession && !isTraining && (');
   expect(finance).toContain("rpc('open_finance_cash_session'");

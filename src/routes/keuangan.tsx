@@ -13,6 +13,7 @@ import { rupiah } from '@/lib/data-contoh';
 import { meta } from '@/lib/meta';
 import { useSesiKasKonteks } from '@/lib/sesi-kas';
 import { KeuanganArus } from '@/components/keuangan-arus';
+import { KeuanganRingkasanGrafik } from '@/components/keuangan-ringkasan-grafik';
 import { RiwayatPengeluaranKeuangan } from '@/components/riwayat-pengeluaran-keuangan';
 import { RiwayatSetoranKeuangan } from '@/components/riwayat-setoran-keuangan';
 import { OwnerDepositApprovalDialog, type DepositDecision } from '@/components/owner-deposit-approval-dialog';
@@ -752,13 +753,46 @@ function HalamanKeuangan() {
           Training aktif sampai {training.ends_on ?? 'tanggal selesai'}; sesi kas milik Supervisor/Owner ditentukan otomatis. Peserta tidak dapat membuka atau menutup sesi.
         </p>
       )}
-      {tab === 'Ringkasan' && !isTraining && !sessions.loading && !sessions.error &&
-        !activeSession && selectedSession?.status !== 'OPEN' && !sessions.rows.some(session => session.status === 'OPEN') && (
-        <div className="mb-5" data-panel="buka-sesi-ringkasan"><Panel judul="Sesi Kas" sub="Buka sesi kas ketika tidak ada sesi operasional yang aktif.">
-          <div className="flex items-end gap-2"><label className={label}><span className="mb-1.5 block">Saldo Awal</span><RpInput value={openingCash} onChange={setOpeningCash} /></label><Button disabled={busy} onClick={() => void openSession()}>Buka Sesi</Button></div>
-        </Panel></div>
+      {tab === 'Ringkasan' && (
+        <div className="kf-ringkasan-lima-panel">
+          <Panel judul="Sesi Kas" sub="Status dan posisi kas sesi operasional yang dipilih."
+            kanan={<Button type="button" variant="outline" onClick={() => pilihTab('Sesi Kas')}>Buka Detail Sesi Kas <ChevronRight size={15} aria-hidden="true"/></Button>}>
+            {sessions.loading ? <p role="status" className="py-4 text-sm text-muted-foreground">Memuat status sesi kas…</p>
+              : sessions.error ? <p role="alert" className="py-4 text-sm text-bahaya-foreground">Sesi kas belum dapat diverifikasi. Periksa koneksi atau hak akses.</p>
+              : selectedSession ? <>
+                <p className="mb-3 text-sm font-semibold">Status: <span className={selectedSession.status === 'OPEN' ? 'text-siap-foreground' : 'text-muted-foreground'}>{selectedSession.status}</span> · Operator: {nama(selectedSession.opened_by)}</p>
+                <div className="kf-session-strip grid sm:grid-cols-2 lg:grid-cols-4">
+                  {([
+                    ['Tanggal Operasional', tanggalPanjang || selectedSession.operational_date, CalendarDays],
+                    ['Saldo Awal', rupiah(Number(selectedSession.opening_cash)), Wallet],
+                    ['Penerimaan Sesi', summarySessionId === selectedSession.id && angkaRingkasan(summary['payments_total'] as NumericSummaryValue) !== null ? rupiah(Number(summary['payments_total'])) : 'Belum terverifikasi', ArrowDownLeft],
+                    ['Saldo Cash Sesi', hasExpectedCash ? rupiah(expectedCash) : 'Belum terverifikasi', Coins],
+                  ] as const).map(([judul,nilai,Icon])=><div key={judul} className="flex min-w-0 items-center gap-3 lg:px-4 lg:first:pl-0">
+                    <span className="ikon-bulat h-10 w-10 shrink-0 text-gold"><Icon size={19} aria-hidden="true"/></span>
+                    <div className="min-w-0"><p className="text-xs text-muted-foreground">{judul}</p><p className="mt-1 break-words text-sm font-bold tabular-nums">{nilai}</p></div>
+                  </div>)}
+                </div>
+                {!isTraining && !activeSession && selectedSession.status !== 'OPEN'
+                  && !sessions.rows.some(session => session.status === 'OPEN') && (
+                  <div data-panel="buka-sesi-ringkasan" className="mt-4 flex flex-wrap items-end gap-2">
+                    <label className={label}><span className="mb-1.5 block">Saldo Awal</span><RpInput value={openingCash} onChange={setOpeningCash}/></label>
+                    <Button type="button" disabled={busy} onClick={() => void openSession()}>Buka Sesi</Button>
+                  </div>
+                )}
+              </> : <>
+                <p className="mb-3 text-sm text-muted-foreground">Belum ada sesi kas yang dipilih atau aktif.</p>
+                {!isTraining && !activeSession && !sessions.rows.some(session => session.status === 'OPEN') && (
+                  <div data-panel="buka-sesi-ringkasan" className="flex flex-wrap items-end gap-2">
+                    <label className={label}><span className="mb-1.5 block">Saldo Awal</span><RpInput value={openingCash} onChange={setOpeningCash}/></label>
+                    <Button type="button" disabled={busy} onClick={() => void openSession()}>Buka Sesi</Button>
+                  </div>
+                )}
+              </>}
+          </Panel>
+          <KeuanganRingkasanGrafik isTraining={isTraining}/>
+        </div>
       )}
-      {selectedSession && (tab === 'Ringkasan' || tab === 'Sesi Kas') && (
+      {selectedSession && tab === 'Sesi Kas' && (
         <div className="kf-kpis grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7">
           {([
             ['Penerimaan Sesi', summary['payments_total'], sessionPayments.length, ArrowDownLeft, 'bg-siap text-siap-foreground', 'pembayaran'],
@@ -837,10 +871,10 @@ function HalamanKeuangan() {
         </section>
       )}
       {tab === 'Pengeluaran' && <RiwayatPengeluaranKeuangan isTraining={isTraining} />}
-      {tab !== 'Komisi' && tab !== 'Pengeluaran' && (
-      <div className={`kf-grille kf-focus ${tab === 'Ringkasan' ? 'kf-overview' : ''}`}>
-        {(tab === 'Ringkasan' || tab === 'Sesi Kas' || tab === 'Arus Kas') && <div className="kf-colonne">
-          {selectedSession && (tab === 'Ringkasan' || tab === 'Sesi Kas') && (
+      {tab !== 'Ringkasan' && tab !== 'Komisi' && tab !== 'Pengeluaran' && (
+      <div className="kf-grille kf-focus">
+        {(tab === 'Sesi Kas' || tab === 'Arus Kas') && <div className="kf-colonne">
+          {selectedSession && tab === 'Sesi Kas' && (
             <Panel judul="Sesi Kas Operasional" sub="Informasi sesi kas yang sedang berjalan." kanan={<span className="flex items-center gap-2 rounded-full border border-siap-foreground/30 bg-siap/40 px-4 py-1.5 text-sm font-semibold text-siap-foreground"><span className="h-2 w-2 rounded-full bg-siap-foreground" />{selectedSession.status}</span>}>
               <div className="kf-session-strip grid sm:grid-cols-2 lg:grid-cols-4">
                 {([
@@ -857,7 +891,7 @@ function HalamanKeuangan() {
               </div>
             </Panel>
           )}
-          {selectedSession && (tab === 'Ringkasan' || tab === 'Arus Kas') && <Panel judul="Arus Kas Operasional" sub="Pergerakan penerimaan dan pengeluaran sesi kas.">
+          {selectedSession && tab === 'Arus Kas' && <Panel judul="Arus Kas Operasional" sub="Pergerakan penerimaan dan pengeluaran sesi kas.">
             <KeuanganArus penerimaan={sessionPayments} pengeluaran={sessionExpenses} />
           </Panel>}
         </div>}

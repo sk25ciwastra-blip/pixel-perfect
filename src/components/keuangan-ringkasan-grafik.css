@@ -1,0 +1,227 @@
+/* Keuangan → Ringkasan ONLY. Inherits Tim & Akses palette/typography.
+ * Never reflow or recolor Setoran, Closing, Riwayat or operational finance.
+ */
+.kf-halaman .kf-overview-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+}
+.kf-halaman .kf-overview-period {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--premium-line);
+  border-radius: 12px;
+  background: var(--finance-paper-satin);
+  box-shadow: var(--finance-paper-relief);
+}
+.kf-halaman .kf-overview-period h2 {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--premium-ink);
+  line-height: 1.35;
+}
+.kf-halaman .kf-overview-period p {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--premium-muted);
+  margin-top: 3px;
+}
+.kf-halaman .kf-overview-period-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.kf-halaman .kf-overview-period-buttons {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--premium-line);
+  background: var(--premium-surface);
+  border-radius: 9px;
+}
+.kf-halaman .kf-overview-period-buttons button {
+  border: 0;
+  background: transparent;
+  padding: 9px 11px;
+  min-height: 38px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--premium-ink);
+}
+.kf-halaman .kf-overview-period-buttons button[aria-pressed="true"] {
+  background: var(--success-metal);
+  color: var(--premium-ink);
+  box-shadow: var(--finance-metal-relief);
+}
+.kf-halaman .kf-overview-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--premium-line);
+  border-radius: 9px;
+  min-height: 44px;
+  padding: 5px 10px;
+  background: var(--premium-surface);
+  color: var(--premium-ink);
+}
+.kf-halaman .kf-overview-date input {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  color: var(--premium-ink);
+  min-width: 124px;
+  padding: 0;
+  height: 28px;
+  font-size: 12px;
+}
+.kf-halaman .kf-overview-period-caption {
+  color: var(--premium-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.kf-halaman .kf-overview-four-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 16px;
+}
+.kf-halaman .kf-overview-chart-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--premium-line);
+  border-radius: 12px;
+  padding: 16px;
+  background: var(--success-surface);
+  color: var(--premium-ink);
+  box-shadow: var(--premium-panel-shadow),var(--finance-paper-relief);
+}
+.kf-halaman .kf-overview-chart-header {
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+.kf-halaman .kf-overview-chart-header h3 {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--premium-ink);
+}
+.kf-halaman .kf-overview-chart-header p {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--premium-muted);
+  line-height: 1.4;
+  margin-top: 3px;
+}
+.kf-halaman .kf-overview-chart-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  border-radius: 9px;
+  border: 1px solid var(--premium-line);
+  background: var(--finance-paper-satin);
+  color: var(--gold-krem);
+  box-shadow: var(--finance-paper-relief);
+}
+.kf-halaman .kf-overview-chart-body {
+  width: 100%;
+  min-height: 233px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.kf-halaman .kf-overview-placeholder {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  min-height: 218px;
+  color: var(--premium-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.kf-halaman .kf-overview-chart-footer {
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--premium-line);
+  color: var(--premium-ink);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.kf-halaman .kf-overview-chart-footer strong {
+  font-weight: 800;
+}
+.kf-halaman .kf-overview-pie-layout {
+  display: grid;
+  grid-template-columns: minmax(180px,1fr) minmax(150px,1fr);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.kf-halaman .kf-overview-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-height: 210px;
+  overflow-y: auto;
+}
+.kf-halaman .kf-overview-legend li {
+  display: grid;
+  grid-template-columns: 9px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--premium-ink);
+}
+.kf-halaman .kf-overview-legend li strong {
+  font-weight: 800;
+  font-size: 11px;
+}
+.kf-halaman .kf-overview-legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.kf-halaman .kf-overview-series-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  padding: 3px 0 2px;
+  font-size: 11px;
+  color: var(--premium-ink);
+}
+.kf-halaman .kf-overview-series-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  vertical-align: middle;
+  border-radius: 2px;
+  background: var(--premium-success);
+}
+.kf-halaman .kf-overview-series-legend span:nth-child(2)::before { background: var(--gold-krem); }
+.kf-halaman .kf-overview-series-legend span:nth-child(3)::before { background: var(--premium-info); }
+@media (max-width: 1050px) {
+  .kf-halaman .kf-overview-four-grid { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 720px) {
+  .kf-halaman .kf-overview-period { flex-direction: column; align-items: stretch; padding: 12px; }
+  .kf-halaman .kf-overview-period-controls { justify-content: space-between; }
+  .kf-halaman .kf-overview-chart-card { padding: 12px; }
+  .kf-halaman .kf-overview-pie-layout { grid-template-columns: minmax(0,1fr); }
+  .kf-halaman .kf-overview-legend { max-height: none; padding: 0 4px 4px; }
+  .kf-halaman .kf-overview-period-buttons { flex: 1; justify-content: space-evenly; }
+}
