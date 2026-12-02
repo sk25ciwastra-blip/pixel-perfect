@@ -24,6 +24,7 @@ import { parseClosingAutoPreview } from '@/lib/finance-auto-closing';
 import { closingCommissionFigures, useFinalClosingCommission } from '@/lib/finance-closing-commission-history';
 import { calculateClosingAllocation, type ClosingAllocationPriority, type ClosingRemittanceMethod } from '@/lib/finance-closing-allocation';
 import '@/components/keuangan.css';
+import '@/components/keuangan-tim-akses.css';
 
 const POLA_NOMOR = /(BTRD[A-Z]*-\d+)/;
 
@@ -1263,7 +1264,7 @@ function HalamanKeuangan() {
         onDecision={decideDeposit}
       />
       {depositPopup && <div role="presentation" className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4">
-        <section role="dialog" aria-modal="true" aria-labelledby="deposit-popup-title" className="w-full max-w-md rounded-xl border border-gold/40 bg-background p-6 shadow-2xl">
+        <section role="dialog" aria-modal="true" aria-labelledby="deposit-popup-title" className="kf-deposit-feedback-dialog w-full max-w-md rounded-xl border border-gold/40 bg-background p-6 shadow-2xl">
           <BadgeCheck className="mb-3 text-gold" size={32} aria-hidden="true" />
           <h2 id="deposit-popup-title" className="mb-2 text-lg font-semibold">{depositPopup.title}</h2>
           <p className="mb-5 text-sm text-muted-foreground">{depositPopup.body}</p>

@@ -235,7 +235,7 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
     </>}
 
     {selected && <div className="fixed inset-0 z-[90] grid place-items-center bg-black/80 p-4 backdrop-blur-md" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setSelected(null);}}>
-      <section role="dialog" aria-modal="true" aria-labelledby="expense-detail-title" className="w-full max-w-lg rounded-2xl border border-gold/50 bg-[#151310] p-5 text-[#fff8e8] shadow-[0_25px_70px_rgba(0,0,0,.5)]">
+      <section role="dialog" aria-modal="true" aria-labelledby="expense-detail-title" className="kf-expense-detail-dialog w-full max-w-lg rounded-2xl border border-gold/50 bg-[#151310] p-5 text-[#fff8e8] shadow-[0_25px_70px_rgba(0,0,0,.5)]">
         <div className="flex items-start justify-between gap-3"><div className="flex items-center gap-2 text-gold-light"><Wallet size={21}/><h3 id="expense-detail-title" className="font-serif text-xl">Detail Pengeluaran</h3></div>
           <Button size="icon" variant="ghost" aria-label="Tutup detail pengeluaran" onClick={()=>setSelected(null)}><X size={18}/></Button></div>
         <p className="mt-2 font-mono text-xs text-gold-light">{selected.expense_number ?? 'Nomor tidak tersedia'}</p>

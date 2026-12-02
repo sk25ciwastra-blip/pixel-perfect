@@ -6,11 +6,13 @@ on:
       - 'src/routes/index.tsx'
       - 'src/routes/laporan.tsx'
       - 'src/components/keuangan.css'
+      - 'src/components/keuangan-tim-akses.css'
       - 'src/components/riwayat-pengeluaran-keuangan.tsx'
       - 'src/components/sesi-kas-final-closing-gate.tsx'
       - 'src/lib/finance-expense-period.ts'
       - 'scripts/finance-expense-period-wib.test.ts'
       - 'scripts/finance-focused-navigation-contract.test.mjs'
+      - 'scripts/finance-tim-akses-skin.test.cjs'
       - '.github/workflows/b25-finance-focused-expenses.yml'
   workflow_dispatch:
 jobs:
@@ -25,6 +27,8 @@ jobs:
           node-version: '22'
       - name: Source-only navigation and financial protection contract
         run: node scripts/finance-focused-navigation-contract.test.mjs
+      - name: Tim & Akses theme across Finance without layout changes
+        run: node scripts/finance-tim-akses-skin.test.cjs
       - uses: oven-sh/setup-bun@v2
       - name: WIB date range unit tests
         run: |
