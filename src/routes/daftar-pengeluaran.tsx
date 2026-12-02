@@ -6,7 +6,7 @@ import { Kerangka } from '@/components/kerangka';
 import { Button } from '@/components/ui/button';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogFooter } from '@/components/ui/alert-dialog';
 import { supabase } from '@/integrations/supabase/client';
-import { useTable } from '@/lib/data-live';
+import { rpc, useTable } from '@/lib/data-live';
 import { meta } from '@/lib/meta';
 import { usePeran } from '@/lib/peran';
 
@@ -138,16 +138,27 @@ function Kelompok({ judul, kind, rows, refresh }: {
     setBusy(true);
     setDialogError('');
     try {
-      const request = current.mode === 'edit'
-        ? tabel().update({ name }).eq('id', current.item.id).eq('kind', kind).select('id')
-        : tabel().delete().eq('id', current.item.id).eq('kind', kind).select('id');
-      const { data, error } = await request;
-      if (error) { setDialogError(error.message); return; }
-      if (!Array.isArray(data) || data.length !== 1) {
-        setDialogError('Pilihan tidak lagi ditemukan atau perubahan tidak diizinkan. Muat ulang daftar.');
-        return;
+      if (current.mode === 'edit') {
+        // Renaming is one server transaction: option name + immutable alias
+        // for historical Expense rows. Never rewrite finance_expenses.
+        const { data, error } = await rpc('rename_finance_expense_option', {
+          _id: current.item.id, _kind: kind, _new_name: name,
+        });
+        if (error) { setDialogError(error.message); return; }
+        if (data !== name) {
+          setDialogError('Nama terbaru belum dapat dikonfirmasi oleh database.');
+          return;
+        }
+        await finishSuccess('edit', name);
+      } else {
+        const { data, error } = await tabel().delete().eq('id', current.item.id).eq('kind', kind).select('id');
+        if (error) { setDialogError(error.message); return; }
+        if (!Array.isArray(data) || data.length !== 1) {
+          setDialogError('Pilihan tidak lagi ditemukan atau penghapusan tidak diizinkan.');
+          return;
+        }
+        await finishSuccess('delete', current.item.name);
       }
-      await finishSuccess(current.mode, current.mode === 'edit' ? name : current.item.name);
     } catch (error) {
       setDialogError(error instanceof Error ? error.message : 'Perubahan pilihan gagal diproses.');
     } finally {

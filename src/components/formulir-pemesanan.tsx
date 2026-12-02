@@ -28,6 +28,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { bookingPhoneInput, canonicalIndonesianWhatsApp, findSameGuest, suggestGuests, type GuestSearchRow } from '@/lib/guest-search';
+import { formatGuestWhatsAppInput, formatGuestAddress } from '@/lib/guest-entry-format';
 import { offerQueryKey, offerWibFields, type Offer, type OfferDetail } from '@/lib/reservation-offers';
 
 type Mode = 'booking' | 'check_in' | 'offer';
@@ -75,7 +76,8 @@ export function FormulirPemesanan({
   const financeSettings = useTable('finance_settings');
 
   const [name, setName] = useState(offer?.guest_name ?? '');
-  const [phone, setPhone] = useState(offer?.phone ?? '');
+  const [phone, setPhone] = useState(formatGuestWhatsAppInput(offer?.phone ?? ''));
+  const filledGuestRef = useRef<string | null>(null);
   const [address, setAddress] = useState(offer?.address ?? '');
   const [extraGuests, setExtraGuests] = useState('0');
   const [roomId, setRoomId] = useState(offer?.room_id ?? initialRoomId);
@@ -143,6 +145,12 @@ export function FormulirPemesanan({
     ? [...new Map([...remoteGuests.rows, ...guests.rows].map(row => [row.id, row])).values()]
     : guests.rows;
   const matchedGuest = canSearch ? findSameGuest([...remoteGuests.rows, ...guests.rows], phone) : undefined;
+  useEffect(() => {
+    if (!matchedGuest) { filledGuestRef.current = null; return; }
+    if (filledGuestRef.current === matchedGuest.id) return;
+    filledGuestRef.current = matchedGuest.id;
+    setAddress(matchedGuest.address);
+  }, [matchedGuest?.id]);
   const suggestions = canSearch ? suggestGuests(guestRows, searchFocus, name, phone) : [];
   function lookupAttributes(field: 'name' | 'phone') {
     if (!canSearch) return {};
@@ -176,7 +184,8 @@ export function FormulirPemesanan({
 
   function pilihTamu(guest: GuestSearchRow) {
     setName(guest.full_name);
-    setPhone(guest.phone);
+    setPhone(formatGuestWhatsAppInput(guest.phone));
+    filledGuestRef.current = guest.id;
     setAddress(guest.address);
     setSearchFocus(null);
   }
@@ -359,7 +368,7 @@ export function FormulirPemesanan({
       setError('Nama tamu wajib diisi.');
       return;
     }
-    if (!(matchedGuest?.address ?? address).trim()) {
+    if (!address.trim()) {
       setError('Alamat tamu wajib diisi.');
       return;
     }
@@ -368,7 +377,7 @@ export function FormulirPemesanan({
       return;
     }
     const data = {
-      _name: matchedGuest?.full_name ?? name, _phone: canonicalPhone, _address: matchedGuest?.address ?? address,
+      _name: matchedGuest?.full_name ?? name, _phone: canonicalPhone, _address: formatGuestAddress(address),
       _room: roomId, _package: packageId, _start: quoteDraft.checkIn,
     };
     const key = JSON.stringify(data);
@@ -403,7 +412,7 @@ export function FormulirPemesanan({
 
     const normalizedPhone = bookingPhoneInput(matchedGuest?.phone ?? phone);
     const normalizedName = matchedGuest?.full_name ?? name.trim();
-    const normalizedAddress = matchedGuest?.address ?? address.trim();
+    const normalizedAddress = formatGuestAddress(address);
     const payment = Number(amount);
     const scheduledCheckIn = mode === 'booking' && scheduledDate && scheduledTime
       ? `${scheduledDate}T${scheduledTime}:00+07:00` : null;
@@ -412,7 +421,7 @@ export function FormulirPemesanan({
     if (
       !normalizedName || normalizedName.length > 100 ||
       !/^[0-9+]{8,16}$/.test(normalizedPhone) ||
-      (!matchedGuest && (!normalizedAddress || normalizedAddress.length > 500))
+      (!normalizedAddress || normalizedAddress.length > 500)
     ) { setError('Periksa nama, alamat, dan nomor WA (8–16 angka).'); return; }
     if (methods.length === 0) { setError('Pilih minimal 1 metode pembayaran.'); return; }
     if (methods.length > 1 && !featureFlags.combinedPayment) {
@@ -598,10 +607,16 @@ export function FormulirPemesanan({
             <div className="ci-grid">
               <section className="ci-pane"><h3><UserRound />Identitas Tamu</h3><div className="ci-fields">
                 <div className="relative z-20" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchFocus(null); }}>
-                  <Bidang label="Nomor WhatsApp"><input required type="tel" inputMode="tel" maxLength={16} value={phone}
+                  <Bidang label="Nomor WhatsApp"><input required type="tel" inputMode="tel" maxLength={32} value={phone}
                     {...lookupAttributes('phone')}
                     readOnly={Boolean(offer)} onFocus={() => focusGuest('phone')} onKeyDown={navigateGuests}
-                    onChange={event => { setPhone(event.target.value); setError(''); focusGuest('phone'); }} className={fieldClass}
+                    onChange={event => {
+                      const nextPhone = formatGuestWhatsAppInput(event.target.value);
+                      if (matchedGuest && canonicalIndonesianWhatsApp(nextPhone) !== canonicalIndonesianWhatsApp(matchedGuest.phone)) {
+                        filledGuestRef.current = null; setName(''); setAddress('');
+                      }
+                      setPhone(nextPhone); setError(''); focusGuest('phone');
+                    }} onBlur={() => setPhone(current => formatGuestWhatsAppInput(current))} className={fieldClass}
                     placeholder="Ketik sebagian nomor untuk mencari tamu" /></Bidang>
                   {searchFocus === 'phone' && <Saran id={guestLookupId + '-phone'} items={suggestions} active={suggestionIndex} onPick={pilihTamu} />}
                 </div>
@@ -613,10 +628,11 @@ export function FormulirPemesanan({
                     placeholder="Ketik sebagian nama untuk mencari tamu" /></Bidang>
                   {searchFocus === 'name' && <Saran id={guestLookupId + '-name'} items={suggestions} active={suggestionIndex} onPick={pilihTamu} />}
                 </div>
-                <Bidang label="Alamat"><input required maxLength={500} value={matchedGuest?.address ?? address}
-                  readOnly={Boolean(offer || matchedGuest)} onChange={event => { setAddress(event.target.value); setError(''); }} className={fieldClass} /></Bidang>
+                <Bidang label="Alamat"><input required maxLength={500} value={address}
+                  readOnly={Boolean(offer)} onChange={event => { setAddress(event.target.value); setError(''); }}
+                  onBlur={() => setAddress(current => formatGuestAddress(current))} className={fieldClass} /></Bidang>
                 <Bidang label="Jumlah Tamu"><div className={readClass}>{jumlahTamu}</div></Bidang>
-              </div>{matchedGuest && <p className="ci-notice">Tamu terdaftar: <strong>{matchedGuest.full_name}</strong>. Data lama digunakan.</p>}</section>
+              </div>{matchedGuest && <p className="ci-notice">Tamu terdaftar: <strong>{matchedGuest.full_name}</strong> . Perubahan alamat akan tersimpan saat formulir berhasil disimpan.</p>}</section>
               <section className="ci-pane"><h3><BedDouble />Rincian Menginap</h3><div className="ci-fields">
                 <Bidang label="Tipe Kamar"><select required disabled={Boolean(offer)} value={activeTypeId} onChange={event => { setTypeChoice(event.target.value); handleRoomChange(''); }} className={fieldClass}><option value="">Pilih tipe kamar</option>{typesWithRooms.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Bidang>
                 <Bidang label="Nomor Kamar"><select required disabled={!activeTypeId || Boolean(offer)} value={roomId} onChange={event => handleRoomChange(event.target.value)} className={fieldClass}><option value="">{activeTypeId ? 'Pilih nomor kamar' : 'Pilih tipe kamar terlebih dahulu'}</option>{selectedRoomUnavailable && selectedRoom && <option value={selectedRoom.id} disabled>Kamar {selectedRoom.room_number} · Belum tersedia</option>}{roomsOfType.map(room => <option key={room.id} value={room.id}>Kamar {room.room_number}</option>)}</select></Bidang>

@@ -5,6 +5,10 @@ on:
       - 'src/components/riwayat-pengeluaran-keuangan.tsx'
       - 'src/lib/finance-expense-period.ts'
       - 'src/lib/finance-expense-display.ts'
+      - 'drizzle/migrations/0017_expense_option_labels_and_guest_address.sql'
+      - 'drizzle/migrations/meta/_journal.json'
+      - 'src/components/formulir-pemesanan.tsx'
+      - 'scripts/expense-label-guest-address-reuse.test.ts'
       - 'scripts/finance-expense-ledger-columns.test.ts'
       - 'src/components/keuangan.css'
       - 'src/routes/daftar-pengeluaran.tsx'
@@ -27,6 +31,8 @@ jobs:
           bun test scripts/finance-expense-day-navigation.test.ts
           bun test scripts/finance-expense-ledger-columns.test.ts
           bun test scripts/finance-expense-options-modal-contrast.test.ts
+          bun test scripts/expense-label-guest-address-reuse.test.ts
+          bun test scripts/guest-entry-format.test.ts
           node scripts/finance-focused-navigation-contract.test.mjs
       - name: Production build
         run: bun run build

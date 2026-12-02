@@ -33,3 +33,37 @@ export function expenseCashSessionEmployee(
   const employee = employees.find(row => row.user_id === session.opened_by);
   return employee?.name?.trim() || 'Tidak tersedia';
 }
+
+export type ExpenseOptionAlias = {
+  option_id: string;
+  kind: 'jenis' | 'keperluan';
+  old_name: string;
+};
+export type ExpenseOptionName = {
+  id: string;
+  kind: string;
+  name: string;
+};
+
+/** Existing finance rows keep their exact historical category and note.
+ * In the UI, render the latest option label, matching by current name
+ * (case-insensitive) or prior name recorded in append-only aliases.
+ * If an option was deleted, retain the old label instead of guessing.
+ */
+export function displayExpenseOptionName(
+  kind: 'jenis' | 'keperluan',
+  source: string,
+  options: readonly ExpenseOptionName[],
+  aliases: readonly ExpenseOptionAlias[],
+): string {
+  const original = source.trim();
+  if (!original || original === '—') return original || '—';
+  const key = original.toLocaleLowerCase('id-ID');
+  const current = options.find(option => option.kind === kind &&
+    option.name.trim().toLocaleLowerCase('id-ID') === key);
+  if (current) return current.name;
+  const alias = aliases.find(item => item.kind === kind &&
+    item.old_name.trim().toLocaleLowerCase('id-ID') === key);
+  if (!alias) return original;
+  return options.find(option => option.id === alias.option_id && option.kind === kind)?.name ?? original;
+}
