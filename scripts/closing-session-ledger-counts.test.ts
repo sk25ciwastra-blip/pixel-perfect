@@ -46,7 +46,12 @@ test('Closing UI uses same selected session ledger and never writes accounting f
  expect(src).toContain('autoClosing.data.total_gross');
  expect(src).toContain('autoClosing.data.commission_due');
  expect(src).toContain('fresh.fingerprint !== autoClosing.data.fingerprint');
- expect(src).toContain('onClick={() => void refreshClosingReadOnly()}');
+ expect(src).not.toContain('Perbarui Angka');
+ expect(src).not.toContain('refreshClosingReadOnly');
+ expect(src).not.toContain('closingRefreshing');
+ expect(src).toContain('refetchInterval: 15_000');
+ expect(src).toContain("rpc('finance_auto_closing_preview'");
+ expect(src).toContain('fresh.fingerprint !== autoClosing.data.fingerprint');
  expect(src).toContain('Finalkan Closing Otomatis');
  expect(src).not.toContain('Konfirmasi Pembayaran Komisi Cash');
  expect(css).toContain('.kf-auto-closing-total');
