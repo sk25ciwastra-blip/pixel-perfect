@@ -16,6 +16,15 @@
 .kf-kpis p:last-child { font-size:11px; }
 .kf-grille { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); gap:12px; align-items:start; }
 .kf-colonne { display:grid; gap:12px; min-width:0; align-content:start; }
+/* URL-addressable focused finance views replace the old long scroll-to-panel.
+   A single module uses the entire content width instead of leaving a blank
+   second column on desktop. */
+.kf-grille.kf-focus { grid-template-columns:minmax(0,1fr); }
+.kf-grille.kf-focus > .kf-colonne { width:100%; }
+.kf-tabs button { transition:transform .15s ease,background .15s ease; }
+.kf-tabs button:hover { transform:translateY(-1px); }
+@media (prefers-reduced-motion:reduce) { .kf-tabs button { transition:none; } .kf-tabs button:hover { transform:none; } }
+
 .kf-panel { position:relative; min-width:0; border-radius:18px; border:1px solid var(--gold-dark); padding:12px 14px; background:var(--permukaan-mewah); box-shadow:var(--shadow-lembut); scroll-margin-top:20px; }
 .kf-panel-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:9px; }
 .kf-panel-heading { display:flex; align-items:center; gap:12px; min-width:0; }
