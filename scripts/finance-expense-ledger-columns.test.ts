@@ -5,11 +5,11 @@ import { splitExpenseNote, expenseCashSessionEmployee } from '../src/lib/finance
 test('Expense note is split for display without changing the stored text', () => {
   const original = 'Abang — Teh kotak dan jajan';
   expect(splitExpenseNote(original)).toEqual({
-    keperluan: 'Teh kotak dan jajan', catatan: 'Abang',
+    keperluan: 'Abang', catatan: 'Teh kotak dan jajan',
   });
   expect(original).toBe('Abang — Teh kotak dan jajan');
   expect(splitExpenseNote('Homestay — Beras 2kg')).toEqual({
-    keperluan:'Beras 2kg',catatan:'Homestay',
+    keperluan:'Homestay',catatan:'Beras 2kg',
   });
 });
 
@@ -17,7 +17,7 @@ test('Legacy notes without a proper separator remain visible, never invented', (
   expect(splitExpenseNote('  ')).toEqual({keperluan:'—',catatan:'—'});
   expect(splitExpenseNote('Beli sabun')).toEqual({keperluan:'Beli sabun',catatan:'—'});
   expect(splitExpenseNote('Abang — Teh — tambahan')).toEqual({
-    keperluan:'Teh — tambahan',catatan:'Abang',
+    keperluan:'Abang',catatan:'Teh — tambahan',
   });
   expect(splitExpenseNote('Abang — ')).toEqual({keperluan:'Abang —',catatan:'—'});
 });
