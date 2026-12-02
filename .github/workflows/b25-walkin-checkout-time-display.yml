@@ -1,0 +1,30 @@
+name: B25 Walk-in Checkout Time Display
+on:
+  pull_request:
+    paths:
+      - 'src/components/detail-transaksi.tsx'
+      - 'src/lib/transaction-checkout-deadline.ts'
+      - 'src/lib/payment-confirmation.ts'
+      - 'src/lib/payment-confirmation-pdf.ts'
+      - 'src/lib/payment-confirmation-jpg.ts'
+      - 'scripts/payment-confirmation.test.ts'
+      - 'scripts/walkin-checkout-time-detail-pdf-contract.test.mjs'
+      - '.github/workflows/b25-walkin-checkout-time-display.yml'
+  workflow_dispatch:
+jobs:
+  verify-deadline:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Source contract for Walk-in checkout details, PDF and JPG
+        run: node scripts/walkin-checkout-time-detail-pdf-contract.test.mjs
+      - uses: oven-sh/setup-bun@v2
+      - name: Render actual Payment Confirmation PDF fixture and inspect dates
+        run: |
+          bun install --frozen-lockfile
+          bun test scripts/payment-confirmation.test.ts

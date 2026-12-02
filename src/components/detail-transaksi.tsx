@@ -18,6 +18,7 @@ import { rupiah } from '@/lib/data-contoh';
 import { waktuWib, jejakWib, tanggalHariWib, jamWib } from '@/lib/waktu-transaksi';
 import { ReceiptTransactionButton, ReceiptPrinterTestButton } from '@/components/receipt-actions';
 import { featureFlags } from '@/lib/feature-flags';
+import { batasCheckoutTransaksi } from '@/lib/transaction-checkout-deadline';
 
 type DetailTransaksiProps = {
   transactionId: string;
@@ -174,6 +175,9 @@ export function DetailTransaksi({
   const bolehHubungi = !viewOnly && bolehHubungiTamu(posisiKode, guest?.phone);
   const namaPegawai = (uid: string | null | undefined) => employees.rows.find(item => item.user_id === uid)?.name;
   const viaBooking = !!transaction.scheduled_check_in;
+  // The check-in RPC persists the official Walk-in deadline in ends_at, not
+  // scheduled_check_out (which is deliberately null on Walk-in rows).
+  const batasSewaResmi = batasCheckoutTransaksi(transaction, packageItem?.time_mode);
   const logCheckout = logs.rows.find(item => item.action === 'check_out');
 
   type Peristiwa = { key: string; waktu: string | null; judul: string; ikon: LucideIcon; nada?: 'hijau' | 'abu' | undefined; metode?: string | undefined; jumlah?: number | undefined; oleh?: string | undefined; ket?: string | undefined };
@@ -218,10 +222,12 @@ export function DetailTransaksi({
                     <Baris label="Kode Paket">{kodePaket(packageItem?.name)}</Baris>
                     <Baris label="Tipe Kamar">{roomType?.name?.toUpperCase() ?? '—'}</Baris>
                     <Baris label="Jenis Transaksi"><span className={`dtx-jenis ${viaBooking ? 'dtx-jenis-booking' : 'dtx-jenis-langsung'}`}>{viaBooking ? 'BOOKING' : 'WALK-IN'}</span></Baris>
-                    <Baris label="Jadwal Check-in"><WaktuMenginap value={transaction.scheduled_check_in} /></Baris>
+                    {viaBooking && <Baris label="Jadwal Check-in"><WaktuMenginap value={transaction.scheduled_check_in} /></Baris>}
                     <Baris label="Check-in Aktual"><WaktuMenginap value={transaction.started_at} /></Baris>
-                    <Baris label="Batas Sewa"><WaktuMenginap value={transaction.scheduled_check_out} /></Baris>
-                    <Baris label="Check-out Aktual"><WaktuMenginap value={transaction.checked_out_at} /></Baris>
+                    <Baris label="Batas Sewa"><WaktuMenginap value={batasSewaResmi} /></Baris>
+                    <Baris label="Check-out Aktual">{transaction.checked_out_at
+                      ? <WaktuMenginap value={transaction.checked_out_at} />
+                      : <span className="text-muted-foreground">Belum dilakukan</span>}</Baris>
                 </div>
                 <div className="dtx-dua dtx-ekstra">
                   <div className="dtx-kotak"><h4><SquarePlus />EXTEND</h4><Baris label="Kode Paket">—</Baris><Baris label="Batas Check-out">—</Baris><Baris label="Dibuat Oleh">—</Baris></div>

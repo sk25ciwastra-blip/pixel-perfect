@@ -1,4 +1,5 @@
 import type { Database } from '@/integrations/supabase/types';
+import { batasCheckoutTransaksi } from './transaction-checkout-deadline';
 
 type Tables = Database['public']['Tables'];
 export type ConfirmationTransaction = Pick<Tables['transactions']['Row'],
@@ -93,10 +94,9 @@ export function buildPaymentConfirmation(input: ConfirmationInput) {
     throw new Error('Total pembayaran/refund tidak konsisten.');
   }
   const net = paid - refunded;
-  // Display the stricter stored booking boundary without changing operational records.
-  const durationBooking = ['duration', 'duration_midnight_cap'].includes(input.package.time_mode ?? '') && !!t.scheduled_check_out;
-  const deadline = t.ends_at && durationBooking && Date.parse(t.ends_at) > Date.parse(t.scheduled_check_out!)
-    ? t.scheduled_check_out : t.ends_at ?? t.scheduled_check_out;
+  // The same stored checkout boundary shown in Detail Transaksi and the PDF.
+  // Walk-in uses ends_at; Booking keeps the stricter duration boundary.
+  const deadline = batasCheckoutTransaksi(t, input.package.time_mode);
   if (deadline && t.started_at && Date.parse(deadline) <= Date.parse(t.started_at)) {
     throw new Error('Batas checkout tidak valid; periksa transaksi.');
   }
@@ -118,3 +118,23 @@ export function buildPaymentConfirmation(input: ConfirmationInput) {
   };
 }
 export type PaymentConfirmation = ReturnType<typeof buildPaymentConfirmation>;
+
+/** Resolve labels for both PDF and PDF-derived JPG.
+ *  "Not available" is the actual null sentinel of confirmationDate().
+ *  It must never outrank the official stored checkout deadline.
+ */
+export function confirmationStayDisplayTimes(times: {
+  actualCheckIn: string;
+  scheduledCheckIn: string;
+  actualCheckOut: string;
+  checkoutDeadline: string;
+  scheduledCheckOut: string;
+}) {
+  const tersedia = (value: string) => !!value && value !== 'Not available' && value !== '—' && value !== '-';
+  return {
+    checkIn: tersedia(times.actualCheckIn) ? times.actualCheckIn : times.scheduledCheckIn,
+    checkOut: tersedia(times.actualCheckOut) ? times.actualCheckOut
+      : tersedia(times.checkoutDeadline) ? times.checkoutDeadline : times.scheduledCheckOut,
+    actualCheckOut: tersedia(times.actualCheckOut),
+  };
+}

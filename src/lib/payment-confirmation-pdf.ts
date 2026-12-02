@@ -1,7 +1,7 @@
 import { LineCapStyle, PDFDocument, StandardFonts, degrees, rgb, setCharacterSpacing } from 'pdf-lib';
 import type { PDFFont, PDFPage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
-import { confirmationMoney, type PaymentConfirmation } from './payment-confirmation';
+import { confirmationMoney, confirmationStayDisplayTimes, type PaymentConfirmation } from './payment-confirmation';
 import { confirmationDownloadFilename } from './payment-confirmation-filename';
 
 export const CONFIRMATION_LOGO = '/assets/Logo_BTRD25_Wordmark_Gelap.png';
@@ -160,12 +160,13 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
   pg.drawRectangle({ x: 46, y: 399, width: 359, height: 1.6, color: blue });
   L.y = 371;
   const methods = [...new Set(data.history.filter(h => h.type !== 'refund').map(h => h.method))].join(', ') || '—';
+  const stayTimes = confirmationStayDisplayTimes(data.times);
   const fields: [keyof typeof ICON, string, string][] = [
     ['user', 'Guest Name', data.guest.name],
     ['door', 'Room / Type', `${data.room.number} / ${data.room.type}`],
     ['box', 'Package', data.package.code || data.package.name],
-    ['cal', 'Check-in', when(data.times.actualCheckIn !== '-' ? data.times.actualCheckIn : data.times.scheduledCheckIn)],
-    ['cal', 'Check-out', when(data.times.actualCheckOut !== '-' ? data.times.actualCheckOut : data.times.checkoutDeadline)],
+    ['cal', 'Check-in', when(stayTimes.checkIn)],
+    ['cal', stayTimes.actualCheckOut ? 'Check-out Actual' : 'Check-out Due', when(stayTimes.checkOut)],
     ['card', 'Payment Method', methods],
     ['users', 'Extra Guest', `${data.guests.extra} person  ·  ${money(data.totals.extraGuest)}`],
   ];
