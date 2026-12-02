@@ -1,0 +1,27 @@
+name: B25 Final Closing Premium Dialog
+on:
+  pull_request:
+    paths:
+      - 'src/routes/keuangan.tsx'
+      - 'src/components/keuangan.css'
+      - 'scripts/closing-premium-modal-release.test.ts'
+      - '.github/workflows/b25-closing-premium-modal.yml'
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install pinned dependencies
+        run: bun install --frozen-lockfile
+      - name: Verify no native browser popup and server-safe Final Closing
+        run: |
+          bun test scripts/closing-premium-modal-release.test.ts
+          bun test scripts/finance-auto-closing-system.test.ts
+      - name: Build application
+        run: bun run build
+      - name: TypeScript
+        run: bunx tsc --noEmit
