@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useTable } from '@/lib/data-live';
 import { rupiah } from '@/lib/data-contoh';
-import { financeExpensePeriodWib, financeExpenseDayWib, financeExpenseDayLabel, financeShiftMonth } from '@/lib/finance-expense-period';
+import { financeExpensePeriodWib, financeExpenseDayWib, financeExpenseDayLabel, financeShiftMonth, financeShiftExpenseDay, financeExpenseDayForMonth } from '@/lib/finance-expense-period';
 import { splitExpenseNote, expenseCashSessionEmployee, displayExpenseOptionName, type ExpenseOptionAlias } from '@/lib/finance-expense-display';
 
 type ExpenseRow = {
@@ -41,7 +41,7 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
   const employees = useTable('employees', !isTraining);
   const options = useTable('finance_expense_options', !isTraining);
   const aliases = useTable('finance_expense_option_aliases', !isTraining);
-  const { data, error, isPending, isFetching, refetch } = useQuery({
+  const { data, error, isPending } = useQuery({
     queryKey: ['finance-expense-history-wib', period.startIso, period.endIso, isTraining],
     enabled: !isTraining,
     queryFn: async () => {
@@ -69,28 +69,8 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
     },
     staleTime: 20_000,
     refetchOnWindowFocus: true,
-  });
-  // Nearest *recorded* day, skipping empty days and crossing months/years.
-  // Query just one timestamp in each direction, including across sessions.
-  const neighbor = useQuery({
-    queryKey: ['finance-expense-nearest-days-wib', period.startIso, period.endIso, isTraining],
-    enabled: !isTraining,
-    queryFn: async () => {
-      const [before, after] = await Promise.all([
-        supabase.from('finance_expenses').select('created_at')
-          .lt('created_at', period.startIso).order('created_at', {ascending:false}).limit(1),
-        supabase.from('finance_expenses').select('created_at')
-          .gte('created_at', period.endIso).order('created_at', {ascending:true}).limit(1),
-      ]);
-      if (before.error || after.error) throw new Error(
-        before.error?.message ?? after.error?.message ?? 'Navigasi tanggal tidak tersedia');
-      return {
-        sebelumnya: before.data?.[0] ? financeExpenseDayWib(before.data[0].created_at) : null,
-        berikutnya: after.data?.[0] ? financeExpenseDayWib(after.data[0].created_at) : null,
-      };
-    },
-    staleTime: 15_000,
-    refetchOnWindowFocus:true,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
   const aliasesRead = aliases.rows as ExpenseOptionAlias[];
   const optionRows = options.rows as { id:string;kind:string;name:string }[];
@@ -107,51 +87,54 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
       (!term || [row.expense_number ?? '', row.category, displayCategory(row.category), row.note ?? '', displayPurpose(row.note), row.method]
         .some(text => text.toLocaleLowerCase('id-ID').includes(term))));
   }, [data?.rows, search, method, category, options.rows, aliases.rows]);
-  const categories = useMemo(() => [...new Set((data?.rows ?? []).map(row => displayCategory(row.category)))].sort(), [data?.rows, options.rows, aliases.rows]);
+  // Include Owner-configured types and historical names, so the filter stays
+  // selected even when moving to a day without matching expenses.
+  const categories = useMemo(() => [...new Set([
+    ...optionRows.filter(option => option.kind === 'jenis').map(option => option.name),
+    ...(data?.rows ?? []).map(row => displayCategory(row.category)),
+    ...(category ? [category] : []),
+  ])].sort((a,b) => a.localeCompare(b, 'id-ID')), [data?.rows, options.rows, aliases.rows, category]);
   const visible = filtered; // Every filtered expense recorded on selected day.
   const sum = filtered.reduce((amount, row) => amount + row.amount, 0);
   const totalRows = data?.rows.length ?? 0;
+  const hasFilter = Boolean(search.trim() || method || category);
   const pilihTanggal = (value: string) => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
-    try { financeExpensePeriodWib(value.slice(0,7), value); }
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value) || value > today || value < '2020-01-01') return;
+    try { financeExpensePeriodWib(value.slice(0, 7), value); }
     catch { return; }
     setDay(value);
-    setCategory(''); setMethod(''); setSearch(''); setSelected(null);
+    setSelected(null);
   };
   const updateMonth = (value: string) => {
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return;
-    // Historical month: anchor to its last day. "Sebelumnya" jumps directly
-    // to the previous date that actually contains expenses.
-    const year = Number(value.slice(0,4));
-    const monthNo = Number(value.slice(5,7));
-    const last = new Date(Date.UTC(year,monthNo,0)).getUTCDate();
-    pilihTanggal(value === today.slice(0,7) ? today : value + '-' + String(last).padStart(2,'0'));
+    if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(value) || value < '2020-01' || value > today.slice(0, 7)) return;
+    try { pilihTanggal(financeExpenseDayForMonth(day, value, today)); }
+    catch { return; }
   };
-  const updateDay = (value: string) => { if (value) pilihTanggal(value); };
+  const previousDay = day > '2020-01-01' ? financeShiftExpenseDay(day, -1) : null;
+  const nextDay = day < today ? financeShiftExpenseDay(day, 1) : null;
 
   return <section className="kf-panel min-w-0" aria-label="Riwayat pengeluaran khusus">
     <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
       <div className="flex items-center gap-3">
         <span className="ikon-bulat shrink-0 text-gold"><ReceiptText size={21} aria-hidden="true" /></span>
         <div><h2 className="font-serif text-xl">Riwayat Pengeluaran</h2><p className="mt-1 text-xs text-muted-foreground">
-          Arsip pengeluaran berdasarkan tanggal pencatatan (WIB).
+          Arsip pengeluaran per tanggal pencatatan. Semua waktu menggunakan WIB.
         </p></div>
       </div>
-      <Button variant="outline" disabled={isFetching} onClick={() => void refetch()}>Muat Ulang</Button>
     </div>
 
-    <div className="grid gap-3 rounded-xl border border-gold/25 bg-background/35 p-3 sm:grid-cols-2 xl:grid-cols-4">
-      <label className="text-xs text-muted-foreground">Bulan (WIB)
+    <div className="kf-expense-filters grid gap-3 rounded-xl border border-gold/25 bg-background/35 p-3 sm:grid-cols-2 xl:grid-cols-4">
+      <label className="text-xs text-muted-foreground">Bulan
         <div className="mt-1 flex items-center gap-1">
-          <Button type="button" variant="outline" size="icon" aria-label="Bulan sebelumnya" onClick={() => updateMonth(financeShiftMonth(month, -1))}><ArrowLeft size={15}/></Button>
-          <input aria-label="Bulan pengeluaran" type="month" value={month} onChange={e => updateMonth(e.target.value)}
+          <Button type="button" variant="outline" size="icon" aria-label="Bulan sebelumnya" disabled={month <= '2020-01'} onClick={() => updateMonth(financeShiftMonth(month, -1))}><ArrowLeft size={15}/></Button>
+          <input aria-label="Bulan pengeluaran" type="month" min="2020-01" max={today.slice(0, 7)} value={month} onChange={e => updateMonth(e.target.value)}
             className="h-10 min-w-0 flex-1 rounded-lg border border-gold/20 bg-background/65 px-2 text-sm text-foreground" />
-          <Button type="button" variant="outline" size="icon" aria-label="Bulan berikutnya" onClick={() => updateMonth(financeShiftMonth(month, 1))}><ArrowRight size={15}/></Button>
+          <Button type="button" variant="outline" size="icon" aria-label="Bulan berikutnya" disabled={month >= today.slice(0, 7)} onClick={() => updateMonth(financeShiftMonth(month, 1))}><ArrowRight size={15}/></Button>
         </div>
       </label>
-      <label className="text-xs text-muted-foreground">Pilih tanggal (WIB)
+      <label className="text-xs text-muted-foreground">Tanggal
         <div className="relative mt-1"><CalendarDays size={15} className="pointer-events-none absolute left-3 top-3 text-gold"/>
-          <input aria-label="Tanggal pengeluaran" type="date" value={day}
+          <input aria-label="Tanggal pengeluaran" type="date" min="2020-01-01" max={today} value={day}
             onChange={e => updateDay(e.target.value)}
             className="h-10 w-full rounded-lg border border-gold/20 bg-background/65 pl-9 pr-2 text-sm text-foreground" /></div>
       </label>
@@ -168,43 +151,39 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
           <option value="">Semua metode</option><option value="CASH">Cash</option><option value="QRIS">QRIS</option><option value="TRANSFER">Transfer</option>
         </select>
       </label>
-      <label className="text-xs text-muted-foreground sm:col-span-2 xl:col-span-4">Cari nomor, jenis, atau keperluan
+      <label className="text-xs text-muted-foreground sm:col-span-2 xl:col-span-4">Cari pengeluaran
         <div className="relative mt-1"><Search size={16} className="pointer-events-none absolute left-3 top-3 text-gold"/>
           <input value={search} onChange={e => setSearch(e.target.value)} type="search"
-            placeholder="Contoh: BTRDEXP-, Opex, listrik, Prive…"
+            placeholder="Cari nomor pengeluaran, jenis, atau keperluan…"
             className="h-10 w-full rounded-lg border border-gold/20 bg-background/65 pl-9 pr-3 text-sm text-foreground" /></div>
       </label>
     </div>
 
-    <section className="kf-expense-day-nav my-4 rounded-xl border p-3 sm:p-4" aria-label="Navigasi manual riwayat pengeluaran per hari">
+    <section className="kf-expense-day-nav my-4 rounded-xl border p-3 sm:p-4" aria-label="Navigasi riwayat pengeluaran per hari">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className="kf-expense-day-icon flex size-10 shrink-0 items-center justify-center rounded-xl"><CalendarDays size={21} aria-hidden="true"/></span>
           <div className="min-w-0">
-            <h3 className="font-serif text-lg font-semibold leading-tight">{financeExpenseDayLabel(day)}</h3>
+            <h3 className="font-sans text-lg font-semibold leading-tight">{financeExpenseDayLabel(day)}</h3>
             <p className="mt-1 text-sm">
-              <strong className="tabular-nums">{isPending ? 'Memuat…' : totalRows}</strong> transaksi pengeluaran
-              {!isPending && filtered.length !== totalRows ? <span> · {filtered.length} sesuai filter</span> : null}
-              {!isPending && !error && <span> · {filtered.length !== totalRows ? 'Total sesuai filter' : 'Total pengeluaran'} {rupiah(sum)}</span>}
+              <strong className="tabular-nums">{isTraining || error ? '—' : isPending ? 'Memuat…' : filtered.length}</strong> transaksi{hasFilter ? ' sesuai filter' : ''}
+              {!isPending && !error && !isTraining && <span> · {hasFilter ? 'Total sesuai filter' : 'Total pengeluaran'} {rupiah(sum)}</span>}
             </p>
           </div>
         </div>
         <nav className="flex flex-wrap items-center gap-2" aria-label="Tanggal riwayat pengeluaran">
           <Button type="button" size="sm" variant="outline" className="kf-expense-day-button"
-            disabled={neighbor.isPending || neighbor.isError || !neighbor.data?.sebelumnya}
-            onClick={() => { if(neighbor.data?.sebelumnya) pilihTanggal(neighbor.data.sebelumnya); }}>
+            disabled={!previousDay} onClick={() => { if (previousDay) pilihTanggal(previousDay); }}>
             <ChevronLeft size={16} aria-hidden="true"/> Sebelumnya
           </Button>
           <Button type="button" size="sm" variant="outline" className="kf-expense-day-button"
-            disabled={neighbor.isPending || neighbor.isError || !neighbor.data?.berikutnya}
-            onClick={() => { if(neighbor.data?.berikutnya) pilihTanggal(neighbor.data.berikutnya); }}>
+            disabled={!nextDay} onClick={() => { if (nextDay) pilihTanggal(nextDay); }}>
             Berikutnya <ChevronRight size={16} aria-hidden="true"/>
           </Button>
-          {day !== today && <Button type="button" size="sm" className="kf-expense-day-today"
-            onClick={() => pilihTanggal(today)}>Hari Ini</Button>}
+          <Button type="button" size="sm" className="kf-expense-day-today"
+            disabled={day === today} onClick={() => pilihTanggal(today)}>Hari Ini</Button>
         </nav>
       </div>
-      {neighbor.isError && <p role="alert" className="mt-2 text-xs">Riwayat hari sebelumnya belum dapat ditelusuri. <button type="button" className="font-bold underline" onClick={() => void neighbor.refetch()}>Coba lagi</button></p>}
     </section>
     {isTraining && <p role="alert" className="rounded-lg border border-gold/30 p-4 text-sm">Riwayat pengeluaran operasional tidak tersedia selama Training.</p>}
     {error && <p role="alert" className="rounded-lg border border-red-500/40 bg-red-900/20 p-4 text-sm text-red-200">
@@ -229,7 +208,7 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
             <td className="kf-expense-ledger-session max-w-[180px] break-words px-3 py-3">{sessionEmployee(row.session_id)}</td>
             <td className="kf-expense-ledger-amount whitespace-nowrap px-3 py-3 text-right tabular-nums">{rupiah(row.amount)}</td>
             <td className="px-3 py-3 text-center"><Button size="sm" variant="outline" className="kf-expense-warm-detail" onClick={()=>setSelected(row)}>Lihat</Button></td>
-          </tr>)}{visible.length===0 && <tr><td colSpan={9} className="p-6 text-center">Tidak ada pengeluaran pada {financeExpenseDayLabel(day)}{filtered.length===0 && totalRows>0 ? ' yang sesuai filter.' : '. Gunakan Sebelumnya untuk melihat hari terdahulu.'}</td></tr>}</tbody>
+          </tr>)}{visible.length===0 && <tr><td colSpan={9} className="p-6 text-center"> {totalRows > 0 && hasFilter ? 'Tidak ada pengeluaran yang sesuai filter pada ' : 'Belum ada riwayat pengeluaran pada '}{financeExpenseDayLabel(day)}.</td></tr>}</tbody>
         </table>
       </div>
     </>}
