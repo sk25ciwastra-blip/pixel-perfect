@@ -864,7 +864,7 @@ function HalamanKeuangan() {
                   <p className="text-xs text-muted-foreground">Penerimaan Cash adalah pembayaran bruto, bukan hasil hitung uang fisik. Saldo Cash sesudah pengeluaran Komisi resmi tercatat: {hasExpectedCash ? rupiah(expectedCash) : 'belum tersedia'}. Petugas wajib menghitung uang fisik dan mengisi alokasi dengan jumlah yang sama. Selisih memerlukan alasan; Closing FINAL tidak dapat diubah.</p>
                   <p className="mt-3 text-xs text-gold-light">Isi uang fisik dan alokasi terlebih dahulu. Tombol ini akan memeriksa isian, menampilkan alasan bila belum valid, lalu meminta konfirmasi sebelum menutup sesi.</p>
                   {closingInlineError && <p id="closing-inline-error" role="alert" aria-live="assertive" className="mt-3 rounded-lg border border-red-500/50 bg-red-950/60 px-3 py-2.5 text-sm font-semibold text-red-100">{closingInlineError}</p>}
-                  {!isTraining && <Button className="mt-3 w-full gap-2" disabled={busy} onClick={() => void closeSession()}><Check size={16} aria-hidden="true" />{busy ? 'Memproses Closing…' : 'Periksa Cash Bersih & Finalkan Closing'}</Button>}
+                  {!isTraining && <Button className="mt-3 w-full gap-2" disabled={busy} onClick={() => void closeSession()}><Check size={16} aria-hidden="true" />{busy ? 'Memproses Closing…' : 'Periksa & Finalkan Closing'}</Button>}
                 </div>
               </div>
               </div>
