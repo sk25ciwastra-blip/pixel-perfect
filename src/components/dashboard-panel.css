@@ -377,18 +377,15 @@
 }
 
 
-/* Status Kamar: the header stays at the top, and a short list spreads evenly
- * through the available panel instead of leaving a large empty lower area.
- * Long lists retain the existing internal scroll and fixed dashboard height. */
-.db-room-status-table .db-room-status-grid[data-few-rooms="true"] {
-  height: 100%;
+/* Status Kamar: keep each row naturally compact, including short lists.
+ * Header and row content are centered, without stretching the table to the
+ * dashboard panel's full height. Existing panel height and scrolling remain. */
+.db-room-status-table .db-room-status-grid {
+  height: auto;
 }
 .db-room-status-table .db-room-status-grid :is(th, td) {
   text-align: center;
   vertical-align: middle;
-}
-.db-room-status-table .db-room-status-grid tbody td {
-  min-height: 58px;
 }
 .db-room-status-table .db-room-trx-link {
   white-space: nowrap;
