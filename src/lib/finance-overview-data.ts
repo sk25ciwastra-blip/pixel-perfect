@@ -4,7 +4,7 @@
  */
 export type OverviewPeriod = 'Harian' | 'Mingguan' | 'Bulanan';
 export type OverviewRange = { startIso: string; endIso: string; keys: string[]; labels: string[]; subtitle: string };
-export type OverviewMoneyRow = { id: string; created_at: string; amount: number; method?: string; category?: string };
+export type OverviewMoneyRow = { id: string; created_at: string; amount: number; method?: string; category?: string; note?: string | null };
 export type OverviewTransactionRow = { id: string; created_at: string; started_at?: string | null };
 export type OverviewExtendRow = { id: string; created_at: string };
 
@@ -68,6 +68,7 @@ function addToSeries(rows: OverviewPoint[], at: string, period: OverviewPeriod, 
 export function paymentOverview(rows:ReadonlyArray<OverviewMoneyRow>,range:OverviewRange,period:OverviewPeriod) {
   const series=emptyOverviewSeries(range);
   const methods=new Map<string,number>();
+  const methodCounts=new Map<string,number>();
   let total=0;
   for(const payment of rows) {
     const amount=safeAmount(payment.amount);
@@ -76,18 +77,45 @@ export function paymentOverview(rows:ReadonlyArray<OverviewMoneyRow>,range:Overv
     const original=(payment.method??'').trim().toUpperCase();
     const method=original==='CASH'?'Cash':original==='QRIS'?'QRIS':original==='TRANSFER'?'Transfer':'Lainnya';
     methods.set(method,(methods.get(method)??0)+amount);
+    methodCounts.set(method,(methodCounts.get(method)??0)+1);
   }
-  return {series,total,methods:[...methods].map(([name,value])=>({name,value})).sort((a,b)=>b.value-a.value)};
+  return {series,total,paymentCount:rows.length,methods:[...methods].map(([name,value])=>({
+    name,value,count:methodCounts.get(name)??0
+  })).sort((a,b)=>b.value-a.value)};
 }
-export function expenseOverview(rows:ReadonlyArray<OverviewMoneyRow>,nameForCategory:(raw:string)=>string) {
-  const groups=new Map<string,number>();let total=0;
+export function expenseOverview(
+  rows:ReadonlyArray<OverviewMoneyRow>,
+  nameForCategory:(raw:string)=>string,
+  purposeForNote?:(note:string | null | undefined)=>string,
+) {
+  const groups=new Map<string,number>();
+  const purposes=new Map<string,{value:number;count:number}>();
+  let total=0;
   for (const expense of rows) {
     const amount=safeAmount(expense.amount);
     const name=nameForCategory(expense.category??'').trim()||'Tidak dikategorikan';
     groups.set(name,(groups.get(name)??0)+amount);
+    if(purposeForNote){
+      const purpose=purposeForNote(expense.note).trim()||'Tidak dicatat';
+      const old=purposes.get(purpose)??{value:0,count:0};
+      purposes.set(purpose,{value:old.value+amount,count:old.count+1});
+    }
     total+=amount;
   }
-  return {total,groups:[...groups].map(([name,value])=>({name,value})).sort((a,b)=>b.value-a.value)};
+  return {
+    total,expenseCount:rows.length,
+    groups:[...groups].map(([name,value])=>({name,value})).sort((a,b)=>b.value-a.value),
+    purposes:[...purposes].map(([name,data])=>({name,...data}))
+      .sort((a,b)=>b.value-a.value||a.name.localeCompare(b.name,'id-ID')),
+  };
+}
+export function overviewPercent(value:number,total:number) {
+  return total>0 ? Math.round(value/total*100) : 0;
+}
+export const TRANSACTION_BENCHMARK=50;
+export function transactionChartMax(points:ReadonlyArray<OverviewPoint>) {
+  const max=Math.max(0,...points.map(p=>Math.max(p.transaksiBaru,p.checkIn,p.extend)));
+  return Math.max(TRANSACTION_BENCHMARK,Math.ceil(max/10)*10);
 }
 export function transactionOverview(
  range:OverviewRange,period:OverviewPeriod,
