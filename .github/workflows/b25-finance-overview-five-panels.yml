@@ -7,6 +7,7 @@ on:
       - 'src/components/keuangan-ringkasan-grafik.css'
       - 'src/lib/finance-overview-data.ts'
       - 'scripts/finance-overview-five-panels-contract.test.cjs'
+      - 'scripts/finance-overview-premium-3d-contract.test.cjs'
       - 'scripts/finance-overview-period-analytics.test.ts'
       - '.github/workflows/b25-finance-overview-five-panels.yml'
   workflow_dispatch:
@@ -28,6 +29,8 @@ jobs:
         run: bun test scripts/finance-overview-period-analytics.test.ts
       - name: Verify finance Ringkasan isolation, read-only RLS queries and existing tabs
         run: node scripts/finance-overview-five-panels-contract.test.cjs
+      - name: Verify 3D premium design, actual expense purpose and 50 transaction target
+        run: node scripts/finance-overview-premium-3d-contract.test.cjs
       - name: Production build
         run: bun run build
       - name: Typecheck
