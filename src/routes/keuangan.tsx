@@ -911,8 +911,13 @@ function HalamanKeuangan() {
                 </p>)}
                 <p className="mt-2 text-xs">Ini peringatan pemeriksaan, bukan perubahan saldo, penghapusan, atau konfirmasi otomatis.</p>
               </div>}
-              <div className="mb-4 space-y-3" data-system-auto-deposit-list>
-                <p className="text-xs text-muted-foreground">Untuk Closing otomatis FINAL, nominal Setoran Cash diambil langsung dari snapshot resmi, bukan diketik karyawan. Pengajuan tetap perlu diterima Owner.</p>
+              <div className="kf-setoran-allocations" data-system-auto-deposit-list>
+                <div className="kf-setoran-allocations-heading">
+                  <div>
+                    <h3>Alokasi Setoran Closing</h3>
+                    <p>Alokasi dari Closing FINAL. Penerimaan uang dipastikan melalui keputusan Owner.</p>
+                  </div>
+                </div>
                 {!isTraining && systemFinalDepositSessions.map(session => {
                   const snapshot = session.closing_snapshot as Record<string, unknown>;
                   const split = snapshot['allocation_mode'] === 'SETOR_DIBAWA';
@@ -920,18 +925,30 @@ function HalamanKeuangan() {
                   const carryAmount = Number(split ? snapshot['dibawa'] : 0);
                   const accepted = deposits.rows.find(d => d.session_id === session.id && d.status === 'DITERIMA');
                   const pending = deposits.rows.find(d => d.session_id === session.id && d.status === 'MENUNGGU_KONFIRMASI_OWNER');
-                  return <div key={session.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gold/25 bg-background/45 p-3">
-                    <div>
-                      <p className="text-xs text-muted-foreground">Sesi {session.operational_date} · {split ? 'Alokasi Setoran' : 'Wajib Setor Cash'}</p>
-                      <strong className="block text-lg tabular-nums text-gold-light">{Number.isSafeInteger(amount) && amount >= 0 ? rupiah(amount) : 'Belum terverifikasi'}</strong>
-                      <p className="mt-1 text-xs text-muted-foreground">{accepted ? 'Diterima Owner' : pending ? 'Menunggu konfirmasi Owner' : split && amount === 0 ? 'Seluruhnya Dibawa' : split ? 'Periksa status permintaan Setor' : 'Belum diajukan'}{split && Number.isSafeInteger(carryAmount) && <span className="block mt-1">Saldo Dibawa: {rupiah(carryAmount)} · otomatis menjadi saldo awal sesi berikutnya</span>}</p>
+                  const validAmount = Number.isSafeInteger(amount) && amount >= 0;
+                  const status = accepted ? 'DITERIMA' : pending ? 'MENUNGGU' : split && amount === 0 ? 'DIBAWA' : 'BELUM_DIAJUKAN';
+                  return <div key={session.id} className="kf-setoran-allocation" data-status={status}>
+                    <div className="kf-setoran-allocation-session">
+                      <strong>Sesi {session.operational_date}</strong>
+                      <span>FINAL · {split ? 'Alokasi Setor dan Dibawa' : 'Wajib Setor Cash'}</span>
+                      {split && Number.isSafeInteger(carryAmount) && <small>Saldo Dibawa: {rupiah(carryAmount)}</small>}
                     </div>
-                    {!split && !accepted && !pending && Number.isSafeInteger(amount) && amount > 0 && <Button type="button" disabled={busy || autoDepositInFlight.current || deposits.loading || Boolean(deposits.error)} onClick={() => void submitAutoDeposit(session.id)}>
-                      Ajukan Setoran Wajib
-                    </Button>}
+                    <div className="kf-setoran-allocation-money">
+                      <span>{split ? 'Alokasi Setoran' : 'Wajib Setor Cash'}</span>
+                      <strong className="tabular-nums">{validAmount ? rupiah(amount) : 'Belum terverifikasi'}</strong>
+                    </div>
+                    <div className="kf-setoran-allocation-decision">
+                      <span className="kf-setoran-allocation-badge" data-status={status}>
+                        {accepted ? 'Diterima Owner' : pending ? 'Menunggu keputusan' : split && amount === 0 ? 'Seluruhnya dibawa' : 'Belum diajukan'}
+                      </span>
+                      {!split && !accepted && !pending && validAmount && amount > 0 && <Button type="button"
+                        disabled={busy || autoDepositInFlight.current || deposits.loading || Boolean(deposits.error)}
+                        onClick={() => void submitAutoDeposit(session.id)}>Ajukan Setoran Wajib</Button>}
+                    </div>
                   </div>;
                 })}
-                {!isTraining && systemFinalDepositSessions.length === 0 && <p className="text-xs text-muted-foreground">Setoran wajib otomatis muncul setelah sesi selesai di-FINAL-kan menggunakan Closing sistem.</p>}
+                {!isTraining && systemFinalDepositSessions.length === 0 &&
+                  <p className="kf-setoran-empty" role="status">Belum ada alokasi Setoran dari Closing otomatis FINAL.</p>}
               </div>
               {isTraining && selectedSession && <>{pendingDepositForSession && <p role="status" className="mb-3 rounded-md border border-gold/30 bg-gold/10 p-3 text-sm">Pengajuan Setoran {rupiah(Number(pendingDepositForSession.amount))} masih MENUNGGU PERSETUJUAN Owner. Tidak dapat mengajukan setoran lain pada sesi ini.</p>}{deposits.error && <p role="alert">Status Setoran gagal dimuat. Pengajuan dinonaktifkan demi keamanan.</p>}<div className="grid gap-3 sm:grid-cols-2">
                 <label className={label}><span className="mb-1.5 block">Nominal Setoran</span><RpInput value={depositAmount} onChange={setDepositAmount} /></label>
