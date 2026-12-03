@@ -225,3 +225,297 @@
   .kf-halaman .kf-overview-legend { max-height: none; padding: 0 4px 4px; }
   .kf-halaman .kf-overview-period-buttons { flex: 1; justify-content: space-evenly; }
 }
+
+
+/* Ringkasan Keuangan luxury surface, isolated from every other finance tab.
+ * Raised satin cards with a subtle colored top edge and inner reflections. */
+.kf-halaman .kf-overview-chart-card {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(145deg, #fffefa 0%, #fdf9f0 48%, #f6f1e7 100%);
+  border: 1px solid #e2cfaa;
+  border-top-color: #fffdf8;
+  border-radius: 18px;
+  padding: 18px 18px 15px;
+  box-shadow:
+    0 2px 0 #e4d3b2,
+    0 7px 13px rgba(83,58,20,.12),
+    0 18px 32px rgba(58,44,20,.07),
+    inset 0 2px 1px rgba(255,255,255,.96),
+    inset 1px 0 0 rgba(255,255,255,.9);
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.kf-halaman .kf-overview-chart-card::before {
+  content: "";
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  top: 0;
+  height: 3px;
+  border-radius: 0 0 6px 6px;
+  background: linear-gradient(90deg,var(--chart-start),var(--chart-end));
+  box-shadow: 0 2px 9px color-mix(in srgb,var(--chart-start) 25%,transparent);
+}
+.kf-halaman .kf-overview-chart-card:hover {
+  transform: translateY(-3px);
+  box-shadow:
+    0 3px 0 #e4d3b2,
+    0 12px 22px rgba(83,58,20,.16),
+    0 24px 38px rgba(58,44,20,.09),
+    inset 0 2px 1px rgba(255,255,255,.96);
+}
+.kf-halaman .kf-overview-tone-income { --chart-start: #06b778; --chart-end: #29d6c5; }
+.kf-halaman .kf-overview-tone-expense { --chart-start: #f4b635; --chart-end: #fb7d74; }
+.kf-halaman .kf-overview-tone-transaction { --chart-start: #228def; --chart-end: #49c8ea; }
+.kf-halaman .kf-overview-tone-payment { --chart-start: #9478ef; --chart-end: #35c5cd; }
+.kf-halaman .kf-overview-chart-header {
+  position: relative;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 13px;
+}
+.kf-halaman .kf-overview-chart-icon {
+  width: 43px;
+  height: 43px;
+  border: 1px solid #e4d6b8;
+  border-radius: 12px;
+  background: linear-gradient(145deg,#fff,#f5e8cf);
+  color: var(--chart-start);
+  box-shadow:
+    0 4px 1px #dac7a4,
+    0 7px 12px rgba(90,71,35,.17),
+    inset 1px 2px 1px #fff;
+}
+.kf-halaman .kf-overview-chart-header h3 {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -.015em;
+}
+.kf-halaman .kf-overview-chart-header p {
+  color: #685f55;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.kf-halaman .kf-overview-chart-body { min-height: 300px; }
+.kf-halaman .kf-overview-chart-plot {
+  position: relative;
+  min-width: 0;
+  margin: 6px -5px 0;
+  border-radius: 12px;
+  background: linear-gradient(180deg,rgba(248,254,251,.8),rgba(255,255,255,.04));
+}
+.kf-halaman .kf-overview-pie-layout {
+  grid-template-columns: minmax(190px,.85fr) minmax(170px,1.15fr);
+  gap: 13px;
+  padding: 2px 0 9px;
+}
+.kf-halaman .kf-overview-legend {
+  max-height: none;
+  gap: 11px;
+}
+.kf-halaman .kf-overview-legend-row {
+  align-items: center;
+  grid-template-columns: 10px minmax(0,1fr) auto;
+  gap: 9px;
+  border-bottom: 1px solid rgba(211,190,153,.45);
+  padding-bottom: 9px;
+}
+.kf-halaman .kf-overview-legend-row:last-child { border-bottom: none; }
+.kf-halaman .kf-overview-legend-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 750;
+  font-size: 12px;
+}
+.kf-halaman .kf-overview-legend-name small {
+  margin-top: 2px;
+  color: #706458;
+  font-weight: 600;
+  font-size: 11px;
+}
+.kf-halaman .kf-overview-legend-row strong {
+  font-weight: 800;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.kf-halaman .kf-overview-legend-dot {
+  width: 10px;
+  height: 10px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.2);
+}
+.kf-halaman .kf-overview-insight-grid {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 7px;
+  margin: 4px 0 12px;
+}
+.kf-halaman .kf-overview-insight {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid #e7dac5;
+  border-radius: 10px;
+  background: linear-gradient(156deg,#fffdfa,#f4f1e9);
+  padding: 10px 9px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9),0 3px 6px rgba(64,48,20,.07);
+}
+.kf-halaman .kf-overview-insight > span {
+  font-size: 10px;
+  line-height: 1.35;
+  font-weight: 700;
+  color: #716553;
+}
+.kf-halaman .kf-overview-insight > strong {
+  font-size: clamp(11px,1.15vw,15px);
+  line-height: 1.25;
+  color: #27211b;
+  font-weight: 850;
+  overflow-wrap: anywhere;
+}
+.kf-halaman .kf-overview-insight > small {
+  font-size: 10px;
+  font-weight: 650;
+  color: #81715d;
+}
+.kf-halaman .kf-overview-chart-footer {
+  padding-top: 14px;
+  border-top: 1px solid #ddcbb0;
+  font-size: 12px;
+}
+.kf-halaman .kf-overview-detail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px;
+  margin-top: 9px;
+  border: 1px solid #e9d8bb;
+  border-radius: 11px;
+  background: linear-gradient(125deg,#fffdf8,#fff5e4);
+  box-shadow: inset 0 1px 0 #fff,0 3px 7px rgba(68,48,22,.05);
+}
+.kf-halaman .kf-overview-detail-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid #eadfcf;
+  font-size: 12px;
+  color: #35291b;
+}
+.kf-halaman .kf-overview-detail-heading span { color: #897866; font-size: 10px; }
+.kf-halaman .kf-overview-purpose-item {
+  display: grid;
+  grid-template-columns: 23px minmax(0,1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  padding: 5px 0;
+}
+.kf-halaman .kf-overview-purpose-rank {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 7px;
+  background: #f5dcaa;
+  color: #6d4d11;
+  font-size: 11px;
+  font-weight: 800;
+}
+.kf-halaman .kf-overview-purpose-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  font-weight: 750;
+  font-size: 12px;
+}
+.kf-halaman .kf-overview-purpose-label small {
+  margin-top: 2px;
+  color: #847767;
+  font-size: 10px;
+  font-weight: 600;
+}
+.kf-halaman .kf-overview-purpose-item > strong {
+  font-size: 12px;
+  font-weight: 850;
+  white-space: nowrap;
+}
+.kf-halaman .kf-overview-detail-more { font-size: 11px; color: #7c6c55; }
+.kf-halaman .kf-overview-target {
+  padding: 10px 12px 12px;
+  margin: 2px 0 8px;
+  border: 1px solid #d2e3df;
+  border-radius: 10px;
+  background: linear-gradient(135deg,#f0fcf8,#ecf7ff);
+}
+.kf-halaman .kf-overview-target > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+  color: #244c41;
+  font-size: 11px;
+  font-weight: 800;
+}
+.kf-halaman .kf-overview-target > div:first-child span { color: #376e63; }
+.kf-halaman .kf-overview-target-track {
+  display: block;
+  height: 10px;
+  border-radius: 20px;
+  background: #d7e6e6;
+  overflow: hidden;
+  box-shadow: inset 0 2px 4px rgba(0,0,0,.1);
+}
+.kf-halaman .kf-overview-target-track > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg,#16c98e,#49b3ff);
+  border-radius: inherit;
+  box-shadow: 0 2px 7px rgba(19,153,135,.27);
+}
+.kf-halaman .kf-overview-payment-feature {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 12px;
+  padding: 13px 15px;
+  border-radius: 12px;
+  border: 1px solid #d5e7e0;
+  background: linear-gradient(115deg,#eafaef,#e9f6ff);
+}
+.kf-halaman .kf-overview-payment-feature-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #506b5e;
+}
+.kf-halaman .kf-overview-payment-feature strong {
+  font-size: 18px;
+  line-height: 1.2;
+  font-weight: 850;
+  color: #155a46;
+}
+.kf-halaman .kf-overview-payment-feature > span:last-child {
+  font-size: 12px;
+  color: #4a6259;
+}
+@media (max-width: 1400px) {
+  .kf-halaman .kf-overview-insight-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 720px) {
+  .kf-halaman .kf-overview-chart-card { padding: 14px 12px; }
+  .kf-halaman .kf-overview-pie-layout { grid-template-columns: minmax(0,1fr); }
+  .kf-halaman .kf-overview-legend { padding: 0 6px 4px; }
+  .kf-halaman .kf-overview-insight-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .kf-halaman .kf-overview-insight > strong { font-size: 14px; }
+  .kf-halaman .kf-overview-chart-body { min-height: 240px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kf-halaman .kf-overview-chart-card { transition: none; }
+  .kf-halaman .kf-overview-chart-card:hover { transform: none; }
+}
