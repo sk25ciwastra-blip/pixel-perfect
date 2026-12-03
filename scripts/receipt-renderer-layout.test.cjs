@@ -99,12 +99,15 @@ test('escape untrusted fields, retain copy numbering, avoid fabricated logo or u
   assert.doesNotMatch(html, /<strong>PAID IN FULL<\/strong>/);
   data.print_no = 1; assert.doesNotMatch(receiptHtml(data), /class="copy"/);
 });
-test('preview CSS preserves 58mm, fixed table alignment, dashed separators, emphasized status and per-payment articles', () => {
+test('POS58L uses a 58mm paper roll and centered 48mm safe area without fixed roll length', () => {
   let output = '', prints = 0;
   const popup = { closed: false, document: { write(html) { output += html; }, close() {} }, focus() {}, print() { prints++; } };
   openReceiptPrintPreview([fixture(), fixture('BOOKING', 'DEPOSIT'), fixture('BOOKING')], popup);
-  assert.match(output, /@page\{size:58mm auto;margin:0\}/);
-  assert.match(output, /width:58mm;max-width:58mm/); assert.match(output, /table-layout:fixed/);
+  assert.match(output, /@page\{size:auto;margin:0\}/);
+  assert.match(output, /html,body\{width:58mm;max-width:58mm;min-width:58mm\}/);
+  assert.match(output, /\.receipt\{width:48mm;max-width:48mm;margin:0 auto;padding:2mm 1mm 3mm/);
+  assert.doesNotMatch(output, /size:58mm auto|width:53mm/);
+  assert.match(output, /table-layout:fixed/);
   assert.match(output, /border-bottom:1px dashed #000/); assert.match(output, /\.payment-status strong\{[^}]*font-size:14px/);
   assert.match(output, /page-break-after:always/); assert.match(output, /\.receipt:last-child\{page-break-after:auto\}/);
   assert.equal((output.match(/<article class="receipt">/g) || []).length, 3); assert.equal(prints, 1);
@@ -126,7 +129,7 @@ test('thermal logo is bounded inside printable header without new page rules or 
   openReceiptPrintPreview([fixture()], popup);
   assert.match(output, /\.thermal-logo\{display:block;width:40mm;max-width:100%;height:auto;max-height:21mm;object-fit:contain/);
   assert.match(output, /margin:0 auto 1mm;break-inside:avoid/);
-  assert.match(output, /padding:3mm 2.5mm/); // 53mm inner width > 40mm logo.
+  assert.match(output, /padding:2mm 1mm 3mm/); // 46mm inner width fits the 40mm approved logo.
   assert.ok(40 * 496 / 1239 < 21);
   assert.equal((output.match(/<img /g) || []).length, 1);
   assert.doesNotMatch(output, /<img[^>]+src="https?:/);
@@ -198,7 +201,8 @@ test('Owner self-test prints clearly DEMO-labelled 58mm receipt without any RPC 
   assert.match(html, /NOT A VALID RECEIPT/);
   assert.match(html, /TEST-PRINT-001/);
   assert.match(html, /Baturaden 25 Homestay/);
-  assert.match(html, /size:58mm auto/);
+  assert.match(html, /@page\{size:auto;margin:0\}/);
+  assert.match(html, /\.receipt\{width:48mm;max-width:48mm/);
   assert.doesNotMatch(html, /SALINAN 1|COPY 1/);
 });
 test('real receipt snapshots never show the self-test disclaimer', () => {
