@@ -170,11 +170,16 @@ export function openReceiptPrintWindow() {
 }
 export function openReceiptPrintPreview(receipts: ReceiptPrintData[], popup: Window) {
   if (popup.closed) throw new Error("Print preview was closed before it was ready");
+  // EPPOS PLUS POS58L: 58 mm roll. Use a conservative 48 mm print area,
+  // typical of 58 mm / 384-dot-class receipt printers; physical calibration
+  // on this exact unit is still required. Printer paper length comes from the
+  // installed POS58L driver, rather than an invalid '58mm auto' CSS page size.
   const css =
-    `@page{size:58mm auto;margin:0}
+    `@page{size:auto;margin:0}
     *{box-sizing:border-box}
+    html,body{width:58mm;max-width:58mm;min-width:58mm}
     body{margin:0;background:#fff;color:#000;font:10px/1.3 Arial,sans-serif}
-    .receipt{width:58mm;max-width:58mm;padding:3mm 2.5mm;page-break-after:always;overflow-wrap:anywhere}
+    .receipt{width:48mm;max-width:48mm;margin:0 auto;padding:2mm 1mm 3mm;page-break-after:always;overflow-wrap:anywhere}
     .receipt:last-child{page-break-after:auto}
     .test-receipt-banner{border:2px solid #000;text-align:center;font-size:11px;font-weight:900;line-height:1.35;padding:2mm;margin:0 0 2mm}
     header{text-align:center;display:grid;gap:1px;padding-bottom:1mm}
