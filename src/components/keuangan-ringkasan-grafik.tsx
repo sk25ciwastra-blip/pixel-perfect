@@ -16,6 +16,7 @@ import './keuangan-ringkasan-grafik.css';
 const PERIODS=['Harian','Mingguan','Bulanan'] as const;
 const COLORS=['#0caf75','#f2ae27','#20a6f0','#a477f0','#fa7667','#13c9d1','#ea76ae','#8dd967'];
 const TRANSACTION_COLORS={baru:'#13b979',checkin:'#f2ae27',extend:'#2999ed'};
+const PAYMENT_COLORS:Record<string,string>={Cash:'#0caf75',QRIS:'#20a6f0',Transfer:'#f2ae27',Lainnya:'#a477f0'};
 const PAGE_SIZE=200;
 const MAX_ROWS=20000;
 
@@ -46,10 +47,10 @@ function ChartState({busy,error,empty,children}:{busy:boolean;error:unknown;empt
   if(empty) return <p className="kf-overview-placeholder">Belum ada catatan untuk periode ini.</p>;
   return <>{children}</>;
 }
-function MiniLegend({items,total,withCount=false}:{items:{name:string;value:number;count?:number}[];total:number;withCount?:boolean}) {
+function MiniLegend({items,total,withCount=false,methodPalette=false}:{items:{name:string;value:number;count?:number}[];total:number;withCount?:boolean;methodPalette?:boolean}) {
   return <ul className="kf-overview-legend" aria-label="Rincian diagram">
     {items.map((row,i)=><li key={row.name} className="kf-overview-legend-row">
-      <span className="kf-overview-legend-dot" style={{background:COLORS[i%COLORS.length]}} aria-hidden="true"/>
+      <span className="kf-overview-legend-dot" style={{background:methodPalette ? (PAYMENT_COLORS[row.name]??COLORS[i%COLORS.length]) : COLORS[i%COLORS.length]}} aria-hidden="true"/>
       <span className="kf-overview-legend-name" title={row.name}>{row.name}
         <small>{overviewPercent(row.value,total)}%{withCount ? ` · ${row.count??0} transaksi` : ''}</small>
       </span>
@@ -284,12 +285,12 @@ export function KeuanganRingkasanGrafik({isTraining}:{isTraining:boolean}) {
             <ResponsiveContainer width="100%" height={222}>
               <PieChart>
                 <Pie data={methodData?.methods??[]} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={51} outerRadius={87} paddingAngle={3} stroke="#fffaf4" strokeWidth={3} isAnimationActive={false}>
-                  {(methodData?.methods??[]).map((item,i)=><Cell key={item.name} fill={COLORS[i%COLORS.length]}/>)}
+                  {(methodData?.methods??[]).map((item,i)=><Cell key={item.name} fill={PAYMENT_COLORS[item.name]??COLORS[i%COLORS.length]}/>)}
                 </Pie>
                 <Tooltip formatter={v=>rupiah(Number(v??0))}/>
               </PieChart>
             </ResponsiveContainer>
-            <MiniLegend items={methodData?.methods??[]} total={methodData?.total??0} withCount/>
+            <MiniLegend items={methodData?.methods??[]} total={methodData?.total??0} withCount methodPalette/>
           </div>
           <div className="kf-overview-payment-feature">
             <span className="kf-overview-payment-feature-label">Metode nominal terbesar</span>
