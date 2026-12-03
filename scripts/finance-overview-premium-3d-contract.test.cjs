@@ -15,7 +15,7 @@ assert.ok(view.includes("(spending?.purposes??[]).slice(0,5)"), 'Five largest Ke
 assert.ok(view.includes('item.count} catatan'), 'Purpose frequency and amount both visible');
 assert.ok(view.includes("select('id,created_at,amount,method,transaction_id')"), 'Get unique transaction IDs for payment method counts');
 assert.ok(model.includes("ids.add(payment.transaction_id||payment.id)"), 'Per-method count is distinct transactions, not duplicated payment rows');
-assert.ok(view.includes('withCount/>'), 'Chart exposes method percentages and transactions');
+assert.ok(view.includes('withCount methodPalette/>'), 'Chart exposes method percentages and transactions');
 assert.ok(view.includes("overviewPercent(row.value,total)"), 'Diagram includes percentages');
 assert.ok(view.includes('Penerimaan Tertinggi') && view.includes('Terendah (ada pembayaran)'), 'Income panel includes reliable summaries');
 assert.ok(view.includes('Rata-rata / Hari'), 'Income panel includes averages');
