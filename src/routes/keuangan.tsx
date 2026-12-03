@@ -792,29 +792,6 @@ function HalamanKeuangan() {
           <KeuanganRingkasanGrafik isTraining={isTraining}/>
         </div>
       )}
-      {selectedSession && tab === 'Sesi Kas' && (
-        <div className="kf-kpis grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7">
-          {([
-            ['Penerimaan Sesi', summary['payments_total'], sessionPayments.length, ArrowDownLeft, 'bg-siap text-siap-foreground', 'pembayaran'],
-            ['Cash', summary['cash'], byMethod('CASH').length, Banknote, 'bg-gold/15 text-gold', 'pembayaran'],
-            ['QRIS', summary['qris'], byMethod('QRIS').length, QrCode, 'bg-gold/15 text-gold', 'pembayaran'],
-            ['Transfer', summary['transfer'], byMethod('Transfer').length, Landmark, 'bg-gold/15 text-gold', 'pembayaran'],
-            ['Komisi', komisiSesiDenganKoreksi, retroReady ? new Set(sessionPayments.filter((payment) => Number(payment.commission_amount ?? 0) + koreksiPerPembayaran(payment.id) > 0).map(payment => payment.transaction_id)).size : 0, Percent, 'bg-gold/15 text-gold', 'transaksi'],
-            ['Refund', summary['refunds'], sessionRefunds.length, RotateCcw, 'bg-bahaya text-bahaya-foreground', 'refund'],
-            ['Pengeluaran', summary['expenses'], sessionExpenses.length, ArrowUpRight, 'bg-bahaya text-bahaya-foreground', 'pengeluaran'],
-          ] as const).map(([judul, nilai, jumlah, Icon, warna, satuan]) => (
-            <button type="button" key={judul} onClick={() => pilihTab(judul === 'Komisi' ? 'Komisi' : judul === 'Pengeluaran' ? 'Pengeluaran' : judul === 'Refund' && isOwner ? 'Refund' : 'Riwayat')}
-              title={`Buka rincian ${judul}`} className="panel-mewah flex min-w-0 flex-col gap-2 p-3.5 text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold">
-              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${warna}`}><Icon size={18} aria-hidden="true" /></span>
-              <div className="min-w-0">
-                <p className="truncate text-sm leading-snug text-foreground">{judul}</p>
-                <p className="mt-1 whitespace-nowrap text-lg font-semibold leading-snug tabular-nums">{judul === 'Komisi' && !retroReady ? '—' : rupiah(Number(nilai ?? 0))}</p>
-                <p className="text-xs text-muted-foreground">{judul === 'Komisi' && !retroReady ? '—' : jumlah} {satuan}</p>
-              </div>
-            </button>
-          ))}
-        </div>
-      )}
       {selectedSession && tab === 'Komisi' && (
         <section id="keuangan-komisi" className="kf-panel" data-panel="komisi" aria-label="Rincian Komisi Sesi Kas">
           <div className="kf-panel-head">
@@ -888,6 +865,33 @@ function HalamanKeuangan() {
                     <div className="min-w-0"><p className="text-xs text-muted-foreground">{judul}</p><p className={`mt-1 text-sm font-semibold tabular-nums ${judul === 'Tanggal Operasional' ? '' : 'text-base'} ${warna}`}>{nilai}</p></div>
                   </div>
                 ))}
+              </div>
+              <div className="kf-session-kpi-section">
+                <div className="kf-session-section-heading">
+                  <h3>Rincian Penerimaan dan Pengeluaran</h3>
+                  <p>Ketuk nilai untuk membuka rincian pada menu terkait.</p>
+                </div>
+              <div className="kf-kpis kf-session-kpis grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4">
+          {([
+            ['Penerimaan Sesi', summary['payments_total'], sessionPayments.length, ArrowDownLeft, 'bg-siap text-siap-foreground', 'pembayaran'],
+            ['Cash', summary['cash'], byMethod('CASH').length, Banknote, 'bg-gold/15 text-gold', 'pembayaran'],
+            ['QRIS', summary['qris'], byMethod('QRIS').length, QrCode, 'bg-gold/15 text-gold', 'pembayaran'],
+            ['Transfer', summary['transfer'], byMethod('Transfer').length, Landmark, 'bg-gold/15 text-gold', 'pembayaran'],
+            ['Komisi', komisiSesiDenganKoreksi, retroReady ? new Set(sessionPayments.filter((payment) => Number(payment.commission_amount ?? 0) + koreksiPerPembayaran(payment.id) > 0).map(payment => payment.transaction_id)).size : 0, Percent, 'bg-gold/15 text-gold', 'transaksi'],
+            ['Refund', summary['refunds'], sessionRefunds.length, RotateCcw, 'bg-bahaya text-bahaya-foreground', 'refund'],
+            ['Pengeluaran', summary['expenses'], sessionExpenses.length, ArrowUpRight, 'bg-bahaya text-bahaya-foreground', 'pengeluaran'],
+          ] as const).map(([judul, nilai, jumlah, Icon, warna, satuan]) => (
+            <button type="button" key={judul} onClick={() => pilihTab(judul === 'Komisi' ? 'Komisi' : judul === 'Pengeluaran' ? 'Pengeluaran' : judul === 'Refund' && isOwner ? 'Refund' : 'Riwayat')}
+              title={`Buka rincian ${judul}`} className="panel-mewah flex min-w-0 flex-col gap-2 p-3.5 text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold">
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${warna}`}><Icon size={18} aria-hidden="true" /></span>
+              <div className="min-w-0">
+                <p className="truncate text-sm leading-snug text-foreground">{judul}</p>
+                <p className="mt-1 whitespace-nowrap text-lg font-semibold leading-snug tabular-nums">{judul === 'Komisi' && !retroReady ? '—' : rupiah(Number(nilai ?? 0))}</p>
+                <p className="text-xs text-muted-foreground">{judul === 'Komisi' && !retroReady ? '—' : jumlah} {satuan}</p>
+              </div>
+            </button>
+          ))}
+        </div>
               </div>
             </Panel>
           )}
