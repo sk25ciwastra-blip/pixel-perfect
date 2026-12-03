@@ -1,0 +1,38 @@
+name: B25 Keuangan Sesi Kas Setoran Clarity
+on:
+  pull_request:
+    paths:
+      - 'src/routes/keuangan.tsx'
+      - 'src/components/riwayat-setoran-keuangan.tsx'
+      - 'src/components/keuangan-sesi-setoran-layout.css'
+      - 'scripts/finance-sesi-setoran-clarity-contract.test.cjs'
+      - 'scripts/finance-overview-five-panels-contract.test.cjs'
+      - 'scripts/finance-tim-akses-skin.test.cjs'
+      - '.github/workflows/b25-finance-sesi-setoran-clarity.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  seseion-and-deposit-layout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Owner approved Sesi Kas and Setoran information hierarchy
+        run: node scripts/finance-sesi-setoran-clarity-contract.test.cjs
+      - name: Preserve existing finance template and five-panel dashboard
+        run: |
+          node scripts/finance-tim-akses-skin.test.cjs
+          node scripts/finance-overview-five-panels-contract.test.cjs
+      - name: Finance focused navigation and official Closing preserved
+        run: node scripts/finance-focused-navigation-contract.test.mjs
+      - name: Compile application and strict TypeScript
+        run: |
+          bun run build
+          bunx tsc --noEmit
