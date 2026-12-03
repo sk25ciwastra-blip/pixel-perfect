@@ -26,6 +26,7 @@ import { closingCommissionFigures, useFinalClosingCommission } from '@/lib/finan
 import { calculateClosingAllocation, type ClosingAllocationPriority, type ClosingRemittanceMethod } from '@/lib/finance-closing-allocation';
 import '@/components/keuangan.css';
 import '@/components/keuangan-tim-akses.css';
+import '@/components/keuangan-sesi-setoran-layout.css';
 
 const POLA_NOMOR = /(BTRD[A-Z]*-\d+)/;
 
@@ -877,7 +878,7 @@ function HalamanKeuangan() {
       <div className="kf-grille kf-focus">
         {(tab === 'Sesi Kas' || tab === 'Arus Kas') && <div className="kf-colonne">
           {selectedSession && tab === 'Sesi Kas' && (
-            <Panel judul="Sesi Kas Operasional" sub="Informasi sesi kas yang sedang berjalan." kanan={<span className="flex items-center gap-2 rounded-full border border-siap-foreground/30 bg-siap/40 px-4 py-1.5 text-sm font-semibold text-siap-foreground"><span className="h-2 w-2 rounded-full bg-siap-foreground" />{selectedSession.status}</span>}>
+            <Panel judul="Sesi Kas Operasional" sub="Informasi kas dan transaksi pada sesi operasional yang dipilih." kanan={<span className="flex items-center gap-2 rounded-full border border-siap-foreground/30 bg-siap/40 px-4 py-1.5 text-sm font-semibold text-siap-foreground"><span className="h-2 w-2 rounded-full bg-siap-foreground" />{selectedSession.status}</span>}>
               <div className="kf-session-strip grid sm:grid-cols-2 lg:grid-cols-4">
                 {([
                   ['Tanggal Operasional', tanggalPanjang, CalendarDays, ''],
@@ -1141,7 +1142,8 @@ function HalamanKeuangan() {
                 </div>
               </div>}
             </Panel>
-          )}          {tab === 'Sesi Kas' && sessions.rows.some(session => session.status === 'FINAL') && (
+          )}
+          {tab === 'Sesi Kas' && sessions.rows.some(session => session.status === 'FINAL') && (
             <Panel judul="Riwayat Closing" sub="Arsip sesi FINAL. Klik Lihat untuk memeriksa rincian kas, komisi, alokasi, dan selisih.">
               <div className="kf-closing-history-table" role="region" aria-label="Daftar Closing FINAL" tabIndex={0}>
                 <table className="w-full min-w-[900px] text-left text-sm">
