@@ -1,0 +1,29 @@
+name: B25 EPPOS PLUS POS58L Receipt Width
+on:
+  pull_request:
+    paths:
+      - 'src/lib/receipt-print.ts'
+      - 'scripts/receipt-renderer-layout.test.cjs'
+      - 'DOKUMEN_PROYEK/POS58L_PANDUAN_CETAK_20261203.md'
+      - '.github/workflows/b25-pos58l-receipt-paper-layout.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  receipt-width:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Confirm POS58L 58mm roll, safe 48mm content and print test are read-only
+        run: node --test scripts/receipt-renderer-layout.test.cjs
+      - name: Production build
+        run: bun run build
+      - name: TypeScript typecheck
+        run: bunx tsc --noEmit
