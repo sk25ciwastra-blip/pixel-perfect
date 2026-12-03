@@ -84,10 +84,10 @@ function angka(value: string) {
 
 const panelIcons: Record<string, LucideIcon> = {
   'Sesi Kas': Wallet, 'Sesi Kas Operasional': Wallet, 'Closing Sesi Kas': Layers, 'Aktivitas Keuangan': ReceiptText,
-  'Setoran ke Owner': Upload, 'Serah terima DI LACI': Wallet, 'Refund Tamu': RotateCcw, 'Ringkasan Hari Ini': Clock,
+  'Setoran ke Owner': Upload, 'Serah terima DI LACI': Wallet, 'Refund Tamu': RotateCcw, 'Ringkasan Hari Ini': Clock, 'Status Setoran Sesi': BadgeCheck,
   'Arus Kas Operasional': ChartNoAxesCombined, 'Riwayat Closing': ClipboardCheck,
 };
-const panelKeys: Record<string, string> = { 'Sesi Kas Operasional': 'sesi', 'Closing Sesi Kas': 'closing', 'Aktivitas Keuangan': 'aktivitas', 'Setoran ke Owner': 'setoran', 'Refund Tamu': 'refund', 'Ringkasan Hari Ini': 'ringkasan', 'Serah terima DI LACI': 'handoff', 'Arus Kas Operasional': 'arus' };
+const panelKeys: Record<string, string> = { 'Sesi Kas Operasional': 'sesi', 'Closing Sesi Kas': 'closing', 'Aktivitas Keuangan': 'aktivitas', 'Setoran ke Owner': 'setoran', 'Refund Tamu': 'refund', 'Ringkasan Hari Ini': 'ringkasan', 'Status Setoran Sesi': 'ringkasan', 'Serah terima DI LACI': 'handoff', 'Arus Kas Operasional': 'arus' };
 
 // These wrappers are presentation-only; handlers and permission gates stay below.
 function Panel({ judul, sub, kanan, children }: { judul: string; sub?: string; kanan?: ReactNode; children: ReactNode }) {
@@ -1017,7 +1017,7 @@ function HalamanKeuangan() {
           {tab === 'Setoran' && <RiwayatSetoranKeuangan
             deposits={deposits.rows} sessions={sessions.rows} employees={employees.rows} banks={banks.rows}
             loading={deposits.loading} error={deposits.error}
-            refresh={deposits.refresh} isOwner={isOwner}
+            isOwner={isOwner}
           />}
           {tab === 'Setoran' && handoffs.rows.filter((handoff) => handoff.status === 'MENUNGGU_HITUNG').length > 0 && <Panel judul="Serah terima DI LACI"><ul className="space-y-3">{handoffs.rows.filter((handoff) => handoff.status === 'MENUNGGU_HITUNG').map((handoff) => <li key={handoff.id} className="rounded-md bg-secondary p-3 text-sm"><p>Ekspektasi: {rupiah(Number(handoff.expected_amount))}</p><div className="mt-3 grid gap-3 sm:grid-cols-2"><RupiahInput value={handoffActual} onChange={setHandoffActual} min="0" className={input} placeholder="Hitungan aktual" /><input value={handoffReason} onChange={(e) => setHandoffReason(e.target.value)} className={input} placeholder="Alasan selisih bila ada" /><Button disabled={busy} onClick={() => void confirmHandoff(handoff.id)}>Konfirmasi</Button></div></li>)}</ul></Panel>}
           {tab === 'Refund' && isOwner && (
@@ -1119,7 +1119,29 @@ function HalamanKeuangan() {
               </div>
             </Panel>
           )}
-          {tab === 'Sesi Kas' && sessions.rows.some(session => session.status === 'FINAL') && (
+          {selectedSession && tab === 'Sesi Kas' && (
+            <Panel judul="Status Setoran Sesi" sub="Penerimaan Owner mengikuti keputusan Setoran, bukan nominal alokasi Closing."
+              kanan={<Button type="button" variant="outline" onClick={()=>pilihTab('Setoran')}>
+                Riwayat Setoran <ChevronRight size={15} aria-hidden="true"/>
+              </Button>}>
+              {deposits.loading ? <p role="status" className="py-3 text-sm">Memuat status Setoran…</p>
+              : deposits.error ? <p role="alert" className="py-3 text-sm">Status Setoran belum dapat diverifikasi. Periksa koneksi sebelum mencocokkan nominal.</p>
+              : <div className="kf-session-deposit-overview">
+                <div data-status="DITERIMA">
+                  <BadgeCheck size={21} aria-hidden="true"/>
+                  <span>Diterima Owner</span>
+                  <strong className="tabular-nums">{rupiah(total(confirmedDeposits))}</strong>
+                  <small>{confirmedDeposits.length} setoran dikonfirmasi</small>
+                </div>
+                <div data-status="MENUNGGU">
+                  <Clock size={21} aria-hidden="true"/>
+                  <span>Menunggu Keputusan</span>
+                  <strong className="tabular-nums">{rupiah(total(waitingDeposits))}</strong>
+                  <small>{waitingDeposits.length} pengajuan menunggu Owner</small>
+                </div>
+              </div>}
+            </Panel>
+          )}          {tab === 'Sesi Kas' && sessions.rows.some(session => session.status === 'FINAL') && (
             <Panel judul="Riwayat Closing" sub="Arsip sesi FINAL. Klik Lihat untuk memeriksa rincian kas, komisi, alokasi, dan selisih.">
               <div className="kf-closing-history-table" role="region" aria-label="Daftar Closing FINAL" tabIndex={0}>
                 <table className="w-full min-w-[900px] text-left text-sm">
@@ -1209,26 +1231,6 @@ function HalamanKeuangan() {
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
-            </Panel>
-          )}
-          {selectedSession && tab === 'Sesi Kas' && (
-            <Panel judul="Ringkasan Hari Ini" kanan={<span className="text-sm text-muted-foreground">{tanggalPanjang}</span>}>
-              <ul className="divide-y divide-gold/10 rounded-lg border border-gold/15 bg-background/40 text-sm">
-                {([
-                  ['Total Penerimaan', Number(summary['payments_total'] ?? 0), sessionPayments.length, ArrowDownLeft, 'text-siap-foreground', 'text-foreground', 'pembayaran'],
-                  ['Pengeluaran', Number(summary['expenses'] ?? 0), sessionExpenses.length, ArrowUpRight, 'text-bahaya-foreground', 'text-foreground', 'pengeluaran'],
-                  ['Refund', Number(summary['refunds'] ?? 0), sessionRefunds.length, RotateCcw, 'text-bahaya-foreground', 'text-foreground', 'refund'],
-                  ['Setoran (Terkonfirmasi)', total(confirmedDeposits), confirmedDeposits.length, BadgeCheck, 'text-gold', 'text-foreground', 'setoran'],
-                  ['Setoran (Menunggu)', total(waitingDeposits), waitingDeposits.length, Clock, 'text-gold', 'text-gold', 'setoran'],
-                ] as const).map(([judul, nilai, jumlah, Icon, warnaIkon, warnaNilai, satuan]) => (
-                  <li key={judul} className="grid grid-cols-[20px_1fr_auto_auto] items-center gap-3 px-3 py-2.5">
-                    <Icon size={16} className={warnaIkon} aria-hidden="true" />
-                    <span>{judul}</span>
-                    <span className={`font-semibold tabular-nums ${warnaNilai}`}>{rupiah(nilai)}</span>
-                    <span className="w-20 text-right text-xs text-muted-foreground">{jumlah} {satuan}</span>
-                  </li>
-                ))}
-              </ul>
             </Panel>
           )}
         </div>}
