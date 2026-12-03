@@ -29,7 +29,8 @@ assert.equal(legacy.length, 4, 'Selector must never mutate original financial re
 
 const page = readFileSync('src/components/riwayat-setoran-keuangan.tsx', 'utf8');
 assert.ok(page.includes('setoranEfektif(deposits)'), 'Actual ledger uses the selector');
-assert.ok(page.includes('sm:grid-cols-2'), 'Main dashboard only has accepted and pending cards');
+const layout = readFileSync('src/components/keuangan-sesi-setoran-layout.css', 'utf8');
+assert.ok(page.includes('kf-setoran-history-kpis') && layout.includes('.kf-halaman .kf-setoran-history-kpis'), 'Accepted and pending cards remain side by side on desktop');
 assert.ok(!page.includes("'Total pengajuan'"), 'Remove raw-total card');
 assert.ok(!page.includes("Object.entries(labels).map"), 'Rejected option must not invite misleading total in primary list');
 assert.ok(page.includes("nilaiSetoran(approved)") && page.includes("nilaiSetoran(pending)"));
