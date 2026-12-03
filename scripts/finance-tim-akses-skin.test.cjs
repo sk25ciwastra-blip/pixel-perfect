@@ -28,7 +28,8 @@ check('all nine existing finance views still exist and navigate', () => {
   const views = ['Ringkasan','Sesi Kas','Pengeluaran','Setoran','Refund','Komisi','Arus Kas','Riwayat','Closing'];
   for (const view of views) assert.ok(finance.includes("'"+view+"'"), view);
   assert.ok(finance.includes('className="kf-tabs"'));
-  assert.ok(finance.includes('className="kf-kpis grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7"'));
+  assert.ok(finance.includes('className="kf-kpis kf-session-kpis grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4"'));
+  assert.ok(finance.includes('kf-session-kpi-section'));
   assert.ok(finance.includes('className="kf-halaman"'));
   assert.ok(finance.includes("tab === 'Pengeluaran' && <RiwayatPengeluaranKeuangan"));
   assert.ok(old.includes('.kf-grille.kf-focus { grid-template-columns:minmax(0,1fr); }'));
