@@ -8,7 +8,7 @@ const cases = [
     assert.ok(finance.includes("'Penerimaan Sesi'"));
     assert.ok(finance.includes("'Saldo Cash Sesi'"));
     assert.ok(finance.includes('Cash Diharapkan'));
-    assert.ok(finance.includes('Cash Fisik / Wajib Setor Sistem'));
+    assert.ok(finance.includes("closingDetailAutomatic?'Wajib Setor Cash Sistem':'Cash Fisik'"), 'Physical cash and system obligation remain distinguishable in the detail popup');
     assert.ok(!finance.includes('Total Cash (Fisik)'));
   }],
   ['expected session cash is kept distinct from total session revenue', () => {
