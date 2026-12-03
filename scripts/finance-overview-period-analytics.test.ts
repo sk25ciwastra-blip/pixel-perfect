@@ -1,5 +1,6 @@
 import {expect,test} from 'bun:test';
-import {overviewPeriodWib,overviewKeyWib,paymentOverview,expenseOverview,transactionOverview,emptyOverviewSeries} from '../src/lib/finance-overview-data';
+import {overviewPeriodWib,overviewKeyWib,paymentOverview,expenseOverview,transactionOverview,emptyOverviewSeries,overviewPercent,transactionChartMax,TRANSACTION_BENCHMARK} from '../src/lib/finance-overview-data';
+import {splitExpenseNote} from '../src/lib/finance-expense-display';
 
 test('Daily, Monday-week and calendar-month windows use exact WIB UTC offsets',()=>{
   const d=overviewPeriodWib('Harian','2026-12-03');
@@ -59,4 +60,50 @@ test('Malformed, negative or unverified payment amount never reports Rp0',()=>{
   const range=overviewPeriodWib('Harian','2026-12-03');
   expect(()=>paymentOverview([{id:'x',created_at:'2026-12-02T17:00:00Z',amount:NaN,method:'Cash'}],range,'Harian')).toThrow();
   expect(()=>expenseOverview([{id:'x',created_at:'2026-12-02T17:00:00Z',amount:-1,category:'Opex'}],x=>x)).toThrow();
+});
+
+test('Expense purposes use stored Keperluan prefix and aliases, never fabricate missing notes',()=>{
+  const items=[
+    {id:'a',created_at:'2026-12-02T17:03:00Z',amount:45000,category:'OPEX',note:'Beras 2 kg — Untuk konsumsi'},
+    {id:'b',created_at:'2026-12-02T17:05:00Z',amount:15000,category:'OPEX',note:'Beras 2 kg — Tambahan stok'},
+    {id:'c',created_at:'2026-12-02T17:10:00Z',amount:12000,category:'PRIVE',note:'Bensin'},
+    {id:'d',created_at:'2026-12-02T17:14:00Z',amount:3000,category:'PRIVE',note:null},
+  ];
+  const summary=expenseOverview(items,x=>x,note=>{
+    const purpose=splitExpenseNote(note).keperluan;
+    return purpose==='Beras 2 kg'?'BERAS 2KG':purpose==='—'?'Tidak dicatat':purpose;
+  });
+  expect(summary.total).toBe(75000);
+  expect(summary.expenseCount).toBe(4);
+  expect(summary.purposes).toEqual([
+    {name:'BERAS 2KG',value:60000,count:2},
+    {name:'Bensin',value:12000,count:1},
+    {name:'Tidak dicatat',value:3000,count:1},
+  ]);
+  expect(summary.purposes.reduce((sum,p)=>sum+p.value,0)).toBe(summary.total);
+});
+test('One transaction split across multiple payment rows counts once for each method, no double-counted amounts',()=>{
+  const range=overviewPeriodWib('Harian','2026-12-03');
+  const rows=[
+    {id:'cashA',transaction_id:'TRX-1',created_at:'2026-12-02T17:11:00Z',amount:10000,method:'Cash'},
+    {id:'cashB',transaction_id:'TRX-1',created_at:'2026-12-02T17:12:00Z',amount:20000,method:'Cash'},
+    {id:'qrisA',transaction_id:'TRX-1',created_at:'2026-12-02T17:13:00Z',amount:30000,method:'QRIS'},
+    {id:'qrisB',transaction_id:'TRX-2',created_at:'2026-12-02T17:14:00Z',amount:40000,method:'QRIS'},
+  ];
+  const result=paymentOverview(rows,range,'Harian');
+  expect(result.total).toBe(100000);
+  expect(result.paymentCount).toBe(4);
+  expect(result.methods.find(x=>x.name==='Cash')).toEqual({name:'Cash',value:30000,count:1});
+  expect(result.methods.find(x=>x.name==='QRIS')).toEqual({name:'QRIS',value:70000,count:2});
+});
+test('Graph transaction minimum target is 50, exceeds 50 without clipping actual high values',()=>{
+  const range=overviewPeriodWib('Mingguan','2026-12-03');
+  expect(TRANSACTION_BENCHMARK).toBe(50);
+  expect(transactionChartMax(emptyOverviewSeries(range))).toBe(50);
+  const high=emptyOverviewSeries(range);
+  if(!high[0]) throw new Error('Missing fixture');
+  high[0].transaksiBaru=73;
+  expect(transactionChartMax(high)).toBe(80);
+  expect(overviewPercent(45,50)).toBe(90);
+  expect(overviewPercent(0,0)).toBe(0);
 });
