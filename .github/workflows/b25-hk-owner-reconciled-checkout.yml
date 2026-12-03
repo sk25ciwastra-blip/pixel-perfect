@@ -1,0 +1,45 @@
+name: B25 HK Owner-Reconciled Checkout Hotfix
+on:
+  pull_request:
+    paths:
+      - 'supabase/pending/20261203_housekeeping_owner_reconciled_checkout.sql'
+      - 'scripts/hk-owner-reconciled-*.sql'
+      - 'scripts/hk-owner-reconciled-*.cjs'
+      - '.github/workflows/b25-hk-owner-reconciled-checkout.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  owner-reconciled-housekeeping:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify source contract and no unrelated changes
+        run: node scripts/hk-owner-reconciled-contract.test.cjs
+      - name: Start disposable PostgreSQL (never LIVE)
+        run: |
+          set -euo pipefail
+          docker run --rm -d --name b25_hk_reconciled -e POSTGRES_PASSWORD=synthetic-only -e POSTGRES_DB=postgres postgres:17
+          for i in {1..50}; do
+            if docker exec b25_hk_reconciled pg_isready -U postgres -d postgres >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec b25_hk_reconciled pg_isready -U postgres -d postgres
+      - name: Install exact pre-hotfix resolver baseline in isolated database
+        run: |
+          docker exec -i b25_hk_reconciled psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/hk-owner-reconciled-baseline-fixture.sql
+          docker exec b25_hk_reconciled psql -X -U postgres -d postgres -At -c "SELECT md5(prosrc) FROM pg_proc WHERE oid='public.resolve_housekeeping_transaction(uuid)'::regprocedure" | grep -qx f37cd4c2c30d3cb43dd82586f2218451
+      - name: Apply only narrow checkout-evidence patch
+        run: |
+          docker exec -i b25_hk_reconciled psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/pending/20261203_housekeeping_owner_reconciled_checkout.sql
+      - name: Test WAWA-like checkout, no duplicates, no ambiguous HK association
+        run: |
+          docker exec -i b25_hk_reconciled psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/hk-owner-reconciled-assertions.sql
+      - name: Remove synthetic database
+        if: always()
+        run: docker rm -f b25_hk_reconciled || true

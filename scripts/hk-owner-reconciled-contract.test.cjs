@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const patch=readFileSync('supabase/pending/20261203_housekeeping_owner_reconciled_checkout.sql','utf8');
+const baseline=readFileSync('scripts/hk-owner-reconciled-baseline-fixture.sql','utf8');
+const front=readFileSync('src/routes/housekeeping.tsx','utf8');
+assert.ok(patch.includes("md5(prior_source) <> 'f37cd4c2c30d3cb43dd82586f2218451'"),'Protect against function drift');
+assert.ok(patch.includes("IF occurrences <> 4 THEN"),'Exactly four evidence conditions changed');
+assert.ok(patch.includes("new_predicate constant text := 'l.action IN (''check_out'', ''check_out_owner_reconciled'')'"),'Only original and reconciled evidence allowed');
+assert.ok(patch.includes('EXECUTE next_definition;'),'Preserve full existing resolver SQL and guards');
+assert.ok(!patch.includes('UPDATE public.transactions')&&!patch.includes('UPDATE public.rooms')&&!patch.includes('UPDATE public.payments'),'No LIVE transaction/room/cash mutation');
+assert.ok(!patch.includes('GRANT EXECUTE')&&!patch.includes('REVOKE ALL'),'Do not silently change permissions');
+assert.ok(baseline.includes("RAISE EXCEPTION\n      'Lebih dari satu transaksi checkout belum terhubung ke Housekeeping'"),'Ambiguous candidate protection remains');
+assert.ok(baseline.includes('NOT EXISTS (\n      SELECT 1\n      FROM public.housekeeping_history'),'Past HK evidence still excluded');
+assert.ok(front.includes("'advance_room_cleaning'"),'Housekeeping action still uses validated RPC');
+assert.ok(front.includes('setChecklistRoomId(room.id)'), 'Checklist flow remains');
+assert.ok(front.includes('canAdvance'), 'Role permissions unchanged');
+console.log('PASS: minimal function evidence hotfix; transactions, room status, cash and HK guards retained');
