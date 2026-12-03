@@ -4,7 +4,7 @@
  */
 export type OverviewPeriod = 'Harian' | 'Mingguan' | 'Bulanan';
 export type OverviewRange = { startIso: string; endIso: string; keys: string[]; labels: string[]; subtitle: string };
-export type OverviewMoneyRow = { id: string; created_at: string; amount: number; method?: string; category?: string; note?: string | null };
+export type OverviewMoneyRow = { id: string; created_at: string; amount: number; method?: string; category?: string; note?: string | null; transaction_id?: string | null };
 export type OverviewTransactionRow = { id: string; created_at: string; started_at?: string | null };
 export type OverviewExtendRow = { id: string; created_at: string };
 
@@ -68,7 +68,7 @@ function addToSeries(rows: OverviewPoint[], at: string, period: OverviewPeriod, 
 export function paymentOverview(rows:ReadonlyArray<OverviewMoneyRow>,range:OverviewRange,period:OverviewPeriod) {
   const series=emptyOverviewSeries(range);
   const methods=new Map<string,number>();
-  const methodCounts=new Map<string,number>();
+  const methodTransactionIds=new Map<string,Set<string>>();
   let total=0;
   for(const payment of rows) {
     const amount=safeAmount(payment.amount);
@@ -77,10 +77,12 @@ export function paymentOverview(rows:ReadonlyArray<OverviewMoneyRow>,range:Overv
     const original=(payment.method??'').trim().toUpperCase();
     const method=original==='CASH'?'Cash':original==='QRIS'?'QRIS':original==='TRANSFER'?'Transfer':'Lainnya';
     methods.set(method,(methods.get(method)??0)+amount);
-    methodCounts.set(method,(methodCounts.get(method)??0)+1);
+    const ids=methodTransactionIds.get(method)??new Set<string>();
+    ids.add(payment.transaction_id||payment.id);
+    methodTransactionIds.set(method,ids);
   }
   return {series,total,paymentCount:rows.length,methods:[...methods].map(([name,value])=>({
-    name,value,count:methodCounts.get(name)??0
+    name,value,count:methodTransactionIds.get(name)?.size??0
   })).sort((a,b)=>b.value-a.value)};
 }
 export function expenseOverview(
