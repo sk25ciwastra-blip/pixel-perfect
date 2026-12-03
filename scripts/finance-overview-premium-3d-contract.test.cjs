@@ -1,0 +1,36 @@
+// Read-only regression: charts are made richer without changing money sources.
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const route=readFileSync('src/routes/keuangan.tsx','utf8');
+const view=readFileSync('src/components/keuangan-ringkasan-grafik.tsx','utf8');
+const css=readFileSync('src/components/keuangan-ringkasan-grafik.css','utf8');
+const model=readFileSync('src/lib/finance-overview-data.ts','utf8');
+
+assert.ok(route.includes('<KeuanganRingkasanGrafik isTraining={isTraining}/>'), 'Ringkasan must reuse existing five panels');
+assert.ok(view.includes("import { displayExpenseOptionName, splitExpenseNote"), 'Use existing non-mutating expense note parser');
+assert.ok(view.includes(".select('id,created_at,amount,category,note')"), 'Query actual Keperluan note field');
+assert.ok(view.includes("displayExpenseOptionName('keperluan',splitExpenseNote(note).keperluan"), 'Honor renamed historical keperluan');
+assert.ok(view.includes('Keperluan terbesar'), 'Top expense purposes are visible');
+assert.ok(view.includes("(spending?.purposes??[]).slice(0,5)"), 'Five largest Keperluan shown');
+assert.ok(view.includes('item.count} catatan'), 'Purpose frequency and amount both visible');
+assert.ok(view.includes("select('id,created_at,amount,method,transaction_id')"), 'Get unique transaction IDs for payment method counts');
+assert.ok(model.includes("ids.add(payment.transaction_id||payment.id)"), 'Per-method count is distinct transactions, not duplicated payment rows');
+assert.ok(view.includes('withCount/>'), 'Chart exposes method percentages and transactions');
+assert.ok(view.includes("overviewPercent(row.value,total)"), 'Diagram includes percentages');
+assert.ok(view.includes('Penerimaan Tertinggi') && view.includes('Terendah (ada pembayaran)'), 'Income panel includes reliable summaries');
+assert.ok(view.includes('Rata-rata / Hari'), 'Income panel includes averages');
+assert.ok(view.includes('Hari Tersibuk'), 'Transaction panel includes activity peak');
+assert.ok(view.includes('ReferenceLine y={50}'), 'Target 50 appears as chart guide');
+assert.ok(view.includes('transactionChartMax(transactionData?.series??[])'), 'Y axis grows rather than clipping actual values over 50');
+assert.ok(view.includes('role="progressbar"'), 'Target progress is accessible');
+assert.ok(model.includes('export const TRANSACTION_BENCHMARK=50;'), 'Target is a visual benchmark, not fabricated transactions');
+assert.ok(view.includes('stroke="#08a96e"'), 'Income chart uses bright emerald gradient');
+assert.ok(view.includes("COLORS=['#0caf75','#f2ae27','#20a6f0'"), 'Charts have varied bright palette');
+assert.ok(css.includes('Raised satin cards') && css.includes('inset 0 2px 1px'), 'Luxury raised 3D effect');
+assert.ok(css.includes('.kf-overview-insight-grid') && css.includes('.kf-overview-detail-list'), 'Dense premium insights layout');
+assert.ok(css.includes('prefers-reduced-motion: reduce'), 'Reduced-motion accessibility preserved');
+assert.ok(css.includes('.kf-halaman .kf-overview-chart-card'), 'Changes scoped to finance Ringkasan');
+assert.ok(view.includes("refetchInterval:60_000"), 'Data remains fresh and RLS-scoped');
+assert.ok(!view.includes('.insert(') && !view.includes('.update(') && !view.includes('.delete(') && !view.includes('rpc('), 'Charts never mutate LIVE records');
+assert.ok(route.includes('Buka Detail Sesi Kas'), 'Sesi Kas stays accessible');
+console.log('PASS: 3D premium charts, live expense purposes, actual counts, target 50 and cash safety');
