@@ -58,7 +58,7 @@ function MiniLegend({items,total,withCount=false,methodPalette=false}:{items:{na
     </li>)}
   </ul>;
 }
-function InsightTiles({items}:{items:{label:string;value:string;detail?:string}[]}) {
+function InsightTiles({items}:{items:{label:string;value:string;detail?:string | undefined}[]}) {
   return <div className="kf-overview-insight-grid">
     {items.map(row=><div className="kf-overview-insight" key={row.label}>
       <span>{row.label}</span><strong className="tabular-nums">{row.value}</strong>
