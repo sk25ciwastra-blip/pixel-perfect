@@ -1,0 +1,349 @@
+[CmdletBinding(DefaultParameterSetName='Import', SupportsShouldProcess, ConfirmImpact='High')]
+param(
+    [Parameter(Mandatory, ParameterSetName='New')][string]$NewDemoPackage,
+    [Parameter(ParameterSetName='New')][string]$CopyOf,
+    [Parameter(Mandatory, ParameterSetName='Import')][string]$PackagePath,
+    [Parameter(ParameterSetName='Import')][string]$PreviewPath,
+    [Parameter(ParameterSetName='Import')][switch]$PrintOnce,
+    [Parameter(Mandatory, ParameterSetName='Gui')][switch]$Gui,
+    [Parameter(Mandatory, ParameterSetName='Identity')][switch]$ShowTerminalId,
+    [Parameter(Mandatory, ParameterSetName='Test')][switch]$SelfTest,
+    [Parameter(ParameterSetName='Test')][guid]$ReplayTestId = [guid]::Empty
+)
+
+$ErrorActionPreference = 'Stop'
+if ($PSVersionTable.PSEdition -ne 'Desktop') {
+    throw 'Jalankan pendamping dengan Windows PowerShell 5.1 (powershell.exe) untuk renderer GDI.'
+}
+Add-Type -AssemblyName System.Security
+$renderer = Join-Path $PSScriptRoot 'pos58-gdi-demo.ps1'
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+try { $sid = $identity.User.Value } finally { $identity.Dispose() }
+$machine = (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Cryptography' -Name MachineGuid).MachineGuid
+if (-not $machine -or -not $sid) { throw 'Identitas terminal tidak tersedia.' }
+$sha = [Security.Cryptography.SHA256]::Create()
+try {
+    $terminalBytes = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes("baturaden-pos58-demo-v1|$machine|$sid"))
+} finally { $sha.Dispose() }
+$terminalId = [Convert]::ToBase64String($terminalBytes)
+$scope = [Security.Cryptography.DataProtectionScope]::CurrentUser
+$culture = [Globalization.CultureInfo]::GetCultureInfo('id-ID')
+if ($ShowTerminalId) { $terminalId; return }
+
+function New-DemoData {
+    [pscustomobject]@{
+        schema = 'pos58-demo-v1'; terminal_id = $terminalId
+        print_request_id = [guid]::NewGuid().ToString('D'); payment_id = [guid]::NewGuid().ToString('D')
+        print_no = 1; reference = 'DEMO-001'; room = '09'; room_type = 'Standard'; package_name = '2 Jam'
+        check_in = '04/12/2026 14:00'; check_out = '04/12/2026 16:00'; amount = 80000; paid = 80000
+    }
+}
+
+function Export-DemoData($path, $data) {
+    $bytes = [Text.Encoding]::UTF8.GetBytes(($data | ConvertTo-Json -Compress))
+    $sealed = [Security.Cryptography.ProtectedData]::Protect($bytes, $terminalBytes, $scope)
+    $resolved = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($path)
+    $file = [IO.File]::Open($resolved, [IO.FileMode]::CreateNew)
+    try {
+        $encoded = [Text.Encoding]::ASCII.GetBytes([Convert]::ToBase64String($sealed))
+        $file.Write($encoded, 0, $encoded.Length)
+    } finally { $file.Dispose() }
+}
+
+function Import-DemoData($path) {
+    $file = [IO.File]::OpenRead((Resolve-Path -LiteralPath $path).ProviderPath)
+    try {
+        if ($file.Length -lt 1 -or $file.Length -gt 8192) { throw 'Ukuran paket tidak valid.' }
+        $reader = [IO.StreamReader]::new($file)
+        try { $encoded = $reader.ReadToEnd() } finally { $reader.Dispose() }
+    } finally { $file.Dispose() }
+    $signed = $encoded.StartsWith('B25POS58S1.', [StringComparison]::Ordinal)
+    if ($signed) {
+        $parts = $encoded.Split('.')
+        if ($parts.Count -ne 3) { throw 'Format paket bertanda tangan tidak valid.' }
+        $keyPath = Join-Path $PSScriptRoot 'pos58-demo-public-key.json'
+        if (-not (Test-Path -LiteralPath $keyPath -PathType Leaf)) { throw 'Kunci DEMO belum dipasang pada pendamping.' }
+        $key = Get-Content -LiteralPath $keyPath -Raw | ConvertFrom-Json
+        $parameters = New-Object Security.Cryptography.RSAParameters
+        $parameters.Modulus = [Convert]::FromBase64String($key.modulus)
+        $parameters.Exponent = [Convert]::FromBase64String($key.exponent)
+        if ($parameters.Modulus.Length -lt 256 -or $parameters.Modulus.Length -gt 512 -or
+            $parameters.Exponent.Length -ne 3 -or [Convert]::ToBase64String($parameters.Exponent) -cne 'AQAB') {
+            throw 'Kunci publik DEMO tidak valid.'
+        }
+        $bytes = [Convert]::FromBase64String($parts[1])
+        $signature = [Convert]::FromBase64String($parts[2])
+        $rsa = [Security.Cryptography.RSA]::Create()
+        try {
+            $rsa.ImportParameters($parameters)
+            if (-not $rsa.VerifyData($bytes, $signature, [Security.Cryptography.HashAlgorithmName]::SHA256,
+                    [Security.Cryptography.RSASignaturePadding]::Pkcs1)) { throw 'Tanda tangan DEMO tidak valid.' }
+        } finally { $rsa.Dispose() }
+    } else {
+        try {
+            $sealed = [Convert]::FromBase64String($encoded)
+            $bytes = [Security.Cryptography.ProtectedData]::Unprotect($sealed, $terminalBytes, $scope)
+        } catch { throw 'Paket rusak atau berasal dari terminal atau pengguna Windows lain.' }
+    }
+    $data = [Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json
+
+    $fields = @('schema','terminal_id','print_request_id','payment_id','print_no','reference',
+        'room','room_type','package_name','check_in','check_out','amount','paid')
+    $schema = 'pos58-demo-v1'
+    if ($signed) {
+        $schema = 'pos58-web-demo-v1'
+        $fields += 'expires_at_ms'
+    }
+    if ($data -isnot [pscustomobject] -or
+        @(Compare-Object $fields @($data.PSObject.Properties.Name) -CaseSensitive).Count -ne 0 -or
+        $data.schema -isnot [string] -or $data.terminal_id -isnot [string] -or
+        $data.schema -cne $schema -or $data.terminal_id -cne $terminalId) {
+        throw 'Skema atau identitas terminal tidak valid.'
+    }
+    foreach ($field in 'print_request_id','payment_id') {
+        $id = [guid]::Empty
+        if ($data.$field -isnot [string] -or -not [guid]::TryParseExact($data.$field, 'D', [ref]$id) -or
+            $id -eq [guid]::Empty) { throw "Identitas tidak valid: $field" }
+        $data.$field = $id.ToString('D')
+    }
+    if (($data.print_no -isnot [int] -and $data.print_no -isnot [long]) -or
+        $data.print_no -lt 1 -or $data.print_no -gt 99 -or
+        $data.reference -isnot [string] -or $data.reference -cnotmatch '\ADEMO-[0-9]{3}\z') {
+        throw 'Nomor atau referensi DEMO tidak valid.'
+    }
+    foreach ($field in 'room','room_type','package_name') {
+        if ($data.$field -isnot [string] -or $data.$field -cnotmatch '\A[A-Za-z0-9 -]{1,24}\z' -or
+            [string]::IsNullOrWhiteSpace($data.$field)) { throw "Rincian tidak valid: $field" }
+    }
+    $in = [datetime]::MinValue
+    $out = [datetime]::MinValue
+    $style = [Globalization.DateTimeStyles]::None
+    if ($data.check_in -isnot [string] -or $data.check_out -isnot [string] -or
+        -not [datetime]::TryParseExact($data.check_in, 'dd/MM/yyyy HH:mm', $culture, $style, [ref]$in) -or
+        -not [datetime]::TryParseExact($data.check_out, 'dd/MM/yyyy HH:mm', $culture, $style, [ref]$out) -or
+        $out -le $in) { throw 'Waktu check-in/check-out tidak valid.' }
+    if (($data.amount -isnot [int] -and $data.amount -isnot [long]) -or
+        ($data.paid -isnot [int] -and $data.paid -isnot [long]) -or $data.amount -lt 1 -or
+        $data.amount -gt 99999999 -or $data.paid -lt 1 -or $data.paid -gt $data.amount) {
+        throw 'Nominal DEMO tidak valid.'
+    }
+    Assert-DemoExpiry $data
+    return $data
+}
+
+function Assert-DemoExpiry($data) {
+    if ($data.schema -cne 'pos58-web-demo-v1') { return }
+    $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    if ($data.expires_at_ms -isnot [long] -or $data.expires_at_ms -le $now -or
+        $data.expires_at_ms -gt ($now + 31 * 60 * 1000)) { throw 'Masa berlaku paket web DEMO tidak valid.' }
+}
+
+function Write-PrintEvent($file, $data, $status, $detail) {
+    $record = [ordered]@{
+        utc = [datetime]::UtcNow.ToString('o'); terminal_id = $terminalId; printer = 'POS-58 (1)'
+        print_request_id = $data.print_request_id; payment_id = $data.payment_id
+        print_no = $data.print_no; status = $status; detail = $detail
+    }
+    $bytes = [Text.Encoding]::UTF8.GetBytes(($record | ConvertTo-Json -Compress) + [Environment]::NewLine)
+    $file.Write($bytes, 0, $bytes.Length)
+    $file.Flush($true)
+}
+
+function Open-PrintReservation($directory, $data) {
+    [void][IO.Directory]::CreateDirectory($directory)
+    if ($data.print_no -gt 1) {
+        $previous = Join-Path $directory ('{0}-{1}.jsonl' -f $data.payment_id, ($data.print_no - 1))
+        if (-not [IO.File]::Exists($previous)) { throw 'Cetak sebelumnya belum tercatat.' }
+        $last = Get-Content -LiteralPath $previous -Tail 1 | ConvertFrom-Json
+        if ($last.status -cne 'SUBMITTED_PHYSICAL_UNVERIFIED' -or $last.payment_id -cne $data.payment_id -or
+            $last.terminal_id -cne $terminalId -or $last.print_no -ne ($data.print_no - 1)) {
+            throw 'Status cetak sebelumnya belum pasti. Periksa antrean dan hasil fisik.'
+        }
+    }
+    $path = Join-Path $directory ('{0}-{1}.jsonl' -f $data.payment_id, $data.print_no)
+    try { $file = [IO.File]::Open($path, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::Read) }
+    catch [IO.IOException] { throw 'Urutan cetak sudah dicadangkan atau jurnal tidak tersedia.' }
+    try {
+        Write-PrintEvent $file $data 'RESERVED' $null
+        $requestPath = Join-Path $directory ($data.print_request_id + '.request')
+        try { $request = [IO.File]::Open($requestPath, [IO.FileMode]::CreateNew) }
+        catch [IO.IOException] { throw 'Print request sudah dicadangkan atau jurnal tidak tersedia.' }
+        try { $request.Flush($true) } finally { $request.Dispose() }
+        return $file
+    } catch {
+        $file.Dispose()
+        throw
+    }
+}
+
+function Invoke-DemoRender($data, [switch]$Submit, [string]$OutputPath) {
+    $charge = $data.amount.ToString('N0', $culture)
+    $paid = $data.paid.ToString('N0', $culture)
+    $balance = ($data.amount - $data.paid).ToString('N0', $culture)
+    $copy = if ($data.print_no -gt 1) { 'SALINAN ' + ($data.print_no - 1) } else { '' }
+    $options = @{
+        FullReceipt = $true; PrintOnce = $Submit; PreviewPath = $OutputPath
+        CopyLabel = $copy; RequestId = [guid]$data.print_request_id
+        ReceiptLines = @(
+            "Referensi: $($data.reference)", "Kamar $($data.room) - $($data.room_type)",
+            "Paket: $($data.package_name)", "Check-in: $($data.check_in)", "Check-out: $($data.check_out)",
+            "Biaya kamar: Rp $charge", "Total tagihan: Rp $charge", "Dibayar tunai: Rp $paid", "Sisa tagihan: Rp $balance"
+        )
+    }
+    & $renderer @options
+}
+
+if ($SelfTest) {
+    $testId = if ($ReplayTestId -ne [guid]::Empty) { $ReplayTestId } else { [guid]::NewGuid() }
+    $scratch = Join-Path ([IO.Path]::GetTempPath()) ('pos58-test-' + $testId.ToString('N'))
+    $journal = Join-Path $scratch 'journal'
+    $path = Join-Path $scratch 'demo.pos58'
+    if ($ReplayTestId -ne [guid]::Empty) {
+        $journal = Join-Path $scratch 'restart'
+        $original = Import-DemoData $path
+        $copy = Import-DemoData (Join-Path $scratch 'copy.pos58')
+        $cases = @(
+            @{ Data = $original; Error = 'Urutan cetak sudah dicadangkan atau jurnal tidak tersedia.' }
+            @{ Data = $copy; Error = 'Status cetak sebelumnya belum pasti. Periksa antrean dan hasil fisik.' }
+        )
+        foreach ($case in $cases) {
+            try { $unexpected = Open-PrintReservation $journal $case.Data }
+            catch {
+                if ($_.Exception.Message -cne $case.Error) { throw }
+                continue
+            }
+            $unexpected.Dispose()
+            throw 'Restart replay or copy after an uncertain result was accepted.'
+        }
+        'PASS: fresh PowerShell process rejected replay and copy after an uncertain result.'
+        return
+    }
+    [void][IO.Directory]::CreateDirectory($scratch)
+    Export-DemoData $path (New-DemoData)
+    $first = Import-DemoData $path
+    Invoke-DemoRender $first
+    $copy = $first.PSObject.Copy()
+    $copy.print_no = 2
+    $copy.print_request_id = [guid]::NewGuid().ToString('D')
+    $file = Open-PrintReservation $journal $first
+    try {
+        foreach ($attempt in @($first, $copy)) {
+            try { $unexpected = Open-PrintReservation $journal $attempt } catch { $unexpected = $null }
+            if ($unexpected) { $unexpected.Dispose(); throw 'Duplicate or out-of-order submission accepted.' }
+        }
+        Write-PrintEvent $file $first 'SUBMITTED_PHYSICAL_UNVERIFIED' 'SIMULATION ONLY'
+    } finally { $file.Dispose() }
+    $replayed = $first.PSObject.Copy()
+    $replayed.payment_id = [guid]::NewGuid().ToString('D')
+    try { $unexpected = Open-PrintReservation $journal $replayed } catch { $unexpected = $null }
+    if ($unexpected) { $unexpected.Dispose(); throw 'Duplicate request ID accepted.' }
+    $file = Open-PrintReservation $journal $copy
+    $file.Dispose()
+    Invoke-DemoRender $copy
+    $uncertainJournal = Join-Path $scratch 'restart'
+    $file = Open-PrintReservation $uncertainJournal $first
+    try { Write-PrintEvent $file $first 'ERROR_SUBMISSION_UNCERTAIN' 'SIMULATION ONLY' }
+    finally { $file.Dispose() }
+    # The child reads only this test fixture and never enters the print branch.
+    Export-DemoData (Join-Path $scratch 'copy.pos58') $copy
+    & (Join-Path $PSHOME 'powershell.exe') -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -SelfTest -ReplayTestId $testId
+    if ($LASTEXITCODE -ne 0) { throw 'Restart verification failed.' }
+    foreach ($mode in 'terminal','extra-field','amount','command-as-text','tamper') {
+        $bad = $first.PSObject.Copy()
+        switch ($mode) {
+            'terminal' { $bad.terminal_id = 'other-terminal' }
+            'extra-field' { $bad | Add-Member -NotePropertyName command -NotePropertyValue 'unexpected' }
+            'amount' { $bad.paid = -1 }
+            'command-as-text' { $bad.room = 'x; Start-Process calc' }
+        }
+        $badPath = Join-Path $scratch "$mode.pos58"
+        Export-DemoData $badPath $bad
+        if ($mode -eq 'tamper') { [IO.File]::AppendAllText($badPath, '!') }
+        try { $unexpected = Import-DemoData $badPath } catch { $unexpected = $null }
+        if ($unexpected) { throw "Invalid package accepted: $mode" }
+    }
+    "PASS: import, terminal, schema, duplicate, copy order and GDI. No print. Test data: $scratch"
+    return
+}
+
+if ($PSCmdlet.ParameterSetName -eq 'New') {
+    $data = if ($CopyOf) { Import-DemoData $CopyOf } else { New-DemoData }
+    if ($CopyOf) {
+        if ($data.schema -cne 'pos58-demo-v1') { throw 'Salinan paket web harus diterbitkan oleh server.' }
+        if ($data.print_no -ge 99) { throw 'Batas nomor salinan tercapai.' }
+        $data.print_no++
+        $data.print_request_id = [guid]::NewGuid().ToString('D')
+    }
+    Export-DemoData $NewDemoPackage $data
+    Get-Item -LiteralPath $NewDemoPackage
+    return
+}
+
+if ($Gui) {
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -AssemblyName System.Drawing
+    try {
+        $picker = New-Object Windows.Forms.OpenFileDialog
+        $picker.Filter = 'Paket Baturaden POS58 (*.pos58)|*.pos58'
+        $picker.Title = "Buka paket DEMO Baturaden POS58"
+        [Windows.Forms.Clipboard]::SetText($terminalId)
+        [void][Windows.Forms.MessageBox]::Show(
+            "ID terminal disalin. Tempel ID ini pada formulir DEMO web jika perlu, lalu pilih paket unduhan.",
+            'Pendamping POS58')
+        try {
+            if ($picker.ShowDialog() -ne 'OK') { return }
+            $data = Import-DemoData $picker.FileName
+        } finally { $picker.Dispose() }
+        $preview = Join-Path ([IO.Path]::GetTempPath()) ('pos58-gui-' + [guid]::NewGuid().ToString('N') + '.png')
+        Invoke-DemoRender $data -OutputPath $preview
+        $form = New-Object Windows.Forms.Form
+        $picture = New-Object Windows.Forms.PictureBox
+        try {
+            $form.Text = 'Pratinjau DEMO - POS-58 (1)'
+            $form.ClientSize = New-Object Drawing.Size(420, 690)
+            $picture.Image = [Drawing.Image]::FromFile($preview)
+            $picture.Dock = 'Fill'
+            $picture.SizeMode = 'Zoom'
+            $confirm = New-Object Windows.Forms.Button
+            $confirm.Text = 'Cetak satu DEMO'
+            $confirm.Dock = 'Bottom'
+            $confirm.DialogResult = 'OK'
+            $form.Controls.Add($picture)
+            $form.Controls.Add($confirm)
+            if ($form.ShowDialog() -ne 'OK') { return }
+        } finally {
+            if ($picture.Image) { $picture.Image.Dispose() }
+            $form.Dispose()
+            if ([IO.File]::Exists($preview)) { [IO.File]::Delete($preview) }
+        }
+    } catch {
+        [void][Windows.Forms.MessageBox]::Show($_.Exception.Message, 'Paket DEMO ditolak')
+        throw
+    }
+} else {
+    $data = Import-DemoData $PackagePath
+    Invoke-DemoRender $data -OutputPath $PreviewPath
+    if (-not $PrintOnce -or -not $PSCmdlet.ShouldProcess('POS-58 (1)', "Kirim satu DEMO $($data.print_request_id)")) { return }
+}
+
+Assert-DemoExpiry $data
+$ledger = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Baturaden25\Pos58Demo\journal'
+$file = Open-PrintReservation $ledger $data
+try {
+    try { Invoke-DemoRender $data -Submit }
+    catch {
+        Write-PrintEvent $file $data 'ERROR_SUBMISSION_UNCERTAIN' $_.Exception.Message
+        throw
+    }
+    Write-PrintEvent $file $data 'SUBMITTED_PHYSICAL_UNVERIFIED' 'GDI returned without error.'
+    [pscustomobject]@{
+        PrintRequestId = $data.print_request_id
+        PrintNo = $data.print_no
+        Printer = 'POS-58 (1)'
+        Status = 'SUBMITTED_PHYSICAL_UNVERIFIED'
+    }
+    if ($Gui) {
+        [void][Windows.Forms.MessageBox]::Show(
+            "Pekerjaan dikirim ke Windows. Periksa hasil fisik. ID: $($data.print_request_id)", 'Pendamping POS58')
+    }
+} finally { $file.Dispose() }

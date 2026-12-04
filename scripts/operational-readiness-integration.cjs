@@ -28,9 +28,12 @@ function findNode(file, predicate) {
 }
 const formFile = 'src/components/formulir-pemesanan.tsx';
 const saveNode = findNode(formFile, (n) => ts.isFunctionDeclaration(n) && n.name?.text === 'save');
+const whatsApp = load(read('src/lib/whatsapp.ts'));
+const { bookingPhoneInput } = load(read('src/lib/guest-search.ts'), { '@/lib/whatsapp': whatsApp });
 function saveHarness(overrides = {}) {
   const calls = [], messages = [];
   const context = {
+    pending: { current: false }, isOffer: false, offer: null, bookingPhoneInput, addressEdited: false,
     dataError: '', dataLoading: false, mode: 'booking', scheduledDate: '2026-12-01', scheduledTime: '13:00',
     phone: '081234567890', name: 'Dummy', address: 'Local', matchedGuest: undefined,
     methods: ['Cash', 'QRIS'], nominal: { Cash: '80000', QRIS: '50000' }, amount: '80000', method: 'Cash',
@@ -55,7 +58,11 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
     calls.push([name, args]);
     if (rpcImpl) return rpcImpl(name, args);
     if (name === 'issue_payment_receipt') return { data: 'receipt-' + args._payment_id };
-    if (name === 'request_receipt_print') return { data: { print_request_id: 'request-' + args._receipt_id, print_no: 1, copy_label: '', receipt_snapshot: {}, template_snapshot: {} } };
+    if (name === 'request_receipt_print') return { data: {
+      print_request_id: 'request-' + args._receipt_id, print_no: 1, copy_label: '', receipt_snapshot: {},
+      template_snapshot: { language: 'en', paper_width_mm: 58,
+        blocks: ['header', 'transaction_details', 'description', 'payment_history', 'current_payment', 'totals', 'footer'].map(key => ({ key })) },
+    } };
     return { data: null };
   };
   const window = { open() {
@@ -64,6 +71,7 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
     windows.push(popup); return popup;
   } };
   const api = load(read('src/lib/receipt-print.ts'), {
+    '../assets/receipt-thermal-logo-monochrome.png?inline': { default: 'data:image/png;base64,' },
     '@/lib/data-live': { rpc }, '@/lib/feature-flags': { featureFlags: { receipt58mm: enabled } },
     '@/integrations/supabase/client': { supabase: { from: queryImpl ?? (() => { throw Error('Unexpected database query'); }) } },
   }, { window });
@@ -91,6 +99,12 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
     assert.equal(h.calls[0][0], 'combined'); assert.equal(h.calls[0][1]._guest_count, 3);
     assert.equal(h.calls[0][1]._payments.reduce((sum, p) => sum + p.amount, 0), 130000);
     assert.equal(JSON.parse(h.calls[0][1]._request_fingerprint).guestCount, 3);
+  });
+  await check('Booking submit exits without RPC while its pending ref is set', async () => {
+    const h = saveHarness({ pending: { current: true } });
+    await h.run();
+    assert.deepEqual(h.calls, []);
+    assert.deepEqual(h.messages, []);
   });
   await check('Training combined extra-guest uses existing training wrapper', async () => {
     const h = saveHarness({ isTraining: true }); await h.run();
@@ -157,25 +171,42 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
     if (typeof node !== 'object') return String(node);
     return typeof node.type === 'function' ? text(node.type(node.props)) : text(node.props?.children);
   }
-  await check('Detail integration: stored guest/price snapshots and OPEN session render correctly', () => {
+  await check('Detail integration: scoped transaction, stored price snapshots and payment totals render correctly', () => {
     const data = { transactions: [{ id: 'tx', transaction_number: 'TEST', guest_id: 'g', room_id: 'r', package_id: 'p',
       guest_count: 3, base_price_snapshot: 80000, extra_guest_charge: 50000, extra_guest_count: 1, extra_guest_unit_price: 50000,
       price_snapshot: 130000, status: 'check_in', day_mode: 'weekday', created_by: 'u' }],
-      payments: [{ id: 'pay', transaction_id: 'tx', cash_session_id: 's', amount: 130000, kind: 'payment' }],
+      payments: [{ id: 'pay', transaction_id: 'tx', cash_session_id: 's', amount: 130000, kind: 'payment', method: 'Cash' },
+        { id: 'unrelated-pay', transaction_id: 'other', amount: 999999, kind: 'payment', method: 'QRIS' }],
       guests: [], rooms: [], room_types: [], packages: [], employees: [], finance_cash_sessions: [{ id: 's', status: 'OPEN', operational_date: '2026-11-12' }], housekeeping_history: [] };
+    const queries = [];
     const modules = {
       'react/jsx-runtime': { jsx, jsxs: jsx }, 'lucide-react': new Proxy({}, { get: (_, key) => key }),
+      react: { useState: value => [value, () => {}] },
+      '@/components/hapus-data-demo': {}, '@/components/operasional-krem.css': {}, '@/components/detail-transaksi.css': {},
+      '@/lib/use-payment-confirmation': { usePaymentConfirmation: () => ({}) },
+      '@/components/konfirmasi-pembayaran': {}, '@/lib/feature-flags': { featureFlags: { receipt58mm: false } },
+      '@/components/pos58-demo-download': { Pos58DemoDownload: () => '' },
+      '@/lib/transaction-checkout-deadline': { batasCheckoutTransaksi: () => null },
       '@/components/detail-premium': {}, '@/components/kerangka': { LambangTeratai: 'logo' },
       '@/components/ikon-whatsapp': { IkonWhatsApp: 'whatsapp' }, '@/lib/aksi-operasional': { bolehHubungiTamu: () => false },
       '@/lib/whatsapp': {}, '@/lib/peran': { usePeran: () => ({ posisiKode: 'owner' }) },
-      '@/lib/data-live': { useTable: (name) => ({ rows: data[name] ?? [] }) }, '@/lib/data-contoh': { rupiah: String },
-      '@/lib/waktu-transaksi': { durasiWib: () => '', jamWib: () => '', tanggalWib: (v) => v, waktuWib: () => '' },
-      '@/components/receipt-actions': { ReceiptPrintButton: () => '', ReceiptHistoryButton: () => '' },
+      '@/lib/data-live': { useTable: (name, enabled, filter) => {
+        queries.push([name, enabled, filter?.column, filter?.value]);
+        return { rows: data[name] ?? [] };
+      } }, '@/lib/data-contoh': { rupiah: String },
+      '@/lib/waktu-transaksi': { jejakWib: () => '', jamWib: () => '', tanggalHariWib: () => '', waktuWib: () => '' },
+      '@/components/receipt-actions': { ReceiptPrinterTestButton: () => '' },
     };
     const api = load(read('src/components/detail-transaksi.tsx'), modules);
     const rendered = text(api.DetailTransaksi({ transactionId: 'tx', onClose() {} }));
-    assert.match(rendered, /Jumlah Tamu\s*:\s*3/); assert.match(rendered, /Extra Guest\s+1\s+50000\s+50000/);
-    assert.match(rendered, /80000\s+80000/); assert.match(rendered, /Terbuka/);
+    assert.deepEqual(queries[0], ['transactions', true, 'id', 'tx']);
+    assert.deepEqual(queries[1], ['payments', true, 'transaction_id', 'tx']);
+    assert.match(rendered, /Tamu Tambahan\s*×\s*1\s+50000/);
+    assert.match(rendered, /80000/);
+    assert.match(rendered, /Total Transaksi\s+130000/);
+    assert.match(rendered, /Total Dibayar\s+130000/);
+    assert.match(rendered, /Sisa Tagihan\s+0/);
+    assert.doesNotMatch(rendered, /999999/);
   });
   await check('Receipt control integration: popup precedes lookup and batch; OFF renders nothing', async () => {
     const events = [];

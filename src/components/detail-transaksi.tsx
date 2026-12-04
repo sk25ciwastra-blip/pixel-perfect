@@ -17,6 +17,7 @@ import { useTable } from '@/lib/data-live';
 import { rupiah } from '@/lib/data-contoh';
 import { waktuWib, jejakWib, tanggalHariWib, jamWib } from '@/lib/waktu-transaksi';
 import { ReceiptTransactionButton, ReceiptPrinterTestButton } from '@/components/receipt-actions';
+import { Pos58DemoDownload } from '@/components/pos58-demo-download';
 import { featureFlags } from '@/lib/feature-flags';
 import { batasCheckoutTransaksi } from '@/lib/transaction-checkout-deadline';
 
@@ -296,6 +297,7 @@ export function DetailTransaksi({
                   ? <ReceiptTransactionButton transactionNumber={transaction.transaction_number} label="Cetak Struk" />
                   : <button type="button" disabled title="Cetak struk pembayaran resmi belum diaktifkan. Owner dapat mencoba printer dengan tombol Tes Printer 58 mm."><Printer />Cetak Struk</button>}
                 {posisiKode === 'owner' && <ReceiptPrinterTestButton />}
+                {posisiKode === 'owner' && import.meta.env['VITE_POS58_DEMO_ENABLED'] === 'true' && <Pos58DemoDownload />}
               </span>
             </>}
             {transaction.demo_archived_at && <span className="text-xs font-semibold">Arsip DEMO</span>}
