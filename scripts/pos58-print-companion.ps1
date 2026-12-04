@@ -5,6 +5,8 @@ param(
     [Parameter(Mandatory, ParameterSetName='Import')][string]$PackagePath,
     [Parameter(ParameterSetName='Import')][string]$PreviewPath,
     [Parameter(ParameterSetName='Import')][switch]$PrintOnce,
+    [Parameter(ParameterSetName='Import')]
+    [Parameter(ParameterSetName='Gui')][switch]$PreviewOnly,
     [Parameter(Mandatory, ParameterSetName='Gui')][switch]$Gui,
     [Parameter(Mandatory, ParameterSetName='Identity')][switch]$ShowTerminalId,
     [Parameter(Mandatory, ParameterSetName='Test')][switch]$SelfTest,
@@ -177,12 +179,14 @@ function Open-PrintReservation($directory, $data) {
 }
 
 function Invoke-DemoRender($data, [switch]$Submit, [string]$OutputPath) {
+    $previewMode = $PreviewOnly.IsPresent -or $data.schema -ceq 'pos58-web-demo-v1'
+    if ($previewMode -and $Submit) { throw 'Preview Only: pengiriman fisik dinonaktifkan.' }
     $charge = $data.amount.ToString('N0', $culture)
     $paid = $data.paid.ToString('N0', $culture)
     $balance = ($data.amount - $data.paid).ToString('N0', $culture)
     $copy = if ($data.print_no -gt 1) { 'SALINAN ' + ($data.print_no - 1) } else { '' }
     $options = @{
-        FullReceipt = $true; PrintOnce = $Submit; PreviewPath = $OutputPath
+        FullReceipt = $true; PrintOnce = $Submit; PreviewOnly = $previewMode; PreviewPath = $OutputPath
         CopyLabel = $copy; RequestId = [guid]$data.print_request_id
         ReceiptLines = @(
             "Referensi: $($data.reference)", "Kamar $($data.room) - $($data.room_type)",
@@ -299,18 +303,22 @@ if ($Gui) {
         $form = New-Object Windows.Forms.Form
         $picture = New-Object Windows.Forms.PictureBox
         try {
-            $form.Text = 'Pratinjau DEMO - POS-58 (1)'
+            $previewMode = $PreviewOnly.IsPresent -or $data.schema -ceq 'pos58-web-demo-v1'
+            $form.Text = if ($previewMode) { 'Preview Only - DEMO POS58' } else { 'Pratinjau DEMO - POS-58 (1)' }
             $form.ClientSize = New-Object Drawing.Size(420, 690)
             $picture.Image = [Drawing.Image]::FromFile($preview)
             $picture.Dock = 'Fill'
             $picture.SizeMode = 'Zoom'
-            $confirm = New-Object Windows.Forms.Button
-            $confirm.Text = 'Cetak satu DEMO'
-            $confirm.Dock = 'Bottom'
-            $confirm.DialogResult = 'OK'
             $form.Controls.Add($picture)
-            $form.Controls.Add($confirm)
-            if ($form.ShowDialog() -ne 'OK') { return }
+            if (-not $previewMode) {
+                $confirm = New-Object Windows.Forms.Button
+                $confirm.Text = 'Cetak satu DEMO'
+                $confirm.Dock = 'Bottom'
+                $confirm.DialogResult = 'OK'
+                $form.Controls.Add($confirm)
+            }
+            $result = $form.ShowDialog()
+            if ($previewMode -or $result -ne 'OK') { return }
         } finally {
             if ($picture.Image) { $picture.Image.Dispose() }
             $form.Dispose()
@@ -322,10 +330,16 @@ if ($Gui) {
     }
 } else {
     $data = Import-DemoData $PackagePath
+    if ($PrintOnce -and ($PreviewOnly.IsPresent -or $data.schema -ceq 'pos58-web-demo-v1')) {
+        throw 'Preview Only: pengiriman fisik dinonaktifkan.'
+    }
     Invoke-DemoRender $data -OutputPath $PreviewPath
     if (-not $PrintOnce -or -not $PSCmdlet.ShouldProcess('POS-58 (1)', "Kirim satu DEMO $($data.print_request_id)")) { return }
 }
 
+if ($PreviewOnly.IsPresent -or $data.schema -ceq 'pos58-web-demo-v1') {
+    throw 'Preview Only: pengiriman fisik dinonaktifkan.'
+}
 Assert-DemoExpiry $data
 $ledger = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Baturaden25\Pos58Demo\journal'
 $file = Open-PrintReservation $ledger $data

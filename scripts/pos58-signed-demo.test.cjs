@@ -61,15 +61,16 @@ test('server boundary rejects browser amounts, unauthorized roles, wrong origin 
   assert.equal(middleware[0], auth);
   assert.equal(schema.safeParse({ terminalId: sampleTerminal, amount: 1 }).success, false);
   let owner = false;
-  const context = { userId: 'staff', supabase: { async rpc(name, args) {
+  const context = { userId: 'receptionist', supabase: { async rpc(name, args) {
     assert.equal(name, 'has_role');
     assert.equal(args._role, 'owner');
-    assert.equal(args._user_id, 'staff');
+    assert.equal(args._user_id, context.userId);
     return { data: owner };
   } } };
   const data = schema.parse({ terminalId: sampleTerminal });
   await assert.rejects(handler({ data, context }), /Hanya Owner/);
   owner = true;
+  context.userId = 'owner';
   url = 'https://production.example.test';
   await assert.rejects(handler({ data, context }), /belum tersedia/);
   url = origin;
@@ -90,9 +91,15 @@ test('Windows imports only a valid signed terminal-bound DEMO without printing',
       fs.copyFileSync(path.join(__dirname, '..', file), dest);
     }
     const script = path.join(scratch, 'scripts/pos58-print-companion.ps1');
-    const run = (...args) => execFileSync('powershell.exe', [
-      '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, ...args,
+    const runFile = (file, ...args) => execFileSync('powershell.exe', [
+      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file, ...args,
     ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const run = (...args) => runFile(script, ...args);
+    const runCommand = command => execFileSync('powershell.exe', [
+      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command,
+    ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], cwd: scratch });
+    const queue = () => runCommand("$ErrorActionPreference='Stop'; Get-PrintJob -PrinterName 'POS-58 (1)' | Select-Object -ExpandProperty ID").trim();
+    const jobsBefore = queue();
     const terminal = run('-ShowTerminalId').trim();
     const jwk = publicKey.export({ format: 'jwk' });
     const b64 = value => Buffer.from(value, 'base64url').toString('base64');
@@ -102,11 +109,31 @@ test('Windows imports only a valid signed terminal-bound DEMO without printing',
     const preview = path.join(scratch, 'preview.png');
     const valid = issuer.signPos58Demo(terminal, pem).contents;
     fs.writeFileSync(packagePath, valid);
-    const output = run('-PackagePath', packagePath, '-PreviewPath', preview);
+    const output = run('-PackagePath', packagePath, '-PreviewOnly', '-PreviewPath', preview);
     assert.match(output, /352 x 612/);
     assert.match(output, /57[,.]81 x 76[,.]70 mm/);
     const baseline = process.env['POS58_BASELINE_PNG'];
     if (baseline) assert.deepEqual(fs.readFileSync(preview), fs.readFileSync(baseline));
+    assert.throws(() => run('-PackagePath', packagePath, '-PrintOnce'), /Preview Only/);
+    assert.throws(() => run('-PackagePath', packagePath, '-PrintOnce', '-PreviewOnly'), /Preview Only/);
+    assert.match(run('-PackagePath', packagePath, '-PreviewOnly'), /352 x 612/); // replay may preview only
+    assert.throws(() => run('-PackagePath', packagePath, '-PrintOnce'), /Preview Only/);
+
+    // Exercise the renderer entry points as well as the companion. If the
+    // managed guard regresses, a missing logo still prevents PrintDocument use.
+    const local = path.join(scratch, 'local.pos58');
+    run('-NewDemoPackage', local);
+    assert.throws(() => run('-PackagePath', local, '-PrintOnce', '-PreviewOnly'), /Preview Only/);
+    const renderer = path.join(scratch, 'scripts/pos58-gdi-demo.ps1');
+    assert.throws(() => runFile(renderer, '-PreviewOnly', '-PrintOnce', '-FullReceipt'), /Preview Only/);
+    assert.match(runCommand([
+      "$ErrorActionPreference='Stop'",
+      "& .\\scripts\\pos58-gdi-demo.ps1 -FullReceipt -PreviewOnly | Out-Null",
+      "try { [Pos58GdiDemo]::Run($true,$true,'missing-demo-logo.png',$null,$null,$null,[guid]::Empty) }",
+      "catch { if ($_.Exception.InnerException.Message -ne 'Preview Only: physical GDI submission is disabled.') { throw }; 'Managed entry refused'; exit 0 }",
+      "throw 'The managed entry did not reject physical GDI submission'",
+    ].join('; ').replace(' }; catch', ' } catch')), /Managed entry refused/);
+    assert.equal(queue(), jobsBefore);
 
     const [version, payload, sig] = valid.split('.');
     const snapshot = JSON.parse(Buffer.from(payload, 'base64'));
@@ -123,7 +150,7 @@ test('Windows imports only a valid signed terminal-bound DEMO without printing',
     assert.throws(() => run('-PackagePath', packagePath), /Skema/);
   } finally {
     // Remove only the files created by this test.
-    for (const file of ['demo.pos58', 'preview.png', 'scripts/pos58-demo-public-key.json',
+    for (const file of ['demo.pos58', 'local.pos58', 'preview.png', 'scripts/pos58-demo-public-key.json',
       'scripts/pos58-print-companion.ps1', 'scripts/pos58-gdi-demo.ps1', 'src/assets/receipt-thermal-logo-monochrome.png']) {
       fs.rmSync(path.join(scratch, file), { force: true });
     }

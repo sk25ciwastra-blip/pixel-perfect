@@ -1,6 +1,6 @@
 [CmdletBinding()]
-param([switch]$PrintOnce, [switch]$FullReceipt, [string]$PreviewPath,
-    [string[]]$ReceiptLines, [string]$CopyLabel, [guid]$RequestId)
+param([switch]$PrintOnce, [switch]$PreviewOnly, [switch]$FullReceipt, [string]$PreviewPath,
+    [string[]]$ReceiptLines, [string]$CopyLabel, [guid]$RequestId = [guid]::Empty)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -169,9 +169,12 @@ public static class Pos58GdiDemo
         return bitmap;
     }
 
-    public static void Run(bool printOnce, string logoPath, string previewPath, string[] details,
+    public static void Run(bool printOnce, bool previewOnly, string logoPath, string previewPath, string[] details,
         string copyLabel, Guid requestId)
     {
+        if (previewOnly && printOnce)
+            throw new InvalidOperationException("Preview Only: physical GDI submission is disabled.");
+
         using (Bitmap receipt = String.IsNullOrEmpty(logoPath) ? null : RenderReceipt(logoPath, details, copyLabel))
         using (var document = new PrintDocument())
         {
@@ -259,6 +262,7 @@ public static class Pos58GdiDemo
 }
 
 if ($PrintOnce) {
+    if ($PreviewOnly) { throw 'Preview Only: physical GDI submission is disabled.' }
     $printer = Get-Printer -Name 'POS-58 (1)'
     if ($printer.DriverName -ne 'POS-58 11.3.0.1' -or $printer.PortName -ne 'USB002' -or
         $printer.PrinterStatus -ne 'Normal' -or (Get-PrintJob -PrinterName $printer.Name)) {
@@ -277,4 +281,5 @@ if (-not $ReceiptLines) {
     )
 }
 if ($ReceiptLines.Count -ne 9) { throw 'DEMO memerlukan tepat sembilan baris rincian.' }
-[Pos58GdiDemo]::Run($PrintOnce.IsPresent, $logoPath, $PreviewPath, $ReceiptLines, $CopyLabel, $RequestId)
+[Pos58GdiDemo]::Run($PrintOnce.IsPresent, $PreviewOnly.IsPresent, $logoPath, $PreviewPath,
+    $ReceiptLines, $CopyLabel, $RequestId)
