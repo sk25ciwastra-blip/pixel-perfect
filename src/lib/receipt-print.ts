@@ -168,19 +168,37 @@ export function openReceiptPrintWindow() {
   popup.document.close();
   return popup;
 }
-export function openReceiptPrintPreview(receipts: ReceiptPrintData[], popup: Window) {
+async function waitForReceiptAssets(popup: Window) {
+  await Promise.all(Array.from(popup.document.images).map(async (image) => {
+    if (!image.complete) {
+      await new Promise<void>((resolve, reject) => {
+        image.addEventListener("load", () => resolve(), { once: true });
+        image.addEventListener("error", () => reject(new Error("Logo struk gagal dimuat.")), { once: true });
+      });
+    }
+    if (typeof image.decode === "function") await image.decode();
+  }));
+  if (popup.document.fonts) await popup.document.fonts.ready;
+}
+
+const RECEIPT_PAGE_FALLBACK_MM = 200;
+function receiptPageLengthMm(heightPx: number, pxPerMm: number) {
+  const measured = heightPx / pxPerMm + 3.5;
+  const safe = Number.isFinite(measured) && measured > 0 ? measured : RECEIPT_PAGE_FALLBACK_MM;
+  return Math.min(1000, Math.max(25, Math.ceil(safe * 10) / 10));
+}
+
+export async function openReceiptPrintPreview(receipts: ReceiptPrintData[], popup: Window): Promise<void> {
   if (popup.closed) throw new Error("Print preview was closed before it was ready");
-  // EPPOS PLUS POS58L: 58 mm roll. Use a conservative 48 mm print area,
-  // typical of 58 mm / 384-dot-class receipt printers; physical calibration
-  // on this exact unit is still required. Printer paper length comes from the
-  // installed POS58L driver, rather than an invalid '58mm auto' CSS page size.
+  // EPPOS PLUS POS58L: 58 mm roll with a conservative 48 mm print area.
+  // Explicit content-based page lengths avoid fixed/A4 driver stock creating
+  // a long blank tail. A driver that ignores custom CSS sizes still needs its
+  // 58 mm roll/variable-length preset; JavaScript cannot change Windows drivers.
   const css =
-    `@page{size:auto;margin:0}
-    *{box-sizing:border-box}
+    `*{box-sizing:border-box}
     html,body{width:58mm;max-width:58mm;min-width:58mm}
     body{margin:0;background:#fff;color:#000;font:10px/1.3 Arial,sans-serif}
-    .receipt{width:48mm;max-width:48mm;margin:0 auto;padding:2mm 1mm 3mm;page-break-after:always;overflow-wrap:anywhere}
-    .receipt:last-child{page-break-after:auto}
+    .receipt{width:48mm;max-width:48mm;margin:0 auto;padding:2mm 1mm 3mm;break-after:auto;page-break-after:auto;overflow-wrap:anywhere}
     .test-receipt-banner{border:2px solid #000;text-align:center;font-size:11px;font-weight:900;line-height:1.35;padding:2mm;margin:0 0 2mm}
     header{text-align:center;display:grid;gap:1px;padding-bottom:1mm}
     .thermal-logo{display:block;width:40mm;max-width:100%;height:auto;max-height:21mm;object-fit:contain;margin:0 auto 1mm;break-inside:avoid}
@@ -219,6 +237,33 @@ export function openReceiptPrintPreview(receipts: ReceiptPrintData[], popup: Win
       "</body></html>",
   );
   popup.document.close();
+  await waitForReceiptAssets(popup);
+  if (popup.closed) throw new Error("Print preview was closed before it was ready");
+  await new Promise<void>((resolve) => {
+    popup.requestAnimationFrame(() => popup.requestAnimationFrame(() => resolve()));
+  });
+  if (popup.closed) throw new Error("Print preview was closed before it was ready");
+
+  const probe = popup.document.createElement("div");
+  probe.style.cssText = "position:absolute;left:-1000mm;top:0;width:100mm;height:1mm;padding:0;border:0;margin:0;visibility:hidden;pointer-events:none";
+  popup.document.body.appendChild(probe);
+  const probeWidth = probe.getBoundingClientRect().width;
+  probe.remove();
+  const pxPerMm = Number.isFinite(probeWidth) && probeWidth > 0 ? probeWidth / 100 : 96 / 25.4;
+  const articles = Array.from(popup.document.querySelectorAll<HTMLElement>("article.receipt"));
+  const pageRules: string[] = [];
+  for (const [index, article] of articles.entries()) {
+    const pageName = `ticket_${index}`;
+    const pageLength = receiptPageLengthMm(article.getBoundingClientRect().height, pxPerMm);
+    article.style.page = pageName;
+    article.style.setProperty("break-after", "auto");
+    article.style.setProperty("page-break-after", "auto");
+    pageRules.push(`@page ${pageName}{size:58mm ${pageLength}mm;margin:0}`);
+  }
+  const pageStyle = popup.document.createElement("style");
+  pageStyle.textContent = `@media print{${pageRules.join("")}}`;
+  popup.document.head.appendChild(pageStyle);
+  if (popup.closed) throw new Error("Print preview was closed before it was ready");
   popup.focus();
   popup.print();
 }
@@ -227,7 +272,7 @@ export function openReceiptPrintPreview(receipts: ReceiptPrintData[], popup: Win
  * print-request counter, payment or transaction mutation. The real print button
  * remains gated by all three existing feature flags.
  */
-export function printReceiptSelfTest(): void {
+export async function printReceiptSelfTest(): Promise<void> {
   const popup = openReceiptPrintWindow();
   try {
     const demo: ReceiptPrintData = {
@@ -265,7 +310,7 @@ export function printReceiptSelfTest(): void {
         payment_history: [],
       },
     };
-    openReceiptPrintPreview([demo], popup);
+    await openReceiptPrintPreview([demo], popup);
   } catch (error) {
     if (!popup.closed) popup.close();
     throw error;
@@ -317,7 +362,7 @@ export async function printReceiptBatch(
     if (!keys.has(id)) keys.set(id, crypto.randomUUID());
     receipts.push(await prepareReceiptPrint(id, keys.get(id)!));
   }
-  openReceiptPrintPreview(receipts, popup);
+  await openReceiptPrintPreview(receipts, popup);
   // Browser print() cannot confirm a physical print or distinguish cancellation.
   const results = await Promise.all(receipts.map((receipt) => rpc('record_receipt_print_result', {
     _print_request_id: receipt.print_request_id, _status: 'PRINT_DIALOG_OPENED',

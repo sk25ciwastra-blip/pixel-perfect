@@ -55,17 +55,41 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
     calls.push([name, args]);
     if (rpcImpl) return rpcImpl(name, args);
     if (name === 'issue_payment_receipt') return { data: 'receipt-' + args._payment_id };
-    if (name === 'request_receipt_print') return { data: { print_request_id: 'request-' + args._receipt_id, print_no: 1, copy_label: '', receipt_snapshot: {}, template_snapshot: {} } };
+    if (name === 'request_receipt_print') return { data: {
+      print_request_id: 'request-' + args._receipt_id, print_no: 1, copy_label: '',
+      receipt_snapshot: { transaction_type: 'WALK_IN', payment_history: [], current_payment: {} },
+      template_snapshot: { language: 'en', paper_width_mm: 58, header: {}, footer: {},
+        blocks: ['header', 'transaction_details', 'description', 'payment_history', 'current_payment', 'totals', 'footer'].map(key => ({ key })) },
+    } };
     return { data: null };
   };
   const window = { open() {
     if (popupBlocked) return null;
-    const popup = { closed: false, prints: 0, document: { write() {}, close() {} }, focus() {}, print() { this.prints++; }, close() { this.closed = true; } };
+    const articles = [];
+    const popup = { closed: false, prints: 0,
+      document: {
+        images: [], fonts: { ready: Promise.resolve() },
+        write(html) {
+          const count = (html.match(/<article class="receipt">/g) || []).length;
+          articles.length = 0;
+          for (let index = 0; index < count; index++) articles.push({
+            style: { page: '', setProperty() {} }, getBoundingClientRect: () => ({ height: 378 }),
+          });
+        },
+        close() {}, querySelectorAll: () => articles,
+        createElement: (tag) => tag === 'style' ? { textContent: '' } : {
+          style: { cssText: '' }, getBoundingClientRect: () => ({ width: 378 }), remove() {},
+        },
+        head: { appendChild() {} }, body: { appendChild() {} },
+      },
+      requestAnimationFrame(callback) { callback(0); return 1; },
+      focus() {}, print() { this.prints++; }, close() { this.closed = true; } };
     windows.push(popup); return popup;
   } };
   const api = load(read('src/lib/receipt-print.ts'), {
     '@/lib/data-live': { rpc }, '@/lib/feature-flags': { featureFlags: { receipt58mm: enabled } },
     '@/integrations/supabase/client': { supabase: { from: queryImpl ?? (() => { throw Error('Unexpected database query'); }) } },
+    '../assets/receipt-thermal-logo-monochrome.png?inline': { default: 'data:image/png;base64,TEST' },
   }, { window });
   return { api, calls, windows };
 }

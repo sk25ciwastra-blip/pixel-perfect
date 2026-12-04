@@ -57,18 +57,23 @@ export function ReceiptHistoryButton({ transactionNumber }: { transactionNumber:
 
 /** Only mounted from Owner-allowed UI; does not change finance data or receipt counters. */
 export function ReceiptPrinterTestButton() {
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  function testPrint() {
+  async function testPrint() {
+    if (busy) return;
+    setBusy(true);
     setError('');
     try {
-      printReceiptSelfTest();
+      await printReceiptSelfTest();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Jendela cetak uji gagal dibuka.');
+    } finally {
+      setBusy(false);
     }
   }
   return <span className="inline-flex flex-wrap items-center gap-2">
-    <Button type="button" variant="outline" size="sm" onClick={testPrint} title="Uji printer 58 mm. Contoh DEMO, tidak menyimpan pembayaran atau nomor salinan.">
-      <Printer className="size-4" />Tes Printer 58 mm
+    <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void testPrint()} title="Uji printer 58 mm. Contoh DEMO, tidak menyimpan pembayaran atau nomor salinan.">
+      <Printer className="size-4" />{busy ? 'Menyiapkan…' : 'Tes Printer 58 mm'}
     </Button>
     {error && <span role="alert" className="text-xs text-destructive">{error}</span>}
   </span>;
