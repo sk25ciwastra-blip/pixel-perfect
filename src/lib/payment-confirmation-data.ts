@@ -60,9 +60,12 @@ async function completeRefunds(transactionId: string, actorId: string, client: S
 export async function loadPaymentConfirmation(transactionId: string, client: SupabaseClient<Database>) {
   const access = await frontdesk(client);
   if (!transactionId) throw new Error('Pilih transaksi terlebih dahulu.');
-  // Server verifies role, Training DENY and the exact transaction. Missing RPC fails closed.
-  const initialRefunds = await completeRefunds(transactionId, access.userId, client);
-  const t = await required(client.from('transactions').select('*').eq('id', transactionId).single(), 'Transaksi');
+  // The trusted refund RPC verifies access independently; the read-only,
+  // RLS-scoped transaction request can overlap it without changing any guard.
+  const [initialRefunds, t] = await Promise.all([
+    completeRefunds(transactionId, access.userId, client),
+    required(client.from('transactions').select('*').eq('id', transactionId).single(), 'Transaksi'),
+  ]);
   if (!t.package_id) throw new Error('Paket transaksi belum tersedia.');
   // These reads depend only on the transaction ID and may run concurrently.
   // Refund RPC authorization and ledger digest verification remain mandatory.
@@ -100,11 +103,14 @@ export async function loadPaymentConfirmation(transactionId: string, client: Sup
     throw new Error('Konfigurasi identitas resmi aktif tidak tersedia, tidak valid, atau tidak konsisten.');
   }
   // Recheck transaction/version and identity after paginated reads; reject a stale or revoked session.
-  const [latest, finalAccess] = await Promise.all([
+  // Independently recheck the latest transaction, operator and full ledger
+  // concurrently. The RPC validates the active actor and Training state, and
+  // comparison below must match the original authorized operator.
+  const [latest, finalAccess, finalRefunds] = await Promise.all([
     required(client.from('transactions').select('updated_at').eq('id', transactionId).single(), 'Validasi transaksi'),
     frontdesk(client),
+    completeRefunds(transactionId, access.userId, client),
   ]);
-  const finalRefunds = await completeRefunds(transactionId, finalAccess.userId, client);
   if (access.userId !== finalAccess.userId || latest.updated_at !== t.updated_at ||
     initialRefunds.revision !== finalRefunds.revision || initialRefunds.paymentDigest !== finalRefunds.paymentDigest ||
     initialRefunds.paymentCount !== finalRefunds.paymentCount || JSON.stringify(refunds) !== JSON.stringify(finalRefunds.refunds)) {
