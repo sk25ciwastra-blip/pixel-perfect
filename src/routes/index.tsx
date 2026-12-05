@@ -1176,7 +1176,7 @@ function Ringkasan() {
                         <th scope="col">Waktu</th>
                         <th scope="col">Detail Transaksi</th>
                         <th scope="col">ID Transaksi</th>
-                        <th scope="col">Metode Pembayaran</th>
+                        <th scope="col">Metode</th>
                         <th scope="col">Nominal</th>
                       </tr>
                     </thead>
@@ -1207,7 +1207,10 @@ function Ringkasan() {
                             } : undefined}
                           >
                             <td className="tabular-nums">
-                              <time dateTime={t.waktu} title={jamWib(t.waktu) + " WIB"} className="db-activity-time">{jamWib(t.waktu)}</time>
+                              <time dateTime={t.waktu} title={tanggalWaktuKamarWib(t.waktu)} className="db-activity-time">
+                                <span>{jamWib(t.waktu)}</span>
+                                <span className="db-activity-time-date">{tanggalRingkasKamarWib(t.waktu)}</span>
+                              </time>
                             </td>
                             <td className="db-activity-identity">
                               <p className="db-activity-name" title={[t.judul, t.detailAkhiran].filter(Boolean).join(" · ")}>
@@ -1225,12 +1228,12 @@ function Ringkasan() {
                                 <Button
                                   type="button"
                                   variant="link"
-                                  className="db-activity-number h-auto max-w-full p-0 font-bold"
+                                  className="db-room-trx-link db-activity-number h-auto max-w-full whitespace-nowrap rounded-full px-2 py-1 font-bold leading-snug"
                                   aria-label={"Lihat detail " + (t.jenis === "masuk" ? "transaksi " : "pengeluaran ") + t.nomor}
                                   onClick={(event) => { event.stopPropagation(); bukaDetail(); }}
                                 >{t.nomor}</Button>
                               ) : (
-                                <span className="db-activity-number block">{t.nomor}</span>
+                                <span className="db-room-trx-link db-activity-number inline-flex rounded-full px-2 py-1 leading-snug">{t.nomor}</span>
                               )}
                             </td>
                             <td>

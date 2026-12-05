@@ -213,10 +213,10 @@
   border-spacing: 0;
 }
 .db-activity-grid colgroup > col:nth-child(1) { width: 12%; } /* Waktu */
-.db-activity-grid colgroup > col:nth-child(2) { width: 28%; } /* Detail */
+.db-activity-grid colgroup > col:nth-child(2) { width: 26%; } /* Detail */
 .db-activity-grid colgroup > col:nth-child(3) { width: 25%; } /* ID */
-.db-activity-grid colgroup > col:nth-child(4) { width: 15%; } /* Metode */
-.db-activity-grid colgroup > col:nth-child(5) { width: 20%; } /* Nominal */
+.db-activity-grid colgroup > col:nth-child(4) { width: 13%; } /* Metode */
+.db-activity-grid colgroup > col:nth-child(5) { width: 24%; } /* Nominal */
 .db-activity-grid thead tr { height: 56px; }
 /* Keep headers and their content centered on identical column axes.
    The horizontal space is distributed across five fixed columns; modest cell
@@ -327,12 +327,30 @@
   text-align: center;
   color: var(--premium-ink);
 }
-.db-panel-operasional .db-activity-table button.db-activity-number:hover,
-.db-panel-operasional .db-activity-table button.db-activity-number:focus-visible {
+/* ID hover/focus follows the shared db-room-trx-link rules below. */
+/* Match Status Kamar's CI/CO format: bold time, muted WIB date below. */
+.db-activity-time {
+  display: inline-flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   color: var(--premium-ink);
-  text-decoration: underline;
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  white-space: nowrap;
 }
-.db-activity-time { font-size: 11px; white-space: nowrap; }
+.db-activity-time-date {
+  color: var(--premium-muted, #6b6254);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0;
+}
 .db-activity-payment-method {
   display: inline-block;
   max-width: 100%;
@@ -343,30 +361,35 @@
   line-height: 1.3;
   overflow-wrap: normal;
 }
+/* Same typeface, size, weight and semantic colors as the Status Kamar timer.
+   The Owner-approved nominal capsule remains; green=in, red=out. */
 .db-activity-amount {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   max-width: 100%;
-  min-height: 26px;
-  padding: 3px 4px;
+  min-height: 27px;
+  padding: 3px 5px;
   border: 1px solid currentColor;
   border-radius: 999px;
   background: var(--premium-surface);
-  font-size: 10px;
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: clamp(11px, 1vw, 15px);
   font-weight: 800;
-  letter-spacing: -0.045em;
+  letter-spacing: .005em;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1.1;
   white-space: nowrap;
 }
 .db-activity-income {
-  color: #166d49;
-  background: color-mix(in oklab, #166d49 7%, var(--premium-paper));
-  border-color: color-mix(in oklab, #166d49 36%, var(--premium-line));
+  color: var(--premium-success);
+  background: color-mix(in oklab, var(--premium-success) 7%, var(--premium-paper));
+  border-color: color-mix(in oklab, var(--premium-success) 36%, var(--premium-line));
 }
 .db-activity-expense {
-  color: #ad2939;
-  background: color-mix(in oklab, #ad2939 7%, var(--premium-paper));
-  border-color: color-mix(in oklab, #ad2939 36%, var(--premium-line));
+  color: var(--premium-danger);
+  background: color-mix(in oklab, var(--premium-danger) 7%, var(--premium-paper));
+  border-color: color-mix(in oklab, var(--premium-danger) 36%, var(--premium-line));
 }
 @media (max-width: 640px) {
   /* Phones may scroll horizontally; desktop panels must fit without it. */
@@ -668,7 +691,10 @@
   border-left: 13px solid transparent;
   pointer-events: none;
 }
-.db-room-status-table .db-room-status-grid .db-room-trx-link {
+/* Shared ID capsule: Status Kamar and Aktivitas Terbaru have identical
+   gold satin, font, hover lift/glow and accessible keyboard focus. */
+.db-room-status-table .db-room-status-grid .db-room-trx-link,
+.db-panel-operasional .db-activity-table .db-activity-grid .db-activity-number {
   color: var(--premium-ink);
   background: var(--success-paper);
   border: 1px solid color-mix(in oklab, var(--gold-dark) 70%, var(--premium-line));
@@ -679,17 +705,28 @@
   font-weight: 700;
   text-decoration: none;
   letter-spacing: -0.02em;
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
-.db-room-status-table .db-room-status-grid .db-room-trx-link:hover,
-.db-room-status-table .db-room-status-grid .db-room-trx-link:focus-visible {
+.db-room-status-table .db-room-status-grid .db-room-trx-link:is(:hover, :focus-visible),
+.db-panel-operasional .db-activity-table .db-activity-grid button.db-activity-number:is(:hover, :focus-visible) {
   color: var(--premium-ink);
   background: var(--premium-highlight);
   border-color: var(--gold-krem);
+  box-shadow: var(--premium-panel-shadow), 0 2px 9px color-mix(in oklab, var(--gold-dark) 18%, transparent);
+  transform: translateY(-1px);
   text-decoration: none;
 }
-.db-room-status-table .db-room-status-grid .db-room-trx-link:focus-visible {
+.db-room-status-table .db-room-status-grid .db-room-trx-link:focus-visible,
+.db-panel-operasional .db-activity-table .db-activity-grid button.db-activity-number:focus-visible {
   outline: 2px solid var(--gold-krem);
   outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .db-room-status-table .db-room-status-grid .db-room-trx-link,
+  .db-panel-operasional .db-activity-table .db-activity-grid .db-activity-number {
+    transition: none;
+    transform: none;
+  }
 }
 /* Show the WIB date under CI/CO so an overnight P24 does not look
  * as though check-in and check-out occurred on the same day. */
