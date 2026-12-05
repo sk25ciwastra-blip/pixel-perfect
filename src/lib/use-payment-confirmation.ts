@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePeran } from './peran';
 import { featureFlags } from './feature-flags';
-import { loadCheckInSuccess, loadPaymentConfirmation } from './payment-confirmation-data';
+import { loadCheckInSuccess, loadPaymentConfirmation, revalidatePaymentConfirmation } from './payment-confirmation-data';
 import { CLOSED_CONFIRMATION, createPaymentConfirmationActions, type ConfirmationState } from './payment-confirmation-actions';
 import { reserveConfirmationWhatsAppWindow } from './payment-confirmation-whatsapp';
 import { openReceiptPrintWindow, receiptPaymentIds, printReceiptBatch } from './receipt-print';
@@ -25,6 +25,11 @@ export function usePaymentConfirmation() {
     load: async (id) => {
       if (!pdfAccess.current) throw new Error('Akses PDF belum siap atau ditolak (termasuk Training).');
       return loadPaymentConfirmation(id, supabase);
+    },
+    revalidate: async (data) => {
+      if (!pdfAccess.current || !active.current) throw new Error('Akses Bukti Digital berubah atau ditolak.');
+      await revalidatePaymentConfirmation(data, supabase);
+      if (!pdfAccess.current || !active.current) throw new Error('Sesi berubah; unduhan dibatalkan.');
     },
     download: async (data) => {
       const [{ generatePaymentConfirmationPdf, downloadConfirmationBytes }, { loadConfirmationPdfAssets }] = await Promise.all([
