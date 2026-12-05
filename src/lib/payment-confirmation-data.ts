@@ -113,7 +113,55 @@ export async function loadPaymentConfirmation(transactionId: string, client: Sup
   return { ...buildPaymentConfirmation({ transaction: t, guest, room, roomType, package: pkg, payments, refunds,
     refundsComplete: true, canReadGuestPhone: true, generatedAt: new Date().toISOString(), business }),
     // Bracketed independent reads, NOT an atomic financial snapshot. Also binds the login.
-    ledgerRevision: access.userId + ':' + initialRefunds.revision };
+    ledgerRevision: access.userId + ':' + initialRefunds.revision,
+    // Private validation metadata, never rendered in the PDF/JPG or sent to WhatsApp.
+    sourceGuestId: guest.id,
+    sourcePaymentDigest: initialRefunds.paymentDigest };
+}
+
+/** Faster final guard after rendering. The trusted refund RPC's revision hashes
+ * the entire transaction + payments + refunds. Recheck the actor/Training via
+ * that RPC, confirm the guest contact and currently active template identity.
+ * This replaces a second FULL data load, not the security checks. */
+export async function revalidatePaymentConfirmation(
+  document: { transactionId: string; ledgerRevision: string; sourceGuestId?: string;
+    sourcePaymentDigest?: string; guest: { phone: string | null };
+    business: { name: string; address: string; city: string; whatsapp: string } },
+  client: SupabaseClient<Database>,
+) {
+  if (!document.transactionId || !document.sourceGuestId || !document.sourcePaymentDigest ||
+      !/^[a-f0-9]{64}$/.test(document.sourcePaymentDigest)) {
+    throw new Error('Validasi Bukti Digital tidak lengkap; unduh kembali.');
+  }
+  const [access, guest, templates] = await Promise.all([
+    frontdesk(client),
+    required(client.from('guests').select('id,phone').eq('id', document.sourceGuestId).single(), 'Validasi tamu'),
+    confirmationPages((from, to) => client.from('receipt_template_versions').select('header_config')
+      .eq('status', 'ACTIVE').eq('language', 'en').eq('paper_width_mm', 58)
+      .in('template_kind', ['BOOKING', 'WALK_IN']).order('id', { ascending: true }).range(from, to)),
+  ]);
+  const identity = templates.map(template => ({
+    name: configText(template.header_config, 'title').trim() || configText(template.header_config, 'name').trim(),
+    address: configText(template.header_config, 'address').trim(),
+    city: configText(template.header_config, 'city').trim(),
+    whatsapp: configText(template.header_config, 'whatsapp').trim(),
+  }));
+  if (!identity.length || !identity[0]?.name ||
+      identity.some(item => !item.name || JSON.stringify(item) !== JSON.stringify(identity[0]))) {
+    throw new Error('Identitas resmi PDF berubah atau tidak tersedia; unduh kembali.');
+  }
+  // Existing PDF identity is also frozen during rendering, not just the ledger.
+  if (JSON.stringify(identity[0]) !== JSON.stringify(document.business)) {
+    throw new Error('Identitas resmi PDF berubah; unduh kembali.');
+  }
+  if (guest.id !== document.sourceGuestId || guest.phone !== document.guest.phone) {
+    throw new Error('Data tamu berubah; unduh PDF kembali.');
+  }
+  const refundLedger = await completeRefunds(document.transactionId, access.userId, client);
+  if (document.ledgerRevision !== access.userId + ':' + refundLedger.revision ||
+      document.sourcePaymentDigest !== refundLedger.paymentDigest) {
+    throw new Error('Data atau sesi berubah; unduh PDF kembali.');
+  }
 }
 
 /** Successful RPC identity is retained independently of optional PDF availability. Never retries check-in. */
