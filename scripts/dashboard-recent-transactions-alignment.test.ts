@@ -25,7 +25,7 @@ test('activity table reuses Status Kamar panel and warm-white table design', () 
   expect(block).toContain('Hijau = pemasukan');
   expect(block).toContain('Merah = pengeluaran.');
   expect(block).toContain('db-activity-legend-text');
-  expect(block).toContain('sub: "Expense"').toBe(false);
+  expect(block).not.toContain('sub: "Expense"');
   expect(block).toContain('metodeDitampilkan.map((metode)');
   expect(block).toContain('ArrowUpRight');
   expect(block).toContain('ArrowDownLeft');
