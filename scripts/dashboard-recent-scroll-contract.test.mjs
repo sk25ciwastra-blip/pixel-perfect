@@ -13,7 +13,10 @@ assert.ok(section.includes('metodeDitampilkan}</span>') && section.includes('.jo
 assert.ok(section.includes('rupiah(t.nominal)') && section.includes('jamWib(t.waktu)'), 'amount and WIB time unchanged');
 assert.ok(section.includes('setDetailTransactionId(t.trxId)') && section.includes('setDetailExpenseId(t.expenseId)'), 'detail actions preserved');
 assert.ok(!section.includes('db-activity-flow') && !section.includes('<th scope="col">Arus</th>'), 'remove Arus column');
-assert.ok(section.includes('Detail Transaksi') && section.includes('ID Transaksi') && section.includes('Metode Pembayaran') && section.includes('<th scope="col">Waktu</th>'), 'five-column header starts with Waktu');
+assert.ok(section.includes('Detail Transaksi') && section.includes('ID Transaksi') && section.includes('<th scope="col">Metode</th>') && section.includes('<th scope="col">Waktu</th>'), 'five-column header with short Metode label');
+assert.ok(section.includes('tanggalRingkasKamarWib(t.waktu)') && section.includes('db-activity-time-date'), 'WIB date is shown beneath activity clock');
+assert.ok(section.includes('db-room-trx-link db-activity-number'), 'activity ID inherits Status Kamar capsule design');
+assert.ok(css.includes('color: var(--premium-success);') && css.includes('color: var(--premium-danger);'), 'nominal uses timer's semantic green/red palette');
 assert.ok(section.indexOf('db-activity-time') < section.indexOf('db-activity-identity'), 'Waktu cell before Detail');
 assert.ok(section.includes('db-activity-grid w-full min-w-0') && css.includes('table-layout: fixed;'), 'desktop table fits available panel width');
 assert.ok(css.includes('height: 32rem;') && css.includes('.db-room-transactions-row > .db-panel-operasional'), 'equal desktop panel heights retained');
@@ -31,4 +34,4 @@ assert.ok(!css.includes('flex: 0 0 108px;') && !css.includes('height: 108px;'), 
 assert.ok(css.includes('.db-activity-legend-text {\n  white-space: nowrap;'), 'legend stays aligned as a single row on desktop');
 assert.ok(css.includes('.db-activity-operational-note {'), 'footer stays outside scroll area');
 assert.ok(!section.includes('max-h-[330px]'), 'removed old hard list height');
-console.log('PASS Dashboard activity: fixed heights, scroll, complete records and detail actions (27 assertions)');
+console.log('PASS Dashboard activity: fixed heights, scroll, complete records and detail actions (30 assertions)');
