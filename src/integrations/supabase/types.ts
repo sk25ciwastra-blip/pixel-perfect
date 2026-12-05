@@ -745,6 +745,34 @@ export type Database = {
           },
         ]
       }
+      finance_expense_option_aliases: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          kind: string
+          old_name: string
+          option_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          kind: string
+          old_name: string
+          option_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          kind?: string
+          old_name?: string
+          option_id?: string
+        }
+        Relationships: []
+      }
       finance_expense_options: {
         Row: {
           active: boolean
@@ -2906,6 +2934,17 @@ export type Database = {
         Args: { _allocation: Json; _reason?: string; _session_id: string }
         Returns: Json
       }
+      close_finance_cash_session_allocated: {
+        Args: {
+          _dibawa_amount: number
+          _expected_fingerprint: string
+          _idempotency_key: string
+          _session_id: string
+          _setor_amount: number
+          _setor_method: string
+        }
+        Returns: Json
+      }
       close_finance_cash_session_auto: {
         Args: { _expected_fingerprint: string; _session_id: string }
         Returns: Json
@@ -3313,6 +3352,25 @@ export type Database = {
           session_id: string
         }[]
       }
+      read_visible_finance_deposit_totals_v2: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          accepted_cash: number
+          accepted_total: number
+          accepted_transfer: number
+          pending_count: number
+          session_id: string
+        }[]
+      }
+      reassign_booking_room: {
+        Args: {
+          _confirmation: string
+          _reason: string
+          _target_room_id: string
+          _transaction_id: string
+        }
+        Returns: string
+      }
       record_finance_expense: {
         Args: {
           _amount: number
@@ -3426,6 +3484,10 @@ export type Database = {
       }
       release_room_overtime_block: {
         Args: { _reason: string; _transaction_id: string }
+        Returns: string
+      }
+      rename_finance_expense_option: {
+        Args: { _id: string; _kind: string; _new_name: string }
         Returns: string
       }
       request_receipt_print: {

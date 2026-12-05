@@ -8,7 +8,7 @@ Diberlakukan 3 Desember 2026 untuk **Baturaden 25 Homestay**. Menggantikan rujuk
 - Margin konten: 1 mm kiri/kanan **di dalam** bidang 48 mm, jadi teks efektif 46 mm.
 - Logo resmi monokrom: 40 mm lebar, proporsional.
 - Ukuran font nominal/status, metode pembayaran, jadwal, serta aturan `SALINAN n` dipertahankan.
-- Panjang setiap struk **mengikuti isi dan driver thermal roll**, bukan diameter 40 mm. Tidak ada tinggi potongan yang dipaksa CSS; `@page{size:auto;margin:0}`.
+- Panjang halaman cetak kini dihitung dari tinggi **setiap isi struk** setelah logo dan font dimuat; Edge diberi ukuran halaman eksplisit `@page ticket_n { size:58mm <tinggi terukur>mm; margin:0 }`. Untuk lebih dari satu struk, setiap struk mendapat halaman bernama dan tinggi tersendiri; tanpa halaman kosong tambahan yang dipaksakan. Ini tidak dapat memaksa driver Windows mengabaikan ukuran kertas tetap. Gulungan Blueprint 57 × 40 mm berarti lebar 57 mm dan **diameter luar 40 mm**, bukan tinggi halaman 40 mm.
 - Ini **profil awal konservatif** untuk printer thermal kelas 58 mm, bukan klaim terukur atas kepala cetak POS58L. Ukuran final harus dibuktikan dengan printer fisik.
 
 ## Pengaturan Windows / Edge
@@ -18,6 +18,7 @@ Diberlakukan 3 Desember 2026 untuk **Baturaden 25 Homestay**. Menggantikan rujuk
 4. Gunakan **Tes Printer 58 mm** dari detail transaksi ketika login sebagai Owner. Pada struk tes wajib terlihat **TEST PRINT · DEMO** dan **NOT A VALID RECEIPT**. Tes tidak menyimpan transaksi, penerimaan, atau nomor salinan.
 5. Evaluasi kiri/kanan, ketajaman logo, total dan pembayaran, garis putus-putus, kertas berhenti sesudah footer, serta tidak ada text terpotong.
 6. Jika terpotong, jangan langsung mengubah data pembayaran: cek ukuran paper di driver dan scale/margins browser. Jika hasil tetap terlalu kecil, kalibrasi CSS berdasarkan hasil fisik dan model/driver yang benar.
+7. **Jika kertas masih keluar panjang dan kosong:** cek dahulu **Printing Preferences / Device Settings → Paper Size** pada driver POS58L. Pilih **Roll 58 mm / 57 mm, Continuous** atau opsi yang mengikuti panjang konten bila tersedia. Hindari **A4, Letter** maupun ukuran **58 mm × tinggi halaman tetap yang panjang**. Periksa opsi **Feed after print, Extra feed, Bottom margin, Page end / Cut position** bila tersedia dan kurangi hanya bagian umpan kosong (jangan mengubah tinggi footer struk). Cetak **DEMO** sekali lagi; bila masih panjang, dokumentasikan nama driver, pilihan paper size, dan foto hasil fisik sebelum menyetel CSS lebih jauh.
 
 ## Batasan
 - Tidak menghidupkan `VITE_FEATURE_RECEIPT_58MM`, `VITE_FEATURE_RECEIPT_BACKEND_READY`, atau `VITE_FEATURE_RECEIPT_OWNER_APPROVED`. Fitur struk resmi tetap fail-closed sampai persetujuan dan uji fisik.
