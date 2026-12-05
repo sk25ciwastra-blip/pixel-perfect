@@ -102,6 +102,16 @@ test('automatic issuance freezes legitimate payment details and confirms physica
     assert.equal(booking.refund_total, 10000);
     assert.equal(booking.total_paid, 20000);
     assert.equal(booking.outstanding_balance, 60000);
+    await db.exec(`
+      insert into public.finance_charge_events values ('${uid(18)}');
+      insert into public.payments(id,transaction_id,amount,method,kind,recorded_by,cash_session_id) values
+        ('${uid(33)}','${uid(18)}',20000,'Cash','payment','${uid(1)}','${uid(15)}');
+    `);
+    await assert.rejects(prepare(33, 44), /Ledger pembayaran belum memenuhi/);
+    await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/rollback/20261206000000_pos58_staging_snapshot_rollback.sql'), 'utf8'));
+    const reverted = (await db.query(`select to_regprocedure('public.confirm_pos58_owner_evidence(uuid,uuid,uuid,uuid)') as audit,
+      (select count(*)::int from public.payment_receipts) as receipts`)).rows[0];
+    assert.deepEqual(reverted, { audit: null, receipts: 3 });
   } finally {
     await db.close();
   }

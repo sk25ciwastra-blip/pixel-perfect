@@ -261,8 +261,12 @@ test('Windows verifies the separately pinned key and renders official data only 
     assert.throws(() => run('-PackagePath', packagePath, '-PrintOnce'), /Preview Only/);
     assert.throws(() => run('-NewDemoPackage', path.join(dir, 'copy.pos58'), '-CopyOf', packagePath), /diterbitkan oleh server/);
     fs.mkdirSync(inbox);
-    const second = { ...fixture, print_request_id: randomUUID(), payment_id: randomUUID() };
-    for (const receipt of [fixture, second]) {
+    const fixturePath = process.env['POS58_STAGING_SNAPSHOT_FIXTURE'];
+    const receipts = fixturePath
+      ? JSON.parse(fs.readFileSync(fixturePath, 'utf8').replace(/^\uFEFF/, ''))
+      : [fixture, { ...fixture, print_request_id: randomUUID(), payment_id: randomUUID() }];
+    if (fixturePath) assert.deepEqual(receipts.map(item => item.receipt_snapshot.current_payment.method).sort(), ['Cash', 'QRIS']);
+    for (const receipt of receipts) {
       fs.writeFileSync(path.join(inbox, `baturaden-struk-preview-${receipt.print_request_id}.pos58`),
         signPos58OfficialPreview(receipt, receiver, pem));
     }
