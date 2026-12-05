@@ -11,6 +11,7 @@ on:
       - fix/room-number-booking-badge-true-center-20261206
       - fix/status-kamar-circle-only-20261206
       - fix/status-kamar-gold-circle-clearance-20261206
+      - fix/status-kamar-blue-ring-hide-preparation-20261206
   pull_request:
     paths:
       - src/lib/dashboard-booking-window.ts
