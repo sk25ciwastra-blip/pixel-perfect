@@ -10,11 +10,16 @@ test('activity table reuses Status Kamar panel and warm-white table design', () 
   expect(end).toBeGreaterThan(start);
   expect(block).toContain('db-room-status-heading flex flex-wrap');
   expect(block).toContain('Aktivitas Terbaru');
-  expect(block).toContain('db-activity-table mx-4 mb-4');
+  expect(block).toContain('db-activity-table mx-4 mb-0');
   expect(block).toContain('rounded-lg tabel-krem shadow-lg');
   expect(block).toContain('db-activity-grid w-full min-w-[360px] table-fixed');
   for (const label of ['Nama / ID', 'Jenis', 'Waktu', 'Nominal']) expect(block).toContain(label);
   expect(block).toContain('className="sticky top-0 z-10"');
+  expect(block).toContain('Informasi Aktivitas');
+  expect(block).toContain('db-room-operational-note-icon');
+  expect(block).toContain('db-room-operational-note-heading');
+  expect(block).toContain('db-room-note-separator');
+  expect(css).toContain('flex: 0 0 108px;');
   expect(block).toContain(': "EXPENSE"');
   expect(css).toContain('background: var(--premium-paper)');
   expect(css).toContain('background: linear-gradient(180deg, var(--premium-highlight), var(--success-paper))');
