@@ -1,0 +1,32 @@
+name: B25 Booking P24 follows confirmed checkout
+on:
+  push:
+    branches:
+      - fix/booking-p24-fixed-checkout-20261205
+  pull_request:
+    paths:
+      - supabase/pending/20261205_booking_p24_follow_scheduled_checkout.sql
+      - scripts/booking-p24-scheduled-checkout-pg.test.cjs
+permissions:
+  contents: read
+jobs:
+  review-p24:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install application dependencies
+        run: bun install --frozen-lockfile
+      - name: Install isolated PostgreSQL WASM test package
+        run: npm install --prefix /tmp/BTRD25-pdf-db-test --no-save --no-package-lock --ignore-scripts @electric-sql/pglite@0.3.16
+      - name: Run P24 vs P12/P2 SQL integration tests without live data
+        run: node --test scripts/booking-p24-scheduled-checkout-pg.test.cjs
+      - name: Typecheck
+        run: bunx tsc --noEmit
+      - name: Build only, never deploy
+        run: bun run build
