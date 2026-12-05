@@ -46,7 +46,7 @@ const verifiedRequest = z.object({
  * Offline preparation only. A future authenticated server adapter must supply
  * the verified RPC bindings. Keep this off any browser-callable endpoint.
  */
-export function signPos58OfficialPreview(input: unknown, terminalId: string, privateKeyPem: string, now = Date.now()) {
+function signPos58Official(input: unknown, terminalId: string, privateKeyPem: string, mode: 'preview' | 'physical', now: number) {
   const request = verifiedRequest.parse(input);
   if (terminalId.length !== 44 || !/^[A-Za-z0-9+/]{43}=$/.test(terminalId)) {
     throw new Error('ID terminal tidak valid.');
@@ -63,7 +63,7 @@ export function signPos58OfficialPreview(input: unknown, terminalId: string, pri
   const checkOut = receipt.actual_check_out ?? (booking ? receipt.scheduled_check_out : receipt.estimated_check_out);
   if (!checkIn) throw new Error('Waktu check-in snapshot tidak tersedia.');
   const payload = {
-    schema: 'pos58-official-preview-v1',
+    schema: mode === 'preview' ? 'pos58-official-preview-v1' : 'pos58-official-print-v1',
     terminal_id: terminalId,
     receipt_id: request.receipt_id,
     payment_id: request.payment_id,
@@ -91,5 +91,16 @@ export function signPos58OfficialPreview(input: unknown, terminalId: string, pri
   };
   const bytes = Buffer.from(JSON.stringify(payload), 'utf8');
   if (bytes.length > 10_000) throw new Error('Snapshot terlalu besar untuk pratinjau POS58.');
-  return `B25POS58O1.${bytes.toString('base64')}.${sign('RSA-SHA256', bytes, key).toString('base64')}`;
+  const marker = mode === 'preview' ? 'B25POS58O1' : 'B25POS58P1';
+  return `${marker}.${bytes.toString('base64')}.${sign('RSA-SHA256', bytes, key).toString('base64')}`;
+}
+
+/** The preview signature is never a physical print authorization. */
+export function signPos58OfficialPreview(input: unknown, terminalId: string, privateKeyPem: string, now = Date.now()) {
+  return signPos58Official(input, terminalId, privateKeyPem, 'preview', now);
+}
+
+/** Separate signed authorization: server feature gate + physical-only key required. */
+export function signPos58OfficialPhysical(input: unknown, terminalId: string, privateKeyPem: string, now = Date.now()) {
+  return signPos58Official(input, terminalId, privateKeyPem, 'physical', now);
 }

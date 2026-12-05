@@ -54,3 +54,40 @@ export async function openPos58OfficialPreview(paymentIds: readonly string[], fo
     }
   }
 }
+
+
+// Physical permission is a separate signed server contract, never a preview file.
+// Retain the same key after uncertain delivery; do not allocate a new request.
+export function pos58PhysicalRequestKey(paymentId: string, storage: Pick<Storage, 'getItem' | 'setItem'> = sessionStorage) {
+  const id = `b25.pos58.physical.${paymentId.toLowerCase()}`;
+  const existing = storage.getItem(id);
+  if (existing) return existing;
+  const key = crypto.randomUUID();
+  storage.setItem(id, key);
+  return key;
+}
+
+export async function openPos58OfficialPrint(paymentIds: readonly string[], folder: InboxHandle) {
+  if (paymentIds.length < 1 || paymentIds.length > 2 || new Set(paymentIds).size !== paymentIds.length) {
+    throw new Error('Pilih satu atau dua pembayaran berbeda untuk cetak resmi.');
+  }
+  const { downloadPos58OfficialPhysical } = await import('./pos58-official.functions');
+  const packages = await Promise.all(paymentIds.map(async paymentId => {
+    const requestKey = pos58PhysicalRequestKey(paymentId);
+    const result = await downloadPos58OfficialPhysical({ data: { paymentId, requestKey } });
+    return { requestKey, contents: result.contents };
+  }));
+  for (const item of packages) {
+    if (!/^[0-9a-f-]{36}$/i.test(item.requestKey)) throw new Error('ID cetak lokal tidak valid.');
+    const file = await folder.getFileHandle(`baturaden-struk-resmi-${item.requestKey}.pos58`, { create: true });
+    const writer = await file.createWritable();
+    try {
+      await writer.write(item.contents);
+      await writer.close();
+    } catch {
+      await writer.abort().catch(() => {});
+      inbox = undefined;
+      throw new Error('Status pengiriman ke Pendamping belum pasti. Jangan cetak ulang otomatis.');
+    }
+  }
+}

@@ -107,3 +107,47 @@ export const downloadPos58OfficialPreview = createServerFn({ method: 'POST' })
     const { signPos58OfficialPreview } = await import('./pos58-official-package.server');
     return { contents: signPos58OfficialPreview(bound, terminal, key) };
   });
+
+
+/**
+ * Physical submission authorization is distinct from the Preview Only path.
+ * Fail closed unless the operator/terminal/origin/Owner gates are provisioned.
+ * No key or terminal signing credential enters the browser bundle.
+ */
+export const downloadPos58OfficialPhysical = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .validator(z.object({ paymentId: z.string().uuid(), requestKey: z.string().uuid() }).strict())
+  .handler(async ({ data, context }) => {
+    const origin = process.env['POS58_OFFICIAL_PHYSICAL_ORIGIN'];
+    const key = process.env['POS58_OFFICIAL_PHYSICAL_PRIVATE_KEY_PEM'];
+    const bindings = process.env['POS58_OFFICIAL_PHYSICAL_BINDINGS'];
+    if (process.env['POS58_OFFICIAL_PHYSICAL_ENABLED'] !== 'true' ||
+        process.env['POS58_OFFICIAL_PHYSICAL_OWNER_APPROVED'] !== 'true' ||
+        process.env['POS58_OFFICIAL_RPC_REVIEWED'] !== 'true' ||
+        !origin || new URL(getRequest().url).origin !== origin || !key || !bindings) {
+      throw new Error('Cetak fisik resmi POS58 belum diaktifkan oleh Owner.');
+    }
+
+    const paired = z.record(z.string().uuid(), z.string().length(44).regex(terminalPattern)).parse(JSON.parse(bindings));
+    const terminal = Object.hasOwn(paired, context.userId) ? paired[context.userId] : undefined;
+    if (!terminal) throw new Error('Terminal operator belum terdaftar untuk cetak resmi.');
+    const client = context.supabase as unknown as {
+      rpc(name: 'prepare_receipt_gdi', args: {
+        _payment_id: string; _idempotency_key: string; _terminal_id: string;
+      }): Promise<{ data: unknown; error: unknown }>;
+    };
+    const result = await client.rpc('prepare_receipt_gdi', {
+      _payment_id: data.paymentId,
+      _idempotency_key: data.requestKey,
+      _terminal_id: terminal,
+    });
+    if (result.error || !result.data || typeof result.data !== 'object') {
+      throw new Error('Permintaan cetak belum dapat diverifikasi. Jangan mengirim ulang otomatis.');
+    }
+    const bound = result.data as Record<string, unknown>;
+    if (bound['payment_id'] !== data.paymentId.toLowerCase() || bound['actor_id'] !== context.userId) {
+      throw new Error('Pembayaran atau identitas operator tidak sesuai.');
+    }
+    const { signPos58OfficialPhysical } = await import('./pos58-official-package.server');
+    return { contents: signPos58OfficialPhysical(bound, terminal, key) };
+  });

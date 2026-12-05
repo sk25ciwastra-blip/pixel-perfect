@@ -84,6 +84,7 @@ test('button ignores a second click while pending and never falls back after an 
 
 test('authenticated endpoint fails closed and accepts only the bound server snapshot', async () => {
   let validator, handler;
+  const registered = [];
   const auth = {};
   const origin = 'http://127.0.0.1:4179';
   const env = {
@@ -94,7 +95,7 @@ test('authenticated endpoint fails closed and accepts only the bound server snap
   const chain = {
     middleware(list) { assert.equal(list[0], auth); return this; },
     validator(schema) { validator = schema; return this; },
-    handler(fn) { handler = fn; return fn; },
+    handler(fn) { registered.push(fn); return fn; },
   };
   load('src/lib/pos58-official.functions.ts', {
     '@tanstack/react-start': { createServerFn: () => chain },
@@ -102,6 +103,8 @@ test('authenticated endpoint fails closed and accepts only the bound server snap
     '@/integrations/supabase/auth-middleware': { requireSupabaseAuth: auth },
     './pos58-official-package.server': { signPos58OfficialPreview },
   }, { process: { env }, URL });
+  // Physical signing is a separate endpoint added after the established preview.
+  handler = registered.at(-2);
   const data = { paymentId: fixture.payment_id, requestKey: randomUUID() };
   assert.equal(validator.safeParse({ ...data, amount: 1 }).success, false);
   let calls = 0;

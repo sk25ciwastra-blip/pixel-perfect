@@ -5,6 +5,10 @@ param(
     [Parameter(Mandatory, ParameterSetName='Import')][string]$PackagePath,
     [Parameter(ParameterSetName='Import')][string]$PreviewPath,
     [Parameter(ParameterSetName='Import')][switch]$PrintOnce,
+    [Parameter(ParameterSetName='Import')][switch]$VerifyPackageOnly,
+    [Parameter(ParameterSetName='Import')]
+    [Parameter(ParameterSetName='Gui')]
+    [Parameter(ParameterSetName='Inbox')][switch]$EnableOfficialPhysicalPrint,
     [Parameter(ParameterSetName='Import')]
     [Parameter(ParameterSetName='Gui')][switch]$PreviewOnly,
     [Parameter(Mandatory, ParameterSetName='Gui')][switch]$Gui,
@@ -62,12 +66,16 @@ function Import-DemoData($path) {
         $reader = [IO.StreamReader]::new($file)
         try { $encoded = $reader.ReadToEnd() } finally { $reader.Dispose() }
     } finally { $file.Dispose() }
-    $official = $encoded.StartsWith('B25POS58O1.', [StringComparison]::Ordinal)
+    $officialPreview = $encoded.StartsWith('B25POS58O1.', [StringComparison]::Ordinal)
+    $officialPhysical = $encoded.StartsWith('B25POS58P1.', [StringComparison]::Ordinal)
+    $official = $officialPreview -or $officialPhysical
     $signed = $official -or $encoded.StartsWith('B25POS58S1.', [StringComparison]::Ordinal)
     if ($signed) {
         $parts = $encoded.Split('.')
         if ($parts.Count -ne 3) { throw 'Format paket bertanda tangan tidak valid.' }
-        $keyName = if ($official) { 'pos58-official-preview-public-key.json' } else { 'pos58-demo-public-key.json' }
+        $keyName = if ($officialPhysical) { 'pos58-official-print-public-key.json' }
+            elseif ($officialPreview) { 'pos58-official-preview-public-key.json' }
+            else { 'pos58-demo-public-key.json' }
         $keyPath = Join-Path $PSScriptRoot $keyName
         if (-not (Test-Path -LiteralPath $keyPath -PathType Leaf)) { throw 'Kunci paket belum dipasang pada pendamping.' }
         $key = Get-Content -LiteralPath $keyPath -Raw | ConvertFrom-Json
@@ -94,7 +102,7 @@ function Import-DemoData($path) {
     }
     $data = [Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json
     if ($official) {
-        Assert-OfficialPreview $data
+        Assert-OfficialPreview $data -Physical:$officialPhysical
         Assert-DemoExpiry $data
         return $data
     }
@@ -158,7 +166,8 @@ function Test-OfficialTime($value) {
         [DateTimeOffset]::TryParse($value,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::None,[ref]$parsed)
 }
 
-function Assert-OfficialPreview($data) {
+function Assert-OfficialPreview($data, [switch]$Physical) {
+    $expectedSchema = if ($Physical) { 'pos58-official-print-v1' } else { 'pos58-official-preview-v1' }
     $fields = @('schema','terminal_id','receipt_id','payment_id','actor_id','print_request_id','print_no',
         'transaction_number','registration_number','payment_reference','transaction_type','room','room_type',
         'package_name','check_in','check_out','current_payment','payment_history','total_bill','total_paid',
@@ -168,7 +177,7 @@ function Assert-OfficialPreview($data) {
         $fields += 'refund_total'
     }
     if ($data -isnot [pscustomobject] -or @(Compare-Object $fields @($data.PSObject.Properties.Name) -CaseSensitive).Count -ne 0 -or
-        $data.schema -isnot [string] -or $data.schema -cne 'pos58-official-preview-v1' -or
+        $data.schema -isnot [string] -or $data.schema -cne $expectedSchema -or
         $data.terminal_id -isnot [string] -or $data.terminal_id -cne $terminalId) {
         throw 'Skema atau identitas terminal pratinjau resmi tidak valid.'
     }
@@ -206,6 +215,7 @@ function Assert-DemoExpiry($data) {
     $minutes = switch -CaseSensitive ($data.schema) {
         'pos58-web-demo-v1' {31}
         'pos58-official-preview-v1' {6}
+        'pos58-official-print-v1' {6}
         default {return}
     }
     $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
@@ -214,7 +224,9 @@ function Assert-DemoExpiry($data) {
 }
 
 function Test-PackagePreviewOnly($data) {
-    return $PreviewOnly.IsPresent -or $data.schema -cne 'pos58-demo-v1'
+    return $PreviewOnly.IsPresent -or
+        ($data.schema -cne 'pos58-demo-v1' -and
+         -not ($data.schema -ceq 'pos58-official-print-v1' -and $EnableOfficialPhysicalPrint.IsPresent))
 }
 
 function Write-PrintEvent($file, $data, $status, $detail) {
@@ -258,7 +270,7 @@ function Open-PrintReservation($directory, $data) {
 function Invoke-DemoRender($data, [switch]$Submit, [string]$OutputPath) {
     $previewMode = Test-PackagePreviewOnly $data
     if ($previewMode -and $Submit) { throw 'Preview Only: pengiriman fisik dinonaktifkan.' }
-    if ($data.schema -ceq 'pos58-official-preview-v1') {
+    if ($data.schema -cin @('pos58-official-preview-v1','pos58-official-print-v1')) {
         $copy = if ($data.print_no -gt 1) { 'SALINAN ' + ($data.print_no - 1) } else { '' }
         $payment = $data.current_payment
         $lines = @(
@@ -280,7 +292,11 @@ function Invoke-DemoRender($data, [switch]$Submit, [string]$OutputPath) {
         foreach ($entry in $data.payment_history) {
             $lines += "Riwayat: $($entry.kind) $($entry.method) Rp $($entry.amount.ToString('N0',$culture)) $($entry.created_at)"
         }
-        & $renderer -OfficialPreview -PreviewPath $OutputPath -ReceiptLines $lines -CopyLabel $copy
+        if ($data.schema -ceq 'pos58-official-print-v1' -and $Submit) {
+            & $renderer -OfficialPrint -PrintOnce -ReceiptLines $lines -CopyLabel $copy -RequestId ([guid]$data.print_request_id)
+        } else {
+            & $renderer -OfficialPreview -PreviewPath $OutputPath -ReceiptLines $lines -CopyLabel $copy
+        }
         return
     }
     $charge = $data.amount.ToString('N0', $culture)
@@ -301,12 +317,35 @@ function Invoke-DemoRender($data, [switch]$Submit, [string]$OutputPath) {
 
 function Receive-Pos58Inbox($folder, $state, [switch]$Once) {
     for (;;) {
-        foreach ($file in Get-ChildItem -LiteralPath $folder -File -Filter 'baturaden-struk-preview-*.pos58') {
-            if ($file.Length -lt 1 -or $file.Name -cnotmatch '^baturaden-struk-preview-[0-9a-f-]{36}\.pos58$' -or
+        foreach ($file in Get-ChildItem -LiteralPath $folder -File -Filter 'baturaden-struk-*.pos58') {
+            if ($file.Length -lt 1 -or $file.Name -cnotmatch '^baturaden-struk-(preview|resmi)-[0-9a-f-]{36}\.pos58$' -or
                 ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
             try { $package = Import-DemoData $file.FullName } catch { continue }
-            if ($package.schema -cne 'pos58-official-preview-v1') { continue }
             $requestId = ([guid]$package.print_request_id).ToString('D')
+            if ($package.schema -ceq 'pos58-official-print-v1') {
+                if (-not $EnableOfficialPhysicalPrint -or $PreviewOnly) { continue }
+                $ledger = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Baturaden25\Pos58Official\journal'
+                try { Invoke-DemoRender $package } catch {
+                    Write-Warning "Printer resmi belum siap: $requestId. Tidak mencetak."
+                    continue
+                }
+                $reservation = $null
+                try {
+                    $reservation = Open-PrintReservation $ledger $package
+                    try {
+                        Invoke-DemoRender $package -Submit
+                        Write-PrintEvent $reservation $package 'SUBMITTED_PHYSICAL_UNVERIFIED' 'GDI returned without error; physical result not confirmed.'
+                        "GDI resmi dikirim, hasil fisik belum pasti: $requestId"
+                    } catch {
+                        Write-PrintEvent $reservation $package 'ERROR_SUBMISSION_UNCERTAIN' $_.Exception.Message
+                        Write-Warning "Status cetak $requestId tidak pasti. Jangan klik ulang atau mengirim ulang otomatis."
+                    }
+                } catch {
+                    Write-Warning "Permintaan $requestId sudah ditangani atau tidak dapat dicadangkan."
+                } finally { if ($reservation) { $reservation.Dispose() } }
+                continue
+            }
+            if ($package.schema -cne 'pos58-official-preview-v1') { continue }
             $marker = Join-Path $state "$requestId.preview"
             try { $claim = [IO.File]::Open($marker, [IO.FileMode]::CreateNew) }
             catch [IO.IOException] { continue }
@@ -353,7 +392,9 @@ if ($WatchInbox) {
         Add-Type -AssemblyName System.Windows.Forms
         Add-Type -AssemblyName System.Drawing
         [Windows.Forms.Clipboard]::SetText($folder)
-        [void][Windows.Forms.MessageBox]::Show("Folder Preview Only disalin. Pilih folder ini di browser: $folder", 'Pendamping POS58')
+        $mode = if ($EnableOfficialPhysicalPrint) { 'CETAK FISIK RESMI DIAKTIFKAN. Hanya paket bertanda tangan khusus cetak yang akan dikirim ke POS-58 (1).' }
+            else { 'Preview Only: pengiriman fisik OFF.' }
+        [void][Windows.Forms.MessageBox]::Show("$mode`nFolder disalin. Pilih folder ini di browser: $folder", 'Pendamping POS58')
     }
     Receive-Pos58Inbox $folder $state -Once:$ScanOnce
     return
@@ -467,6 +508,7 @@ if ($Gui) {
         try {
             $previewMode = Test-PackagePreviewOnly $data
             $form.Text = if ($data.schema -ceq 'pos58-official-preview-v1') { 'Preview Only - Snapshot Struk POS58' }
+                elseif ($data.schema -ceq 'pos58-official-print-v1' -and -not $previewMode) { 'Cetak Struk Resmi - POS-58 (1)' }
                 elseif ($previewMode) { 'Preview Only - DEMO POS58' }
                 else { 'Pratinjau DEMO - POS-58 (1)' }
             $form.ClientSize = New-Object Drawing.Size(420, 690)
@@ -476,7 +518,7 @@ if ($Gui) {
             $form.Controls.Add($picture)
             if (-not $previewMode) {
                 $confirm = New-Object Windows.Forms.Button
-                $confirm.Text = 'Cetak satu DEMO'
+                $confirm.Text = if ($data.schema -ceq 'pos58-official-print-v1') { 'Cetak STRUK RESMI' } else { 'Cetak satu DEMO' }
                 $confirm.Dock = 'Bottom'
                 $confirm.DialogResult = 'OK'
                 $form.Controls.Add($confirm)
@@ -494,6 +536,11 @@ if ($Gui) {
     }
 } else {
     $data = Import-DemoData $PackagePath
+    if ($VerifyPackageOnly) {
+        if ($PrintOnce) { throw 'Mode validasi paket tidak boleh digabung dengan cetak fisik.' }
+        "PASS: paket bertanda tangan valid, terminal dan waktu cocok. Tidak ada cetak."
+        return
+    }
     if ($PrintOnce -and (Test-PackagePreviewOnly $data)) {
         throw 'Preview Only: pengiriman fisik dinonaktifkan.'
     }
@@ -505,7 +552,11 @@ if (Test-PackagePreviewOnly $data) {
     throw 'Preview Only: pengiriman fisik dinonaktifkan.'
 }
 Assert-DemoExpiry $data
-$ledger = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Baturaden25\Pos58Demo\journal'
+$ledger = if ($data.schema -ceq 'pos58-official-print-v1') {
+    Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Baturaden25\Pos58Official\journal'
+} else {
+    Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Baturaden25\Pos58Demo\journal'
+}
 $file = Open-PrintReservation $ledger $data
 try {
     try { Invoke-DemoRender $data -Submit }

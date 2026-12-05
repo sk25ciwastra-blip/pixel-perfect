@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$PrintOnce, [switch]$PreviewOnly, [switch]$FullReceipt, [switch]$OfficialPreview, [string]$PreviewPath,
+param([switch]$PrintOnce, [switch]$PreviewOnly, [switch]$FullReceipt, [switch]$OfficialPreview, [switch]$OfficialPrint, [string]$PreviewPath,
     [string[]]$ReceiptLines, [string]$CopyLabel, [guid]$RequestId = [guid]::Empty)
 
 $ErrorActionPreference = 'Stop'
@@ -188,6 +188,12 @@ public static class Pos58GdiDemo
         RunCore(false, true, logoPath, previewPath, details, copyLabel, Guid.Empty, true);
     }
 
+    public static void RunOfficialPrint(string logoPath, string[] details, string copyLabel, Guid requestId)
+    {
+        if (requestId == Guid.Empty) throw new InvalidOperationException("Print request ID is required.");
+        RunCore(true, false, logoPath, null, details, copyLabel, requestId, true);
+    }
+
     private static void RunCore(bool printOnce, bool previewOnly, string logoPath, string previewPath,
         string[] details, string copyLabel, Guid requestId, bool officialPreview)
     {
@@ -206,7 +212,8 @@ public static class Pos58GdiDemo
                 if (!String.IsNullOrEmpty(previewPath))
                     receipt.Save(previewPath, System.Drawing.Imaging.ImageFormat.Png);
             }
-            document.DocumentName = receipt == null ? "POS58 DEMO GDI 58 x 35 mm" : "POS58 DEMO GDI Struk Lengkap";
+            document.DocumentName = officialPreview && printOnce ? "B25 STRUK RESMI GDI" :
+                receipt == null ? "POS58 DEMO GDI 58 x 35 mm" : "POS58 DEMO GDI Struk Lengkap";
             if (requestId != Guid.Empty) document.DocumentName += " " + requestId.ToString("D");
             document.PrinterSettings.PrinterName = Queue;
             if (!document.PrinterSettings.IsValid)
@@ -280,7 +287,11 @@ public static class Pos58GdiDemo
 '@
 }
 
+if ($OfficialPreview -and $OfficialPrint) { throw 'Mode pratinjau dan mode cetak resmi saling eksklusif.' }
 if ($OfficialPreview -and $PrintOnce) { throw 'Preview Only: physical GDI submission is disabled.' }
+if ($OfficialPrint -and (-not $PrintOnce -or $PreviewOnly)) {
+    throw 'Cetak resmi memerlukan otorisasi paket terpisah dan mode PrintOnce.'
+}
 if ($PrintOnce) {
     if ($PreviewOnly) { throw 'Preview Only: physical GDI submission is disabled.' }
     $printer = Get-Printer -Name 'POS-58 (1)'
@@ -295,6 +306,11 @@ $logoPath = if ($FullReceipt -or $OfficialPreview) {
 if ($OfficialPreview) {
     if (-not $ReceiptLines -or $ReceiptLines.Count -gt 48) { throw 'Jumlah baris pratinjau tidak valid.' }
     [Pos58GdiDemo]::RunOfficialPreview($logoPath, $PreviewPath, $ReceiptLines, $CopyLabel)
+    return
+}
+if ($OfficialPrint) {
+    if (-not $ReceiptLines -or $ReceiptLines.Count -gt 48) { throw 'Jumlah baris cetak resmi tidak valid.' }
+    [Pos58GdiDemo]::RunOfficialPrint($logoPath, $ReceiptLines, $CopyLabel, $RequestId)
     return
 }
 if (-not $ReceiptLines) {
