@@ -120,3 +120,41 @@ test('Persiapan badge is removed, while housekeeping readiness count remains fun
   assert.match(page, /indikator\.persiapan > 0/);
   assert.match(page, /dipantau melalui Housekeeping/);
 });
+
+test('five real-time indicators live in Status Kamar header, not below the table', () => {
+  const panelStart = page.indexOf('<section className="panel-mewah db-panel-operasional db-room-status-panel');
+  const panelEnd = page.indexOf('{/* Transaksi terbaru */}', panelStart);
+  assert(panelStart >= 0 && panelEnd > panelStart, 'Status Kamar panel must exist');
+  const panel = page.slice(panelStart, panelEnd);
+  const firstTable = panel.indexOf('className="db-room-status-table');
+  const chips = panel.indexOf('aria-label="Indikator status kamar"');
+  assert(chips > 0 && chips < firstTable, 'Indicators must be in the header before the table');
+  assert.equal((panel.match(/aria-label="Indikator status kamar"/g) ?? []).length, 1);
+  assert.equal((panel.match(/indikatorStatus\.map\(\(status\) =>/g) ?? []).length, 1);
+  assert.match(panel, /db-room-status-indicators[^"]*flex-wrap/);
+  assert.match(panel, /sm:ml-auto sm:justify-end/);
+  assert.doesNotMatch(panel, /Lihat semua/);
+  assert.doesNotMatch(panel, /to="\/kamar" search=\{\{ bagian: "terisi" \}\}/);
+  const list = page.slice(page.indexOf('const indikatorStatus = ['), page.indexOf('];', page.indexOf('const indikatorStatus = [')));
+  for (const label of ['Terisi', 'Booking', 'Terlambat', 'Toleransi', 'Overtime'])
+    assert.match(list, new RegExp('label: "' + label + '"'));
+  assert.doesNotMatch(list, /Persiapan/);
+});
+
+test('operational footer replaces summary badges and documents three approved rules', () => {
+  const panel = page.slice(
+    page.indexOf('<section className="panel-mewah db-panel-operasional db-room-status-panel'),
+    page.indexOf('{/* Transaksi terbaru */}'),
+  );
+  const noteIndex = panel.indexOf('className="db-room-operational-note');
+  assert(noteIndex > panel.indexOf('</table>'), 'Note must be below the table');
+  const footer = panel.slice(noteIndex, noteIndex + 720);
+  assert.match(footer, /italic/);
+  assert.match(footer, /Booking ditampilkan mulai 24 jam sebelum jadwal check-in/);
+  assert.match(footer, /Masa toleransi check-out 15 menit/);
+  assert.match(footer, /Check-in hanya dapat dilakukan ketika kamar tersedia dan siap digunakan\./);
+  assert.equal((footer.match(/db-room-note-separator/g) ?? []).length, 2);
+  assert.match(footer, /> \/ <\/span>/);
+  assert.match(css, /\.db-room-status-indicators \{[\s\S]*?row-gap:\s*6px/);
+  assert.match(css, /\.db-room-operational-note \{[\s\S]*?border-top:/);
+});
