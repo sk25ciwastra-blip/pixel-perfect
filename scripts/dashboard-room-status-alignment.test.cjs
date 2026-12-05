@@ -67,9 +67,9 @@ test('black open circular booking arrow surrounds number without shifting column
   assert.match(cell, /db-room-number-wrap/);
   assert.match(cell, /\{bookingBerikutnya && \(/);
   assert.match(cell, /db-room-followup-booking/);
-  assert.match(cell, /<svg viewBox="0 0 40 40"/);
-  assert.match(cell, /<path d="M31\.3 9\.5A16 16 0 1 0 33\.8 26\.5"/);
-  assert.match(cell, /<path d="M31\.5 24\.2L36 27\.7L32\.8 32\.4"/);
+  assert.match(cell, /<svg viewBox="0 0 44 44"/);
+  assert.match(cell, /<path d="M35 9A18 18 0 1 0 37 27\.5"/);
+  assert.match(cell, /<path d="M35\.5 30L39\.5 32\.8L36 37"/);
   assert.match(cell, /tanggalWaktuKamarWib\(bookingBerikutnya\.scheduled_check_in/);
   const wrap = declaration(scope + '.db-room-number-wrap');
   const number = declaration(scope + '.db-room-number');
@@ -79,14 +79,17 @@ test('black open circular booking arrow surrounds number without shifting column
   assert.match(wrap, /justify-content:\s*center/);
   assert.match(number, /z-index:\s*1/);
   assert.match(icon, /position:\s*absolute/);
-  assert.match(icon, /width:\s*26px/);
-  assert.match(icon, /height:\s*26px/);
+  assert.match(icon, /width:\s*32px/);
+  assert.match(icon, /height:\s*32px/);
   const wrapHeight = /min-height:\s*28px/;
   assert.match(wrap, wrapHeight);
   const svgStyle = declaration(scope + '.db-room-followup-booking svg');
-  assert.match(svgStyle, /width:\s*26px/);
-  assert.match(svgStyle, /height:\s*26px/);
-  assert.match(cell, /strokeWidth="1\.55"/);
+  assert.match(svgStyle, /width:\s*32px/);
+  assert.match(svgStyle, /height:\s*32px/);
+  assert.match(cell, /strokeWidth="2\.5"/);
+  // More interior space without increasing the row height (28px).
+  assert.match(wrap, /min-height:\s*28px/);
+  assert.match(icon, /position:\s*absolute/);
   assert.match(icon, /color:\s*#111111/);
   assert.doesNotMatch(icon, /background:\s*#2879bb/);
   assert.doesNotMatch(table, /db-room-next-booking|db-room-booking-label/);
