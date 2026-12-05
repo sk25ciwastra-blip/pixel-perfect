@@ -62,7 +62,7 @@ test('state labels are dark and as small as CI/CO dates, while timer keeps AVS c
   assert.match(css, /\.db-room-timer-booking \{\s*color:\s*var\(--premium-info\)/);
 });
 
-test('follow-up Booking uses a plain black circle centered around room number', () => {
+test('follow-up Booking uses a centered gold circle with clearance from digits', () => {
   const cell = tdFor('db-room-number-wrap');
   assert.match(cell, /\{bookingBerikutnya \? \(/);
   assert.match(cell, /className="db-room-followup-badge"/);
@@ -82,8 +82,18 @@ test('follow-up Booking uses a plain black circle centered around room number', 
   assert.match(badge, /width:\s*28px/);
   assert.match(badge, /height:\s*28px/);
   assert.match(badge, /box-sizing:\s*border-box/);
-  assert.match(badge, /border:\s*2px solid #111111/);
-  assert.match(badge, /border-radius:\s*50%/);
+  assert.match(badge, /position:\s*relative/);
+  assert.match(badge, /color:\s*var\(--premium-ink\)/);
+  assert.doesNotMatch(badge, /border:\s*2px/);
+  const outline = declaration(scope + '.db-room-followup-badge::before');
+  assert.match(outline, /width:\s*34px/);
+  assert.match(outline, /height:\s*34px/);
+  assert.match(outline, /border:\s*2px solid var\(--gold-dark, #b28b43\)/);
+  assert.match(outline, /top:\s*50%/);
+  assert.match(outline, /left:\s*50%/);
+  assert.match(outline, /transform:\s*translate\(-50%, -50%\)/);
+  assert.match(outline, /border-radius:\s*50%/);
+  assert.match(outline, /pointer-events:\s*none/);
   assert.match(number, /line-height:\s*1/);
   assert.doesNotMatch(css, /db-room-followup-ring|db-room-followup-number/);
   assert.doesNotMatch(table, /db-room-next-booking|db-room-booking-label/);
