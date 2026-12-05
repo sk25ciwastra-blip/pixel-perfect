@@ -12,8 +12,10 @@ assert.ok(source.includes('const paymentBatches = new Map'), 'split payment meth
 assert.ok(section.includes('metodeDitampilkan}</span>') && section.includes('.join(" · ")'), 'combined payment methods appear as plain text in their own column');
 assert.ok(section.includes('rupiah(t.nominal)') && section.includes('jamWib(t.waktu)'), 'amount and WIB time unchanged');
 assert.ok(section.includes('setDetailTransactionId(t.trxId)') && section.includes('setDetailExpenseId(t.expenseId)'), 'detail actions preserved');
-assert.ok(section.includes('ArrowUpRight') && section.includes('ArrowDownLeft'), 'incoming and outgoing arrows use correct directions');
-assert.ok(section.includes('Arus') && section.includes('Detail Transaksi') && section.includes('ID Transaksi') && section.includes('Metode Pembayaran'), 'six-column operational header present');
+assert.ok(!section.includes('db-activity-flow') && !section.includes('<th scope="col">Arus</th>'), 'remove Arus column');
+assert.ok(section.includes('Detail Transaksi') && section.includes('ID Transaksi') && section.includes('Metode Pembayaran') && section.includes('<th scope="col">Waktu</th>'), 'five-column header starts with Waktu');
+assert.ok(section.indexOf('db-activity-time') < section.indexOf('db-activity-identity'), 'Waktu cell before Detail');
+assert.ok(section.includes('db-activity-grid w-full min-w-0') && css.includes('table-layout: fixed;'), 'desktop table fits available panel width');
 assert.ok(css.includes('height: 32rem;') && css.includes('.db-room-transactions-row > .db-panel-operasional'), 'equal desktop panel heights retained');
 assert.ok(css.includes('.db-activity-table {\n  min-height: 0;\n  max-height: none;\n  flex: 1 1 auto;\n  overflow: auto;'), 'only warm-white table scrolls');
 assert.ok(css.includes('overscroll-behavior: contain;') && css.includes('scrollbar-gutter: stable;'), 'scroll confined to table');
@@ -29,4 +31,4 @@ assert.ok(!css.includes('flex: 0 0 108px;') && !css.includes('height: 108px;'), 
 assert.ok(css.includes('.db-activity-legend-text {\n  white-space: nowrap;'), 'legend stays aligned as a single row on desktop');
 assert.ok(css.includes('.db-activity-operational-note {'), 'footer stays outside scroll area');
 assert.ok(!section.includes('max-h-[330px]'), 'removed old hard list height');
-console.log('PASS Dashboard activity: fixed heights, scroll, complete records and detail actions (25 assertions)');
+console.log('PASS Dashboard activity: fixed heights, scroll, complete records and detail actions (27 assertions)');
