@@ -1128,7 +1128,7 @@ function Ringkasan() {
                   </div>
                 </div>
               ) : (
-                <div className="db-activity-table mx-4 mb-4 min-h-0 min-w-0 flex-1 overflow-auto rounded-lg tabel-krem shadow-lg" aria-label="Daftar aktivitas terbaru yang dapat digulir">
+                <div className="db-activity-table mx-4 mb-0 min-h-0 min-w-0 flex-1 overflow-auto rounded-lg tabel-krem shadow-lg" aria-label="Daftar aktivitas terbaru yang dapat digulir">
                   <table className="db-activity-grid w-full min-w-[360px] table-fixed text-center text-xs font-semibold [&_th]:text-center [&_td]:text-center">
                     <colgroup><col /><col /><col /><col /></colgroup>
                     <thead className="sticky top-0 z-10">
@@ -1205,6 +1205,18 @@ function Ringkasan() {
                   </table>
                 </div>
               )}
+              <div className="db-room-operational-note db-activity-operational-note flex h-10 min-w-0 flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 px-3 py-0 max-sm:h-auto max-sm:min-h-10 max-sm:py-1" role="note" aria-label="Informasi Aktivitas">
+                <span className="db-room-operational-note-icon inline-flex size-5 shrink-0 items-center justify-center" aria-hidden="true">
+                  <Info className="size-4" strokeWidth={2.2} />
+                </span>
+                <span className="db-room-operational-note-heading shrink-0">Informasi Aktivitas</span>
+                <span className="db-room-operational-colon shrink-0" aria-hidden="true">:</span>
+                <p className="db-room-operational-note-text min-w-0 text-[11px] italic leading-snug">
+                  Nominal hijau menunjukkan pemasukan
+                  <span className="db-room-note-separator" aria-hidden="true"> / </span>
+                  Nominal merah menunjukkan pengeluaran.
+                </p>
+              </div>
             </section>
           </div>
 

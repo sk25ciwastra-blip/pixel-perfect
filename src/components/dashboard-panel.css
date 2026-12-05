@@ -158,6 +158,12 @@
   }
 }
 
+/* Activity footer reuses the exact icon, gradient, italic text and
+   40px slot from the Status Kamar operational note. */
+.db-activity-operational-note {
+  flex-shrink: 0;
+}
+
 /* Aktivitas Terbaru: same warm-white satin paper and header as Status Kamar.
    Only columns/content differ; no payment, transaction, or expense logic changes. */
 .db-activity-table {
@@ -415,6 +421,14 @@
     min-height: 0;
     max-height: 100%;
   }
+  /* Equal-sized header slots + equal 40px information footers make both
+     warm-white tables exactly the same height when their panels are paired.
+     Room alerts may still use additional space when operationally needed. */
+  .db-room-transactions-row > .db-panel-operasional > .db-room-status-heading {
+    box-sizing: border-box;
+    height: 108px;
+    flex: 0 0 108px;
+  }
   .db-room-status-panel .db-room-status-table {
     min-height: 0;
     max-height: none;
@@ -424,8 +438,8 @@
 }
 
 @media (max-width: 1279px) {
-  /* Stacked layout: keep the status panel compact and its table scrollable.
-     The transactions panel remains content-sized below it. */
+  /* Stacked layout: both panels remain equal height, with internal scroll.
+     Header content can wrap naturally on tablet/phone. */
   .db-room-status-panel {
     height: 30rem;
     min-height: 0;
