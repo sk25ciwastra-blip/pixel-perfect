@@ -44,8 +44,8 @@ test('state labels are dark and as small as CI/CO dates, while timer keeps AVS c
   assert.match(timerCell, /className="db-room-timer-label"/);
   assert.match(timerCell, /labelTimerStatus/);
   const labels = {
-    occupied: 'TERISI', booking: 'BOOKING', grace: 'TOLERANSI',
-    overtime: 'OVERTIME', late: 'TERLAMBAT', expired: 'KEDALUWARSA',
+    occupied: 'Terisi', booking: 'Booking', grace: 'Toleransi',
+    overtime: 'Overtime', late: 'Terlambat', expired: 'Kedaluwarsa',
   };
   for (const [state, label] of Object.entries(labels))
     assert.match(table, new RegExp(state + ': "' + label + '"'));
@@ -54,32 +54,32 @@ test('state labels are dark and as small as CI/CO dates, while timer keeps AVS c
   assert.match(date, /font-size:\s*10px/);
   assert.match(caption, /font-size:\s*10px/);
   assert.match(caption, /font-weight:\s*650/);
-  assert.match(caption, /color:\s*var\(--premium-ink\)/);
+  assert.match(caption, /color:\s*var\(--premium-muted, #6b6254\)/);
+  assert.match(date, /color:\s*var\(--premium-muted, #6b6254\)/);
   assert.match(caption, /letter-spacing:\s*0/);
   assert.doesNotMatch(css, /db-room-timer-cell\[data-state="[^"]+"\] \.db-room-timer-label/);
   assert.match(css, /\.db-room-timer-occupied \{\s*color:\s*var\(--premium-success\)/);
   assert.match(css, /\.db-room-timer-booking \{\s*color:\s*var\(--premium-info\)/);
 });
 
-test('follow-up icon is vivid blue and precisely aligned without shifting the room number', () => {
+test('curved black follow-up arrow is below number and never shifts row alignment', () => {
   const cell = tdFor('db-room-number font-bold tabular-nums');
   assert.match(cell, /db-room-number-wrap/);
   assert.match(cell, /\{bookingBerikutnya && \(/);
   assert.match(cell, /db-room-followup-booking/);
-  assert.match(cell, /Clock3/);
+  assert.match(cell, /<svg viewBox="0 0 28 17"/);
+  assert.match(cell, /<path d="M3 2C3 9\.2 9\.5 13 21 13"/);
   assert.match(cell, /tanggalWaktuKamarWib\(bookingBerikutnya\.scheduled_check_in/);
   const wrap = declaration(scope + '.db-room-number-wrap');
   const number = declaration(scope + '.db-room-number');
   const icon = declaration(scope + '.db-room-followup-booking');
-  assert.match(wrap, /position:\s*relative/);
-  assert.match(wrap, /justify-content:\s*center/);
-  assert.match(number, /line-height:\s*1/);
-  assert.match(icon, /position:\s*absolute/);
-  assert.match(icon, /left:\s*calc\(50% \+ 12px\)/);
-  assert.match(icon, /top:\s*50%/);
-  assert.match(icon, /background:\s*#2879bb/);
-  assert.match(icon, /color:\s*#ffffff/);
-  assert.match(icon, /border-radius:\s*50%/);
+  assert.match(wrap, /display:\s*grid/);
+  assert.match(wrap, /grid-template-rows:\s*16px 13px/);
+  assert.match(wrap, /justify-items:\s*center/);
+  assert.match(number, /grid-row:\s*1/);
+  assert.match(icon, /grid-row:\s*2/);
+  assert.match(icon, /color:\s*#111111/);
+  assert.doesNotMatch(icon, /position:\s*absolute|background:\s*#2879bb/);
   assert.doesNotMatch(table, /db-room-next-booking|db-room-booking-label/);
 });
 

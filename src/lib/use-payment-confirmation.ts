@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePeran } from './peran';
 import { featureFlags } from './feature-flags';
-import { loadCheckInSuccess, loadPaymentConfirmation } from './payment-confirmation-data';
+import { loadCheckInSuccess, loadPaymentConfirmation, revalidatePaymentConfirmation } from './payment-confirmation-data';
 import { CLOSED_CONFIRMATION, createPaymentConfirmationActions, type ConfirmationState } from './payment-confirmation-actions';
 import { reserveConfirmationWhatsAppWindow } from './payment-confirmation-whatsapp';
 import { openReceiptPrintWindow, receiptPaymentIds, printReceiptBatch } from './receipt-print';
@@ -26,32 +26,26 @@ export function usePaymentConfirmation() {
       if (!pdfAccess.current) throw new Error('Akses PDF belum siap atau ditolak (termasuk Training).');
       return loadPaymentConfirmation(id, supabase);
     },
+    revalidate: async (data) => {
+      if (!pdfAccess.current || !active.current) throw new Error('Akses Bukti Digital berubah atau ditolak.');
+      await revalidatePaymentConfirmation(data, supabase);
+      if (!pdfAccess.current || !active.current) throw new Error('Sesi berubah; unduhan dibatalkan.');
+    },
     download: async (data) => {
-      const { CONFIRMATION_LOGO, CONFIRMATION_FONTS, generatePaymentConfirmationPdf, downloadConfirmationBytes } = await import('./payment-confirmation-pdf');
-      const response = await fetch(CONFIRMATION_LOGO, { credentials: 'same-origin' });
-      if (!response.ok) throw new Error('Logo resmi PDF tidak tersedia.');
-      const fontEntries = await Promise.all(Object.entries(CONFIRMATION_FONTS).map(async ([key, url]) => {
-        const res = await fetch(url, { credentials: 'same-origin' });
-        if (!res.ok) throw new Error('Font PDF tidak tersedia.');
-        return [key, new Uint8Array(await res.arrayBuffer())] as const;
-      }));
-      const fonts = Object.fromEntries(fontEntries) as unknown as Parameters<typeof generatePaymentConfirmationPdf>[2];
-      const bytes = await generatePaymentConfirmationPdf(data, new Uint8Array(await response.arrayBuffer()), fonts);
+      const [{ generatePaymentConfirmationPdf, downloadConfirmationBytes }, { loadConfirmationPdfAssets }] = await Promise.all([
+        import('./payment-confirmation-pdf'), import('./payment-confirmation-assets'),
+      ]);
+      const { logoPng, fontBytes } = await loadConfirmationPdfAssets();
+      const bytes = await generatePaymentConfirmationPdf(data, logoPng, fontBytes);
       if (!active.current) throw new Error('Sesi berubah; unduhan dibatalkan.');
       return () => downloadConfirmationBytes(bytes, data);
     },
     downloadJpg: async (data) => {
-      const { CONFIRMATION_LOGO, CONFIRMATION_FONTS, generatePaymentConfirmationPdf } = await import('./payment-confirmation-pdf');
-      const { confirmationPdfToJpg, downloadConfirmationJpg } = await import('./payment-confirmation-jpg');
-      const response = await fetch(CONFIRMATION_LOGO, { credentials: 'same-origin' });
-      if (!response.ok) throw new Error('Logo resmi PDF tidak tersedia.');
-      const fontEntries = await Promise.all(Object.entries(CONFIRMATION_FONTS).map(async ([key, url]) => {
-        const res = await fetch(url, { credentials: 'same-origin' });
-        if (!res.ok) throw new Error('Font PDF tidak tersedia.');
-        return [key, new Uint8Array(await res.arrayBuffer())] as const;
-      }));
-      const fonts = Object.fromEntries(fontEntries) as unknown as Parameters<typeof generatePaymentConfirmationPdf>[2];
-      const bytes = await generatePaymentConfirmationPdf(data, new Uint8Array(await response.arrayBuffer()), fonts);
+      const [{ generatePaymentConfirmationPdf }, { confirmationPdfToJpg, downloadConfirmationJpg }, { loadConfirmationPdfAssets }] = await Promise.all([
+        import('./payment-confirmation-pdf'), import('./payment-confirmation-jpg'), import('./payment-confirmation-assets'),
+      ]);
+      const { logoPng, fontBytes } = await loadConfirmationPdfAssets();
+      const bytes = await generatePaymentConfirmationPdf(data, logoPng, fontBytes);
       const jpg = await confirmationPdfToJpg(bytes);
       if (!active.current) throw new Error('Sesi berubah; unduhan dibatalkan.');
       return () => downloadConfirmationJpg(jpg, data);

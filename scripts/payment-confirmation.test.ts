@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { PDFDocument, PDFArray, PDFName, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 import { createClient } from '@supabase/supabase-js';
 import { buildPaymentConfirmation, confirmationDate, confirmationStayDisplayTimes, type ConfirmationInput } from '../src/lib/payment-confirmation';
-import { loadPaymentConfirmation, loadCheckInSuccess } from '../src/lib/payment-confirmation-data';
+import { loadPaymentConfirmation, loadCheckInSuccess, revalidatePaymentConfirmation } from '../src/lib/payment-confirmation-data';
 import { generatePaymentConfirmationPdf, downloadConfirmationBytes } from '../src/lib/payment-confirmation-pdf';
 import { createPaymentConfirmationActions, type ConfirmationDependencies, type ConfirmationState } from '../src/lib/payment-confirmation-actions';
 import { canUseConfirmationPdf } from '../src/lib/payment-confirmation-access';
@@ -355,6 +355,58 @@ test('success/close/PDF have no check-in or receipt side effects, gate OFF, manu
   deps.refreshCheckIn = async () => { throw new Error('refresh failed; do not retry check-in'); };
   await actions.captureCheckInSuccess({ transactionId: 'tx', transactionNumber: data.transactionNumber });
   expect(states.at(-1)).toMatchObject({ status: 'error', identity: { transactionId: 'tx' } });
+});
+
+test('fast final PDF check verifies server ledger, role and identity without a second full projection', async () => {
+  const options: Parameters<typeof transport>[0] = {};
+  const { client, requests } = transport(options);
+  const data = await loadPaymentConfirmation('tx', client);
+  const before = requests.length;
+  await revalidatePaymentConfirmation(data, client);
+  const followUp = requests.slice(before).map(request => request.pathname.split('/').at(-1));
+  expect(followUp).toContain('read_payment_confirmation_refunds');
+  expect(followUp).toContain('guests');
+  expect(followUp).toContain('receipt_template_versions');
+  for (const table of ['payments', 'room_types', 'packages', 'rooms', 'transactions'])
+    expect(followUp).not.toContain(table);
+  expect(followUp.filter(name => name === 'read_payment_confirmation_refunds')).toHaveLength(1);
+  options.ledgerChanged = true;
+  await expect(revalidatePaymentConfirmation(data, client)).rejects.toThrow('Data atau sesi berubah');
+  options.ledgerChanged = false;
+  options.revokeOnFinal = true;
+  await expect(revalidatePaymentConfirmation(data, client)).rejects.toThrow();
+  options.revokeOnFinal = false;
+  options.templates = [];
+  await expect(revalidatePaymentConfirmation(data, client)).rejects.toThrow('Identitas resmi');
+  await expect(revalidatePaymentConfirmation({ ...data, sourcePaymentDigest: undefined }, client)).rejects.toThrow('tidak lengkap');
+});
+
+test('fast final verification runs before PDF/JPG saving and never bypasses a stale response', async () => {
+  const data = { ...buildPaymentConfirmation(fixture()), ledgerRevision: 'operator:revision',
+    sourceGuestId: 'guest', sourcePaymentDigest: 'a'.repeat(64) };
+  let loads = 0, checks = 0, saves = 0, deny = false;
+  const deps: ConfirmationDependencies = {
+    changed: () => {}, thermalEnabled: () => false,
+    refreshCheckIn: async (id, number) => ({ id, transaction_number: number, status: 'check_in',
+      started_at: 'start', ends_at: 'end', scheduled_check_out: 'scheduled' }),
+    load: async () => { loads++; return data; },
+    revalidate: async (doc) => {
+      checks++;
+      expect(doc.sourcePaymentDigest).toBe(data.sourcePaymentDigest);
+      if (deny) throw new Error('Data atau sesi berubah');
+    },
+    download: async () => () => { saves++; },
+    downloadJpg: async () => () => { saves++; },
+    print: async () => {}, reserveWhatsApp: () => ({ close: () => {}, navigate: () => {} }),
+  };
+  const actions = createPaymentConfirmationActions(deps);
+  await actions.download('tx');
+  await actions.downloadJpg('tx');
+  expect([loads, checks, saves]).toEqual([2, 2, 2]);
+  deny = true;
+  await expect(actions.download('tx')).rejects.toThrow('Data atau sesi berubah');
+  await expect(actions.downloadJpg('tx')).rejects.toThrow('Data atau sesi berubah');
+  expect(saves).toBe(2);
 });
 
 test('download uses a local PDF Blob and filename, no print window or public upload', () => {

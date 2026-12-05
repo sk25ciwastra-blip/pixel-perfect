@@ -18,7 +18,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - name: Focused filename regression and existing confirmation tests
-        run: bun test scripts/payment-confirmation-filename.test.ts scripts/payment-confirmation.test.ts scripts/payment-confirmation-whatsapp.test.ts
+        run: bun test scripts/payment-confirmation-filename.test.ts scripts/payment-confirmation.test.ts scripts/payment-confirmation-assets.test.ts scripts/payment-confirmation-whatsapp.test.ts
       - name: Build (generates TanStack route types)
         run: bun run build
       - name: TypeScript after build
