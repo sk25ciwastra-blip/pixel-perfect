@@ -480,6 +480,7 @@ if ($Gui) {
         try {
             $previewMode = Test-PackagePreviewOnly $data
             $form.Text = if ($data.schema -ceq 'pos58-official-preview-v1') { 'Preview Only - Snapshot Struk POS58' }
+                elseif ($data.schema -ceq 'pos58-official-print-v1' -and -not $previewMode) { 'Cetak Struk Resmi - POS-58 (1)' }
                 elseif ($previewMode) { 'Preview Only - DEMO POS58' }
                 else { 'Pratinjau DEMO - POS-58 (1)' }
             $form.ClientSize = New-Object Drawing.Size(420, 690)
@@ -489,7 +490,7 @@ if ($Gui) {
             $form.Controls.Add($picture)
             if (-not $previewMode) {
                 $confirm = New-Object Windows.Forms.Button
-                $confirm.Text = 'Cetak satu DEMO'
+                $confirm.Text = if ($data.schema -ceq 'pos58-official-print-v1') { 'Cetak STRUK RESMI' } else { 'Cetak satu DEMO' }
                 $confirm.Dock = 'Bottom'
                 $confirm.DialogResult = 'OK'
                 $form.Controls.Add($confirm)
@@ -518,7 +519,11 @@ if (Test-PackagePreviewOnly $data) {
     throw 'Preview Only: pengiriman fisik dinonaktifkan.'
 }
 Assert-DemoExpiry $data
-$ledger = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Baturaden25\Pos58Demo\journal'
+$ledger = if ($data.schema -ceq 'pos58-official-print-v1') {
+    Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Baturaden25\Pos58Official\journal'
+} else {
+    Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Baturaden25\Pos58Demo\journal'
+}
 $file = Open-PrintReservation $ledger $data
 try {
     try { Invoke-DemoRender $data -Submit }
@@ -543,7 +548,7 @@ try {
             try { $package = Import-DemoData $file.FullName } catch { continue }
             $requestId = ([guid]$package.print_request_id).ToString('D')
             if ($package.schema -ceq 'pos58-official-print-v1') {
-                if (-not $EnableOfficialPhysicalPrint) { continue }
+                if (-not $EnableOfficialPhysicalPrint -or $PreviewOnly) { continue }
                 $ledger = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Baturaden25\Pos58Official\journal'
                 # Preflight the real driver and page bounds BEFORE reserving a
                 # request. A reserved/uncertain job is NEVER silently retried.
