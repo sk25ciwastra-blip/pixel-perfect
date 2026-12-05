@@ -1,0 +1,33 @@
+name: B25 Dashboard Booking 24h Ahead
+on:
+  push:
+    branches:
+      - fix/dashboard-booking-24h-early-and-occupied-20261205
+  pull_request:
+    paths:
+      - src/lib/dashboard-booking-window.ts
+      - src/routes/index.tsx
+      - src/components/dashboard-panel.css
+      - scripts/dashboard-booking-24h-window.test.cjs
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  booking-status-rows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Test next-day booking and occupied room coexistence
+        run: node --test scripts/dashboard-booking-24h-window.test.cjs
+      - name: Typecheck
+        run: bunx tsc --noEmit
+      - name: Build without deployment
+        run: bun run build
