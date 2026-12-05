@@ -1,0 +1,35 @@
+name: B25 Dashboard P24 checkout timer CI
+on:
+  push:
+    branches:
+      - fix/dashboard-p24-booking-checkout-20261205
+  pull_request:
+    paths:
+      - src/lib/room-status-time.ts
+      - src/routes/index.tsx
+      - src/components/dashboard-panel.css
+      - scripts/room-status-wib-timer.test.cjs
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  room-times:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Test P24 Booking and overnight checkout display
+        run: node --test scripts/room-status-wib-timer.test.cjs
+      - name: Check booking schedule implementation contract
+        run: node scripts/booking-dashboard-p24-contract.test.cjs
+      - name: TypeScript
+        run: bunx tsc --noEmit
+      - name: Build without publish
+        run: bun run build
