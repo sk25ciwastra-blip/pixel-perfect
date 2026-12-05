@@ -153,11 +153,11 @@ export function DetailTransaksi({
 
   const transactionPayments = payments.rows
     .filter((item) => item.transaction_id === transaction.id)
-    .sort(
-      (a, b) =>
-        new Date(a.created_at).getTime() -
-        new Date(b.created_at).getTime(),
+    .sort((a, b) =>
+      new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+      || a.id.localeCompare(b.id),
     );
+  const jumlahMetodePembayaran = new Set(transactionPayments.map(item => item.method)).size;
 
   const totalPaid = transactionPayments.reduce(
     (total, item) => total + Number(item.amount),
@@ -184,7 +184,7 @@ export function DetailTransaksi({
   type Peristiwa = { key: string; waktu: string | null; judul: string; ikon: LucideIcon; nada?: 'hijau' | 'abu' | undefined; metode?: string | undefined; jumlah?: number | undefined; oleh?: string | undefined; ket?: string | undefined };
   const peristiwa: Peristiwa[] = ([
     { key: 'buat', waktu: transaction.created_at, judul: viaBooking ? 'RESERVASI' : 'Transaksi dibuat', ikon: CalendarDays, oleh: creator?.name },
-    ...transactionPayments.map(p => ({ key: p.id, waktu: p.created_at, judul: p.kind === 'dp' ? 'DOWN PAYMENT (DP)' : labelJenisPembayaran[p.kind] ?? p.kind, ikon: CreditCard, metode: p.method.toUpperCase(), jumlah: Number(p.amount), oleh: namaPegawai(p.recorded_by) })),
+    ...transactionPayments.map((p, index) => ({ key: p.id, waktu: p.created_at, judul: p.kind === 'dp' ? 'DOWN PAYMENT (DP)' : transactionPayments.length > 1 ? `PEMBAYARAN ${index + 1}` : labelJenisPembayaran[p.kind] ?? p.kind, ikon: CreditCard, metode: p.method.toUpperCase(), jumlah: Number(p.amount), oleh: namaPegawai(p.recorded_by) })),
     ...(transaction.started_at ? [{ key: 'in', waktu: transaction.started_at, judul: 'CHECK-IN', ikon: DoorOpen, nada: 'hijau' as const, oleh: viaBooking ? undefined : creator?.name }] : []),
   ] as Peristiwa[]).sort((a, b) => new Date(a.waktu ?? 0).getTime() - new Date(b.waktu ?? 0).getTime());
   if (transaction.status !== 'cancelled') peristiwa.push(transaction.checked_out_at
@@ -249,6 +249,29 @@ export function DetailTransaksi({
               <Panel judul="Pembayaran" ikon={CircleDollarSign}>
                 <div className="dtx-bayar"><span>Total Tagihan</span><span>{rupiah(total)}</span></div>
                 <div className="dtx-bayar"><span>DP</span><span>{rupiah(uangMuka)}</span></div>
+                <div className="dtx-riwayat-bayar" aria-label="Riwayat pembayaran tercatat">
+                  <div className="dtx-riwayat-bayar-judul">
+                    <strong>Riwayat Pembayaran</strong>
+                    <span>{transactionPayments.length} pembayaran{jumlahMetodePembayaran > 1 ? ` · ${jumlahMetodePembayaran} metode` : ''}</span>
+                  </div>
+                  {transactionPayments.length === 0
+                    ? <p className="dtx-riwayat-bayar-kosong">Belum ada pembayaran tercatat.</p>
+                    : <ol className="dtx-riwayat-bayar-list">
+                        {transactionPayments.map((payment, index) => <li key={payment.id}>
+                          <div className="dtx-riwayat-bayar-utama">
+                            <span className="dtx-riwayat-bayar-nomor">{index + 1}</span>
+                            <strong className="dtx-riwayat-bayar-metode">{payment.method.toUpperCase()}</strong>
+                            <strong className="dtx-riwayat-bayar-nominal">{rupiah(Number(payment.amount))}</strong>
+                          </div>
+                          <div className="dtx-riwayat-bayar-meta">
+                            <span>{payment.kind === 'dp' ? 'DP' : 'Pembayaran'}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{tanggalHariWib(payment.created_at)} · {jamWib(payment.created_at)} WIB</span>
+                            {namaPegawai(payment.recorded_by) && <span>· Oleh {namaPegawai(payment.recorded_by)}</span>}
+                          </div>
+                        </li>)}
+                      </ol>}
+                </div>
                 <div className="dtx-bayar dtx-dibayar"><span>Total Dibayar</span><strong>{rupiah(totalPaid)}</strong></div>
                 <div className="dtx-total"><span>Sisa Tagihan</span><strong>{rupiah(remaining)}</strong></div>
               </Panel>

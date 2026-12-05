@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feat/pos58-official-gdi-local
+      - fix/detail-transaksi-riwayat-pembayaran-20261205
   workflow_dispatch:
 permissions:
   contents: read

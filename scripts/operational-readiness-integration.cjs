@@ -190,8 +190,9 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
     const data = { transactions: [{ id: 'tx', transaction_number: 'TEST', guest_id: 'g', room_id: 'r', package_id: 'p',
       guest_count: 3, base_price_snapshot: 80000, extra_guest_charge: 50000, extra_guest_count: 1, extra_guest_unit_price: 50000,
       price_snapshot: 130000, status: 'check_in', day_mode: 'weekday', created_by: 'u' }],
-      payments: [{ id: 'pay', transaction_id: 'tx', cash_session_id: 's', amount: 130000, kind: 'payment', method: 'Cash' },
-        { id: 'unrelated-pay', transaction_id: 'other', amount: 999999, kind: 'payment', method: 'QRIS' }],
+      payments: [{ id: 'pay', transaction_id: 'tx', cash_session_id: 's', amount: 70000, kind: 'payment', method: 'Cash', created_at: '2026-12-05T06:21:18.000Z' },
+        { id: 'split-pay', transaction_id: 'tx', cash_session_id: 's', amount: 60000, kind: 'payment', method: 'QRIS', created_at: '2026-12-05T06:21:18.000Z' },
+        { id: 'unrelated-pay', transaction_id: 'other', amount: 999999, kind: 'payment', method: 'QRIS', created_at: '2026-12-05T06:21:18.000Z' }],
       guests: [], rooms: [], room_types: [], packages: [], employees: [], finance_cash_sessions: [{ id: 's', status: 'OPEN', operational_date: '2026-11-12' }], housekeeping_history: [] };
     const queries = [];
     const modules = {
@@ -219,6 +220,13 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
     assert.match(rendered, /Tamu Tambahan\s*×\s*1\s+50000/);
     assert.match(rendered, /80000/);
     assert.match(rendered, /Total Transaksi\s+130000/);
+    assert.match(rendered, /Riwayat Pembayaran/);
+    assert.match(rendered, /2\s+pembayaran\s*·\s*2 metode/);
+    assert.match(rendered, /CASH\s+70000/);
+    assert.match(rendered, /QRIS\s+60000/);
+    assert.match(rendered, /PEMBAYARAN 1/);
+    assert.match(rendered, /PEMBAYARAN 2/);
+    assert.doesNotMatch(rendered, /FINAL PAYMENT/);
     assert.match(rendered, /Total Dibayar\s+130000/);
     assert.match(rendered, /Sisa Tagihan\s+0/);
     assert.doesNotMatch(rendered, /999999/);
