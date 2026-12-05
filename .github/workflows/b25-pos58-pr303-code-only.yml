@@ -30,6 +30,10 @@ jobs:
         run: node --test scripts/pos58-official-preview.test.cjs
       - name: Immutable receipt snapshot pure tests
         run: node --test scripts/pos58-issuance.test.cjs
+      - name: POS58 RPC access and transition hardening tests
+        run: node --test scripts/pos58-rpc-hardening.test.cjs
+      - name: Operational booking, checkout and Extra Guest integration tests
+        run: node scripts/operational-readiness-integration.cjs
       - name: Receipt 58mm renderer regression
         run: node --test scripts/receipt-renderer-layout.test.cjs
       - name: Production compile, no publish
