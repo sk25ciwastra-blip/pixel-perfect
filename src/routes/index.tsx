@@ -842,18 +842,27 @@ function Ringkasan() {
           {/* Tabel kamar (kiri) + Transaksi terbaru (kanan) */}
           <div className="db-room-transactions-row mt-5 grid grid-cols-1 items-stretch gap-5 xl:grid-cols-[minmax(0,1.95fr)_minmax(320px,1fr)]">
             <section className="panel-mewah db-panel-operasional db-room-status-panel flex min-w-0 flex-col overflow-hidden" aria-labelledby="judul-status-kamar">
-              <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3 pt-4">
+              <div className="db-room-status-heading flex flex-wrap items-center justify-between gap-x-3 gap-y-3 px-4 pb-3 pt-4">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="ikon-bulat size-10 shrink-0 text-gold"><BedDouble className="size-5" strokeWidth={1.6} /></span>
-                  <div>
+                  <div className="min-w-0">
                     <h2 id="judul-status-kamar" className="font-serif text-lg font-semibold">Status Kamar <span className="text-gold-light">(Real-time)</span></h2>
-                    <p className="text-xs text-muted-foreground">Pantauan kamar terisi dan booking hari ini</p>
+                    <p className="text-xs text-muted-foreground">Pantauan hunian dan Booking mulai 24 jam sebelum check-in</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
-                <Link to="/kamar" search={{ bagian: "terisi" } as never} className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-gold hover:text-gold-light">
-                  Lihat semua <ChevronRight className="size-3.5" />
-                </Link>
+                <div aria-label="Indikator status kamar" className="db-room-status-indicators flex max-w-full flex-wrap items-center justify-start gap-1.5 sm:ml-auto sm:justify-end">
+                  {indikatorStatus.map((status) => (
+                    <span
+                      key={status.label}
+                      title={status.judul}
+                      className="inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full border bg-navy-deep/70 px-2 text-[10px] font-medium leading-none"
+                      style={{ borderColor: `color-mix(in oklab, ${status.warna} 32%, transparent)` }}
+                    >
+                      <span className="size-1.5 shrink-0 rounded-full" style={{ background: status.warna }} aria-hidden="true" />
+                      <span className="whitespace-nowrap text-foreground/85">{status.label}</span>
+                      <span className="font-bold tabular-nums" style={{ color: status.warna }}>{status.nilai ?? "—"}</span>
+                    </span>
+                  ))}
                 </div>
               </div>
               {dashboardMessage && (
@@ -1080,20 +1089,13 @@ function Ringkasan() {
                   </table>
                 </div>
               )}
-              <div aria-label="Indikator status kamar" className="mt-auto flex flex-wrap items-center justify-center gap-1.5 px-4 pb-3 pt-1">
-                {indikatorStatus.map((status) => (
-                  <span
-                    key={status.label}
-                    title={status.judul}
-                    className="inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-md border bg-navy-deep/70 px-2 text-[10px] font-medium leading-none"
-                    style={{ borderColor: `color-mix(in oklab, ${status.warna} 32%, transparent)` }}
-                  >
-                    <span className="size-1.5 shrink-0 rounded-full" style={{ background: status.warna }} aria-hidden="true" />
-                    <span className="whitespace-nowrap text-foreground/85">{status.label}</span>
-                    <span className="font-bold tabular-nums" style={{ color: status.warna }}>{status.nilai ?? "—"}</span>
-                  </span>
-                ))}
-              </div>
+              <p className="db-room-operational-note mt-auto px-4 pb-3 pt-1 text-center text-[11px] italic leading-relaxed text-muted-foreground">
+                Booking ditampilkan mulai 24 jam sebelum jadwal check-in
+                <span className="db-room-note-separator" aria-hidden="true"> / </span>
+                Masa toleransi check-out 15 menit
+                <span className="db-room-note-separator" aria-hidden="true"> / </span>
+                Check-in hanya dapat dilakukan ketika kamar tersedia dan siap digunakan.
+              </p>
 
             </section>
 
