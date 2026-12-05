@@ -55,6 +55,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSesiKasKonteks } from "@/lib/sesi-kas";
 import { roomOvertimeIndicator } from "@/lib/room-overtime";
 import { roomAvsPresentation } from "@/lib/room-avs-presentation";
+import { bookingDalamPantauanStatusKamar, buatBarisPantauanStatusKamar } from "@/lib/dashboard-booking-window";
 import { formatTimerKamar, tanggalRingkasKamarWib, labelCheckoutKamar, tanggalWaktuKamarWib } from "@/lib/room-status-time";
 import { countNewStaysToday, stayActivityTotals, wibDayBounds } from "@/lib/dashboard-stay-activity";
 import { PopupPerluTindakan } from "@/components/popup-perlu-tindakan";
@@ -285,14 +286,12 @@ function Ringkasan() {
     (item) => item.status === "booking",
   );
 
-  const bookingHariIni = useMemo(() => {
-    const hariKedatanganWib = tanggalWib(sekarang);
-    return bookingAktif.filter((item) => {
-      const mulai = item.scheduled_check_in ? new Date(item.scheduled_check_in).getTime() : NaN;
-      const akhir = item.scheduled_check_out ? new Date(item.scheduled_check_out).getTime() : NaN;
-      return Number.isFinite(mulai) && Number.isFinite(akhir) && akhir > mulai && tanggalWib(mulai) === hariKedatanganWib;
-    });
-  }, [bookingAktif, sekarang]);
+  // Pantau semua Booking mulai tepat 24 jam sebelum CI, termasuk Booking
+  // besok dini hari; pertahankan Booking yang sudah lewat CI pada hari
+  // kedatangannya agar pengingat keterlambatan tetap berfungsi.
+  const bookingDipantau = useMemo(() => bookingAktif.filter((item) =>
+    bookingDalamPantauanStatusKamar(item.scheduled_check_in, item.scheduled_check_out, sekarang)
+  ), [bookingAktif, sekarang]);
 
   const kamarTerisi = useMemo(() => {
     return transaksi
@@ -475,11 +474,11 @@ function Ringkasan() {
       : []),
   ];
 
-  const bookingPeringatan = useMemo(() => bookingHariIni
+  const bookingPeringatan = useMemo(() => bookingDipantau
     .map((item) => ({ item, status: item.scheduled_check_in && item.scheduled_check_out ? formatStatusBooking(item.scheduled_check_in, item.scheduled_check_out, sekarang) : null }))
     .filter(({ item, status }) => status?.status === "late" || status?.status === "expired" || status?.status === "booking" && new Date(item.scheduled_check_in ?? 0).getTime() - sekarang <= BATAS_HAMPIR_HABIS_MS)
     .sort((a, b) => new Date(a.item.scheduled_check_in ?? 0).getTime() - new Date(b.item.scheduled_check_in ?? 0).getTime())
-    .slice(0, 3), [bookingHariIni, sekarang]);
+    .slice(0, 3), [bookingDipantau, sekarang]);
 
   // Overtime >120 menit tetap occupied DAN muncul di tabel utama; ringkasan tetap memberi peringatan.
   const overtimePerluTindakan = useMemo(
@@ -487,20 +486,11 @@ function Ringkasan() {
     [kamarTerisi, sekarang],
   );
 
-  // Satu baris utama per kamar: stay aktif lebih dahulu, lalu booking terdekat.
+  // Stay aktif dan Booking mendatang mempunyai baris masing-masing.
+  // Kamar yang masih occupied tidak menyembunyikan Booking check-in berikutnya.
   const statusKamarBaris = useMemo(
-    () => kamarAktif.flatMap((room) => {
-      const terisi = kamarTerisi.find((item) => item.room?.id === room.id);
-      const bookings = bookingHariIni
-        .filter((item) => item.room_id === room.id)
-        .sort((a, b) => new Date(a.scheduled_check_in ?? 0).getTime() - new Date(b.scheduled_check_in ?? 0).getTime());
-      if (!terisi && bookings.length === 0) return [];
-      const booking = bookings[0];
-      const bookingBerikutnya = terisi ? bookings.find((item) => new Date(item.scheduled_check_in ?? 0).getTime() > sekarang) : bookings[1];
-      const roomType = roomTypes.rows.find((typeItem) => typeItem.id === room.room_type_id);
-      return [{ room, roomType, terisi, booking, bookingBerikutnya }];
-    }),
-    [bookingHariIni, kamarAktif, kamarTerisi, roomTypes.rows, sekarang],
+    () => buatBarisPantauanStatusKamar(kamarAktif, kamarTerisi, bookingDipantau, roomTypes.rows),
+    [bookingDipantau, kamarAktif, kamarTerisi, roomTypes.rows],
   );
 
   // Indikator: hanya memakai status/timestamp dan aturan yang sudah ada di halaman ini.
@@ -516,19 +506,19 @@ function Ringkasan() {
     return {
       // Occupied overtime rooms remain occupied even when displayed in the action queue.
       terisi: kamarTerisi.length,
-      booking: bookingHariIni.length,
+      booking: bookingDipantau.length,
       persiapan: kamarAktif.filter((room) => room.status === "dirty" || room.status === "cleaning").length,
       toleransi: kamarTerisi.filter(({ transaksi }) => roomAvsPresentation(true, transaksi.ends_at, sekarang) === "grace").length,
-      terlambat: bookingHariIni.filter((item) => formatStatusBooking(item.scheduled_check_in ?? "", item.scheduled_check_out ?? "", sekarang)?.status === "late").length,
+      terlambat: bookingDipantau.filter((item) => formatStatusBooking(item.scheduled_check_in ?? "", item.scheduled_check_out ?? "", sekarang)?.status === "late").length,
       perluTindakan: housekeepingChecklists.error ? null : kamarAktif.filter((room) => checklistTerbaru.get(room.id)?.result === "needs_action").length,
       overtime: overtimePerluTindakan.length,
     };
-  }, [bookingHariIni, housekeepingChecklists.error, housekeepingChecklists.rows, kamarAktif, kamarTerisi, sekarang, overtimePerluTindakan]);
+  }, [bookingDipantau, housekeepingChecklists.error, housekeepingChecklists.rows, kamarAktif, kamarTerisi, sekarang, overtimePerluTindakan]);
 
   const adaKondisiKamarLain = indikator.persiapan > 0 || (indikator.perluTindakan ?? 0) > 0;
   const indikatorStatus = [
     { label: "Terisi", warna: "var(--v0-success)", nilai: indikator.terisi, judul: "Kamar yang sedang terisi" },
-    { label: "Booking", warna: "var(--v0-info)", nilai: indikator.booking, judul: "Booking hari ini yang belum Check-in" },
+    { label: "Booking", warna: "var(--v0-info)", nilai: indikator.booking, judul: "Booking sejak 24 jam sebelum jadwal Check-in yang belum Check-in" },
     { label: "Persiapan", warna: "var(--premium-muted)", nilai: indikator.persiapan, judul: "Kamar yang perlu atau sedang dibersihkan" },
     { label: "Terlambat", warna: "var(--v0-ungu)", nilai: indikator.terlambat, judul: "Booking yang waktu Check-in-nya sudah lewat" },
     { label: "Toleransi", warna: "var(--v0-warning)", nilai: indikator.toleransi, judul: "Kamar dalam masa toleransi 15 menit setelah batas Check-out" },
@@ -886,7 +876,7 @@ function Ringkasan() {
                   <div className="flex max-w-xl flex-col items-center justify-center">
                     <BedDouble className="size-8 shrink-0 text-gold/60" strokeWidth={1.4} aria-hidden="true" />
                     <h3 className="mt-3 font-serif text-lg font-semibold leading-snug">
-                      {adaKondisiKamarLain ? "Tidak ada kamar terisi atau booking hari ini" : "Belum ada kamar yang perlu dipantau saat ini"}
+                      {adaKondisiKamarLain ? "Tidak ada kamar terisi atau Booking dalam 24 jam mendatang" : "Belum ada kamar yang perlu dipantau saat ini"}
                     </h3>
                     <p className="mt-2 max-w-lg text-xs leading-relaxed text-muted-foreground sm:text-sm">
                       {adaKondisiKamarLain
@@ -968,7 +958,7 @@ function Ringkasan() {
                             : ""
                           : "";
                         return (
-                          <tr key={room.id} className="transition hover:bg-gold/[0.04]">
+                          <tr key={`${room.id}:${item?.id ?? 'tanpa-transaksi'}`} className={`transition hover:bg-gold/[0.04] ${!terisi && booking ? 'db-room-booking-upcoming' : ''}`}>
                             <td className="px-1 py-2">
                               <span className="db-room-avs" role="img" data-state={avsState}
                                 aria-label={`Status kamar: ${labelStatus}`}
@@ -1003,6 +993,7 @@ function Ringkasan() {
                               {item ? (
                                 <div className="flex flex-col items-center gap-0.5">
                                   <span className="font-bold">{kodePaket(packageItem?.name)}</span>
+                                  {!terisi && booking && <span className="db-room-booking-label">BOOKING</span>}
                                   {bookingBerikutnya && (
                                     <span className="db-room-next-booking" role="img"
                                       aria-label={`Booking berikutnya ${jamWib(bookingBerikutnya.scheduled_check_in ?? bookingBerikutnya.created_at)}`}

@@ -1,0 +1,75 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const ts = require('typescript');
+
+const source = fs.readFileSync(path.join(__dirname, '../src/lib/dashboard-booking-window.ts'), 'utf8');
+const compiled = ts.transpileModule(source, {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+}).outputText;
+const context = { exports: {}, require, Intl, Date };
+vm.runInNewContext(compiled, context);
+const { bookingDalamPantauanStatusKamar: eligible, buatBarisPantauanStatusKamar: rows } = context.exports;
+
+const ci = '2026-12-05T17:00:00Z'; // Sunday 6 Dec, 00:00 WIB
+const co = '2026-12-06T05:00:00Z'; // Sunday 6 Dec, 12:00 WIB
+const at = (time) => Date.parse(time);
+
+test('Booking appears at exactly 24h before scheduled check-in, not earlier', () => {
+  assert.equal(eligible(ci, co, at('2026-12-04T16:59:59Z')), false);
+  assert.equal(eligible(ci, co, at('2026-12-04T17:00:00Z')), true);
+  assert.equal(eligible(ci, co, at('2026-12-05T16:30:00Z')), true);
+});
+
+test('Existing arrival-day late/expired presentation is retained in WIB', () => {
+  assert.equal(eligible(ci, co, at('2026-12-05T17:00:00Z')), true);
+  assert.equal(eligible(ci, co, at('2026-12-06T05:30:00Z')), true); // Arrival day 6 Dec
+  assert.equal(eligible(ci, co, at('2026-12-06T17:00:00Z')), false); // Next WIB day
+});
+
+test('Invalid booking times and invalid now fail closed', () => {
+  assert.equal(eligible(null, co, at('2026-12-05T16:30:00Z')), false);
+  assert.equal(eligible(ci, null, at('2026-12-05T16:30:00Z')), false);
+  assert.equal(eligible(ci, '2026-12-05T16:59:59Z', at('2026-12-05T16:30:00Z')), false);
+  assert.equal(eligible('bad', co, Date.now()), false);
+  assert.equal(eligible(ci, co, NaN), false);
+});
+
+test('Occupied room 11 and upcoming Booking show two independent transaction rows', () => {
+  const rooms = [{id:'room11',room_type_id:'superior'}];
+  const occupied=[{room:{id:'room11'},transaksi:{id:'BTRDTRX-000121',status:'check_in'}}];
+  const bookings=[{id:'booking126',room_id:'room11',status:'booking',scheduled_check_in:ci,
+    transaction_number:'BTRDTRX-000126'}];
+  const result=rows(rooms,occupied,bookings,[{id:'superior',name:'Superior A'}]);
+  assert.equal(result.length,2);
+  assert.equal(result[0].terisi.transaksi.id,'BTRDTRX-000121');
+  assert.equal(result[0].booking,undefined);
+  assert.equal(result[1].booking.transaction_number,'BTRDTRX-000126');
+  assert.equal(result[1].terisi,undefined);
+  assert.equal(result[1].room.id,'room11');
+  assert.equal(result[0].bookingBerikutnya.id,'booking126');
+});
+
+test('Unoccupied room and multiple incoming bookings have distinct ordered rows', () => {
+  const rooms=[{id:'room11',room_type_id:'superior'},{id:'room12',room_type_id:'standard'}];
+  const bookings=[
+    {id:'later',room_id:'room11',scheduled_check_in:'2026-12-06T18:00:00Z'},
+    {id:'earlier',room_id:'room11',scheduled_check_in:ci},
+  ];
+  const result=rows(rooms,[],bookings,[{id:'superior'},{id:'standard'}]);
+  assert.equal(result.length,2);
+  assert.equal(result[0].booking.id,'earlier');
+  assert.equal(result[1].booking.id,'later');
+  assert.equal(result[0].bookingBerikutnya.id,'later');
+});
+
+test('Dashboard renders each transaction by unique key and guards Check-in until room READY', () => {
+  const page=fs.readFileSync(path.join(__dirname,'../src/routes/index.tsx'),'utf8');
+  assert.match(page,/bookingDalamPantauanStatusKamar\(item\.scheduled_check_in, item\.scheduled_check_out, sekarang\)/);
+  assert.match(page,/buatBarisPantauanStatusKamar\(kamarAktif, kamarTerisi, bookingDipantau, roomTypes\.rows\)/);
+  assert.match(page,/key=\{\`\$\{room\.id\}:\$\{item\?\.id/);
+  assert.match(page,/room\.status !== "ready" \? "Kamar belum READY/);
+  assert.match(page,/!terisi && booking && <IkonAksi/);
+});
