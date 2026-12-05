@@ -124,13 +124,13 @@
   font-weight: 700;
   white-space: nowrap;
 }
+/* The Info glyph already contains its own circular outline. Avoid a
+ * second surrounding circle so the brand-gold icon stays crisp. */
 .db-room-operational-note-icon {
   color: var(--gold-light);
-  border: 1px solid color-mix(in oklab, var(--gold-light) 65%, transparent);
-  background: color-mix(in oklab, var(--gold) 6%, transparent);
 }
 .db-room-operational-note-icon svg {
-  stroke: var(--gold-light);
+  stroke: currentColor;
 }
 .db-room-operational-colon {
   color: var(--gold-light);

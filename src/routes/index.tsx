@@ -847,7 +847,7 @@ function Ringkasan() {
                   <span className="ikon-bulat size-10 shrink-0 text-gold"><BedDouble className="size-5" strokeWidth={1.6} /></span>
                   <div className="min-w-0">
                     <h2 id="judul-status-kamar" className="font-serif text-lg font-semibold">Status Kamar <span className="text-gold-light">(Real-time)</span></h2>
-                    <p className="text-xs text-muted-foreground">Pantauan hunian dan Booking mulai 24 jam sebelum check-in</p>
+                    <p className="text-xs text-muted-foreground">Pantau check-in, check-out, dan sisa waktu kamar</p>
                   </div>
                 </div>
                 <div aria-label="Indikator status kamar" className="db-room-status-indicators flex max-w-full flex-wrap items-center justify-start gap-1.5 sm:ml-auto sm:justify-end">
@@ -1090,8 +1090,8 @@ function Ringkasan() {
                 </div>
               )}
               <div className="db-room-operational-note flex h-10 min-w-0 flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 px-3 py-0 max-sm:h-auto max-sm:min-h-10 max-sm:py-1" role="note" aria-label="Informasi Operasional">
-                <span className="db-room-operational-note-icon inline-flex size-5 shrink-0 items-center justify-center rounded-full" aria-hidden="true">
-                  <Info className="size-3" strokeWidth={2} />
+                <span className="db-room-operational-note-icon inline-flex size-5 shrink-0 items-center justify-center" aria-hidden="true">
+                  <Info className="size-4" strokeWidth={2.2} />
                 </span>
                 <span className="db-room-operational-note-heading shrink-0">Informasi Operasional</span>
                 <span className="db-room-operational-colon shrink-0" aria-hidden="true">:</span>

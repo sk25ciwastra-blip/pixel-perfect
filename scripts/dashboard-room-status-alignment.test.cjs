@@ -145,8 +145,9 @@ test('gold info icon, title and slash centered vertically and horizontally with 
   assert.match(panel, /db-room-status-table mx-4 mb-0 min-h-0/);
   assert.doesNotMatch(panel, /db-room-status-table mx-4 mb-3 min-h-0/);
   assert.match(footer, /gap-x-1\.5 gap-y-0\.5 px-3 py-0 max-sm:h-auto max-sm:min-h-10 max-sm:py-1/);
-  assert.match(footer, /className="db-room-operational-note-icon inline-flex size-5 shrink-0 items-center justify-center rounded-full"/);
-  assert.match(footer, /<Info className="size-3" strokeWidth=\{2\}/);
+  assert.match(footer, /className="db-room-operational-note-icon inline-flex size-5 shrink-0 items-center justify-center"/);
+  assert.doesNotMatch(footer, /db-room-operational-note-icon[^"]*rounded-full/);
+  assert.match(footer, /<Info className="size-4" strokeWidth=\{2\.2\}/);
   assert.match(footer, /db-room-operational-note-heading shrink-0">Informasi Operasional<\/span>/);
   assert.match(footer, /db-room-operational-colon shrink-0" aria-hidden="true">:<\/span>/);
   assert.match(footer, /className="db-room-operational-note-text min-w-0 text-\[11px\] italic leading-snug"/);
@@ -167,11 +168,20 @@ test('gold info icon, title and slash centered vertically and horizontally with 
   assert.match(noteCSS, /box-sizing:\s*border-box/);
   assert.doesNotMatch(noteCSS, /margin-inline|border-top/);
   assert.match(headingCSS, /linear-gradient\(180deg, var\(--gold-light\), var\(--gold\)\)/);
-  assert.match(iconCSS, /border:\s*1px solid color-mix\(in oklab, var\(--gold-light\)/);
+  assert.doesNotMatch(iconCSS, /border:|background:/);
   assert.match(iconCSS, /color:\s*var\(--gold-light\)/);
   assert.doesNotMatch(iconCSS, /#fff|white/);
-  assert.match(declaration('.db-room-operational-note-icon svg'), /stroke:\s*var\(--gold-light\)/);
+  assert.match(declaration('.db-room-operational-note-icon svg'), /stroke:\s*currentColor/);
   assert.match(colonCSS, /color:\s*var\(--gold-light\)/);
   assert.match(slashCSS, /color:\s*var\(--gold-light\)/);
   assert.match(css, /\.db-room-status-indicators \{[\s\S]*?row-gap:\s*6px/);
+});
+
+test('Status Kamar subtitle explains live actions without repeating 24h booking guidance', () => {
+  const match = page.match(/<h2 id="judul-status-kamar"[\s\S]*?<p className="text-xs text-muted-foreground">([^<]+)<\/p>/);
+  assert(match, 'Status Kamar subtitle must exist');
+  assert.equal(match[1], 'Pantau check-in, check-out, dan sisa waktu kamar');
+  assert.doesNotMatch(match[1], /24 jam|Booking mulai/);
+  const note = page.slice(page.indexOf('db-room-operational-note flex h-10'), page.indexOf('{/* Transaksi terbaru */}'));
+  assert.match(note, /Booking ditampilkan mulai 24 jam sebelum jadwal check-in/);
 });
