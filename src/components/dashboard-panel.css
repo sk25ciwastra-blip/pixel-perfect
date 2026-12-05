@@ -192,10 +192,14 @@
   border-collapse: separate;
   border-spacing: 0;
 }
-.db-activity-grid colgroup > col:nth-child(1) { width: 38%; }
-.db-activity-grid colgroup > col:nth-child(2) { width: 19%; }
-.db-activity-grid colgroup > col:nth-child(3) { width: 17%; }
-.db-activity-grid colgroup > col:nth-child(4) { width: 26%; }
+.db-activity-grid colgroup > col:nth-child(1) { width: 7%; }
+.db-activity-grid colgroup > col:nth-child(2) { width: 39%; }
+.db-activity-grid colgroup > col:nth-child(3) { width: 21%; }
+.db-activity-grid colgroup > col:nth-child(4) { width: 12%; }
+.db-activity-grid colgroup > col:nth-child(5) { width: 21%; }
+.db-panel-operasional .db-activity-table .db-activity-grid thead tr {
+  height: 52px;
+}
 .db-panel-operasional .db-activity-table .db-activity-grid thead th {
   background: linear-gradient(180deg, var(--premium-highlight), var(--success-paper));
   color: var(--premium-ink);
@@ -205,6 +209,9 @@
   line-height: 1.3;
   letter-spacing: 0;
   padding: 10px 3px;
+  white-space: normal;
+  vertical-align: middle;
+  text-transform: none;
   border-bottom: 2px solid color-mix(in oklab, var(--gold-dark) 35%, var(--premium-line));
   box-shadow: inset 0 1px 0 var(--premium-surface), inset 0 -1px 0 var(--premium-line);
 }
@@ -234,6 +241,17 @@
   outline: 2px solid var(--gold-dark);
   outline-offset: -2px;
 }
+.db-activity-direction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 25px;
+  height: 25px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.db-activity-direction.db-activity-income { color: #166d49; }
+.db-activity-direction.db-activity-expense { color: #ad2939; }
 .db-activity-identity { text-align: left !important; }
 .db-activity-name {
   max-width: 100%;
@@ -245,14 +263,9 @@
   line-height: 1.3;
   color: var(--premium-ink);
 }
-.db-activity-note {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  max-width: 100%;
-  color: color-mix(in oklab, var(--premium-ink) 65%, var(--premium-paper));
-  font-size: 10px;
-  font-weight: 500;
+.db-activity-context {
+  font-weight: 600;
+  color: color-mix(in oklab, var(--premium-ink) 78%, var(--premium-paper));
 }
 .db-panel-operasional .db-activity-table .db-activity-number {
   display: block;
@@ -275,7 +288,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: min(100%, 68px);
+  width: min(100%, 88px);
   min-height: 21px;
   padding: 2px 3px;
   border-radius: 999px;
@@ -283,7 +296,7 @@
   font-size: 10px;
   font-weight: 750;
   line-height: 1.15;
-  text-transform: uppercase;
+  text-transform: none;
 }
 .db-activity-kind-income { color: var(--premium-ink); }
 .db-activity-kind-expense {
@@ -300,23 +313,30 @@
   gap: 4px;
 }
 .db-activity-amount {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: -0.035em;
   white-space: nowrap;
 }
 .db-activity-income { color: #166d49; }
 .db-activity-expense { color: #ad2939; }
+.db-activity-methods {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  flex-wrap: nowrap;
+}
 .db-activity-method {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   max-width: 100%;
   min-height: 18px;
-  padding: 1px 5px;
+  padding: 1px 3px;
   border: 1px solid;
   border-radius: 5px;
-  font-size: 9px;
+  font-size: 8px;
   line-height: 1.1;
   font-weight: 750;
   white-space: nowrap;

@@ -8,6 +8,8 @@ assert.ok(section.includes('db-recent-transactions-panel flex min-h-0 min-w-0 fl
 assert.ok(section.includes('db-activity-table mx-4 mb-0 min-h-0 min-w-0 flex-1 overflow-auto'), 'recent table fills remainder and scrolls');
 assert.ok(section.includes('aria-label="Daftar aktivitas terbaru yang dapat digulir"'), 'scroll region identified');
 assert.ok(section.includes('transaksiTerbaru.map((t)'), 'all latest source records remain accessible');
+assert.ok(source.includes('groupDashboardPayments(payments.rows)'), 'atomic split method rows are grouped without merging different events');
+assert.ok(section.includes('t.metode.map((metode)'), 'multiple methods remain visible');
 assert.ok(section.includes('rupiah(t.nominal)') && section.includes('jamWib(t.waktu)'), 'amount and WIB time unchanged');
 assert.ok(section.includes('setDetailTransactionId(t.trxId)') && section.includes('setDetailExpenseId(t.expenseId)'), 'detail actions preserved');
 assert.ok(css.includes('height: 32rem;') && css.includes('.db-room-transactions-row > .db-panel-operasional'), 'equal desktop panel heights retained');
