@@ -19,6 +19,19 @@
   font-weight: 500;
 }
 
+/* Copy the exact small sans subtitle metrics used by JudulModul
+   (e.g. Pendapatan Hari Ini), instead of the heavier operational caption.
+   Scope this override to the two Dashboard header subtitles only. */
+.db-panel-operasional .db-room-status-heading h2 + p.db-analytics-matched-subtitle {
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  color: var(--muted-foreground);
+  margin-top: 0;
+}
+
 .db-panel-operasional .ikon-bulat {
   background: var(--finance-dark-satin);
   box-shadow: var(--finance-panel-relief);

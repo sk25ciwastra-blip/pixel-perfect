@@ -10,6 +10,21 @@ test('activity table reuses Status Kamar panel and warm-white table design', () 
   expect(end).toBeGreaterThan(start);
   expect(block).toContain('db-room-status-heading flex flex-wrap');
   expect(block).toContain('Aktivitas Terbaru');
+  const roomHeading = page.slice(page.indexOf('<section className="panel-mewah db-panel-operasional db-room-status-panel'), start);
+  expect(roomHeading).toContain('db-analytics-matched-subtitle text-xs text-muted-foreground');
+  expect(block).toContain('db-analytics-matched-subtitle text-xs text-muted-foreground');
+  expect(css).toContain('.db-panel-operasional .db-room-status-heading h2 + p.db-analytics-matched-subtitle');
+  for (const rule of [
+    'font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);',
+    'font-size: 0.75rem;',
+    'line-height: 1rem;',
+    'font-weight: 400;',
+    'color: var(--muted-foreground);',
+    'margin-top: 0;',
+  ]) {
+    expect(css.slice(css.indexOf('.db-panel-operasional .db-room-status-heading h2 + p.db-analytics-matched-subtitle'))).toContain(rule);
+  }
+  expect(page).toContain('{sub && <p className="text-xs text-muted-foreground">{sub}</p>}');
   expect(block).toContain('db-activity-table mx-4 mb-0');
   expect(block).toContain('rounded-lg tabel-krem shadow-lg');
   expect(block).toContain('db-activity-grid w-full min-w-[490px] table-fixed');

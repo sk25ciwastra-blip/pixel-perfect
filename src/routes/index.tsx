@@ -891,7 +891,7 @@ function Ringkasan() {
                   <span className="ikon-bulat size-10 shrink-0 text-gold"><BedDouble className="size-5" strokeWidth={1.6} /></span>
                   <div className="min-w-0">
                     <h2 id="judul-status-kamar" className="font-serif text-lg font-semibold leading-tight">Status Kamar <span className="text-gold-light">(Real-time)</span></h2>
-                    <p className="text-xs text-muted-foreground">Pantau check-in, check-out, dan sisa waktu kamar</p>
+                    <p className="db-analytics-matched-subtitle text-xs text-muted-foreground">Pantau check-in, check-out, dan sisa waktu kamar</p>
                   </div>
                 </div>
                 <div aria-label="Indikator status kamar" className="db-room-status-indicators flex max-w-full flex-wrap items-center justify-start gap-1.5 sm:ml-auto sm:justify-end">
@@ -1155,7 +1155,7 @@ function Ringkasan() {
                   <span className="ikon-bulat size-10 shrink-0 text-gold"><FileText className="size-5" strokeWidth={1.6} /></span>
                   <div className="min-w-0">
                     <h2 id="judul-trx-terbaru" className="font-serif text-lg font-semibold leading-tight">Aktivitas Terbaru <span className="text-gold-light">(Real-time)</span></h2>
-                    <p className="text-xs text-muted-foreground">Pantau transaksi dan pengeluaran operasional</p>
+                    <p className="db-analytics-matched-subtitle text-xs text-muted-foreground">Pantau transaksi dan pengeluaran operasional</p>
                   </div>
                 </div>
               </div>
