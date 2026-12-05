@@ -894,7 +894,7 @@ function Ringkasan() {
                   </div>
                 </div>
               ) : (
-                <div className="db-room-status-table mx-4 mb-3 min-h-0 min-w-0 flex-1 overflow-auto rounded-lg tabel-krem shadow-lg" aria-label="Daftar kamar terisi dan booking hari ini">
+                <div className="db-room-status-table mx-4 mb-0 min-h-0 min-w-0 flex-1 overflow-auto rounded-lg tabel-krem shadow-lg" aria-label="Daftar kamar terisi dan booking hari ini">
                   <table className="pemisah-kolom db-room-status-grid w-full min-w-[768px] table-fixed text-center text-xs font-semibold [&_th]:text-center [&_td]:text-center xl:min-w-0">
                     <colgroup>
                       <col className="w-[38px]" />
@@ -1089,7 +1089,7 @@ function Ringkasan() {
                   </table>
                 </div>
               )}
-              <div className="db-room-operational-note mt-auto flex min-w-0 flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 px-3 py-1" role="note" aria-label="Informasi Operasional">
+              <div className="db-room-operational-note flex h-10 min-w-0 flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 px-3 py-0 max-sm:h-auto max-sm:min-h-10 max-sm:py-1" role="note" aria-label="Informasi Operasional">
                 <span className="db-room-operational-note-icon inline-flex size-5 shrink-0 items-center justify-center rounded-full" aria-hidden="true">
                   <Info className="size-3" strokeWidth={2} />
                 </span>

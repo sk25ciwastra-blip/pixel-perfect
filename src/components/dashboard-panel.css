@@ -101,10 +101,14 @@
 .db-room-status-indicators {
   row-gap: 6px;
 }
-/* Center the entire operational note vertically and horizontally without
- * stealing height from the warm-white room table. On small screens it wraps. */
+/* The former 12px table bottom margin plus 28px footer put the text
+ * visibly too low. Remove that gap and center inside one 40px footer instead:
+ * total reserved height is unchanged, so the warm-white table is not smaller. */
 .db-room-operational-note {
-  min-height: 28px;
+  box-sizing: border-box;
+  height: 40px;
+  min-height: 40px;
+  padding-block: 0;
   align-items: center;
   justify-content: center;
   text-align: center;
@@ -121,9 +125,12 @@
   white-space: nowrap;
 }
 .db-room-operational-note-icon {
-  color: #fff;
-  border: 1px solid color-mix(in oklab, var(--gold-light) 53%, transparent);
+  color: var(--gold-light);
+  border: 1px solid color-mix(in oklab, var(--gold-light) 65%, transparent);
   background: color-mix(in oklab, var(--gold) 6%, transparent);
+}
+.db-room-operational-note-icon svg {
+  stroke: var(--gold-light);
 }
 .db-room-operational-colon {
   color: var(--gold-light);
@@ -144,6 +151,9 @@
     width: 100%;
   }
   .db-room-operational-note {
+    height: auto;
+    min-height: 40px;
+    padding-block: 4px;
     font-size: 10px;
   }
 }
