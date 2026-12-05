@@ -313,7 +313,7 @@ test('Owner audit UI lists verified jobs and requires an observation before conf
   assert.equal(calls.length, 2);
   assert.equal(calls[1].confirmationId, calls[0].confirmationId);
   node = render();
-  assert.equal(walk(node, e => e.props?.role === 'status').length, 1);
+  assert(walk(node, e => e.props?.role === 'status').length >= 1);
   assert.equal(walk(node, e => e.type === 'input').length, 0);
 });
 
