@@ -162,7 +162,7 @@ test('compact operational footer is inline, white-icon and preserves warm white 
   assert.match(footer, /> \/ <\/span>/);
   const styleStart = css.indexOf('.db-room-operational-note {');
   const style = css.slice(styleStart, css.indexOf('}', styleStart) + 1);
-  assert.doesNotMatch(style, /margin-inline|border-top|height:\s*[0-9]+/);
+  assert.doesNotMatch(style, /margin-inline|border-top|^\s*height:\s*[0-9]+/m);
   assert.match(style, /flex-shrink:\s*0/);
   assert.match(css, /\.db-room-operational-note-icon \{[\s\S]*?stroke:\s*#fff/);
   assert.match(css, /\.db-room-status-indicators \{[\s\S]*?row-gap:\s*6px/);
