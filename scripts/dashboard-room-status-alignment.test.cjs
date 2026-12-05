@@ -62,36 +62,42 @@ test('state labels are dark and as small as CI/CO dates, while timer keeps AVS c
   assert.match(css, /\.db-room-timer-booking \{\s*color:\s*var\(--premium-info\)/);
 });
 
-test('black open circular booking arrow surrounds number without shifting column alignment', () => {
-  const cell = tdFor('db-room-number font-bold tabular-nums');
-  assert.match(cell, /db-room-number-wrap/);
-  assert.match(cell, /\{bookingBerikutnya && \(/);
-  assert.match(cell, /db-room-followup-booking/);
-  assert.match(cell, /<svg viewBox="0 0 44 44"/);
-  assert.match(cell, /<path d="M35 9A18 18 0 1 0 37 27\.5"/);
-  assert.match(cell, /<path d="M35\.5 30L39\.5 32\.8L36 37"/);
+test('room number and Booking ring share one geometric center without increasing row height', () => {
+  const cell = tdFor('db-room-number-wrap');
+  assert.match(cell, /\{bookingBerikutnya \? \(/);
+  assert.match(cell, /className="db-room-followup-badge"/);
+  assert.match(cell, /className="db-room-followup-ring"/);
+  assert.match(cell, /className="db-room-number db-room-followup-number font-bold tabular-nums"/);
+  assert.match(cell, /Kamar \$\{room\.room_number\} memiliki Booking lanjutan/);
   assert.match(cell, /tanggalWaktuKamarWib\(bookingBerikutnya\.scheduled_check_in/);
+  assert.match(cell, /\) : \(\s*<span className="db-room-number font-bold tabular-nums"/);
+  assert.doesNotMatch(cell, /db-room-followup-booking/);
+
   const wrap = declaration(scope + '.db-room-number-wrap');
-  const number = declaration(scope + '.db-room-number');
-  const icon = declaration(scope + '.db-room-followup-booking');
-  assert.match(wrap, /position:\s*relative/);
-  assert.match(wrap, /display:\s*flex/);
-  assert.match(wrap, /justify-content:\s*center/);
-  assert.match(number, /z-index:\s*1/);
-  assert.match(icon, /position:\s*absolute/);
-  assert.match(icon, /width:\s*32px/);
-  assert.match(icon, /height:\s*32px/);
-  const wrapHeight = /min-height:\s*28px/;
-  assert.match(wrap, wrapHeight);
-  const svgStyle = declaration(scope + '.db-room-followup-booking svg');
-  assert.match(svgStyle, /width:\s*32px/);
-  assert.match(svgStyle, /height:\s*32px/);
-  assert.match(cell, /strokeWidth="2\.5"/);
-  // More interior space without increasing the row height (28px).
+  const num = declaration(scope + '.db-room-number');
+  const badge = declaration(scope + '.db-room-followup-badge');
+  const ring = declaration(scope + '.db-room-followup-ring');
+  const followNum = declaration(scope + '.db-room-followup-number');
   assert.match(wrap, /min-height:\s*28px/);
-  assert.match(icon, /position:\s*absolute/);
-  assert.match(icon, /color:\s*#111111/);
-  assert.doesNotMatch(icon, /background:\s*#2879bb/);
+  assert.match(wrap, /justify-content:\s*center/);
+  assert.match(badge, /display:\s*grid/);
+  assert.match(badge, /place-items:\s*center/);
+  assert.match(badge, /height:\s*28px/);
+  assert.match(badge, /width:\s*32px/);
+  assert.match(ring, /position:\s*absolute/);
+  assert.match(ring, /top:\s*50%/);
+  assert.match(ring, /left:\s*50%/);
+  assert.match(ring, /transform:\s*translate\(-50%, -50%\)/);
+  assert.match(ring, /width:\s*32px/);
+  assert.match(ring, /height:\s*32px/);
+  assert.match(followNum, /grid-area:\s*1 \/ 1/);
+  assert.match(followNum, /text-align:\s*center/);
+  assert.match(num, /z-index:\s*1/);
+  // SVG circle is mathematically centered at (22,22) inside the 44x44 viewBox.
+  assert.match(cell, /<svg className="db-room-followup-ring" viewBox="0 0 44 44"/);
+  assert.match(cell, /M34\.73 9\.27A18 18 0 1 0 34\.73 34\.73/);
+  assert.match(cell, /M34\.5 31L38 36L32 39/);
+  assert.match(cell, /strokeWidth="2\.5"/);
   assert.doesNotMatch(table, /db-room-next-booking|db-room-booking-label/);
 });
 
