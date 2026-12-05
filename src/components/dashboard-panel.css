@@ -514,6 +514,25 @@
   color: var(--gold-krem);
   cursor: help;
 }
+/* Show the WIB date under CI/CO so an overnight P24 does not look
+ * as though check-in and check-out occurred on the same day. */
+.db-room-status-table .db-room-status-grid .db-room-time-cell {
+  display: inline-flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.db-room-status-table .db-room-status-grid .db-room-time-date {
+  color: var(--premium-muted, #6b6254);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
 .db-room-status-table .db-room-status-grid .db-room-timer {
   font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
   font-size: 15px;
