@@ -24,6 +24,8 @@ jobs:
           bun-version: latest
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
+      - name: Install isolated PostgreSQL WASM test dependency
+        run: npm install --prefix /tmp/BTRD25-pdf-db-test --no-save --no-package-lock --ignore-scripts @electric-sql/pglite@0.3.16
       - name: POS58 preview and Owner audit UI tests
         run: node --test scripts/pos58-official-preview.test.cjs
       - name: Immutable receipt snapshot pure tests
