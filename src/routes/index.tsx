@@ -55,6 +55,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSesiKasKonteks } from "@/lib/sesi-kas";
 import { roomOvertimeIndicator } from "@/lib/room-overtime";
 import { roomAvsPresentation } from "@/lib/room-avs-presentation";
+import { formatTimerKamar, tanggalRingkasKamarWib, labelCheckoutKamar, tanggalWaktuKamarWib } from "@/lib/room-status-time";
 import { countNewStaysToday, stayActivityTotals, wibDayBounds } from "@/lib/dashboard-stay-activity";
 import { PopupPerluTindakan } from "@/components/popup-perlu-tindakan";
 import { HeaderDetail, BagianDetail, NilaiDetail, kelasPopupDetail } from "@/components/detail-premium";
@@ -142,14 +143,6 @@ function formatStatusBooking(scheduledCheckIn = "", scheduledCheckOut = "", seka
     return { status: "late" as const, waktu: formatDurasi(akhir - sekarang), label: "TERLAMBAT", kelas: "text-v0-warning" };
   }
   return { status: "booking" as const, waktu: formatDurasi(mulai - sekarang), label: "BOOKING", kelas: "text-gold-light" };
-}
-
-// Tampilan tabel saja: gunakan timestamp yang sama tanpa mengubah aturan waktu.
-function formatSisaTabel(endsAt: string | null, sekarang: number) {
-  if (!endsAt) return "—";
-  const selisih = new Date(endsAt).getTime() - sekarang;
-  if (!Number.isFinite(selisih)) return "—";
-  return `${selisih < 0 ? "+" : "-"}${formatDurasi(Math.abs(selisih))}`;
 }
 
 function namaDepan(nama: string | undefined) {
@@ -1020,17 +1013,31 @@ function Ringkasan() {
                                 </div>
                               ) : <span className="text-muted-foreground">—</span>}
                             </td>
-                            <td className="px-1 py-2 whitespace-nowrap tabular-nums">
-                              {terisi ? item?.started_at ? jamWib(item.started_at) : "—" : item?.scheduled_check_in ? jamWib(item.scheduled_check_in) : "—"}
+                            <td className="px-1 py-2 tabular-nums">
+                              {((terisi ? item?.started_at : item?.scheduled_check_in) ?? null)
+                                ? <time dateTime={(terisi ? item?.started_at : item?.scheduled_check_in) ?? undefined}
+                                    className="db-room-time-cell"
+                                    title={`Check-in ${terisi ? 'aktual' : 'Booking'}: ${tanggalWaktuKamarWib(terisi ? item?.started_at : item?.scheduled_check_in)}`}>
+                                    <span>{jamWib((terisi ? item?.started_at : item?.scheduled_check_in)!)}</span>
+                                    <span className="db-room-time-date">{tanggalRingkasKamarWib(terisi ? item?.started_at : item?.scheduled_check_in)}</span>
+                                  </time>
+                                : "—"}
                             </td>
-                            <td className="px-1 py-2 whitespace-nowrap tabular-nums">
-                              {terisi ? item?.ends_at ? jamWib(item.ends_at) : "—" : item?.scheduled_check_out ? jamWib(item.scheduled_check_out) : "—"}
+                            <td className="px-1 py-2 tabular-nums">
+                              {((terisi ? item?.ends_at : item?.scheduled_check_out) ?? null)
+                                ? <time dateTime={(terisi ? item?.ends_at : item?.scheduled_check_out) ?? undefined}
+                                    className="db-room-time-cell"
+                                    title={labelCheckoutKamar(item?.ends_at, item?.scheduled_check_out, Boolean(terisi))}>
+                                    <span>{jamWib((terisi ? item?.ends_at : item?.scheduled_check_out)!)}</span>
+                                    <span className="db-room-time-date">{tanggalRingkasKamarWib(terisi ? item?.ends_at : item?.scheduled_check_out)}</span>
+                                  </time>
+                                : "—"}
                             </td>
                             <td className="px-1 py-2">
                               {sisa ? (
                                 <span className={`db-room-timer whitespace-nowrap font-extrabold leading-none tabular-nums db-room-timer-${avsState}`}
                                   style={{ fontVariantNumeric: "tabular-nums lining-nums" }}>
-                                  {formatSisaTabel(batasTimer ?? null, sekarang)}
+                                  {formatTimerKamar(batasTimer ?? null, sekarang)}
                                 </span>
                               ) : <span className="text-muted-foreground">—</span>}
                             </td>
