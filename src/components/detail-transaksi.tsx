@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   UserRound, NotebookPen, BedDouble, DoorOpen, CalendarDays, ReceiptText,
   CircleDollarSign, History, CreditCard, Flag, Download, ChevronDown, Printer, X, Clock, SquarePlus, type LucideIcon,
@@ -98,6 +98,16 @@ export function DetailTransaksi({
   const logs = useTable('activity_logs', !restricted, { column: 'entity_id', value: transactionId });
   const [lihatCatatan, setLihatCatatan] = useState(false);
   const [bukaPdf, setBukaPdf] = useState(false);
+
+  // Warm only public logo/font assets when an authorized operator opens
+  // Detail Transaksi. No guest/payment data or generated PDF is prefetched.
+  // A failed prefetch is best-effort: the normal download path retries.
+  useEffect(() => {
+    if (restricted || viewOnly || !konfirmasi.pdfAvailable || !transaction) return;
+    void import('@/lib/payment-confirmation-assets')
+      .then(({ loadConfirmationPdfAssets }) => loadConfirmationPdfAssets())
+      .catch(() => {});
+  }, [restricted, viewOnly, konfirmasi.pdfAvailable, Boolean(transaction)]);
 
   if (!transaction) {
     return null;
