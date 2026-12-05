@@ -318,7 +318,34 @@ function Invoke-DemoRender($data, [switch]$Submit, [string]$OutputPath) {
 function Receive-Pos58Inbox($folder, $state, [switch]$Once) {
     for (;;) {
         foreach ($file in Get-ChildItem -LiteralPath $folder -File -Filter 'baturaden-struk-*.pos58') {
-            if ($file.Length -lt 1 -or $file.Name -cnotmatch '^baturaden-struk-(preview|resmi)-[0-9a-f-]{36}\.pos58
+            if ($file.Length -lt 1 -or $file.Name -cnotmatch '^baturaden-struk-(preview|resmi)-[0-9a-f-]{36}\.pos58$' -or
+                ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+            try { $package = Import-DemoData $file.FullName } catch { continue }
+            $requestId = ([guid]$package.print_request_id).ToString('D')
+            if ($package.schema -ceq 'pos58-official-print-v1') {
+                if (-not $EnableOfficialPhysicalPrint -or $PreviewOnly) { continue }
+                $ledger = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Baturaden25\Pos58Official\journal'
+                try { Invoke-DemoRender $package } catch {
+                    Write-Warning "Printer resmi belum siap: $requestId. Tidak mencetak."
+                    continue
+                }
+                $reservation = $null
+                try {
+                    $reservation = Open-PrintReservation $ledger $package
+                    try {
+                        Invoke-DemoRender $package -Submit
+                        Write-PrintEvent $reservation $package 'SUBMITTED_PHYSICAL_UNVERIFIED' 'GDI returned without error; physical result not confirmed.'
+                        "GDI resmi dikirim, hasil fisik belum pasti: $requestId"
+                    } catch {
+                        Write-PrintEvent $reservation $package 'ERROR_SUBMISSION_UNCERTAIN' $_.Exception.Message
+                        Write-Warning "Status cetak $requestId tidak pasti. Jangan klik ulang atau mengirim ulang otomatis."
+                    }
+                } catch {
+                    Write-Warning "Permintaan $requestId sudah ditangani atau tidak dapat dicadangkan."
+                } finally { if ($reservation) { $reservation.Dispose() } }
+                continue
+            }
+            if ($package.schema -cne 'pos58-official-preview-v1') { continue }
             $marker = Join-Path $state "$requestId.preview"
             try { $claim = [IO.File]::Open($marker, [IO.FileMode]::CreateNew) }
             catch [IO.IOException] { continue }
@@ -530,254 +557,6 @@ $ledger = if ($data.schema -ceq 'pos58-official-print-v1') {
 } else {
     Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Baturaden25\Pos58Demo\journal'
 }
-$file = Open-PrintReservation $ledger $data
-try {
-    try { Invoke-DemoRender $data -Submit }
-    catch {
-        Write-PrintEvent $file $data 'ERROR_SUBMISSION_UNCERTAIN' $_.Exception.Message
-        throw
-    }
-    Write-PrintEvent $file $data 'SUBMITTED_PHYSICAL_UNVERIFIED' 'GDI returned without error.'
-    [pscustomobject]@{
-        PrintRequestId = $data.print_request_id
-        PrintNo = $data.print_no
-        Printer = 'POS-58 (1)'
-        Status = 'SUBMITTED_PHYSICAL_UNVERIFIED'
-    }
-    if ($Gui) {
-        [void][Windows.Forms.MessageBox]::Show(
-            "Pekerjaan dikirim ke Windows. Periksa hasil fisik. ID: $($data.print_request_id)", 'Pendamping POS58')
-    }
-} finally { $file.Dispose() }
- -or
-                ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
-            try { $package = Import-DemoData $file.FullName } catch { continue }
-            $requestId = ([guid]$package.print_request_id).ToString('D')
-            if ($package.schema -ceq 'pos58-official-print-v1') {
-                if (-not $EnableOfficialPhysicalPrint -or $PreviewOnly) { continue }
-                $ledger = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Baturaden25\Pos58Official\journal'
-                # Preflight the real driver and page bounds BEFORE reserving a
-                # request. A reserved/uncertain job is NEVER silently retried.
-                try { Invoke-DemoRender $package } catch {
-                    Write-Warning "Printer resmi belum siap: $requestId. Tidak mencetak."
-                    continue
-                }
-                $reservation = $null
-                try {
-                    $reservation = Open-PrintReservation $ledger $package
-                    try {
-                        Invoke-DemoRender $package -Submit
-                        Write-PrintEvent $reservation $package 'SUBMITTED_PHYSICAL_UNVERIFIED' 'GDI returned without error; physical result not confirmed.'
-                        "GDI resmi dikirim, hasil fisik belum pasti: $requestId"
-                    } catch {
-                        Write-PrintEvent $reservation $package 'ERROR_SUBMISSION_UNCERTAIN' $_.Exception.Message
-                        Write-Warning "Status cetak $requestId tidak pasti. Jangan klik ulang atau mengirim ulang otomatis."
-                    }
-                } catch {
-                    Write-Warning "Permintaan $requestId sudah ditangani atau tidak dapat dicadangkan."
-                } finally { if ($reservation) { $reservation.Dispose() } }
-                continue
-            }
-            if ($package.schema -cne 'pos58-official-preview-v1') { continue }
-            $marker = Join-Path $state "$requestId.preview"
-            try { $claim = [IO.File]::Open($marker, [IO.FileMode]::CreateNew) }
-            catch [IO.IOException] { continue }
-            try { $claim.Flush($true) } finally { $claim.Dispose() }
-
-            # A consumed package is never redispatched automatically. Manual
-            # import remains available for inspecting an interrupted preview.
-            $png = Join-Path $state "$requestId.png"
-            try {
-                Invoke-DemoRender $package -OutputPath $png
-                "Preview Only diterima: $requestId"
-                if (-not $Once) {
-                    $form = New-Object Windows.Forms.Form
-                    $picture = New-Object Windows.Forms.PictureBox
-                    try {
-                        $form.Text = 'Preview Only - Snapshot Struk POS58'
-                        $form.ClientSize = New-Object Drawing.Size(420, 690)
-                        $picture.Image = [Drawing.Image]::FromFile($png)
-                        $picture.Dock = 'Fill'
-                        $picture.SizeMode = 'Zoom'
-                        $form.Controls.Add($picture)
-                        [void]$form.ShowDialog()
-                    } finally {
-                        if ($picture.Image) { $picture.Image.Dispose() }
-                        $form.Dispose()
-                    }
-                }
-            } catch {
-                Write-Warning "Pratinjau $requestId belum berhasil. Periksa paket secara manual. Tidak ada pengiriman ulang otomatis."
-            } finally { if ([IO.File]::Exists($png)) { [IO.File]::Delete($png) } }
-        }
-        if ($Once) { return }
-        Start-Sleep -Milliseconds 750
-    }
-}
-
-if ($WatchInbox) {
-    if (-not $InboxPath) {
-        $InboxPath = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Baturaden25\Pos58Inbox'
-    }
-    $folder = [IO.Directory]::CreateDirectory($InboxPath).FullName
-    $state = [IO.Directory]::CreateDirectory((Join-Path $folder '.preview-state')).FullName
-    if (-not $ScanOnce) {
-        Add-Type -AssemblyName System.Windows.Forms
-        Add-Type -AssemblyName System.Drawing
-        [Windows.Forms.Clipboard]::SetText($folder)
-        [void][Windows.Forms.MessageBox]::Show("Folder Preview Only disalin. Pilih folder ini di browser: $folder", 'Pendamping POS58')
-    }
-    Receive-Pos58Inbox $folder $state -Once:$ScanOnce
-    return
-}
-
-if ($SelfTest) {
-    $testId = if ($ReplayTestId -ne [guid]::Empty) { $ReplayTestId } else { [guid]::NewGuid() }
-    $scratch = Join-Path ([IO.Path]::GetTempPath()) ('pos58-test-' + $testId.ToString('N'))
-    $journal = Join-Path $scratch 'journal'
-    $path = Join-Path $scratch 'demo.pos58'
-    if ($ReplayTestId -ne [guid]::Empty) {
-        $journal = Join-Path $scratch 'restart'
-        $original = Import-DemoData $path
-        $copy = Import-DemoData (Join-Path $scratch 'copy.pos58')
-        $cases = @(
-            @{ Data = $original; Error = 'Urutan cetak sudah dicadangkan atau jurnal tidak tersedia.' }
-            @{ Data = $copy; Error = 'Status cetak sebelumnya belum pasti. Periksa antrean dan hasil fisik.' }
-        )
-        foreach ($case in $cases) {
-            try { $unexpected = Open-PrintReservation $journal $case.Data }
-            catch {
-                if ($_.Exception.Message -cne $case.Error) { throw }
-                continue
-            }
-            $unexpected.Dispose()
-            throw 'Restart replay or copy after an uncertain result was accepted.'
-        }
-        'PASS: fresh PowerShell process rejected replay and copy after an uncertain result.'
-        return
-    }
-    [void][IO.Directory]::CreateDirectory($scratch)
-    Export-DemoData $path (New-DemoData)
-    $first = Import-DemoData $path
-    Invoke-DemoRender $first
-    $copy = $first.PSObject.Copy()
-    $copy.print_no = 2
-    $copy.print_request_id = [guid]::NewGuid().ToString('D')
-    $file = Open-PrintReservation $journal $first
-    try {
-        foreach ($attempt in @($first, $copy)) {
-            try { $unexpected = Open-PrintReservation $journal $attempt } catch { $unexpected = $null }
-            if ($unexpected) { $unexpected.Dispose(); throw 'Duplicate or out-of-order submission accepted.' }
-        }
-        Write-PrintEvent $file $first 'SUBMITTED_PHYSICAL_UNVERIFIED' 'SIMULATION ONLY'
-    } finally { $file.Dispose() }
-    $replayed = $first.PSObject.Copy()
-    $replayed.payment_id = [guid]::NewGuid().ToString('D')
-    try { $unexpected = Open-PrintReservation $journal $replayed } catch { $unexpected = $null }
-    if ($unexpected) { $unexpected.Dispose(); throw 'Duplicate request ID accepted.' }
-    $file = Open-PrintReservation $journal $copy
-    $file.Dispose()
-    Invoke-DemoRender $copy
-    $uncertainJournal = Join-Path $scratch 'restart'
-    $file = Open-PrintReservation $uncertainJournal $first
-    try { Write-PrintEvent $file $first 'ERROR_SUBMISSION_UNCERTAIN' 'SIMULATION ONLY' }
-    finally { $file.Dispose() }
-    # The child reads only this test fixture and never enters the print branch.
-    Export-DemoData (Join-Path $scratch 'copy.pos58') $copy
-    & (Join-Path $PSHOME 'powershell.exe') -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -SelfTest -ReplayTestId $testId
-    if ($LASTEXITCODE -ne 0) { throw 'Restart verification failed.' }
-    foreach ($mode in 'terminal','extra-field','amount','command-as-text','tamper') {
-        $bad = $first.PSObject.Copy()
-        switch ($mode) {
-            'terminal' { $bad.terminal_id = 'other-terminal' }
-            'extra-field' { $bad | Add-Member -NotePropertyName command -NotePropertyValue 'unexpected' }
-            'amount' { $bad.paid = -1 }
-            'command-as-text' { $bad.room = 'x; Start-Process calc' }
-        }
-        $badPath = Join-Path $scratch "$mode.pos58"
-        Export-DemoData $badPath $bad
-        if ($mode -eq 'tamper') { [IO.File]::AppendAllText($badPath, '!') }
-        try { $unexpected = Import-DemoData $badPath } catch { $unexpected = $null }
-        if ($unexpected) { throw "Invalid package accepted: $mode" }
-    }
-    "PASS: import, terminal, schema, duplicate, copy order and GDI. No print. Test data: $scratch"
-    return
-}
-
-if ($PSCmdlet.ParameterSetName -eq 'New') {
-    $data = if ($CopyOf) { Import-DemoData $CopyOf } else { New-DemoData }
-    if ($CopyOf) {
-        if ($data.schema -cne 'pos58-demo-v1') { throw 'Salinan paket web harus diterbitkan oleh server.' }
-        if ($data.print_no -ge 99) { throw 'Batas nomor salinan tercapai.' }
-        $data.print_no++
-        $data.print_request_id = [guid]::NewGuid().ToString('D')
-    }
-    Export-DemoData $NewDemoPackage $data
-    Get-Item -LiteralPath $NewDemoPackage
-    return
-}
-
-if ($Gui) {
-    Add-Type -AssemblyName System.Windows.Forms
-    Add-Type -AssemblyName System.Drawing
-    try {
-        $picker = New-Object Windows.Forms.OpenFileDialog
-        $picker.Filter = 'Paket Baturaden POS58 (*.pos58)|*.pos58'
-        $picker.Title = "Buka paket DEMO Baturaden POS58"
-        [Windows.Forms.Clipboard]::SetText($terminalId)
-        [void][Windows.Forms.MessageBox]::Show(
-            "ID terminal disalin. Tempel ID ini pada formulir DEMO web jika perlu, lalu pilih paket unduhan.",
-            'Pendamping POS58')
-        try {
-            if ($picker.ShowDialog() -ne 'OK') { return }
-            $data = Import-DemoData $picker.FileName
-        } finally { $picker.Dispose() }
-        $preview = Join-Path ([IO.Path]::GetTempPath()) ('pos58-gui-' + [guid]::NewGuid().ToString('N') + '.png')
-        Invoke-DemoRender $data -OutputPath $preview
-        $form = New-Object Windows.Forms.Form
-        $picture = New-Object Windows.Forms.PictureBox
-        try {
-            $previewMode = Test-PackagePreviewOnly $data
-            $form.Text = if ($data.schema -ceq 'pos58-official-preview-v1') { 'Preview Only - Snapshot Struk POS58' }
-                elseif ($previewMode) { 'Preview Only - DEMO POS58' }
-                else { 'Pratinjau DEMO - POS-58 (1)' }
-            $form.ClientSize = New-Object Drawing.Size(420, 690)
-            $picture.Image = [Drawing.Image]::FromFile($preview)
-            $picture.Dock = 'Fill'
-            $picture.SizeMode = 'Zoom'
-            $form.Controls.Add($picture)
-            if (-not $previewMode) {
-                $confirm = New-Object Windows.Forms.Button
-                $confirm.Text = 'Cetak satu DEMO'
-                $confirm.Dock = 'Bottom'
-                $confirm.DialogResult = 'OK'
-                $form.Controls.Add($confirm)
-            }
-            $result = $form.ShowDialog()
-            if ($previewMode -or $result -ne 'OK') { return }
-        } finally {
-            if ($picture.Image) { $picture.Image.Dispose() }
-            $form.Dispose()
-            if ([IO.File]::Exists($preview)) { [IO.File]::Delete($preview) }
-        }
-    } catch {
-        [void][Windows.Forms.MessageBox]::Show($_.Exception.Message, 'Paket DEMO ditolak')
-        throw
-    }
-} else {
-    $data = Import-DemoData $PackagePath
-    if ($PrintOnce -and (Test-PackagePreviewOnly $data)) {
-        throw 'Preview Only: pengiriman fisik dinonaktifkan.'
-    }
-    Invoke-DemoRender $data -OutputPath $PreviewPath
-    if (-not $PrintOnce -or -not $PSCmdlet.ShouldProcess('POS-58 (1)', "Kirim satu DEMO $($data.print_request_id)")) { return }
-}
-
-if (Test-PackagePreviewOnly $data) {
-    throw 'Preview Only: pengiriman fisik dinonaktifkan.'
-}
-Assert-DemoExpiry $data
-$ledger = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Baturaden25\Pos58Demo\journal'
 $file = Open-PrintReservation $ledger $data
 try {
     try { Invoke-DemoRender $data -Submit }
