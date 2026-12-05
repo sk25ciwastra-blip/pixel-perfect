@@ -3,7 +3,7 @@ import { Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { featureFlags } from '@/lib/feature-flags';
 import { openReceiptPrintWindow, printReceiptBatch, receiptPaymentIds, printReceiptSelfTest } from '@/lib/receipt-print';
-import { openPos58OfficialPreview, selectPos58Inbox } from '@/lib/pos58-official-download';
+import { openPos58OfficialPreview, openPos58OfficialPrint, selectPos58Inbox } from '@/lib/pos58-official-download';
 
 function ReceiptAction({ paymentIds, transactionNumber, label }: {
   paymentIds?: string[];
@@ -25,6 +25,13 @@ function ReceiptAction({ paymentIds, transactionNumber, label }: {
     setNotice('');
     let popup: Window | null = null;
     try {
+      if (import.meta.env['VITE_POS58_OFFICIAL_PHYSICAL_ENABLED'] === 'true') {
+        const folder = await selectPos58Inbox();
+        const ids = transactionNumber ? await receiptPaymentIds(transactionNumber) : paymentIds ?? [];
+        await openPos58OfficialPrint(ids, folder);
+        setNotice('Paket resmi diserahkan ke Pendamping GDI. Periksa printer dan status audit; hasil fisik belum dikonfirmasi.');
+        return;
+      }
       if (import.meta.env['VITE_POS58_OFFICIAL_PREVIEW_ENABLED'] === 'true') {
         const folder = await selectPos58Inbox();
         const ids = transactionNumber ? await receiptPaymentIds(transactionNumber) : paymentIds ?? [];
