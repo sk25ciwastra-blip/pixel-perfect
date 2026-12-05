@@ -459,6 +459,11 @@
   box-shadow: inset 0 1px 0 var(--premium-surface), inset 0 -1px 0 var(--premium-line);
   white-space: normal;
 }
+/* Match the subtle vertical separators in the room rows, without adding
+ * a line at the table's outer right edge or changing its column widths. */
+.db-panel-operasional .db-room-status-table .db-room-status-grid thead th:not(:last-child) {
+  border-right: 1px solid color-mix(in oklab, var(--premium-line) 80%, transparent);
+}
 .db-panel-operasional .db-room-status-table .db-room-status-grid tbody td {
   background: var(--premium-paper);
   color: var(--premium-ink);
