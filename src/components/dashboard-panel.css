@@ -209,14 +209,15 @@
   border-collapse: separate;
   border-spacing: 0;
 }
-.db-activity-grid colgroup > col:nth-child(1) { width: 9%; }
-.db-activity-grid colgroup > col:nth-child(2) { width: 37%; }
-.db-activity-grid colgroup > col:nth-child(3) { width: 23%; }
-.db-activity-grid colgroup > col:nth-child(4) { width: 12%; }
-.db-activity-grid colgroup > col:nth-child(5) { width: 19%; }
+.db-activity-grid colgroup > col:nth-child(1) { width: 7%; }
+.db-activity-grid colgroup > col:nth-child(2) { width: 29%; }
+.db-activity-grid colgroup > col:nth-child(3) { width: 25%; }
+.db-activity-grid colgroup > col:nth-child(4) { width: 10%; }
+.db-activity-grid colgroup > col:nth-child(5) { width: 13%; }
+.db-activity-grid colgroup > col:nth-child(6) { width: 16%; }
 .db-activity-grid thead tr { height: 56px; }
 /* Keep headers and their content centered on identical column axes.
-   The horizontal space is distributed across five fixed columns; modest cell
+   The horizontal space is distributed across six fixed columns; modest cell
    padding leaves safe breathing room on narrow desktop dashboard cards. */
 .db-panel-operasional .db-activity-table .db-activity-grid thead th {
   background: linear-gradient(180deg, var(--premium-highlight), var(--success-paper));
@@ -261,7 +262,13 @@
   padding-right: 7px;
 }
 .db-panel-operasional .db-activity-table .db-activity-grid :is(thead th, tbody td):nth-child(2) {
-  padding-inline: 8px;
+  padding-inline: 6px;
+}
+.db-panel-operasional .db-activity-table .db-activity-grid :is(thead th, tbody td):nth-child(3) {
+  padding-inline: 3px;
+}
+.db-panel-operasional .db-activity-table .db-activity-grid :is(thead th, tbody td):nth-child(5) {
+  padding-inline: 3px;
 }
 .db-panel-operasional .db-activity-table .db-activity-grid tbody tr:nth-child(even) td {
   background: color-mix(in oklab, var(--premium-highlight) 14%, var(--premium-paper));
@@ -277,15 +284,13 @@
 }
 .db-activity-flow {
   display: inline-flex;
-  width: 25px;
-  height: 25px;
+  width: 24px;
+  height: 24px;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
-  border: 1px solid currentColor;
 }
-.db-activity-flow-in { color: #166d49; background: #166d490d; }
-.db-activity-flow-out { color: #ad2939; background: #ad29390d; }
+.db-activity-flow-in { color: #166d49; }
+.db-activity-flow-out { color: #ad2939; }
 .db-activity-identity { text-align: center !important; }
 .db-activity-name {
   max-width: 100%;
@@ -294,12 +299,25 @@
   text-overflow: ellipsis;
   text-align: center;
   text-transform: uppercase;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 750;
   line-height: 1.3;
   color: var(--premium-ink);
 }
-.db-activity-detail-suffix { font-weight: 600; }
+.db-activity-detail-suffix { font-weight: 650; }
+.db-activity-subdetail {
+  margin-top: 3px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: color-mix(in oklab, var(--premium-ink) 70%, var(--gold-dark));
+  font-size: 9.5px;
+  font-weight: 650;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+.db-activity-reference { text-align: center !important; }
 .db-panel-operasional .db-activity-table .db-activity-number {
   display: block;
   width: fit-content;
@@ -307,9 +325,8 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 10px;
+  font-size: 9.5px;
   line-height: 1.35;
-  margin-top: 3px;
   margin-inline: auto;
   text-align: center;
   color: var(--gold-dark);
@@ -319,65 +336,41 @@
   color: var(--premium-ink);
   text-decoration: underline;
 }
-.db-activity-kind {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  max-width: 100%;
-  min-width: 68px;
-  min-height: 21px;
-  padding: 2px 5px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in oklab, var(--gold-dark) 40%, var(--premium-line));
-  font-size: 10px;
-  font-weight: 750;
-  line-height: 1.15;
-  white-space: nowrap;
-  text-transform: none;
-}
-.db-activity-kind-income { color: var(--premium-ink); }
-.db-activity-kind-expense {
-  color: #ad2939;
-  border-color: color-mix(in oklab, #ad2939 45%, var(--premium-line));
-  background: color-mix(in oklab, #ad2939 5%, var(--premium-paper));
-}
 .db-activity-time { font-size: 11px; white-space: nowrap; }
-.db-activity-payment {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
+.db-activity-payment-method {
+  display: inline-block;
+  max-width: 100%;
+  font-size: 9.5px;
+  font-weight: 750;
+  color: var(--premium-ink);
+  text-align: center;
+  line-height: 1.3;
+  overflow-wrap: normal;
 }
 .db-activity-amount {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: -0.035em;
-  white-space: nowrap;
-}
-.db-activity-income { color: #166d49; }
-.db-activity-expense { color: #ad2939; }
-.db-activity-methods {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  max-width: 100%;
-  flex-wrap: wrap;
-}
-.db-activity-method {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   max-width: 100%;
-  min-height: 18px;
-  padding: 1px 4px;
-  border: 1px solid;
-  border-radius: 5px;
-  font-size: 9px;
-  line-height: 1.1;
-  font-weight: 750;
+  min-height: 26px;
+  padding: 3px 4px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: var(--premium-surface);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: -0.045em;
   white-space: nowrap;
+}
+.db-activity-income {
+  color: #166d49;
+  background: color-mix(in oklab, #166d49 7%, var(--premium-paper));
+  border-color: color-mix(in oklab, #166d49 36%, var(--premium-line));
+}
+.db-activity-expense {
+  color: #ad2939;
+  background: color-mix(in oklab, #ad2939 7%, var(--premium-paper));
+  border-color: color-mix(in oklab, #ad2939 36%, var(--premium-line));
 }
 @media (max-width: 640px) {
   .db-panel-operasional .db-activity-table .db-activity-grid thead th { font-size: 11px; }

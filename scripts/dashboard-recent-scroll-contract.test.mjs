@@ -9,11 +9,11 @@ assert.ok(section.includes('db-activity-table mx-4 mb-0 min-h-0 min-w-0 flex-1 o
 assert.ok(section.includes('aria-label="Daftar aktivitas terbaru yang dapat digulir"'), 'scroll region identified');
 assert.ok(section.includes('transaksiTerbaru.map((t)'), 'all latest source records remain accessible');
 assert.ok(source.includes('const paymentBatches = new Map'), 'split payment methods are grouped per atomic event');
-assert.ok(section.includes('metodeDitampilkan.map((metode)'), 'combined payment methods appear side by side');
+assert.ok(section.includes('metodeDitampilkan}</span>') && section.includes('.join(" · ")'), 'combined payment methods appear as plain text in their own column');
 assert.ok(section.includes('rupiah(t.nominal)') && section.includes('jamWib(t.waktu)'), 'amount and WIB time unchanged');
 assert.ok(section.includes('setDetailTransactionId(t.trxId)') && section.includes('setDetailExpenseId(t.expenseId)'), 'detail actions preserved');
 assert.ok(section.includes('ArrowUpRight') && section.includes('ArrowDownLeft'), 'incoming and outgoing arrows use correct directions');
-assert.ok(section.includes('Arus') && section.includes('Detail Transaksi') && section.includes('Jenis Transaksi'), '5-column operational header present');
+assert.ok(section.includes('Arus') && section.includes('Detail Transaksi') && section.includes('ID Transaksi') && section.includes('Metode Pembayaran'), 'six-column operational header present');
 assert.ok(css.includes('height: 32rem;') && css.includes('.db-room-transactions-row > .db-panel-operasional'), 'equal desktop panel heights retained');
 assert.ok(css.includes('.db-activity-table {\n  min-height: 0;\n  max-height: none;\n  flex: 1 1 auto;\n  overflow: auto;'), 'only warm-white table scrolls');
 assert.ok(css.includes('overscroll-behavior: contain;') && css.includes('scrollbar-gutter: stable;'), 'scroll confined to table');
@@ -22,9 +22,11 @@ assert.ok(css.includes('.db-room-status-panel,\n  .db-recent-transactions-panel 
 assert.ok(section.includes('role="note" aria-label="Informasi Aktivitas"'), 'activity legend is present below scrollable table');
 assert.ok(section.includes('Hijau = pemasukan') && section.includes('Merah = pengeluaran.'), 'compact single-line legend explains income and expenses');
 assert.ok(!section.includes('Lihat semua'), 'activity panel no longer includes the See All button');
+assert.ok(section.includes('db-activity-subdetail') && section.includes('db-activity-reference'), 'second detail line and dedicated transaction ID column');
+assert.ok(css.includes('.db-activity-amount {') && css.includes('border-radius: 999px;'), 'nominal has the only capsule presentation');
 assert.ok(section.includes('db-room-operational-note db-activity-operational-note'), 'footer shares room information style');
 assert.ok(!css.includes('flex: 0 0 108px;') && !css.includes('height: 108px;'), 'heading remains naturally sized without a large gap');
 assert.ok(css.includes('.db-activity-legend-text {\n  white-space: nowrap;'), 'legend stays aligned as a single row on desktop');
 assert.ok(css.includes('.db-activity-operational-note {'), 'footer stays outside scroll area');
 assert.ok(!section.includes('max-h-[330px]'), 'removed old hard list height');
-console.log('PASS Dashboard activity: fixed heights, scroll, complete records and detail actions (23 assertions)');
+console.log('PASS Dashboard activity: fixed heights, scroll, complete records and detail actions (25 assertions)');
