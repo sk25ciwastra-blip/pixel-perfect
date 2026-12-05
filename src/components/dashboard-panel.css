@@ -101,18 +101,26 @@
 .db-room-status-indicators {
   row-gap: 6px;
 }
+/* Compact one-row guidance below the table: reclaim space for warm-white
+ * Status Kamar rows. Only the italic text wraps on small screens. */
 .db-room-operational-note {
-  margin-inline: 1rem;
-  border-top: 1px solid color-mix(in oklab, var(--gold) 20%, transparent);
   text-align: left;
+  line-height: 1.15;
+  flex-shrink: 0;
 }
 .db-room-operational-note-heading {
-  color: color-mix(in oklab, var(--foreground) 84%, var(--muted-foreground));
-  font-size: 12px;
+  color: color-mix(in oklab, var(--foreground) 90%, var(--muted-foreground));
+  font-size: 11px;
   font-weight: 650;
+  white-space: nowrap;
 }
-.db-room-operational-note-heading svg {
-  color: var(--gold-krem);
+.db-room-operational-note-icon {
+  color: #fff;
+  stroke: #fff;
+}
+.db-room-operational-colon {
+  color: var(--foreground);
+  font-size: 11px;
 }
 .db-room-operational-note-text {
   color: color-mix(in oklab, var(--foreground) 66%, var(--muted-foreground));
