@@ -519,7 +519,6 @@ function Ringkasan() {
   const indikatorStatus = [
     { label: "Terisi", warna: "var(--v0-success)", nilai: indikator.terisi, judul: "Kamar yang sedang terisi" },
     { label: "Booking", warna: "var(--v0-info)", nilai: indikator.booking, judul: "Booking sejak 24 jam sebelum jadwal Check-in yang belum Check-in" },
-    { label: "Persiapan", warna: "var(--premium-muted)", nilai: indikator.persiapan, judul: "Kamar yang perlu atau sedang dibersihkan" },
     { label: "Terlambat", warna: "var(--v0-ungu)", nilai: indikator.terlambat, judul: "Booking yang waktu Check-in-nya sudah lewat" },
     { label: "Toleransi", warna: "var(--v0-warning)", nilai: indikator.toleransi, judul: "Kamar dalam masa toleransi 15 menit setelah batas Check-out" },
     { label: "Overtime", warna: "var(--v0-danger)", nilai: indikator.overtime, judul: "Kamar terisi yang lewat waktu Check-out" },
@@ -880,8 +879,8 @@ function Ringkasan() {
                     </h3>
                     <p className="mt-2 max-w-lg text-xs leading-relaxed text-muted-foreground sm:text-sm">
                       {adaKondisiKamarLain
-                        ? "Kamar yang sedang dibersihkan dapat dipantau melalui Persiapan. Hasil checklist yang memerlukan tindak lanjut tersedia di Housekeeping."
-                        : "Status kamar terisi, booking, persiapan, terlambat, toleransi, dan overtime akan muncul di sini secara real-time."}
+                        ? "Kamar yang sedang dibersihkan dapat dipantau melalui Housekeeping. Hasil checklist yang memerlukan tindak lanjut juga tersedia di sana."
+                        : "Status kamar terisi, booking, terlambat, toleransi, dan overtime akan muncul di sini secara real-time."}
                     </p>
                   </div>
                 </div>

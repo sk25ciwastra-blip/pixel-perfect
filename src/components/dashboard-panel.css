@@ -524,8 +524,8 @@
   color: var(--premium-ink);
   cursor: help;
 }
-/* Gold outline sits outside the number's 28px center box. It does not
- * contribute to table layout or touch even two-digit room numbers. */
+/* Blue Booking outline sits outside the number's 28px center box.
+ * It never contributes to layout or touches two-digit room numbers. */
 .db-room-status-table .db-room-status-grid .db-room-followup-badge::before {
   content: "";
   position: absolute;
@@ -534,7 +534,7 @@
   width: 34px;
   height: 34px;
   box-sizing: border-box;
-  border: 2px solid var(--gold-dark, #b28b43);
+  border: 2px solid var(--v0-info, #2879bb);
   border-radius: 50%;
   transform: translate(-50%, -50%);
   pointer-events: none;
