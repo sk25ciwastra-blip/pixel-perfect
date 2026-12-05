@@ -12,10 +12,16 @@ export type ConfirmationState = {
   error: string;
 };
 export const CLOSED_CONFIRMATION: ConfirmationState = { identity: null, status: 'closed', checkIn: null, error: '' };
-export type ConfirmationDocument = PaymentConfirmation & { ledgerRevision: string };
+export type ConfirmationDocument = PaymentConfirmation & {
+  ledgerRevision: string;
+  sourceGuestId?: string;
+  sourcePaymentDigest?: string;
+};
 export type ConfirmationDependencies = {
   refreshCheckIn: (id: string, number: string) => Promise<RefreshedCheckIn>;
   load: (id: string) => Promise<ConfirmationDocument>;
+  /** Optional fast final check. When absent, retain the old full-reload guard. */
+  revalidate?: (data: ConfirmationDocument) => Promise<void>;
   download: (data: ConfirmationDocument) => Promise<() => void>;
   downloadJpg: (data: ConfirmationDocument) => Promise<() => void>;
   reserveWhatsApp: () => ConfirmationWhatsAppWindow;
@@ -67,9 +73,14 @@ export function createPaymentConfirmationActions(deps: ConfirmationDependencies)
       if (generation !== current) throw new Error('Permintaan dokumen sudah ditutup.');
       const save = await deps.download(data);
       if (generation !== current) throw new Error('Permintaan dokumen sudah ditutup.');
-      const latest = await deps.load(transactionId); // Recheck access/ledger after PDF rendering, before saving.
-      if (generation !== current || latest.transactionId !== transactionId || latest.ledgerRevision !== data.ledgerRevision ||
-        latest.guest.phone !== data.guest.phone) throw new Error('Data atau sesi berubah; unduh PDF kembali.');
+      if (deps.revalidate) {
+        await deps.revalidate(data); // Same access/ledger checks; no duplicate full PDF data projection.
+        if (generation !== current) throw new Error('Permintaan dokumen sudah ditutup.');
+      } else {
+        const latest = await deps.load(transactionId);
+        if (generation !== current || latest.transactionId !== transactionId || latest.ledgerRevision !== data.ledgerRevision ||
+          latest.guest.phone !== data.guest.phone) throw new Error('Data atau sesi berubah; unduh PDF kembali.');
+      }
       save();
       if (generation === current) downloaded = { id: transactionId, phone: data.guest.phone, ledgerRevision: data.ledgerRevision };
       return data;
@@ -85,9 +96,14 @@ export function createPaymentConfirmationActions(deps: ConfirmationDependencies)
       if (generation !== current) throw new Error('Permintaan dokumen sudah ditutup.');
       const save = await deps.downloadJpg(data);
       if (generation !== current) throw new Error('Permintaan dokumen sudah ditutup.');
-      const latest = await deps.load(transactionId); // Recheck access/ledger after rendering, before saving.
-      if (generation !== current || latest.transactionId !== transactionId || latest.ledgerRevision !== data.ledgerRevision ||
-        latest.guest.phone !== data.guest.phone) throw new Error('Data atau sesi berubah; unduh JPG kembali.');
+      if (deps.revalidate) {
+        await deps.revalidate(data);
+        if (generation !== current) throw new Error('Permintaan dokumen sudah ditutup.');
+      } else {
+        const latest = await deps.load(transactionId);
+        if (generation !== current || latest.transactionId !== transactionId || latest.ledgerRevision !== data.ledgerRevision ||
+          latest.guest.phone !== data.guest.phone) throw new Error('Data atau sesi berubah; unduh JPG kembali.');
+      }
       save();
       return data;
     } finally { busy = false; }
