@@ -27,6 +27,13 @@ test('staging-shaped foundation and hardening enforce snapshot binding and verif
     `);
     await db.exec(read('20261204000000_pos58_receipt_staging_foundation.sql'));
     await db.exec(read('20261205000000_pos58_receipt_rpc_hardening.sql'));
+    await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/rollback/20261205000000_pos58_staging_receipt_rollback.sql'), 'utf8'));
+    const reverted = (await db.query(`select to_regclass('public.payment_receipts') as receipts,
+      to_regprocedure('public.prepare_receipt_gdi(uuid,uuid,text)') as rpc,
+      (select count(*)::int from pg_constraint where conname = 'pos58_payment_transaction_identity') as composite`)).rows[0];
+    assert.deepEqual(reverted, { receipts: null, rpc: null, composite: 0 });
+    await db.exec(read('20261204000000_pos58_receipt_staging_foundation.sql'));
+    await db.exec(read('20261205000000_pos58_receipt_rpc_hardening.sql'));
     await db.exec(`
       insert into public.transactions values ('${uid(10)}','BTRD-SYNTHETIC');
       insert into public.payments values ('${uid(30)}','${uid(10)}'), ('${uid(31)}','${uid(10)}'), ('${uid(32)}','${uid(10)}');
