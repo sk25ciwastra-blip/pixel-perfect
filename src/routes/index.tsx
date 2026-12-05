@@ -980,16 +980,18 @@ function Ringkasan() {
                             </td>
                             <td className="px-1 py-2">
                               <div className="db-room-number-wrap">
-                                <span className="db-room-number font-bold tabular-nums">{room.room_number}</span>
-                                {bookingBerikutnya && (
-                                  <span className="db-room-followup-booking" role="img"
-                                    aria-label={`Ada Booking lanjutan: ${tanggalWaktuKamarWib(bookingBerikutnya.scheduled_check_in ?? bookingBerikutnya.created_at)}`}
+                                {bookingBerikutnya ? (
+                                  <span className="db-room-followup-badge" role="img"
+                                    aria-label={`Kamar ${room.room_number} memiliki Booking lanjutan: ${tanggalWaktuKamarWib(bookingBerikutnya.scheduled_check_in ?? bookingBerikutnya.created_at)}`}
                                     title={`Ada Booking lanjutan: ${tanggalWaktuKamarWib(bookingBerikutnya.scheduled_check_in ?? bookingBerikutnya.created_at)}`}>
-                                    <svg viewBox="0 0 44 44" fill="none" aria-hidden="true" focusable="false">
-                                      <path d="M35 9A18 18 0 1 0 37 27.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-                                      <path d="M35.5 30L39.5 32.8L36 37" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                                    <svg className="db-room-followup-ring" viewBox="0 0 44 44" fill="none" aria-hidden="true" focusable="false">
+                                      <path d="M34.73 9.27A18 18 0 1 0 34.73 34.73" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+                                      <path d="M34.5 31L38 36L32 39" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
                                     </svg>
+                                    <span className="db-room-number db-room-followup-number font-bold tabular-nums">{room.room_number}</span>
                                   </span>
+                                ) : (
+                                  <span className="db-room-number font-bold tabular-nums">{room.room_number}</span>
                                 )}
                               </div>
                             </td>
