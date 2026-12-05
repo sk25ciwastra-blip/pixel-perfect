@@ -16,7 +16,7 @@ assert.ok(!section.includes('db-activity-flow') && !section.includes('<th scope=
 assert.ok(section.includes('Detail Transaksi') && section.includes('ID Transaksi') && section.includes('<th scope="col">Metode</th>') && section.includes('<th scope="col">Waktu</th>'), 'five-column header with short Metode label');
 assert.ok(section.includes('tanggalRingkasKamarWib(t.waktu)') && section.includes('db-activity-time-date'), 'WIB date is shown beneath activity clock');
 assert.ok(section.includes('db-room-trx-link db-activity-number'), 'activity ID inherits Status Kamar capsule design');
-assert.ok(css.includes('color: var(--premium-success);') && css.includes('color: var(--premium-danger);'), 'nominal uses timer's semantic green/red palette');
+assert.ok(css.includes('color: var(--premium-success);') && css.includes('color: var(--premium-danger);'), 'nominal uses the timer semantic green/red palette');
 assert.ok(section.indexOf('db-activity-time') < section.indexOf('db-activity-identity'), 'Waktu cell before Detail');
 assert.ok(section.includes('db-activity-grid w-full min-w-0') && css.includes('table-layout: fixed;'), 'desktop table fits available panel width');
 assert.ok(css.includes('height: 32rem;') && css.includes('.db-room-transactions-row > .db-panel-operasional'), 'equal desktop panel heights retained');
