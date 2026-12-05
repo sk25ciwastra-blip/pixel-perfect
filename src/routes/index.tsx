@@ -986,8 +986,8 @@ function Ringkasan() {
                                     aria-label={`Ada Booking lanjutan: ${tanggalWaktuKamarWib(bookingBerikutnya.scheduled_check_in ?? bookingBerikutnya.created_at)}`}
                                     title={`Ada Booking lanjutan: ${tanggalWaktuKamarWib(bookingBerikutnya.scheduled_check_in ?? bookingBerikutnya.created_at)}`}>
                                     <svg viewBox="0 0 40 40" fill="none" aria-hidden="true" focusable="false">
-                                      <path d="M31.3 9.5A16 16 0 1 0 33.8 26.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                                      <path d="M31.5 24.2L36 27.7L32.8 32.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                                      <path d="M31.3 9.5A16 16 0 1 0 33.8 26.5" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" />
+                                      <path d="M31.5 24.2L36 27.7L32.8 32.4" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" />
                                     </svg>
                                   </span>
                                 )}

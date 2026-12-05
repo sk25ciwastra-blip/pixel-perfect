@@ -79,7 +79,14 @@ test('black open circular booking arrow surrounds number without shifting column
   assert.match(wrap, /justify-content:\s*center/);
   assert.match(number, /z-index:\s*1/);
   assert.match(icon, /position:\s*absolute/);
-  assert.match(icon, /width:\s*39px/);
+  assert.match(icon, /width:\s*26px/);
+  assert.match(icon, /height:\s*26px/);
+  const wrapHeight = /min-height:\s*28px/;
+  assert.match(wrap, wrapHeight);
+  const svgStyle = declaration(scope + '.db-room-followup-booking svg');
+  assert.match(svgStyle, /width:\s*26px/);
+  assert.match(svgStyle, /height:\s*26px/);
+  assert.match(cell, /strokeWidth="1\.55"/);
   assert.match(icon, /color:\s*#111111/);
   assert.doesNotMatch(icon, /background:\s*#2879bb/);
   assert.doesNotMatch(table, /db-room-next-booking|db-room-booking-label/);
