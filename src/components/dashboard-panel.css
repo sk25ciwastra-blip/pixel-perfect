@@ -104,6 +104,17 @@
 .db-room-operational-note {
   margin-inline: 1rem;
   border-top: 1px solid color-mix(in oklab, var(--gold) 20%, transparent);
+  text-align: left;
+}
+.db-room-operational-note-heading {
+  color: color-mix(in oklab, var(--foreground) 84%, var(--muted-foreground));
+  font-size: 12px;
+  font-weight: 650;
+}
+.db-room-operational-note-heading svg {
+  color: var(--gold-krem);
+}
+.db-room-operational-note-text {
   color: color-mix(in oklab, var(--foreground) 66%, var(--muted-foreground));
 }
 .db-room-note-separator {

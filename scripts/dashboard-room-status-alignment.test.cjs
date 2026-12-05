@@ -141,20 +141,26 @@ test('five real-time indicators live in Status Kamar header, not below the table
   assert.doesNotMatch(list, /Persiapan/);
 });
 
-test('operational footer replaces summary badges and documents three approved rules', () => {
+test('operational footer has a labeled info heading and only two approved italic rules', () => {
   const panel = page.slice(
     page.indexOf('<section className="panel-mewah db-panel-operasional db-room-status-panel'),
     page.indexOf('{/* Transaksi terbaru */}'),
   );
   const noteIndex = panel.indexOf('className="db-room-operational-note');
   assert(noteIndex > panel.indexOf('</table>'), 'Note must be below the table');
-  const footer = panel.slice(noteIndex, noteIndex + 720);
-  assert.match(footer, /italic/);
+  const footer = panel.slice(noteIndex, noteIndex + 950);
+  assert.match(footer, /role="note" aria-label="Informasi Operasional"/);
+  assert.match(footer, /className="db-room-operational-note-heading[^"]*"/);
+  assert.match(footer, /<Info className="size-3\.5 shrink-0" aria-hidden="true" \/>/);
+  assert.match(footer, /<span>Informasi Operasional<\/span>/);
+  assert.match(footer, /className="db-room-operational-note-text[^"]*italic/);
   assert.match(footer, /Booking ditampilkan mulai 24 jam sebelum jadwal check-in/);
-  assert.match(footer, /Masa toleransi check-out 15 menit/);
-  assert.match(footer, /Check-in hanya dapat dilakukan ketika kamar tersedia dan siap digunakan\./);
-  assert.equal((footer.match(/db-room-note-separator/g) ?? []).length, 2);
+  assert.match(footer, /Masa toleransi check-out berlaku selama 15 menit\./);
+  assert.doesNotMatch(footer, /Check-in hanya dapat dilakukan/);
+  assert.equal((footer.match(/db-room-note-separator/g) ?? []).length, 1);
   assert.match(footer, /> \/ <\/span>/);
   assert.match(css, /\.db-room-status-indicators \{[\s\S]*?row-gap:\s*6px/);
-  assert.match(css, /\.db-room-operational-note \{[\s\S]*?border-top:/);
+  assert.match(css, /\.db-room-operational-note \{[\s\S]*?text-align:\s*left/);
+  assert.match(css, /\.db-room-operational-note-heading \{[\s\S]*?font-size:\s*12px/);
+  assert.match(css, /\.db-room-operational-note-text \{[\s\S]*?color:/);
 });
