@@ -4,6 +4,7 @@ on:
     branches:
       - feat/pos58-official-gdi-local
       - fix/detail-transaksi-riwayat-pembayaran-20261205
+      - feat/pos58-official-physical-gdi-20261205
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,6 +30,8 @@ jobs:
         run: npm install --prefix /tmp/BTRD25-pdf-db-test --no-save --no-package-lock --ignore-scripts @electric-sql/pglite@0.3.16
       - name: POS58 preview and Owner audit UI tests
         run: node --test scripts/pos58-official-preview.test.cjs
+      - name: Distinct official physical GDI package contract (Linux, no printer)
+        run: node --test scripts/pos58-physical-contract.test.cjs
       - name: Immutable receipt snapshot pure tests
         run: node --test scripts/pos58-issuance.test.cjs
       - name: POS58 RPC access and transition hardening tests
@@ -41,3 +44,37 @@ jobs:
         run: bun run build
       - name: Typecheck
         run: bunx tsc --noEmit
+
+  windows-contract:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: Parse PowerShell scripts; never start printer
+        shell: powershell
+        run: |
+          foreach ($file in @('scripts/pos58-print-companion.ps1','scripts/pos58-gdi-demo.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($file,[ref]$tokens,[ref]$errors)
+            if ($errors.Count -gt 0) { throw "PowerShell syntax failed for $file : $($errors | Out-String)" }
+          }
+      - name: Compile GDI CSharp code without calling printer
+        shell: powershell
+        run: |
+          $source = Get-Content 'scripts/pos58-gdi-demo.ps1' -Raw
+          $start = "Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'"
+          $index = $source.IndexOf($start, [StringComparison]::Ordinal)
+          if ($index -lt 0) { throw 'Embedded GDI CSharp source missing.' }
+          $tail = $source.Substring($index + $start.Length)
+          $end = $tail.IndexOf("'@", [StringComparison]::Ordinal)
+          if ($end -lt 0) { throw 'Embedded GDI CSharp terminator missing.' }
+          Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition $tail.Substring(0,$end) -ErrorAction Stop
+      - name: Windows validates preview-vs-physical signatures; zero prints
+        run: node --test scripts/pos58-physical-contract.test.cjs
