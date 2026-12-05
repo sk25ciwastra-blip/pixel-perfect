@@ -63,27 +63,33 @@ export async function loadPaymentConfirmation(transactionId: string, client: Sup
   // Server verifies role, Training DENY and the exact transaction. Missing RPC fails closed.
   const initialRefunds = await completeRefunds(transactionId, access.userId, client);
   const t = await required(client.from('transactions').select('*').eq('id', transactionId).single(), 'Transaksi');
-  const guest = await required(client.from('guests').select('id,full_name,phone').eq('id', t.guest_id).single(), 'Tamu');
-  const room = await required(client.from('rooms').select('id,room_number,room_type_id').eq('id', t.room_id).single(), 'Kamar');
   if (!t.package_id) throw new Error('Paket transaksi belum tersedia.');
-  const pkg = await required(client.from('packages').select('id,name,time_mode').eq('id', t.package_id).single(), 'Paket');
-  const roomType = await required(client.from('room_types').select('id,name').eq('id', room.room_type_id).single(), 'Tipe kamar');
-  const payments = await confirmationPages((from, to) => client.from('payments')
-    .select('id,transaction_id,amount,created_at,kind,method').eq('transaction_id', transactionId)
-    .order('created_at', { ascending: true }).order('id', { ascending: true }).range(from, to));
+  // These reads depend only on the transaction ID and may run concurrently.
+  // Refund RPC authorization and ledger digest verification remain mandatory.
+  const [guest, room, pkg, payments, templates] = await Promise.all([
+    required(client.from('guests').select('id,full_name,phone').eq('id', t.guest_id).single(), 'Tamu'),
+    required(client.from('rooms').select('id,room_number,room_type_id').eq('id', t.room_id).single(), 'Kamar'),
+    required(client.from('packages').select('id,name,time_mode').eq('id', t.package_id).single(), 'Paket'),
+    confirmationPages((from, to) => client.from('payments')
+      .select('id,transaction_id,amount,created_at,kind,method').eq('transaction_id', transactionId)
+      .order('created_at', { ascending: true }).order('id', { ascending: true }).range(from, to)),
+    // ACTIVE is the official template contract; published_at may legitimately be NULL.
+    confirmationPages((from, to) => client.from('receipt_template_versions').select('header_config')
+      .eq('status', 'ACTIVE').eq('language', 'en').eq('paper_width_mm', 58)
+      .in('template_kind', ['BOOKING', 'WALK_IN']).order('id', { ascending: true }).range(from, to)),
+  ]);
   const paymentCanonical = JSON.stringify(payments.map(p => [p.id, p.transaction_id,
     String(Math.round(p.amount * 100)), new Date(p.created_at).toISOString(), p.kind, p.method]));
-  const paymentDigest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(paymentCanonical))))
+  const [roomType, digestBytes] = await Promise.all([
+    required(client.from('room_types').select('id,name').eq('id', room.room_type_id).single(), 'Tipe kamar'),
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(paymentCanonical)),
+  ]);
+  const paymentDigest = Array.from(new Uint8Array(digestBytes))
     .map(byte => byte.toString(16).padStart(2, '0')).join('');
   if (payments.length !== initialRefunds.paymentCount || paymentDigest !== initialRefunds.paymentDigest) {
     throw new Error('Histori pembayaran tidak lengkap atau berubah; muat ulang Payment Confirmation.');
   }
   const refunds = initialRefunds.refunds;
-  // ACTIVE is the official template contract; published_at may legitimately be NULL.
-  // PDF uses only the shared identity, so every active BOOKING/WALK_IN header must agree.
-  const templates = await confirmationPages((from, to) => client.from('receipt_template_versions').select('header_config')
-    .eq('status', 'ACTIVE').eq('language', 'en').eq('paper_width_mm', 58)
-    .in('template_kind', ['BOOKING', 'WALK_IN']).order('id', { ascending: true }).range(from, to));
   const identities = templates.map(template => ({
     name: configText(template.header_config, 'title').trim() || configText(template.header_config, 'name').trim(),
     address: configText(template.header_config, 'address').trim(), city: configText(template.header_config, 'city').trim(),
@@ -94,8 +100,10 @@ export async function loadPaymentConfirmation(transactionId: string, client: Sup
     throw new Error('Konfigurasi identitas resmi aktif tidak tersedia, tidak valid, atau tidak konsisten.');
   }
   // Recheck transaction/version and identity after paginated reads; reject a stale or revoked session.
-  const latest = await required(client.from('transactions').select('updated_at').eq('id', transactionId).single(), 'Validasi transaksi');
-  const finalAccess = await frontdesk(client);
+  const [latest, finalAccess] = await Promise.all([
+    required(client.from('transactions').select('updated_at').eq('id', transactionId).single(), 'Validasi transaksi'),
+    frontdesk(client),
+  ]);
   const finalRefunds = await completeRefunds(transactionId, finalAccess.userId, client);
   if (access.userId !== finalAccess.userId || latest.updated_at !== t.updated_at ||
     initialRefunds.revision !== finalRefunds.revision || initialRefunds.paymentDigest !== finalRefunds.paymentDigest ||
