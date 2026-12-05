@@ -254,9 +254,16 @@
   }
   .db-top-kpi-desktop .db-occupancy-card > article > span:nth-of-type(2) { width: 32px; height: 32px; }
   .db-top-kpi-desktop .db-occupancy-card > article > span:nth-of-type(2) svg { width: 20px; height: 20px; }
+  .db-top-kpi-desktop .db-occupancy-card > article > div:first-of-type {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 7px;
+    align-items: center;
+  }
   .db-top-kpi-desktop .db-occupancy-card h2 { font-size: 14px; font-weight: 600; }
-  .db-top-kpi-desktop .db-occupancy-card h2 + p { font-size: 30px; }
-  .db-top-kpi-desktop .db-occupancy-card h2 + p + p { font-size: 12px; }
+  .db-top-kpi-desktop .db-occupancy-card h2 + p { margin: 0; font-size: 30px; text-align: right; }
+  .db-top-kpi-desktop .db-occupancy-card h2 + p + p { grid-column: 1 / -1; margin-top: 8px; font-size: 12px; }
   .db-top-kpi-desktop .db-occupancy-card > article > div:last-child {
     position: absolute;
     right: 14px;
