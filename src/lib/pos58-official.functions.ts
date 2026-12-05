@@ -5,6 +5,45 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 
 const terminalPattern = /^[A-Za-z0-9+/]{43}=$/;
 
+// Owner's queue is populated exclusively by server-recorded spool events.
+// The RPC is restricted to service_role; this adapter supplies the session
+// identity only after verifying the authenticated Owner role.
+const ownerAuditRow = z.object({
+  print_request_id: z.string().uuid(),
+  spool_event_id: z.string().uuid(),
+  transaction_number: z.string().min(1),
+  print_no: z.number().int().min(1),
+  payment_method: z.string().min(1),
+  payment_amount: z.number().nonnegative(),
+  job_id: z.number().int().positive(),
+  terminal_id: z.string().min(1),
+  observed_at: z.string().min(1),
+  status: z.literal('SPOOL_SUBMITTED'),
+}).strict();
+
+export const listPos58PendingOwnerConfirmation = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .validator(z.object({ limit: z.number().int().min(1).max(50) }).strict())
+  .handler(async ({ data, context }) => {
+    const { pos58AuditAllowed } = await import('./pos58-audit-http.server');
+    if (!pos58AuditAllowed(getRequest())) throw new Error('Daftar audit POS58 belum diizinkan.');
+    const { data: isOwner, error: roleError } = await context.supabase.rpc('has_role', {
+      _user_id: context.userId, _role: 'owner',
+    });
+    if (roleError || isOwner !== true) throw new Error('Hanya Owner dapat memeriksa daftar audit.');
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const client = supabaseAdmin as unknown as {
+      rpc(name: 'list_pos58_pending_owner_confirmation', args: {
+        _owner_id: string; _limit: number;
+      }): Promise<{ data: unknown; error: unknown }>;
+    };
+    const { data: rows, error } = await client.rpc('list_pos58_pending_owner_confirmation', {
+      _owner_id: context.userId, _limit: data.limit,
+    });
+    if (error) throw new Error('Daftar audit belum tersedia di server STAGING.');
+    return { items: z.array(ownerAuditRow).max(50).parse(rows ?? []) };
+  });
+
 export const confirmPos58Physical = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .validator(z.object({
