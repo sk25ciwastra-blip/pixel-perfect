@@ -141,26 +141,30 @@ test('five real-time indicators live in Status Kamar header, not below the table
   assert.doesNotMatch(list, /Persiapan/);
 });
 
-test('operational footer has a labeled info heading and only two approved italic rules', () => {
+test('compact operational footer is inline, white-icon and preserves warm white table space', () => {
   const panel = page.slice(
     page.indexOf('<section className="panel-mewah db-panel-operasional db-room-status-panel'),
     page.indexOf('{/* Transaksi terbaru */}'),
   );
   const noteIndex = panel.indexOf('className="db-room-operational-note');
   assert(noteIndex > panel.indexOf('</table>'), 'Note must be below the table');
-  const footer = panel.slice(noteIndex, noteIndex + 950);
+  const footer = panel.slice(noteIndex, noteIndex + 940);
   assert.match(footer, /role="note" aria-label="Informasi Operasional"/);
-  assert.match(footer, /className="db-room-operational-note-heading[^"]*"/);
-  assert.match(footer, /<Info className="size-3\.5 shrink-0" aria-hidden="true" \/>/);
-  assert.match(footer, /<span>Informasi Operasional<\/span>/);
-  assert.match(footer, /className="db-room-operational-note-text[^"]*italic/);
+  assert.match(footer, /className="db-room-operational-note mt-auto flex min-w-0 items-center gap-1\.5 px-4 pb-2 pt-1"/);
+  assert.match(footer, /<Info className="db-room-operational-note-icon size-3\.5 shrink-0 text-white" strokeWidth=\{2\.4\}/);
+  assert.match(footer, /db-room-operational-note-heading shrink-0">Informasi Operasional<\/span>/);
+  assert.match(footer, /db-room-operational-colon shrink-0" aria-hidden="true">:<\/span>/);
+  assert.match(footer, /className="db-room-operational-note-text min-w-0 text-\[11px\] italic leading-snug"/);
   assert.match(footer, /Booking ditampilkan mulai 24 jam sebelum jadwal check-in/);
   assert.match(footer, /Masa toleransi check-out berlaku selama 15 menit\./);
   assert.doesNotMatch(footer, /Check-in hanya dapat dilakukan/);
   assert.equal((footer.match(/db-room-note-separator/g) ?? []).length, 1);
   assert.match(footer, /> \/ <\/span>/);
+  const styleStart = css.indexOf('.db-room-operational-note {');
+  const style = css.slice(styleStart, css.indexOf('}', styleStart) + 1);
+  assert.doesNotMatch(style, /margin-inline|border-top|height:\s*[0-9]+/);
+  assert.match(style, /flex-shrink:\s*0/);
+  assert.match(css, /\.db-room-operational-note-icon \{[\s\S]*?stroke:\s*#fff/);
   assert.match(css, /\.db-room-status-indicators \{[\s\S]*?row-gap:\s*6px/);
-  assert.match(css, /\.db-room-operational-note \{[\s\S]*?text-align:\s*left/);
-  assert.match(css, /\.db-room-operational-note-heading \{[\s\S]*?font-size:\s*12px/);
-  assert.match(css, /\.db-room-operational-note-text \{[\s\S]*?color:/);
+  assert.match(css, /\.db-room-operational-note-heading \{[\s\S]*?white-space:\s*nowrap/);
 });
