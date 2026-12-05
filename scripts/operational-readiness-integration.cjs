@@ -221,7 +221,7 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
     assert.match(rendered, /80000/);
     assert.match(rendered, /Total Transaksi\s+130000/);
     assert.match(rendered, /Riwayat Pembayaran/);
-    assert.match(rendered, /2 pembayaran\s*·\s*2 metode/);
+    assert.match(rendered, /2\s+pembayaran\s*·\s*2 metode/);
     assert.match(rendered, /CASH\s+70000/);
     assert.match(rendered, /QRIS\s+60000/);
     assert.match(rendered, /PEMBAYARAN 1/);
