@@ -188,8 +188,7 @@ BEGIN
 
   RETURN selected_transaction.transaction_number;
 END;
-$function$
-
+$function$;
 
 DO $p24_postcheck$
 BEGIN
