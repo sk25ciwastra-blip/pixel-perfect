@@ -4,6 +4,8 @@ on:
     paths:
       - 'src/routes/index.tsx'
       - 'src/components/dashboard-panel.css'
+      - 'src/lib/dashboard-activity-type.ts'
+      - 'scripts/dashboard-activity-types.test.ts'
       - 'scripts/dashboard-recent-scroll-contract.test.mjs'
       - 'scripts/dashboard-recent-transactions-alignment.test.ts'
       - '.github/workflows/b25-dashboard-recent-scroll.yml'
@@ -20,7 +22,7 @@ jobs:
       - name: Recent transaction scroll and alignment
         run: |
           node scripts/dashboard-recent-scroll-contract.test.mjs
-          bun test scripts/dashboard-recent-transactions-alignment.test.ts
+          bun test scripts/dashboard-recent-transactions-alignment.test.ts scripts/dashboard-activity-types.test.ts
           node scripts/dashboard-fixed-room-panel-contract.test.mjs
       - name: Production build and route generation
         run: bun run build

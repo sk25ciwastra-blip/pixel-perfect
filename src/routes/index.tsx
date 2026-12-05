@@ -58,6 +58,7 @@ import { roomAvsPresentation } from "@/lib/room-avs-presentation";
 import { bookingDalamPantauanStatusKamar, buatBarisPantauanStatusKamar } from "@/lib/dashboard-booking-window";
 import { formatTimerKamar, tanggalRingkasKamarWib, labelCheckoutKamar, tanggalWaktuKamarWib } from "@/lib/room-status-time";
 import { countNewStaysToday, stayActivityTotals, wibDayBounds } from "@/lib/dashboard-stay-activity";
+import { jenisPembayaranAktivitas } from "@/lib/dashboard-activity-type";
 import { PopupPerluTindakan } from "@/components/popup-perlu-tindakan";
 import { HeaderDetail, BagianDetail, NilaiDetail, kelasPopupDetail } from "@/components/detail-premium";
 import "@/components/dashboard-panel.css";
@@ -240,6 +241,24 @@ function Ringkasan() {
       return count;
     },
     refetchInterval: 20_000,
+  });
+
+  // Read only the charge events referenced by visible payments. RLS may hide
+  // other operators' events; in that case the label falls back to "Pembayaran".
+  const chargeEventIds = useMemo(
+    () => [...new Set(payments.rows.map((p) => p.charge_event_id).filter((id): id is string => Boolean(id)))].sort(),
+    [payments.rows],
+  );
+  const chargeEventKinds = useQuery({
+    queryKey: ["dashboard-activity-charge-kinds", chargeEventIds.join("|")],
+    enabled: chargeEventIds.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("finance_charge_events")
+        .select("id, kind")
+        .in("id", chargeEventIds);
+      if (error) throw error;
+      return Object.fromEntries((data ?? []).map((row) => [row.id, row.kind]));
+    },
   });
 
   const [detailTransactionId, setDetailTransactionId] = useState<string | null>(null);
@@ -526,50 +545,75 @@ function Ringkasan() {
 
 
   const transaksiTerbaru = useMemo(() => {
-    const masuk = payments.rows.flatMap((p) => {
-      const trx = transaksi.find((t) => t.id === p.transaction_id);
+    // Combined payments are persisted as two method rows by one atomic RPC.
+    // Group only distinct methods with the exact same transaction, timestamp,
+    // kind, session and charge event. Separate payments stay separate.
+    const paymentBatches = new Map<string, typeof payments.rows>();
+    for (const payment of payments.rows) {
+      const key = [payment.transaction_id, payment.created_at, payment.kind, payment.cash_session_id ?? "", payment.charge_event_id ?? ""].join("|");
+      const existing = paymentBatches.get(key);
+      if (!existing) {
+        paymentBatches.set(key, [payment]);
+      } else if (existing.length < 2 && !existing.some((item) => item.method.toLowerCase() === payment.method.toLowerCase())) {
+        existing.push(payment);
+      } else {
+        paymentBatches.set(key + "|" + payment.id, [payment]);
+      }
+    }
+
+    const masuk = Array.from(paymentBatches.values()).flatMap((batch) => {
+      const first = batch[0];
+      if (!first) return [];
+      const trx = transaksi.find((item) => item.id === first.transaction_id);
       if (!trx) return [];
-      const guest = guests.rows.find((g) => g.id === trx.guest_id);
+      const guest = guests.rows.find((item) => item.id === trx.guest_id);
+      const room = rooms.rows.find((item) => item.id === trx.room_id);
+      const paket = packages.rows.find((item) => item.id === trx.package_id);
+      const chargeKind = first.charge_event_id ? chargeEventKinds.data?.[first.charge_event_id] : undefined;
+      const jenisTransaksi = jenisPembayaranAktivitas(first.kind, chargeKind, Boolean(trx.scheduled_check_in), Boolean(first.charge_event_id));
+      const lokasi = [room?.room_number, paket?.name ? kodePaket(paket.name) : null].filter(Boolean).join("/");
       return [{
-        id: `in-${p.id}`,
+        id: "in-" + first.id,
         trxId: trx.id,
         expenseId: null,
         jenis: "masuk" as const,
         judul: namaDepan(guest?.full_name),
-        wa: guest?.phone ? guest.phone.replace(/\D/g, "").slice(-4) : "",
+        detailAkhiran: lokasi,
         catatan: "",
         operator: "",
-        sub: trx.scheduled_check_in ? "Booking" : trx.started_at ? "Walk-in" : "Pembayaran",
+        sub: jenisTransaksi,
         nomor: trx.transaction_number,
-        nominal: Number(p.amount),
-        metode: p.method,
-        waktu: p.created_at,
+        nominal: batch.reduce((sum, payment) => sum + Number(payment.amount), 0),
+        metode: [...new Set(batch.map((payment) => payment.method))],
+        waktu: first.created_at,
       }];
     });
     const keluar = isFinanceViewer && !financeExpenses.error
-      ? pengeluaranRows.map((e) => {
-          const operator = employees.rows.find((emp) => emp.user_id === e.recorded_by)?.name ?? "";
+      ? pengeluaranRows.map((expense) => {
+          const operator = employees.rows.find((emp) => emp.user_id === expense.recorded_by)?.name ?? "";
+          const catatan = expense.note ?? "";
+          const bagianCatatan = catatan.trim().split(/\s+[—–-]\s+/)[0]?.trim() ?? "";
           return {
-            id: `out-${e.id}`,
+            id: "out-" + expense.id,
             trxId: null,
-            expenseId: e.id,
+            expenseId: expense.id,
             jenis: "keluar" as const,
-            judul: e.category,
-            wa: "",
-            catatan: e.note ?? "",
+            judul: expense.category,
+            detailAkhiran: bagianCatatan || operator,
+            catatan,
             operator,
-            sub: "",
-            nomor: e.expense_number ?? "—",
-            nominal: Number(e.amount),
-            metode: e.method,
-            waktu: e.created_at,
+            sub: "Expense",
+            nomor: expense.expense_number ?? "—",
+            nominal: Number(expense.amount),
+            metode: [expense.method],
+            waktu: expense.created_at,
           };
         })
       : [];
     return [...masuk, ...keluar]
       .sort((a, b) => new Date(b.waktu).getTime() - new Date(a.waktu).getTime())
       .slice(0, 6);
-  }, [payments.rows, transaksi, guests.rows, pengeluaranRows, financeExpenses.error, isFinanceViewer, employees.rows]);
+  }, [payments.rows, transaksi, guests.rows, rooms.rows, packages.rows, chargeEventKinds.data, pengeluaranRows, financeExpenses.error, isFinanceViewer, employees.rows]);
 
   const [modeGrafik, setModeGrafik] = useState<ModeGrafik>("harian");
   const dataGrafik = useMemo(() => {
@@ -846,7 +890,7 @@ function Ringkasan() {
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="ikon-bulat size-10 shrink-0 text-gold"><BedDouble className="size-5" strokeWidth={1.6} /></span>
                   <div className="min-w-0">
-                    <h2 id="judul-status-kamar" className="font-serif text-lg font-semibold">Status Kamar <span className="text-gold-light">(Real-time)</span></h2>
+                    <h2 id="judul-status-kamar" className="font-serif text-lg font-semibold leading-tight">Status Kamar <span className="text-gold-light">(Real-time)</span></h2>
                     <p className="text-xs text-muted-foreground">Pantau check-in, check-out, dan sisa waktu kamar</p>
                   </div>
                 </div>
@@ -1110,13 +1154,13 @@ function Ringkasan() {
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="ikon-bulat size-10 shrink-0 text-gold"><FileText className="size-5" strokeWidth={1.6} /></span>
                   <div className="min-w-0">
-                    <h2 id="judul-trx-terbaru" className="font-serif text-lg font-semibold">Aktivitas Terbaru <span className="text-gold-light">(Real-time)</span></h2>
+                    <h2 id="judul-trx-terbaru" className="font-serif text-lg font-semibold leading-tight">Aktivitas Terbaru <span className="text-gold-light">(Real-time)</span></h2>
                     <p className="text-xs text-muted-foreground">Pantau transaksi dan pengeluaran operasional</p>
                   </div>
                 </div>
               </div>
               {transaksiTerbaru.length === 0 ? (
-                <div className="db-activity-empty mx-4 mb-4 flex min-w-0 flex-1 items-center justify-center rounded-xl border border-dashed border-gold/25 bg-navy-deep/50 px-4 py-8 text-center">
+                <div className="db-activity-empty mx-4 mb-0 flex min-w-0 flex-1 items-center justify-center rounded-xl border border-dashed border-gold/25 bg-navy-deep/50 px-4 py-8 text-center">
                   <div>
                     <Receipt className="mx-auto size-8 text-gold/60" strokeWidth={1.4} />
                     <p className="mt-3 text-sm text-muted-foreground">Belum ada aktivitas tercatat.</p>
@@ -1124,27 +1168,29 @@ function Ringkasan() {
                 </div>
               ) : (
                 <div className="db-activity-table mx-4 mb-0 min-h-0 min-w-0 flex-1 overflow-auto rounded-lg tabel-krem shadow-lg" aria-label="Daftar aktivitas terbaru yang dapat digulir">
-                  <table className="db-activity-grid w-full min-w-[360px] table-fixed text-center text-xs font-semibold [&_th]:text-center [&_td]:text-center">
-                    <colgroup><col /><col /><col /><col /></colgroup>
+                  <table className="db-activity-grid w-full min-w-[490px] table-fixed text-center text-xs font-semibold [&_th]:text-center [&_td]:text-center">
+                    <colgroup><col /><col /><col /><col /><col /></colgroup>
                     <thead className="sticky top-0 z-10">
                       <tr>
-                        <th scope="col">Nama / ID</th>
-                        <th scope="col">Jenis</th>
+                        <th scope="col">Arus</th>
+                        <th scope="col">Detail Transaksi</th>
+                        <th scope="col">Jenis Transaksi</th>
                         <th scope="col">Waktu</th>
                         <th scope="col">Nominal</th>
                       </tr>
                     </thead>
                     <tbody>
                       {transaksiTerbaru.map((t) => {
-                        const metodeKode = t.metode.toLowerCase();
-                        const warnaMetode = metodeKode === "qris" ? "var(--premium-info)" : metodeKode === "transfer" ? "var(--v0-ungu)" : "var(--gold-dark)";
-                        const labelMetode = metodeKode === "qris" ? "QRIS" : metodeKode === "transfer" ? "TRANSFER" : "CASH";
+                        const metodeDitampilkan = t.metode.map((metode) => {
+                          const kode = metode.toLowerCase();
+                          const warna = kode === "qris" ? "var(--premium-info)" : kode === "transfer" ? "var(--v0-ungu)" : "var(--gold-dark)";
+                          return { kode: metode, label: kode === "qris" ? "QRIS" : kode === "transfer" ? "TRANSFER" : "CASH", warna };
+                        });
                         const bisaBukaDetail = Boolean(t.trxId || t.expenseId);
                         const bukaDetail = () => {
                           if (t.trxId) setDetailTransactionId(t.trxId);
                           else if (t.expenseId) setDetailExpenseId(t.expenseId);
                         };
-                        const tipeAktivitas = t.jenis === "masuk" ? (t.sub || "Pembayaran") : "EXPENSE";
                         const catatanAktivitas = [t.catatan, t.operator && ("Oleh " + t.operator)].filter(Boolean).join(" - ");
                         return (
                           <tr
@@ -1160,13 +1206,17 @@ function Ringkasan() {
                               }
                             } : undefined}
                           >
+                            <td>
+                              <span className={"db-activity-flow " + (t.jenis === "masuk" ? "db-activity-flow-in" : "db-activity-flow-out")}
+                                role="img" aria-label={t.jenis === "masuk" ? "Uang masuk" : "Uang keluar"}
+                                title={t.jenis === "masuk" ? "Pemasukan" : "Pengeluaran"}>
+                                {t.jenis === "masuk" ? <ArrowUpRight className="size-4" strokeWidth={2.2} /> : <ArrowDownLeft className="size-4" strokeWidth={2.2} />}
+                              </span>
+                            </td>
                             <td className="db-activity-identity">
-                              <p className="db-activity-name" title={t.judul + (t.jenis === "masuk" && t.wa ? " - " + t.wa : "")}>
-                                {t.judul}{t.jenis === "masuk" && t.wa && <span className="tabular-nums"> - {t.wa}</span>}
+                              <p className="db-activity-name" title={[t.judul, t.detailAkhiran].filter(Boolean).join(" • ")}>
+                                {t.judul}{t.detailAkhiran && <span className="db-activity-detail-suffix"> • {t.detailAkhiran}</span>}
                               </p>
-                              {t.jenis === "keluar" && catatanAktivitas && (
-                                <p className="db-activity-note" title={catatanAktivitas}>{catatanAktivitas}</p>
-                              )}
                               {t.nomor !== "—" && bisaBukaDetail ? (
                                 <Button
                                   type="button"
@@ -1178,19 +1228,26 @@ function Ringkasan() {
                               ) : (
                                 <span className="db-activity-number block font-mono">{t.nomor}</span>
                               )}
+                              {t.jenis === "keluar" && catatanAktivitas && (
+                                <span className="sr-only">{catatanAktivitas}</span>
+                              )}
                             </td>
                             <td>
-                              <span className={"db-activity-kind " + (t.jenis === "masuk" ? "db-activity-kind-income" : "db-activity-kind-expense")}>{tipeAktivitas}</span>
+                              <span className={"db-activity-kind " + (t.jenis === "masuk" ? "db-activity-kind-income" : "db-activity-kind-expense")}>{t.sub}</span>
                             </td>
                             <td className="tabular-nums">
-                              <time dateTime={t.waktu} className="db-activity-time">{jamWib(t.waktu)}<span> WIB</span></time>
+                              <time dateTime={t.waktu} title={jamWib(t.waktu) + " WIB"} className="db-activity-time">{jamWib(t.waktu)}</time>
                             </td>
                             <td>
                               <div className="db-activity-payment">
                                 <span className={"db-activity-amount tabular-nums " + (t.jenis === "masuk" ? "db-activity-income" : "db-activity-expense")}>
-                                  {t.jenis === "masuk" ? "+ " : "– "}{rupiah(t.nominal)}
+                                  {t.jenis === "masuk" ? "+" : "–"}{rupiah(t.nominal)}
                                 </span>
-                                <span className="db-activity-method" style={{ color: warnaMetode, borderColor: "color-mix(in oklab, " + warnaMetode + " 48%, transparent)", backgroundColor: "color-mix(in oklab, " + warnaMetode + " 8%, transparent)" }}>{labelMetode}</span>
+                                <span className="db-activity-methods">
+                                  {metodeDitampilkan.map((metode) => (
+                                    <span key={metode.kode} className="db-activity-method" style={{ color: metode.warna, borderColor: "color-mix(in oklab, " + metode.warna + " 48%, transparent)", backgroundColor: "color-mix(in oklab, " + metode.warna + " 8%, transparent)" }}>{metode.label}</span>
+                                  ))}
+                                </span>
                               </div>
                             </td>
                           </tr>
@@ -1216,7 +1273,7 @@ function Ringkasan() {
           </div>
 
 
-          {/* Tiga modul analitik berjajar */}
+                    {/* Tiga modul analitik berjajar */}
           <div className="db-analytic-grid mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-3">
             <section className="panel-mewah db-analytic-panel flex min-w-0 flex-col p-4" aria-labelledby="judul-komposisi">
               <JudulModul id="judul-komposisi" ikon={CircleDollarSign} judul="Pendapatan Hari Ini" sub="Komposisi berdasarkan metode pembayaran" aksi={peran === "owner" ? <Link to="/keuangan" search={{ view: 'Ringkasan' }} className="shrink-0 text-xs font-semibold text-gold hover:text-gold-light">Buka Keuangan ›</Link> : undefined} />

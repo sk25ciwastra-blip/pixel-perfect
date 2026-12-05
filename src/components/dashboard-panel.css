@@ -9,6 +9,10 @@
   line-height: 1.35;
 }
 
+.db-panel-operasional .db-room-status-heading h2 {
+  line-height: 1.25;
+}
+
 .db-panel-operasional h2 + p {
   color: color-mix(in oklab, var(--foreground) 76%, var(--muted-foreground));
   margin-top: 3px;
@@ -172,8 +176,8 @@
   }
 }
 
-/* Aktivitas Terbaru: same warm-white satin paper and header as Status Kamar.
-   Only columns/content differ; no payment, transaction, or expense logic changes. */
+/* Aktivitas Terbaru uses the same five-column visual language as Status
+   Kamar: matching type scale, satin paper, header height and table alignment. */
 .db-activity-table {
   min-height: 0;
   max-height: none;
@@ -192,10 +196,12 @@
   border-collapse: separate;
   border-spacing: 0;
 }
-.db-activity-grid colgroup > col:nth-child(1) { width: 38%; }
-.db-activity-grid colgroup > col:nth-child(2) { width: 19%; }
-.db-activity-grid colgroup > col:nth-child(3) { width: 17%; }
-.db-activity-grid colgroup > col:nth-child(4) { width: 26%; }
+.db-activity-grid colgroup > col:nth-child(1) { width: 8%; }
+.db-activity-grid colgroup > col:nth-child(2) { width: 36%; }
+.db-activity-grid colgroup > col:nth-child(3) { width: 22%; }
+.db-activity-grid colgroup > col:nth-child(4) { width: 12%; }
+.db-activity-grid colgroup > col:nth-child(5) { width: 22%; }
+.db-activity-grid thead tr { height: 56px; }
 .db-panel-operasional .db-activity-table .db-activity-grid thead th {
   background: linear-gradient(180deg, var(--premium-highlight), var(--success-paper));
   color: var(--premium-ink);
@@ -205,6 +211,9 @@
   line-height: 1.3;
   letter-spacing: 0;
   padding: 10px 3px;
+  vertical-align: middle;
+  white-space: normal;
+  text-transform: none;
   border-bottom: 2px solid color-mix(in oklab, var(--gold-dark) 35%, var(--premium-line));
   box-shadow: inset 0 1px 0 var(--premium-surface), inset 0 -1px 0 var(--premium-line);
 }
@@ -234,6 +243,17 @@
   outline: 2px solid var(--gold-dark);
   outline-offset: -2px;
 }
+.db-activity-flow {
+  display: inline-flex;
+  width: 25px;
+  height: 25px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+}
+.db-activity-flow-in { color: #166d49; background: #166d490d; }
+.db-activity-flow-out { color: #ad2939; background: #ad29390d; }
 .db-activity-identity { text-align: left !important; }
 .db-activity-name {
   max-width: 100%;
@@ -245,15 +265,7 @@
   line-height: 1.3;
   color: var(--premium-ink);
 }
-.db-activity-note {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  max-width: 100%;
-  color: color-mix(in oklab, var(--premium-ink) 65%, var(--premium-paper));
-  font-size: 10px;
-  font-weight: 500;
-}
+.db-activity-detail-suffix { font-weight: 600; }
 .db-panel-operasional .db-activity-table .db-activity-number {
   display: block;
   width: fit-content;
@@ -275,15 +287,17 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: min(100%, 68px);
+  max-width: 100%;
+  min-width: 68px;
   min-height: 21px;
-  padding: 2px 3px;
+  padding: 2px 5px;
   border-radius: 999px;
   border: 1px solid color-mix(in oklab, var(--gold-dark) 40%, var(--premium-line));
   font-size: 10px;
   font-weight: 750;
   line-height: 1.15;
-  text-transform: uppercase;
+  white-space: nowrap;
+  text-transform: none;
 }
 .db-activity-kind-income { color: var(--premium-ink); }
 .db-activity-kind-expense {
@@ -291,7 +305,7 @@
   border-color: color-mix(in oklab, #ad2939 45%, var(--premium-line));
   background: color-mix(in oklab, #ad2939 5%, var(--premium-paper));
 }
-.db-activity-time { font-size: 10px; white-space: nowrap; }
+.db-activity-time { font-size: 11px; white-space: nowrap; }
 .db-activity-payment {
   min-width: 0;
   display: flex;
@@ -307,13 +321,21 @@
 }
 .db-activity-income { color: #166d49; }
 .db-activity-expense { color: #ad2939; }
+.db-activity-methods {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
 .db-activity-method {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   max-width: 100%;
   min-height: 18px;
-  padding: 1px 5px;
+  padding: 1px 4px;
   border: 1px solid;
   border-radius: 5px;
   font-size: 9px;
