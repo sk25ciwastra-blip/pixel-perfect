@@ -7,6 +7,7 @@ on:
       - fix/room-number-booking-icon-timer-text-20261206
       - fix/room-booking-ring-pdf-prewarm-20261206
       - fix/status-kamar-small-booking-ring-20261206
+      - fix/status-kamar-booking-ring-clearance-20261206
   pull_request:
     paths:
       - src/lib/dashboard-booking-window.ts

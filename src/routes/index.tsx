@@ -985,9 +985,9 @@ function Ringkasan() {
                                   <span className="db-room-followup-booking" role="img"
                                     aria-label={`Ada Booking lanjutan: ${tanggalWaktuKamarWib(bookingBerikutnya.scheduled_check_in ?? bookingBerikutnya.created_at)}`}
                                     title={`Ada Booking lanjutan: ${tanggalWaktuKamarWib(bookingBerikutnya.scheduled_check_in ?? bookingBerikutnya.created_at)}`}>
-                                    <svg viewBox="0 0 40 40" fill="none" aria-hidden="true" focusable="false">
-                                      <path d="M31.3 9.5A16 16 0 1 0 33.8 26.5" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" />
-                                      <path d="M31.5 24.2L36 27.7L32.8 32.4" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" />
+                                    <svg viewBox="0 0 44 44" fill="none" aria-hidden="true" focusable="false">
+                                      <path d="M35 9A18 18 0 1 0 37 27.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+                                      <path d="M35.5 30L39.5 32.8L36 37" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
                                     </svg>
                                   </span>
                                 )}
