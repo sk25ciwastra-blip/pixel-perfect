@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory, ParameterSetName='Import')][string]$PackagePath,
     [Parameter(ParameterSetName='Import')][string]$PreviewPath,
     [Parameter(ParameterSetName='Import')][switch]$PrintOnce,
+    [Parameter(ParameterSetName='Import')][switch]$VerifyPackageOnly,
     [Parameter(ParameterSetName='Import')]
     [Parameter(ParameterSetName='Gui')]
     [Parameter(ParameterSetName='Inbox')][switch]$EnableOfficialPhysicalPrint,
@@ -508,6 +509,11 @@ if ($Gui) {
     }
 } else {
     $data = Import-DemoData $PackagePath
+    if ($VerifyPackageOnly) {
+        if ($PrintOnce) { throw 'Mode validasi paket tidak boleh digabung dengan cetak fisik.' }
+        "PASS: paket bertanda tangan valid, terminal dan waktu cocok. Tidak ada cetak."
+        return
+    }
     if ($PrintOnce -and (Test-PackagePreviewOnly $data)) {
         throw 'Preview Only: pengiriman fisik dinonaktifkan.'
     }
