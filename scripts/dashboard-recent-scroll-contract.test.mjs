@@ -28,10 +28,12 @@ assert.ok(section.includes('role="note" aria-label="Informasi Aktivitas"'), 'act
 assert.ok(section.includes('Hijau = pemasukan') && section.includes('Merah = pengeluaran.'), 'compact single-line legend explains income and expenses');
 assert.ok(!section.includes('Lihat semua'), 'activity panel no longer includes the See All button');
 assert.ok(section.includes('db-activity-subdetail') && section.includes('db-activity-reference'), 'second detail line and dedicated transaction ID column');
-assert.ok(css.includes('.db-activity-amount {') && css.includes('border-radius: 999px;'), 'nominal has the only capsule presentation');
+const amountStyles = css.slice(css.indexOf('.db-activity-amount {'), css.indexOf('@media (max-width: 640px)', css.indexOf('.db-activity-amount {')));
+assert.ok(!/border-radius:|border:|background:|padding:/.test(amountStyles), 'nominal has no capsule, border, fill or extra padding');
+assert.ok(amountStyles.includes('color: var(--premium-success);') && amountStyles.includes('color: var(--premium-danger);'), 'plain nominal retains green incoming and red outgoing text');
 assert.ok(section.includes('db-room-operational-note db-activity-operational-note'), 'footer shares room information style');
 assert.ok(!css.includes('flex: 0 0 108px;') && !css.includes('height: 108px;'), 'heading remains naturally sized without a large gap');
 assert.ok(css.includes('.db-activity-legend-text {\n  white-space: nowrap;'), 'legend stays aligned as a single row on desktop');
 assert.ok(css.includes('.db-activity-operational-note {'), 'footer stays outside scroll area');
 assert.ok(!section.includes('max-h-[330px]'), 'removed old hard list height');
-console.log('PASS Dashboard activity: fixed heights, scroll, complete records and detail actions (30 assertions)');
+console.log('PASS Dashboard activity: fixed heights, scroll, complete records and detail actions (31 assertions)');
