@@ -27,7 +27,7 @@ export function bookingDalamPantauanStatusKamar(
  */
 export function buatBarisPantauanStatusKamar<
   R extends { id: string; room_type_id: string },
-  O extends { room?: { id: string } | null },
+  O extends { room?: { id: string } | null | undefined },
   B extends { id: string; room_id: string; scheduled_check_in: string | null },
   RT extends { id: string },
 >(
