@@ -1168,7 +1168,7 @@ function Ringkasan() {
                 </div>
               ) : (
                 <div className="db-activity-table mx-4 mb-0 min-h-0 min-w-0 flex-1 overflow-auto rounded-lg tabel-krem shadow-lg" aria-label="Daftar aktivitas terbaru yang dapat digulir">
-                  <table className="db-activity-grid w-full min-w-[490px] table-fixed text-center text-xs font-semibold [&_th]:text-center [&_td]:text-center">
+                  <table className="db-activity-grid w-full min-w-[490px] table-fixed text-center text-xs font-semibold pemisah-kolom [&_th]:text-center [&_td]:text-center">
                     <colgroup><col /><col /><col /><col /><col /></colgroup>
                     <thead className="sticky top-0 z-10">
                       <tr>

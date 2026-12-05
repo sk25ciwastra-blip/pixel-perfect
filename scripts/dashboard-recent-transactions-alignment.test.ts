@@ -28,6 +28,13 @@ test('activity table reuses Status Kamar panel and warm-white table design', () 
   expect(block).toContain('db-activity-table mx-4 mb-0');
   expect(block).toContain('rounded-lg tabel-krem shadow-lg');
   expect(block).toContain('db-activity-grid w-full min-w-[490px] table-fixed');
+  expect(block).toContain('font-semibold pemisah-kolom');
+  expect(css).toContain('.db-panel-operasional .db-activity-table .db-activity-grid tbody td:not(:last-child)');
+  expect(css).toContain('border-right: 1px solid color-mix(in oklab, var(--premium-line) 80%, transparent);');
+  expect(css).toContain('.db-activity-identity { text-align: center !important; }');
+  expect(css).toMatch(/\.db-activity-name \{[^}]*text-transform: uppercase;/);
+  expect(css).toContain('margin-inline: auto;');
+  expect(css).toContain('padding-inline: 8px;');
   for (const label of ['Arus', 'Detail Transaksi', 'Jenis Transaksi', 'Waktu', 'Nominal']) expect(block).toContain(label);
   expect(block).toContain('className="sticky top-0 z-10"');
   expect(block).toContain('Informasi Aktivitas');
@@ -48,7 +55,11 @@ test('activity table reuses Status Kamar panel and warm-white table design', () 
   expect(block).toContain('t.sub');
   expect(css).toContain('background: var(--premium-paper)');
   expect(css).toContain('background: linear-gradient(180deg, var(--premium-highlight), var(--success-paper))');
-  expect(css).toContain('.db-activity-grid colgroup > col:nth-child(5) { width: 22%; }');
+  expect(css).toContain('.db-activity-grid colgroup > col:nth-child(1) { width: 9%; }');
+  expect(css).toContain('.db-activity-grid colgroup > col:nth-child(2) { width: 37%; }');
+  expect(css).toContain('.db-activity-grid colgroup > col:nth-child(3) { width: 23%; }');
+  expect(css).toContain('.db-activity-grid colgroup > col:nth-child(4) { width: 12%; }');
+  expect(css).toContain('.db-activity-grid colgroup > col:nth-child(5) { width: 19%; }');
   expect(css).toContain('.db-activity-grid thead tr { height: 56px; }');
   expect(css).toContain('text-transform: none;');
 });
