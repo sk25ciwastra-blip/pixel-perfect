@@ -41,3 +41,24 @@ test('financial data are not arguments or members of the shared asset cache', ()
   expect(source).not.toContain('ledgerRevision');
   expect(source).not.toContain('guest.phone');
 });
+
+test('Detail Transaksi prewarms only public PDF assets for permitted operators', () => {
+  const source = require('node:fs').readFileSync('src/components/detail-transaksi.tsx', 'utf8') as string;
+  expect(source).toContain('if (restricted || viewOnly || !konfirmasi.pdfAvailable || !transaction) return;');
+  expect(source).toContain("import('@/lib/payment-confirmation-assets')");
+  expect(source).toContain('loadConfirmationPdfAssets()');
+  // Preload must never request ledger, guest or transaction data.
+  const warmBlock = source.slice(source.indexOf('// Warm only public logo/font assets'),
+    source.indexOf('  if (!transaction) {', source.indexOf('// Warm only public logo/font assets')));
+  expect(warmBlock).not.toContain('loadPaymentConfirmation');
+  expect(warmBlock).not.toContain('supabase');
+});
+
+test('authorized financial snapshot reads overlap but retain final ledger/actor checks', () => {
+  const source = require('node:fs').readFileSync('src/lib/payment-confirmation-data.ts', 'utf8') as string;
+  expect(source).toContain('const [initialRefunds, t] = await Promise.all([');
+  expect(source).toContain('const [latest, finalAccess, finalRefunds] = await Promise.all([');
+  expect(source).toContain('initialRefunds.revision !== finalRefunds.revision');
+  expect(source).toContain('access.userId !== finalAccess.userId');
+  expect(source).toContain('initialRefunds.paymentCount !== finalRefunds.paymentCount');
+});
