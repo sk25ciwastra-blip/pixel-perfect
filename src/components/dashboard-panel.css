@@ -491,8 +491,8 @@
   font-weight: 700;
   line-height: 1.3;
 }
-/* Share the exact center for room number and open-circle Booking arrow.
- * The badge is 28px tall, so the ring never increases the table row height. */
+/* A room with an upcoming Booking uses a plain centered circle;
+ * identical 28px footprint in every row, never a larger table cell. */
 .db-room-status-table .db-room-status-grid .db-room-number-wrap {
   display: flex;
   width: 100%;
@@ -503,8 +503,6 @@
   white-space: nowrap;
 }
 .db-room-status-table .db-room-status-grid .db-room-number {
-  position: relative;
-  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -515,28 +513,17 @@
   letter-spacing: .015em;
 }
 .db-room-status-table .db-room-status-grid .db-room-followup-badge {
-  position: relative;
-  display: grid;
-  flex: 0 0 32px;
-  width: 32px;
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: 0 0 28px;
+  width: 28px;
   height: 28px;
-  place-items: center;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #111111;
+  border-radius: 50%;
   color: #111111;
   cursor: help;
-}
-.db-room-status-table .db-room-status-grid .db-room-followup-ring {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  display: block;
-  width: 32px;
-  height: 32px;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-.db-room-status-table .db-room-status-grid .db-room-followup-number {
-  grid-area: 1 / 1;
-  text-align: center;
 }
 .db-room-status-table .db-room-status-grid .db-room-trx-link {
   color: var(--premium-ink);
