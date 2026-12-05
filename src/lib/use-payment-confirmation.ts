@@ -5,6 +5,7 @@ import { loadCheckInSuccess, loadPaymentConfirmation } from './payment-confirmat
 import { CLOSED_CONFIRMATION, createPaymentConfirmationActions, type ConfirmationState } from './payment-confirmation-actions';
 import { reserveConfirmationWhatsAppWindow } from './payment-confirmation-whatsapp';
 import { openReceiptPrintWindow, receiptPaymentIds, printReceiptBatch } from './receipt-print';
+import { openPos58OfficialPreview, selectPos58Inbox } from './pos58-official-download';
 import { supabase } from '@/integrations/supabase/client';
 import { canUseConfirmationPdf } from './payment-confirmation-access';
 
@@ -63,6 +64,13 @@ export function usePaymentConfirmation() {
       printing.current = true;
       let popup: Window | null = null;
       try {
+        if (import.meta.env['VITE_POS58_OFFICIAL_PREVIEW_ENABLED'] === 'true') {
+          const folder = await selectPos58Inbox();
+          const ids = await receiptPaymentIds(number);
+          if (!active.current) throw new Error('Sesi berubah; unduhan dibatalkan.');
+          await openPos58OfficialPreview(ids, folder);
+          return;
+        }
         popup = openReceiptPrintWindow(); // Synchronous user gesture, existing engine/guards/copy semantics.
         const ids = await receiptPaymentIds(number);
         await printReceiptBatch(ids, popup, keys.current);

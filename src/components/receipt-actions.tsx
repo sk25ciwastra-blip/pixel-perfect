@@ -3,6 +3,7 @@ import { Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { featureFlags } from '@/lib/feature-flags';
 import { openReceiptPrintWindow, printReceiptBatch, receiptPaymentIds, printReceiptSelfTest } from '@/lib/receipt-print';
+import { openPos58OfficialPreview, selectPos58Inbox } from '@/lib/pos58-official-download';
 
 function ReceiptAction({ paymentIds, transactionNumber, label }: {
   paymentIds?: string[];
@@ -11,6 +12,7 @@ function ReceiptAction({ paymentIds, transactionNumber, label }: {
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const keys = useRef(new Map<string, string>());
   const inFlight = useRef(false);
   if (!featureFlags.receipt58mm) return null;
@@ -20,8 +22,16 @@ function ReceiptAction({ paymentIds, transactionNumber, label }: {
     inFlight.current = true;
     setBusy(true);
     setError('');
+    setNotice('');
     let popup: Window | null = null;
     try {
+      if (import.meta.env['VITE_POS58_OFFICIAL_PREVIEW_ENABLED'] === 'true') {
+        const folder = await selectPos58Inbox();
+        const ids = transactionNumber ? await receiptPaymentIds(transactionNumber) : paymentIds ?? [];
+        await openPos58OfficialPreview(ids, folder);
+        setNotice('Paket dikirim ke folder Pendamping POS58 untuk pratinjau. Status fisik belum terverifikasi.');
+        return;
+      }
       // Keep this synchronous with the click, before any lookup or RPC.
       popup = openReceiptPrintWindow();
       const ids = transactionNumber ? await receiptPaymentIds(transactionNumber) : paymentIds ?? [];
@@ -40,6 +50,7 @@ function ReceiptAction({ paymentIds, transactionNumber, label }: {
       <Printer className="size-4" />{busy ? 'Menyiapkan…' : label}
     </Button>
     {error && <span role="alert" className="text-xs text-destructive">{error}</span>}
+    {notice && <span role="status" className="text-xs">{notice}</span>}
   </span>;
 }
 
@@ -57,23 +68,18 @@ export function ReceiptHistoryButton({ transactionNumber }: { transactionNumber:
 
 /** Only mounted from Owner-allowed UI; does not change finance data or receipt counters. */
 export function ReceiptPrinterTestButton() {
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function testPrint() {
-    if (busy) return;
-    setBusy(true);
     setError('');
     try {
       await printReceiptSelfTest();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Jendela cetak uji gagal dibuka.');
-    } finally {
-      setBusy(false);
     }
   }
   return <span className="inline-flex flex-wrap items-center gap-2">
-    <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void testPrint()} title="Uji printer 58 mm. Contoh DEMO, tidak menyimpan pembayaran atau nomor salinan.">
-      <Printer className="size-4" />{busy ? 'Menyiapkan…' : 'Tes Printer 58 mm'}
+    <Button type="button" variant="outline" size="sm" onClick={testPrint} title="Uji printer 58 mm. Contoh DEMO, tidak menyimpan pembayaran atau nomor salinan.">
+      <Printer className="size-4" />Tes Printer 58 mm
     </Button>
     {error && <span role="alert" className="text-xs text-destructive">{error}</span>}
   </span>;

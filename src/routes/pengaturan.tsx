@@ -4,6 +4,8 @@ import { Building2, Package, BedDouble, Percent, KeyRound, ChevronRight, Receipt
 import { Kerangka } from "@/components/kerangka";
 import { usePeran } from "@/lib/peran";
 import { meta } from "@/lib/meta";
+import { Pos58DemoDownload } from "@/components/pos58-demo-download";
+import { Pos58OwnerConfirmation } from "@/components/pos58-owner-confirmation";
 
 export const Route = createFileRoute("/pengaturan")({
   head: () => meta("Pengaturan", "Kelola konfigurasi Baturaden 25 Homestay."),
@@ -88,6 +90,25 @@ function HalamanPengaturan() {
             </ul>
           </section>
         ))}
+        {peran === "owner" && import.meta.env["VITE_POS58_AUDIT_CONFIRMATION_ENABLED"] === "true" && (
+          <section aria-labelledby="pos58-confirm-title">
+            <h2 id="pos58-confirm-title" className="mb-3 font-serif text-2xl text-gold-light">Konfirmasi Cetak POS58</h2>
+            <Pos58OwnerConfirmation />
+          </section>
+        )}
+        {peran === "owner" && import.meta.env["VITE_POS58_DEMO_ENABLED"] === "true" && (
+          <section aria-labelledby="pos58-demo-title">
+            <h2 id="pos58-demo-title" className="font-serif text-2xl text-gold-light">Uji Printer POS58</h2>
+            <div className="mb-4 mt-2 h-px w-20 bg-gold" />
+            <div
+              className="rounded-lg border p-4"
+              style={{ background: "var(--finance-paper-satin)", borderColor: "var(--premium-line)", color: "var(--premium-ink)" }}
+            >
+              <p className="mb-3 text-sm">Unduh paket struk DEMO untuk pratinjau pada Pendamping Windows, tanpa membuat transaksi.</p>
+              <Pos58DemoDownload />
+            </div>
+          </section>
+        )}
       </div>
     </Kerangka>
   );

@@ -1,0 +1,42 @@
+name: B25 POS58 GDI PR303 (code-only)
+on:
+  push:
+    branches:
+      - feat/pos58-official-gdi-local
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pos58-gdi-pr303-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  code-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout review branch (no production credentials)
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Install isolated PostgreSQL WASM test dependency
+        run: npm install --prefix /tmp/BTRD25-pdf-db-test --no-save --no-package-lock --ignore-scripts @electric-sql/pglite@0.3.16
+      - name: POS58 preview and Owner audit UI tests
+        run: node --test scripts/pos58-official-preview.test.cjs
+      - name: Immutable receipt snapshot pure tests
+        run: node --test scripts/pos58-issuance.test.cjs
+      - name: POS58 RPC access and transition hardening tests
+        run: node --test scripts/pos58-rpc-hardening.test.cjs
+      - name: Operational booking, checkout and Extra Guest integration tests
+        run: node scripts/operational-readiness-integration.cjs
+      - name: Receipt 58mm renderer regression
+        run: node --test scripts/receipt-renderer-layout.test.cjs
+      - name: Production compile, no publish
+        run: bun run build
+      - name: Typecheck
+        run: bunx tsc --noEmit
