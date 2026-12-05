@@ -3,12 +3,14 @@ on:
   push:
     branches:
       - fix/dashboard-booking-24h-early-and-occupied-20261205
+      - fix/status-kamar-premium-timer-label-20261206
   pull_request:
     paths:
       - src/lib/dashboard-booking-window.ts
       - src/routes/index.tsx
       - src/components/dashboard-panel.css
       - scripts/dashboard-booking-24h-window.test.cjs
+      - scripts/dashboard-room-status-alignment.test.cjs
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,6 +29,8 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Test next-day booking and occupied room coexistence
         run: node --test scripts/dashboard-booking-24h-window.test.cjs
+      - name: Room Status alignment, state labels and follow-up indicator
+        run: node --test scripts/dashboard-room-status-alignment.test.cjs
       - name: Typecheck
         run: bunx tsc --noEmit
       - name: Build without deployment
