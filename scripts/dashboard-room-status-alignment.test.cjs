@@ -62,7 +62,7 @@ test('state labels are dark and as small as CI/CO dates, while timer keeps AVS c
   assert.match(css, /\.db-room-timer-booking \{\s*color:\s*var\(--premium-info\)/);
 });
 
-test('follow-up Booking uses a centered gold circle with clearance from digits', () => {
+test('follow-up Booking uses a centered blue circle with clearance from digits', () => {
   const cell = tdFor('db-room-number-wrap');
   assert.match(cell, /\{bookingBerikutnya \? \(/);
   assert.match(cell, /className="db-room-followup-badge"/);
@@ -88,7 +88,7 @@ test('follow-up Booking uses a centered gold circle with clearance from digits',
   const outline = declaration(scope + '.db-room-followup-badge::before');
   assert.match(outline, /width:\s*34px/);
   assert.match(outline, /height:\s*34px/);
-  assert.match(outline, /border:\s*2px solid var\(--gold-dark, #b28b43\)/);
+  assert.match(outline, /border:\s*2px solid var\(--v0-info, #2879bb\)/);
   assert.match(outline, /top:\s*50%/);
   assert.match(outline, /left:\s*50%/);
   assert.match(outline, /transform:\s*translate\(-50%, -50%\)/);
@@ -106,4 +106,17 @@ test('Booking, check-in, checkout, and AVS decisions are not modified', () => {
   assert.match(table, /checkoutDisabled/);
   assert.match(table, /room\.status !== "ready"/);
   assert.match(table, /formatTimerKamar\(batasTimer \?\? null, sekarang\)/);
+});
+
+test('Persiapan badge is removed, while housekeeping readiness count remains functional', () => {
+  const start = page.indexOf('const indikatorStatus = [');
+  const end = page.indexOf('];', start);
+  assert(start >= 0 && end > start, 'Indicator list must exist');
+  const list = page.slice(start, end);
+  assert.doesNotMatch(list, /label:\s*"Persiapan"/);
+  assert.match(list, /label:\s*"Terisi"/);
+  assert.match(list, /label:\s*"Booking"/);
+  assert.match(page, /persiapan:\s*kamarAktif\.filter\(\(room\) => room\.status === "dirty" \|\| room\.status === "cleaning"\)/);
+  assert.match(page, /indikator\.persiapan > 0/);
+  assert.match(page, /dipantau melalui Housekeeping/);
 });
