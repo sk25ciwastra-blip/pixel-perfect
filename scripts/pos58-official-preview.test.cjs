@@ -63,6 +63,7 @@ test('button ignores a second click while pending and never falls back after an 
     '@/lib/feature-flags': { featureFlags: { receipt58mm: true } },
     '@/lib/receipt-print': { openReceiptPrintWindow() { popups++; } },
     '@/lib/pos58-official-download': {
+      selectPos58Inbox() { return Promise.resolve({}); },
       openPos58OfficialPreview() {
         preparations++;
         return new Promise((_, reject) => { release = reject; });
@@ -110,6 +111,7 @@ test('authenticated endpoint fails closed and accepts only the bound server snap
     assert.equal(name, 'prepare_receipt_gdi');
     assert.equal(args._payment_id, data.paymentId);
     assert.equal(args._idempotency_key, data.requestKey);
+    assert.equal(args._terminal_id, terminal);
     return { data: result };
   } } };
   await assert.rejects(handler({ data, context }), /belum diizinkan/);
@@ -145,6 +147,53 @@ test('official preview keeps authoritative IDs, ordinal, method and nominal', ()
   assert.throws(() => signPos58OfficialPreview({ ...fixture, print_no: 0 }, terminal, pem));
 });
 
+test('one browser action hands over two independent payment packages to the paired folder', async () => {
+  const requests = [];
+  const files = [];
+  const storage = new Map();
+  const client = load('src/lib/pos58-official-download.ts', {
+    './pos58-official.functions': { async downloadPos58OfficialPreview({ data }) {
+      requests.push(data);
+      return { contents: 'signed-for:' + data.paymentId };
+    } },
+  }, { crypto: { randomUUID }, sessionStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) } });
+  const folder = { async getFileHandle(name) {
+    return { async createWritable() { return {
+      async write(contents) { files.push({ name, contents }); }, async close() {}, async abort() {},
+    }; } };
+  } };
+  const ids = [fixture.payment_id, randomUUID()];
+  await client.openPos58OfficialPreview(ids, folder);
+  await client.openPos58OfficialPreview(ids, folder);
+  assert.equal(new Set(files.map(file => file.name)).size, 2);
+  assert.deepEqual(files.slice(0, 2), files.slice(2));
+  assert.deepEqual(requests.slice(0, 2), requests.slice(2));
+  await assert.rejects(client.openPos58OfficialPreview([ids[0], ids[0]], folder), /berbeda/);
+});
+
+test('only signed technical observations enter the server audit adapter', async () => {
+  const { recordVerifiedPos58SpoolEvidence } = load('src/lib/pos58-spool-evidence.server.ts', {}, { Buffer });
+  const event = { event_id: randomUUID(), print_request_id: fixture.print_request_id,
+    terminal_id: terminal, job_id: 18, status: 'SPOOL_SUBMITTED', observed_at_ms: Date.now() };
+  const enrolled = { id: terminal, publicKeyPem: keys.publicKey.export({ type: 'spki', format: 'pem' }) };
+  function seal(value) {
+    const payload = Buffer.from(JSON.stringify(value));
+    return { payload: payload.toString('base64'), signature: sign('RSA-SHA256', payload, keys.privateKey).toString('base64') };
+  }
+  const recorded = [];
+  const rpc = async (name, args) => { recorded.push({ name, args }); return { error: null }; };
+  await recordVerifiedPos58SpoolEvidence(seal(event), enrolled, rpc);
+  assert.equal(recorded[0].name, 'record_receipt_gdi_evidence');
+  assert.equal(recorded[0].args._job_id, 18);
+  assert.equal(recorded[0].args._confirmed_by, null);
+  await assert.rejects(recordVerifiedPos58SpoolEvidence(seal({ ...event, status: 'PHYSICAL_CONFIRMED' }), enrolled, rpc));
+  await assert.rejects(recordVerifiedPos58SpoolEvidence(seal({ ...event, observed_at_ms: Date.now() - 360000 }), enrolled, rpc), /waktu/);
+  await assert.rejects(recordVerifiedPos58SpoolEvidence(seal(event), { ...enrolled, id: 'other' }, rpc), /Terminal/);
+  const signed = seal(event);
+  await assert.rejects(recordVerifiedPos58SpoolEvidence({ ...signed, payload: seal({ ...event, job_id: 19 }).payload }, enrolled, rpc), /Tanda tangan/);
+  assert.equal(recorded.length, 1);
+});
+
 test('Windows verifies the separately pinned key and renders official data only in preview', {
   skip: process.platform !== 'win32' || process.env['POS58_VERIFY_WINDOWS'] !== '1',
 }, () => {
@@ -165,6 +214,7 @@ test('Windows verifies the separately pinned key and renders official data only 
     const packagePath = path.join(dir, 'synthetic.pos58');
     const preview = path.join(dir, 'preview.png');
     const publicKeyPath = path.join(dir, 'scripts/pos58-official-preview-public-key.json');
+    const inbox = path.join(dir, 'inbox');
     const jwk = keys.publicKey.export({ format: 'jwk' });
     const b64 = value => Buffer.from(value, 'base64url').toString('base64');
     fs.writeFileSync(packagePath, signPos58OfficialPreview(fixture, receiver, pem));
@@ -176,6 +226,15 @@ test('Windows verifies the separately pinned key and renders official data only 
     assert(fs.statSync(preview).size > 5000);
     assert.throws(() => run('-PackagePath', packagePath, '-PrintOnce'), /Preview Only/);
     assert.throws(() => run('-NewDemoPackage', path.join(dir, 'copy.pos58'), '-CopyOf', packagePath), /diterbitkan oleh server/);
+    fs.mkdirSync(inbox);
+    const second = { ...fixture, print_request_id: randomUUID(), payment_id: randomUUID() };
+    for (const receipt of [fixture, second]) {
+      fs.writeFileSync(path.join(inbox, `baturaden-struk-preview-${receipt.print_request_id}.pos58`),
+        signPos58OfficialPreview(receipt, receiver, pem));
+    }
+    const delivered = run('-WatchInbox', '-ScanOnce', '-InboxPath', inbox);
+    assert.equal((delivered.match(/Preview Only diterima:/g) ?? []).length, 2);
+    assert.equal(run('-WatchInbox', '-ScanOnce', '-InboxPath', inbox).trim(), '');
 
     fs.writeFileSync(packagePath, signPos58OfficialPreview(fixture, terminal, pem));
     assert.throws(() => run('-PackagePath', packagePath), /identitas terminal/);
@@ -192,6 +251,15 @@ test('Windows verifies the separately pinned key and renders official data only 
   } finally {
     for (const file of [...files,'synthetic.pos58','preview.png','scripts/pos58-official-preview-public-key.json','copy.pos58']) {
       fs.rmSync(path.join(dir, file), { force: true });
+    }
+    const inbox = path.join(dir, 'inbox');
+    const state = path.join(inbox, '.preview-state');
+    for (const folder of [state, inbox]) {
+      if (!fs.existsSync(folder)) continue;
+      for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+        if (entry.isFile()) fs.unlinkSync(path.join(folder, entry.name));
+      }
+      fs.rmdirSync(folder);
     }
     for (const name of ['scripts','src/assets','src','.']) fs.rmdirSync(path.join(dir, name));
   }

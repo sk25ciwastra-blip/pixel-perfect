@@ -3,6 +3,7 @@ import { Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { featureFlags } from '@/lib/feature-flags';
 import { openReceiptPrintWindow, printReceiptBatch, receiptPaymentIds, printReceiptSelfTest } from '@/lib/receipt-print';
+import { openPos58OfficialPreview, selectPos58Inbox } from '@/lib/pos58-official-download';
 
 function ReceiptAction({ paymentIds, transactionNumber, label }: {
   paymentIds?: string[];
@@ -25,10 +26,10 @@ function ReceiptAction({ paymentIds, transactionNumber, label }: {
     let popup: Window | null = null;
     try {
       if (import.meta.env['VITE_POS58_OFFICIAL_PREVIEW_ENABLED'] === 'true') {
-        const { openPos58OfficialPreview } = await import('@/lib/pos58-official-download');
+        const folder = await selectPos58Inbox();
         const ids = transactionNumber ? await receiptPaymentIds(transactionNumber) : paymentIds ?? [];
-        await openPos58OfficialPreview(ids);
-        setNotice('Paket pratinjau siap. Buka di Pendamping POS58. Status fisik belum terverifikasi.');
+        await openPos58OfficialPreview(ids, folder);
+        setNotice('Paket dikirim ke folder Pendamping POS58 untuk pratinjau. Status fisik belum terverifikasi.');
         return;
       }
       // Keep this synchronous with the click, before any lookup or RPC.
@@ -68,10 +69,10 @@ export function ReceiptHistoryButton({ transactionNumber }: { transactionNumber:
 /** Only mounted from Owner-allowed UI; does not change finance data or receipt counters. */
 export function ReceiptPrinterTestButton() {
   const [error, setError] = useState('');
-  function testPrint() {
+  async function testPrint() {
     setError('');
     try {
-      printReceiptSelfTest();
+      await printReceiptSelfTest();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Jendela cetak uji gagal dibuka.');
     }

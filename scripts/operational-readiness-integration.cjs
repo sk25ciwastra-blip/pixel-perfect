@@ -67,7 +67,22 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
   };
   const window = { open() {
     if (popupBlocked) return null;
-    const popup = { closed: false, prints: 0, document: { write() {}, close() {} }, focus() {}, print() { this.prints++; }, close() { this.closed = true; } };
+    const articles = [];
+    const popup = { closed: false, prints: 0,
+      document: {
+        images: [], fonts: { ready: Promise.resolve() },
+        write(html) {
+          articles.length = 0;
+          for (const _ of html.matchAll(/<article class="receipt">/g)) {
+            articles.push({ style: { setProperty() {} }, getBoundingClientRect: () => ({ height: 378 }) });
+          }
+        },
+        close() {}, querySelectorAll: () => articles,
+        createElement: () => ({ style: {}, getBoundingClientRect: () => ({ width: 378 }), remove() {} }),
+        head: { appendChild() {} }, body: { appendChild() {} },
+      },
+      requestAnimationFrame(callback) { callback(0); },
+      focus() {}, print() { this.prints++; }, close() { this.closed = true; } };
     windows.push(popup); return popup;
   } };
   const api = load(read('src/lib/receipt-print.ts'), {
@@ -216,6 +231,7 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
       '@/lib/feature-flags': { featureFlags: { receipt58mm: enabled } },
       '@/lib/receipt-print': { openReceiptPrintWindow: () => { events.push('popup'); return { closed: false, close() {} }; },
         receiptPaymentIds: async () => { events.push('lookup'); return ['p']; }, printReceiptBatch: async () => { events.push('batch'); } },
+      '@/lib/pos58-official-download': {},
     }); }
     const off = component(false).ReceiptTransactionButton({ transactionNumber: 'TEST' }); assert.equal(off.type(off.props), null);
     const on = component(true).ReceiptTransactionButton({ transactionNumber: 'TEST' });

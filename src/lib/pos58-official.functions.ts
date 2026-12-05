@@ -25,12 +25,13 @@ export const downloadPos58OfficialPreview = createServerFn({ method: 'POST' })
     // reviewed and applied in staging. This adapter supplies no service role.
     const client = context.supabase as unknown as {
       rpc(name: 'prepare_receipt_gdi', args: {
-        _payment_id: string; _idempotency_key: string;
+        _payment_id: string; _idempotency_key: string; _terminal_id: string;
       }): Promise<{ data: unknown; error: unknown }>;
     };
     const result = await client.rpc('prepare_receipt_gdi', {
       _payment_id: data.paymentId,
       _idempotency_key: data.requestKey,
+      _terminal_id: terminal,
     });
     if (result.error || !result.data || typeof result.data !== 'object') {
       throw new Error('Server belum dapat mengonfirmasi permintaan struk. Gunakan permintaan yang sama untuk cek ulang.');

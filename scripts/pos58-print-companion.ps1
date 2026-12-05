@@ -9,6 +9,9 @@ param(
     [Parameter(ParameterSetName='Gui')][switch]$PreviewOnly,
     [Parameter(Mandatory, ParameterSetName='Gui')][switch]$Gui,
     [Parameter(Mandatory, ParameterSetName='Identity')][switch]$ShowTerminalId,
+    [Parameter(Mandatory, ParameterSetName='Inbox')][switch]$WatchInbox,
+    [Parameter(ParameterSetName='Inbox')][switch]$ScanOnce,
+    [Parameter(ParameterSetName='Inbox')][string]$InboxPath,
     [Parameter(Mandatory, ParameterSetName='Test')][switch]$SelfTest,
     [Parameter(ParameterSetName='Test')][guid]$ReplayTestId = [guid]::Empty
 )
@@ -286,6 +289,66 @@ function Invoke-DemoRender($data, [switch]$Submit, [string]$OutputPath) {
         )
     }
     & $renderer @options
+}
+
+function Receive-Pos58Inbox($folder, $state, [switch]$Once) {
+    for (;;) {
+        foreach ($file in Get-ChildItem -LiteralPath $folder -File -Filter 'baturaden-struk-preview-*.pos58') {
+            if ($file.Length -lt 1 -or $file.Name -cnotmatch '^baturaden-struk-preview-[0-9a-f-]{36}\.pos58$' -or
+                ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+            try { $package = Import-DemoData $file.FullName } catch { continue }
+            if ($package.schema -cne 'pos58-official-preview-v1') { continue }
+            $requestId = ([guid]$package.print_request_id).ToString('D')
+            $marker = Join-Path $state "$requestId.preview"
+            try { $claim = [IO.File]::Open($marker, [IO.FileMode]::CreateNew) }
+            catch [IO.IOException] { continue }
+            try { $claim.Flush($true) } finally { $claim.Dispose() }
+
+            # A consumed package is never redispatched automatically. Manual
+            # import remains available for inspecting an interrupted preview.
+            $png = Join-Path $state "$requestId.png"
+            try {
+                Invoke-DemoRender $package -OutputPath $png
+                "Preview Only diterima: $requestId"
+                if (-not $Once) {
+                    $form = New-Object Windows.Forms.Form
+                    $picture = New-Object Windows.Forms.PictureBox
+                    try {
+                        $form.Text = 'Preview Only - Snapshot Struk POS58'
+                        $form.ClientSize = New-Object Drawing.Size(420, 690)
+                        $picture.Image = [Drawing.Image]::FromFile($png)
+                        $picture.Dock = 'Fill'
+                        $picture.SizeMode = 'Zoom'
+                        $form.Controls.Add($picture)
+                        [void]$form.ShowDialog()
+                    } finally {
+                        if ($picture.Image) { $picture.Image.Dispose() }
+                        $form.Dispose()
+                    }
+                }
+            } catch {
+                Write-Warning "Pratinjau $requestId belum berhasil. Periksa paket secara manual. Tidak ada pengiriman ulang otomatis."
+            } finally { if ([IO.File]::Exists($png)) { [IO.File]::Delete($png) } }
+        }
+        if ($Once) { return }
+        Start-Sleep -Milliseconds 750
+    }
+}
+
+if ($WatchInbox) {
+    if (-not $InboxPath) {
+        $InboxPath = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Baturaden25\Pos58Inbox'
+    }
+    $folder = [IO.Directory]::CreateDirectory($InboxPath).FullName
+    $state = [IO.Directory]::CreateDirectory((Join-Path $folder '.preview-state')).FullName
+    if (-not $ScanOnce) {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        [Windows.Forms.Clipboard]::SetText($folder)
+        [void][Windows.Forms.MessageBox]::Show("Folder Preview Only disalin. Pilih folder ini di browser: $folder", 'Pendamping POS58')
+    }
+    Receive-Pos58Inbox $folder $state -Once:$ScanOnce
+    return
 }
 
 if ($SelfTest) {

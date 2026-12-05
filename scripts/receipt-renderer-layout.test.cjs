@@ -35,6 +35,40 @@ function fixture(type = 'WALK_IN', kind = 'FINAL_PAYMENT') {
       payment_status: deposit ? 'BALANCE DUE' : 'PAID IN FULL',
       current_payment: { kind, amount: deposit ? 52000 : 130000, method: 'QRIS', created_at: 'fixture-current-time' }, payment_history: [] } };
 }
+function makePrintPopup(heights = [378], { probeWidth = 378 } = {}) {
+  let output = '', dynamicCss = '', prints = 0, measurements = 0, decoded = 0;
+  const articles = [];
+  const popup = {
+    closed: false,
+    document: {
+      images: [{ complete: true, async decode() { decoded++; } }],
+      fonts: { ready: Promise.resolve() },
+      write(html) {
+        output += html;
+        const count = (html.match(/<article class="receipt">/g) || []).length;
+        articles.length = 0;
+        for (let index = 0; index < count; index++) articles.push({
+          style: { page: '', values: {}, setProperty(name, value) { this.values[name] = value; } },
+          getBoundingClientRect() { measurements++; return { height: heights[index] }; },
+        });
+      },
+      close() {},
+      querySelectorAll(selector) { assert.equal(selector, 'article.receipt'); return articles; },
+      createElement(tag) {
+        if (tag === 'style') return { textContent: '' };
+        assert.equal(tag, 'div');
+        return { style: { cssText: '' }, getBoundingClientRect: () => ({ width: probeWidth }), remove() {} };
+      },
+      head: { appendChild(node) { dynamicCss += node.textContent; } },
+      body: { appendChild() {} },
+    },
+    requestAnimationFrame(callback) { callback(0); return 1; },
+    focus() {}, print() { prints++; }, close() { this.closed = true; },
+  };
+  return { popup, articles,
+    get output() { return output; }, get dynamicCss() { return dynamicCss; },
+    get prints() { return prints; }, get measurements() { return measurements; }, get decoded() { return decoded; } };
+}
 function columns(html) {
   assert.equal((html.match(/class="thermal-logo"/g) || []).length, 1);
   assert.match(html, /src="data:image\/png;base64,/);
@@ -99,18 +133,63 @@ test('escape untrusted fields, retain copy numbering, avoid fabricated logo or u
   assert.doesNotMatch(html, /<strong>PAID IN FULL<\/strong>/);
   data.print_no = 1; assert.doesNotMatch(receiptHtml(data), /class="copy"/);
 });
-test('POS58L uses a 58mm paper roll and centered 48mm safe area without fixed roll length', () => {
-  let output = '', prints = 0;
-  const popup = { closed: false, document: { write(html) { output += html; }, close() {} }, focus() {}, print() { prints++; } };
-  openReceiptPrintPreview([fixture(), fixture('BOOKING', 'DEPOSIT'), fixture('BOOKING')], popup);
-  assert.match(output, /@page\{size:auto;margin:0\}/);
+test('POS58L multi receipt uses explicit named page lengths, 58mm roll and 48mm safe area', async () => {
+  const p = makePrintPopup([378, 756, 1134]);
+  await openReceiptPrintPreview([fixture(), fixture('BOOKING', 'DEPOSIT'), fixture('BOOKING')], p.popup);
+  const output = p.output + p.dynamicCss;
+  assert.doesNotMatch(output, /@page\{size:auto|size:58mm auto|width:53mm/);
   assert.match(output, /html,body\{width:58mm;max-width:58mm;min-width:58mm\}/);
   assert.match(output, /\.receipt\{width:48mm;max-width:48mm;margin:0 auto;padding:2mm 1mm 3mm/);
-  assert.doesNotMatch(output, /size:58mm auto|width:53mm/);
   assert.match(output, /table-layout:fixed/);
   assert.match(output, /border-bottom:1px dashed #000/); assert.match(output, /\.payment-status strong\{[^}]*font-size:14px/);
-  assert.match(output, /page-break-after:always/); assert.match(output, /\.receipt:last-child\{page-break-after:auto\}/);
-  assert.equal((output.match(/<article class="receipt">/g) || []).length, 3); assert.equal(prints, 1);
+  assert.doesNotMatch(output, /page-break-after:always/);
+  assert.match(output, /break-after:auto;page-break-after:auto/);
+  assert.match(p.dynamicCss, /@page ticket_0\{size:58mm 103.5mm;margin:0\}/);
+  assert.match(p.dynamicCss, /@page ticket_1\{size:58mm 203.5mm;margin:0\}/);
+  assert.match(p.dynamicCss, /@page ticket_2\{size:58mm 303.5mm;margin:0\}/);
+  assert.equal((p.dynamicCss.match(/@page ticket_/g) || []).length, 3);
+  assert.deepEqual(p.articles.map(article => article.style.page), ['ticket_0', 'ticket_1', 'ticket_2']);
+  assert.ok(p.articles.every(article => article.style.values['break-after'] === 'auto' && article.style.values['page-break-after'] === 'auto'));
+  assert.equal((p.output.match(/<article class="receipt">/g) || []).length, 3);
+  assert.equal(p.prints, 1); assert.equal(p.measurements, 3); assert.equal(p.decoded, 1);
+});
+test('single receipt has exactly one measured page and no forced blank last page', async () => {
+  const p = makePrintPopup([378]);
+  await openReceiptPrintPreview([fixture()], p.popup);
+  assert.equal(p.dynamicCss, '@media print{@page ticket_0{size:58mm 103.5mm;margin:0}}');
+  assert.doesNotMatch(p.dynamicCss, /ticket_1/);
+  assert.doesNotMatch(p.output + p.dynamicCss, /page-break-after:always|break-after:page/);
+  assert.equal(p.prints, 1);
+});
+test('invalid or excessive measurements use bounded explicit fallbacks', async () => {
+  const invalid = makePrintPopup([Number.NaN], { probeWidth: 0 });
+  await openReceiptPrintPreview([fixture()], invalid.popup);
+  assert.match(invalid.dynamicCss, /@page ticket_0\{size:58mm 200mm;margin:0\}/);
+  const excessive = makePrintPopup([Number.MAX_SAFE_INTEGER]);
+  await openReceiptPrintPreview([fixture()], excessive.popup);
+  assert.match(excessive.dynamicCss, /@page ticket_0\{size:58mm 1000mm;margin:0\}/);
+});
+test('preview awaits logo decode and fonts before layout measurement and print', async () => {
+  const p = makePrintPopup();
+  let releaseDecode, releaseFonts;
+  p.popup.document.images = [{ complete: true, decode: () => new Promise(resolve => { releaseDecode = resolve; }) }];
+  p.popup.document.fonts = { ready: new Promise(resolve => { releaseFonts = resolve; }) };
+  const pending = openReceiptPrintPreview([fixture()], p.popup);
+  await new Promise(setImmediate);
+  assert.equal(p.measurements, 0); assert.equal(p.prints, 0);
+  releaseDecode(); await new Promise(setImmediate);
+  assert.equal(p.measurements, 0); assert.equal(p.prints, 0);
+  releaseFonts(); await pending;
+  assert.equal(p.measurements, 1); assert.equal(p.prints, 1);
+});
+test('a popup closed while assets load is never printed', async () => {
+  const p = makePrintPopup();
+  let releaseDecode;
+  p.popup.document.images = [{ complete: true, decode: () => new Promise(resolve => { releaseDecode = resolve; }) }];
+  const pending = openReceiptPrintPreview([fixture()], p.popup);
+  p.popup.closed = true; releaseDecode();
+  await assert.rejects(pending, /closed/);
+  assert.equal(p.measurements, 0); assert.equal(p.prints, 0);
 });
 test('existing template validation and optional history block remain intact', () => {
   const data = fixture(); data.template_snapshot.language = 'id';
@@ -123,17 +202,17 @@ test('existing template validation and optional history block remain intact', ()
   data.template_snapshot.blocks.pop(); assert.throws(() => receiptHtml(data), /incomplete or invalid/);
 });
 
-test('thermal logo is bounded inside printable header without new page rules or external image requests', () => {
-  let output = '';
-  const popup = { closed: false, document: { write(html) { output += html; }, close() {} }, focus() {}, print() {} };
-  openReceiptPrintPreview([fixture()], popup);
+test('thermal logo is bounded inside printable header without new page rules or external image requests', async () => {
+  const p = makePrintPopup();
+  await openReceiptPrintPreview([fixture()], p.popup);
+  const output = p.output;
   assert.match(output, /\.thermal-logo\{display:block;width:40mm;max-width:100%;height:auto;max-height:21mm;object-fit:contain/);
   assert.match(output, /margin:0 auto 1mm;break-inside:avoid/);
   assert.match(output, /padding:2mm 1mm 3mm/); // 46mm inner width fits the 40mm approved logo.
   assert.ok(40 * 496 / 1239 < 21);
   assert.equal((output.match(/<img /g) || []).length, 1);
   assert.doesNotMatch(output, /<img[^>]+src="https?:/);
-  assert.match(output, /\.receipt:last-child\{page-break-after:auto\}/);
+  assert.match(output, /break-after:auto;page-break-after:auto/);
   const bytes = fs.readFileSync('src/assets/receipt-thermal-logo-monochrome.png');
   assert.equal(bytes.readUInt32BE(16), 1239); assert.equal(bytes.readUInt32BE(20), 496);
   assert.equal(bytes[24], 1); assert.equal(bytes[25], 0); // True 1-bit grayscale PNG.
@@ -143,7 +222,7 @@ test('thermal logo is bounded inside printable header without new page rules or 
 
 for (const [variant, type, kind] of [['WALK-IN paid', 'WALK_IN', 'FINAL_PAYMENT'],
   ['BOOKING deposit', 'BOOKING', 'DEPOSIT'], ['BOOKING settlement', 'BOOKING', 'FINAL_PAYMENT']]) {
-  test('thermal header/footer: ' + variant, () => {
+  test('thermal header/footer: ' + variant, async () => {
     const data = fixture(type, kind);
     data.template_snapshot.header.whatsapp = '0811669505';
     data.receipt_snapshot.header = { address: 'Historical address', city: 'Historical city', whatsapp: '0811669505' };
@@ -152,9 +231,9 @@ for (const [variant, type, kind] of [['WALK-IN paid', 'WALK_IN', 'FINAL_PAYMENT'
       data.receipt_snapshot.current_payment.amount = 78000;
     }
     const before = JSON.stringify(data);
-    let html = '';
-    openReceiptPrintPreview([data], { closed: false,
-      document: { write(value) { html += value; }, close() {} }, focus() {}, print() {} });
+    const p = makePrintPopup();
+    await openReceiptPrintPreview([data], p.popup);
+    const html = p.output;
     assert.equal(JSON.stringify(data), before); // Contact override never rewrites historical snapshots.
     const header = html.match(/<header>(.*?)<\/header>/s)[1];
     assert.match(header, /<span class="thermal-contact">Jl\. Baturaden Raya No\. 25, Ciwastra<\/span><span>Kota Bandung<\/span><span>WhatsApp: 0811669805<\/span>/);
@@ -179,31 +258,26 @@ for (const [variant, type, kind] of [['WALK-IN paid', 'WALK_IN', 'FINAL_PAYMENT'
   });
 }
 
-test('Owner self-test prints clearly DEMO-labelled 58mm receipt without any RPC or cloud data', () => {
-  let html = '', printed = 0, opened = 0;
+test('Owner self-test prints clearly DEMO-labelled 58mm receipt without any RPC or cloud data', async () => {
+  const p = makePrintPopup();
+  let opened = 0;
   context.window = {
     open(_url, target) {
       assert.equal(target, '_blank');
       opened++;
-      return {
-        closed: false,
-        document: { write(value) { html += value; }, close() {} },
-        focus() {},
-        print() { printed++; },
-        close() { throw Error('Self-test unexpectedly closed the print popup'); },
-      };
+      return p.popup;
     },
   };
-  printReceiptSelfTest();
+  await printReceiptSelfTest();
   assert.equal(opened, 1);
-  assert.equal(printed, 1);
-  assert.match(html, /TEST PRINT · DEMO/);
-  assert.match(html, /NOT A VALID RECEIPT/);
-  assert.match(html, /TEST-PRINT-001/);
-  assert.match(html, /Baturaden 25 Homestay/);
-  assert.match(html, /@page\{size:auto;margin:0\}/);
-  assert.match(html, /\.receipt\{width:48mm;max-width:48mm/);
-  assert.doesNotMatch(html, /SALINAN 1|COPY 1/);
+  assert.equal(p.prints, 1);
+  assert.match(p.output, /TEST PRINT · DEMO/);
+  assert.match(p.output, /NOT A VALID RECEIPT/);
+  assert.match(p.output, /TEST-PRINT-001/);
+  assert.match(p.output, /Baturaden 25 Homestay/);
+  assert.match(p.dynamicCss, /@page ticket_0\{size:58mm 103.5mm;margin:0\}/);
+  assert.match(p.output, /\.receipt\{width:48mm;max-width:48mm/);
+  assert.doesNotMatch(p.output, /SALINAN 1|COPY 1/);
 });
 test('real receipt snapshots never show the self-test disclaimer', () => {
   const actual = receiptHtml(fixture());
