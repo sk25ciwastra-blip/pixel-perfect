@@ -5,6 +5,8 @@ on:
     paths:
       - src/routes/index.tsx
       - src/components/dashboard-panel.css
+      - src/lib/dashboard-activity-type.ts
+      - scripts/dashboard-activity-types.test.ts
       - scripts/dashboard-recent-transactions-alignment.test.ts
       - .github/workflows/b25-dashboard-recent-transactions.yml
   workflow_dispatch:
@@ -20,6 +22,6 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-      - run: bun test scripts/dashboard-recent-transactions-alignment.test.ts
+      - run: bun test scripts/dashboard-recent-transactions-alignment.test.ts scripts/dashboard-activity-types.test.ts
       - run: bun run build
       - run: bunx tsc --noEmit
