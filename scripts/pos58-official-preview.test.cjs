@@ -228,13 +228,26 @@ test('HTTP spool intake requires enabled origin, enrolled key and signed technic
   assert.equal(calls[0].args._confirmed_by, null);
 });
 
-test('Owner confirmation form requires observation and reuses its identifier after an uncertain response', async () => {
+test('Owner audit UI lists verified jobs and requires an observation before confirmation', async () => {
   const values = [];
   const refs = [];
   const calls = [];
   let stateIndex = 0;
   let refIndex = 0;
+  let effectStarted = false;
   let fail = true;
+  const entry = {
+    print_request_id: fixture.print_request_id,
+    spool_event_id: randomUUID(),
+    transaction_number: 'BTRDTRX-TEST-001',
+    print_no: 2,
+    payment_method: 'QRIS',
+    payment_amount: 50000,
+    job_id: 18,
+    terminal_id: terminal,
+    observed_at: '2026-12-05T04:01:02+00:00',
+    status: 'SPOOL_SUBMITTED',
+  };
   const jsx = (type, props) => ({ type, props });
   const { Pos58OwnerConfirmation } = load('src/components/pos58-owner-confirmation.tsx', {
     'react/jsx-runtime': { jsx, jsxs: jsx },
@@ -242,53 +255,120 @@ test('Owner confirmation form requires observation and reuses its identifier aft
       useState(initial) {
         const i = stateIndex++;
         if (!(i in values)) values[i] = initial;
-        return [values[i], value => { values[i] = value; }];
+        return [values[i], next => { values[i] = typeof next === 'function' ? next(values[i]) : next; }];
       },
       useRef(initial) {
         const i = refIndex++;
         return refs[i] ??= { current: initial };
       },
+      useEffect(effect) {
+        if (!effectStarted) { effectStarted = true; queueMicrotask(effect); }
+      },
     },
     '@/components/ui/button': { Button: 'Button' },
-    '@/components/ui/input': { Input: 'Input' },
-    '@/lib/pos58-official.functions': { async confirmPos58Physical(value) {
-      calls.push(value.data);
-      if (fail) throw Error('Uncertain');
-    } },
+    '@/lib/pos58-official.functions': {
+      async listPos58PendingOwnerConfirmation({ data }) {
+        assert.equal(data.limit, 25);
+        return { items: [entry] };
+      },
+      async confirmPos58Physical({ data }) {
+        calls.push(data);
+        if (fail) throw Error('Uncertain');
+      },
+    },
   }, { crypto: { randomUUID } });
-  function render() {
+  const render = () => {
     stateIndex = 0;
     refIndex = 0;
     return Pos58OwnerConfirmation();
-  }
-  const submit = () => render().props.onSubmit({ preventDefault() {} });
-  let children = render().props.children;
-  assert.equal(children[3].props.disabled, true);
-  children[0].props.children[1].props.onChange({ target: { value: fixture.print_request_id } });
-  children[1].props.children[1].props.onChange({ target: { value: randomUUID() } });
-  await submit();
-  assert.equal(calls.length, 0);
-  children = render().props.children;
-  children[2].props.children[0].props.onChange({ target: { checked: true } });
-  await Promise.all([submit(), submit()]);
+  };
+  const walk = (item, predicate) => {
+    if (Array.isArray(item)) return item.flatMap(child => walk(child, predicate));
+    if (!item || typeof item !== 'object') return [];
+    return [...(predicate(item) ? [item] : []), ...walk(item.props?.children, predicate)];
+  };
+  render();
+  await new Promise(setImmediate);
+  let node = render();
+  assert.equal(walk(node, e => e.type === 'input').length, 1);
+  assert.equal(walk(node, e => e.type === 'Input').length, 0);
+  let submit = walk(node, e => e.type === 'Button' && e.props.children === 'Konfirmasi hasil fisik')[0];
+  assert.equal(submit.props.disabled, true);
+
+  walk(node, e => e.type === 'input')[0].props.onChange({ target: { checked: true } });
+  node = render();
+  submit = walk(node, e => e.type === 'Button' && e.props.children === 'Konfirmasi hasil fisik')[0];
+  assert.equal(submit.props.disabled, false);
+  submit.props.onClick();
+  submit.props.onClick();
+  await new Promise(setImmediate);
   assert.equal(calls.length, 1);
-  assert.equal(render().props.children[4].props.role, 'alert');
+  assert.equal(calls[0].printRequestId, entry.print_request_id);
+  assert.equal(calls[0].spoolEventId, entry.spool_event_id);
+  assert.equal(walk(render(), e => e.props?.role === 'alert').length, 1);
+
   fail = false;
-  await submit();
+  walk(render(), e => e.type === 'Button' && e.props.children === 'Konfirmasi hasil fisik')[0].props.onClick();
+  await new Promise(setImmediate);
+  assert.equal(calls.length, 2);
   assert.equal(calls[1].confirmationId, calls[0].confirmationId);
-  assert.equal(render().props.children[4].props.role, 'status');
-  assert.equal(render().props.children[3].props.disabled, true);
+  node = render();
+  assert.equal(walk(node, e => e.props?.role === 'status').length, 1);
+  assert.equal(walk(node, e => e.type === 'input').length, 0);
+});
+
+test('Owner queue endpoint refuses unauthorized access and only uses service-role RPC', async () => {
+  const chains = [];
+  let enabled = false;
+  const rpcCalls = [];
+  const chainFactory = () => {
+    const chain = {
+      validator(schema) { this.schema = schema; return this; },
+      middleware() { return this; },
+      handler(fn) { this.fn = fn; return fn; },
+    };
+    chains.push(chain);
+    return chain;
+  };
+  const { listPos58PendingOwnerConfirmation } = load('src/lib/pos58-official.functions.ts', {
+    '@tanstack/react-start': { createServerFn: chainFactory },
+    '@tanstack/react-start/server': { getRequest: () => ({ url: 'http://127.0.0.1:4184' }) },
+    '@/integrations/supabase/auth-middleware': { requireSupabaseAuth: {} },
+    './pos58-audit-http.server': { pos58AuditAllowed: () => enabled },
+    '@/integrations/supabase/client.server': { supabaseAdmin: { rpc(name, args) {
+      rpcCalls.push({ name, args });
+      return { data: [{
+        print_request_id: fixture.print_request_id,
+        spool_event_id: randomUUID(),
+        transaction_number: 'BTRDTRX-TEST-001',
+        print_no: 1, payment_method: 'Cash', payment_amount: 80000,
+        job_id: 18, terminal_id: terminal, observed_at: new Date().toISOString(),
+        status: 'SPOOL_SUBMITTED',
+      }], error: null };
+    } } },
+  });
+  const data = { limit: 25 };
+  const context = { userId: fixture.actor_id, supabase: { rpc() { return { data: false, error: null }; } } };
+  assert.equal(chains[0].schema.safeParse({ limit: 51 }).success, false);
+  assert.equal(chains[0].schema.safeParse({ limit: 25, _owner_id: randomUUID() }).success, false);
+  await assert.rejects(listPos58PendingOwnerConfirmation({ data, context }), /belum diizinkan/);
+  enabled = true;
+  await assert.rejects(listPos58PendingOwnerConfirmation({ data, context }), /Hanya Owner/);
+  assert.equal(rpcCalls.length, 0);
+  context.supabase.rpc = () => ({ data: true, error: null });
+  const value = await listPos58PendingOwnerConfirmation({ data, context });
+  assert.equal(value.items.length, 1);
+  assert.equal(rpcCalls[0].name, 'list_pos58_pending_owner_confirmation');
+  assert.equal(rpcCalls[0].args._owner_id, fixture.actor_id);
 });
 
 test('Owner confirmation endpoint derives actor from the session and denies other roles', async () => {
-  const handlers = [];
-  const validators = [];
   const writes = [];
   let enabled = false;
   const chain = {
     middleware() { return this; },
-    validator(schema) { validators.push(schema); return this; },
-    handler(fn) { handlers.push(fn); return fn; },
+    validator(schema) { this.schema = schema; return this; },
+    handler(fn) { return fn; },
   };
   const { confirmPos58Physical } = load('src/lib/pos58-official.functions.ts', {
     '@tanstack/react-start': { createServerFn: () => chain },
@@ -302,7 +382,7 @@ test('Owner confirmation endpoint derives actor from the session and denies othe
   });
   const data = { printRequestId: randomUUID(), spoolEventId: randomUUID(), confirmationId: randomUUID() };
   const context = { userId: fixture.actor_id, supabase: { rpc: () => ({ data: false }) } };
-  assert.equal(validators[0].safeParse({ ...data, _owner_id: randomUUID() }).success, false);
+  assert.equal(chain.schema.safeParse({ ...data, _owner_id: randomUUID() }).success, false);
   await assert.rejects(confirmPos58Physical({ data, context }), /belum diizinkan/);
   enabled = true;
   await assert.rejects(confirmPos58Physical({ data, context }), /Hanya Owner/);
