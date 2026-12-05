@@ -32,10 +32,10 @@ test('activity table reuses Status Kamar panel and warm-white table design', () 
   expect(css).toContain('.db-panel-operasional .db-activity-table .db-activity-grid tbody td:not(:last-child)');
   expect(css).toContain('border-right: 1px solid color-mix(in oklab, var(--premium-line) 80%, transparent);');
   expect(css).toContain('.db-activity-identity { text-align: center !important; }');
-  expect(css).toMatch(/\\.db-activity-name \\{[^}]*text-transform: uppercase;/);
+  expect(css).toMatch(/\.db-activity-name \{[^}]*text-transform: uppercase;/);
   expect(css).toContain('margin-inline: auto;');
   expect(css).toContain('padding-inline: 6px;');
-  const headings = [...block.matchAll(/<th scope="col">([^<]+)<\\/th>/g)].map((match) => match[1]);
+  const headings = [...block.matchAll(/<th scope="col">([^<]+)<\/th>/g)].map((match) => match[1]);
   expect(headings).toEqual(['Arus', 'Detail Transaksi', 'ID Transaksi', 'Waktu', 'Metode Pembayaran', 'Nominal']);
   expect(block).toContain('<colgroup><col /><col /><col /><col /><col /><col /></colgroup>');
   expect(block).toContain('className="sticky top-0 z-10"');
