@@ -178,7 +178,7 @@ test('gold info icon, title and slash centered vertically and horizontally with 
 });
 
 test('Status Kamar subtitle explains live actions without repeating 24h booking guidance', () => {
-  const match = page.match(/<h2 id="judul-status-kamar"[\s\S]*?<p className="text-xs text-muted-foreground">([^<]+)<\/p>/);
+  const match = page.match(/<h2 id="judul-status-kamar"[\s\S]*?<p className="db-analytics-matched-subtitle text-xs text-muted-foreground">([^<]+)<\/p>/);
   assert(match, 'Status Kamar subtitle must exist');
   assert.equal(match[1], 'Pantau check-in, check-out, dan sisa waktu kamar');
   assert.doesNotMatch(match[1], /24 jam|Booking mulai/);
