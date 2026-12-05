@@ -21,12 +21,14 @@ const snapshot = z.object({
   scheduled_check_out: time.nullish(),
   actual_check_in: time.nullish(),
   actual_check_out: time.nullish(),
+  estimated_check_out: time.nullish(),
   current_payment: payment,
   payment_history: z.array(payment).max(20).default([]),
   total_bill: money,
   total_paid: money,
   outstanding_balance: money,
   extra_guest_charge: money.default(0),
+  refund_total: money.default(0),
   payment_status: text,
 });
 
@@ -58,7 +60,7 @@ export function signPos58OfficialPreview(input: unknown, terminalId: string, pri
   const receipt = request.receipt_snapshot;
   const booking = receipt.transaction_type === 'BOOKING';
   const checkIn = booking ? receipt.scheduled_check_in : receipt.actual_check_in;
-  const checkOut = booking ? receipt.scheduled_check_out : receipt.actual_check_out;
+  const checkOut = receipt.actual_check_out ?? (booking ? receipt.scheduled_check_out : receipt.estimated_check_out);
   if (!checkIn) throw new Error('Waktu check-in snapshot tidak tersedia.');
   const payload = {
     schema: 'pos58-official-preview-v1',
@@ -83,6 +85,7 @@ export function signPos58OfficialPreview(input: unknown, terminalId: string, pri
     total_paid: receipt.total_paid,
     outstanding_balance: receipt.outstanding_balance,
     extra_guest_charge: receipt.extra_guest_charge,
+    ...(receipt.refund_total > 0 ? { refund_total: receipt.refund_total } : {}),
     payment_status: receipt.payment_status,
     expires_at_ms: now + 5 * 60 * 1000,
   };

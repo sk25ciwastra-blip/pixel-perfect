@@ -5,6 +5,31 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 
 const terminalPattern = /^[A-Za-z0-9+/]{43}=$/;
 
+export const confirmPos58Physical = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .validator(z.object({
+    printRequestId: z.string().uuid(), spoolEventId: z.string().uuid(), confirmationId: z.string().uuid(),
+  }).strict())
+  .handler(async ({ data, context }) => {
+    const { pos58AuditAllowed } = await import('./pos58-audit-http.server');
+    if (!pos58AuditAllowed(getRequest())) throw new Error('Konfirmasi POS58 belum diizinkan.');
+    const { data: owner, error: roleError } = await context.supabase.rpc('has_role', {
+      _user_id: context.userId, _role: 'owner',
+    });
+    if (roleError || owner !== true) throw new Error('Hanya Owner dapat mengonfirmasi hasil fisik.');
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const args = {
+      _print_request_id: data.printRequestId, _spool_event_id: data.spoolEventId,
+      _confirmation_id: data.confirmationId, _owner_id: context.userId,
+    };
+    const client = supabaseAdmin as unknown as {
+      rpc(name: 'confirm_pos58_owner_evidence', input: typeof args): Promise<{ error: unknown }>;
+    };
+    const { error } = await client.rpc('confirm_pos58_owner_evidence', args);
+    if (error) throw new Error('Hasil fisik belum dikonfirmasi. Periksa bukti spooler.');
+    return { confirmed: true };
+  });
+
 export const downloadPos58OfficialPreview = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .validator(z.object({ paymentId: z.string().uuid(), requestKey: z.string().uuid() }).strict())

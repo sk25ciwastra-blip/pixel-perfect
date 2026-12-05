@@ -194,6 +194,40 @@ test('only signed technical observations enter the server audit adapter', async 
   assert.equal(recorded.length, 1);
 });
 
+test('HTTP spool intake requires enabled origin, enrolled key and signed technical status', async () => {
+  const calls = [];
+  const origin = 'http://127.0.0.1:4179';
+  const env = { POS58_AUDIT_ORIGIN: origin, POS58_AUDIT_TERMINAL_PUBLIC_KEYS: JSON.stringify({
+    [terminal]: keys.publicKey.export({ type: 'spki', format: 'pem' }),
+  }) };
+  const { handlePos58Audit } = load('src/lib/pos58-audit-http.server.ts', {
+    './pos58-spool-evidence.server': load('src/lib/pos58-spool-evidence.server.ts', {}, { Buffer }),
+    '../integrations/supabase/client.server': { supabaseAdmin: { async rpc(name, args) {
+      calls.push({ name, args });
+      return { error: null };
+    } } },
+  }, { process: { env }, Request, Response, URL, TextDecoder });
+  const request = (body, base = origin) => new Request(base + '/api/pos58/spool-evidence', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  function seal(status) {
+    const payload = Buffer.from(JSON.stringify({ event_id: randomUUID(), print_request_id: fixture.print_request_id,
+      terminal_id: terminal, job_id: 19, status, observed_at_ms: Date.now() }));
+    return { terminal_id: terminal, payload: payload.toString('base64'),
+      signature: sign('RSA-SHA256', payload, keys.privateKey).toString('base64') };
+  }
+  const evidence = seal('SPOOL_SUBMITTED');
+  assert.equal((await handlePos58Audit(request(evidence))).status, 404);
+  env.POS58_AUDIT_ENABLED = 'true';
+  assert.equal((await handlePos58Audit(request(evidence, 'https://wrong.invalid'))).status, 404);
+  assert.equal((await handlePos58Audit(request({ ...evidence, terminal_id: Buffer.alloc(32, 9).toString('base64') }))).status, 403);
+  assert.equal((await handlePos58Audit(request(seal('PHYSICAL_CONFIRMED')))).status, 400);
+  assert.equal((await handlePos58Audit(request({ ...evidence, payload: 'A'.repeat(4200) }))).status, 400);
+  assert.equal((await handlePos58Audit(request(evidence))).status, 204);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].args._confirmed_by, null);
+});
+
 test('Windows verifies the separately pinned key and renders official data only in preview', {
   skip: process.platform !== 'win32' || process.env['POS58_VERIFY_WINDOWS'] !== '1',
 }, () => {

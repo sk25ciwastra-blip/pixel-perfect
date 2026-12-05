@@ -3,11 +3,17 @@ param(
     [Parameter(Mandatory)][guid]$RequestId,
     [Parameter(Mandatory)][ValidatePattern('^[A-Fa-f0-9]{40}$')][string]$CertificateThumbprint,
     [Parameter(Mandatory)][string]$OutputPath,
-    [ValidateRange(1,30)][int]$TimeoutSeconds = 10
+    [ValidateRange(1,30)][int]$TimeoutSeconds = 10,
+    [uri]$AuditOrigin
 )
 
 $ErrorActionPreference = 'Stop'
 if ($RequestId -eq [guid]::Empty) { throw 'ID permintaan tidak valid.' }
+if ($AuditOrigin -and (-not $AuditOrigin.IsAbsoluteUri -or
+    ($AuditOrigin.Scheme -ne 'https' -and -not ($AuditOrigin.Scheme -eq 'http' -and $AuditOrigin.Host -eq '127.0.0.1')) -or
+    $AuditOrigin.AbsolutePath -ne '/' -or $AuditOrigin.UserInfo -or $AuditOrigin.Query -or $AuditOrigin.Fragment)) {
+    throw 'Origin audit lokal tidak valid.'
+}
 $printer = Get-Printer -Name 'POS-58 (1)'
 if ($printer.PortName -ne 'USB002' -or $printer.DriverName -ne 'POS-58 11.3.0.1') {
     throw 'Antrean POS58 tidak cocok.'
@@ -48,6 +54,7 @@ try {
     $sig = $rsa.SignData($payload, [Security.Cryptography.HashAlgorithmName]::SHA256,
         [Security.Cryptography.RSASignaturePadding]::Pkcs1)
     $record = @{
+        terminal_id = $terminal
         payload = [Convert]::ToBase64String($payload); signature = [Convert]::ToBase64String($sig)
     } | ConvertTo-Json -Compress
     $target = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath)
@@ -57,5 +64,15 @@ try {
         $file.Write($bytes, 0, $bytes.Length)
         $file.Flush($true)
     } finally { $file.Dispose() }
-    [pscustomobject]@{ PrintRequestId = $RequestId; JobId = $jobId; Status = $status }
+    $auditRecorded = $false
+    if ($AuditOrigin) {
+        try {
+            $response = Invoke-WebRequest -UseBasicParsing -Method Post -Uri ([uri]::new($AuditOrigin, '/api/pos58/spool-evidence')) `
+                -ContentType 'application/json' -Body $record -MaximumRedirection 0 -TimeoutSec 10
+            $auditRecorded = $response.StatusCode -eq 204
+        } catch {
+            Write-Warning 'Bukti spooler tersimpan lokal. Status audit server belum pasti. Jangan cetak ulang.'
+        }
+    }
+    [pscustomobject]@{ PrintRequestId = $RequestId; EventId = $event.event_id; JobId = $jobId; Status = $status; AuditRecorded = $auditRecorded }
 } finally { $rsa.Dispose() }

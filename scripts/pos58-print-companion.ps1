@@ -163,6 +163,10 @@ function Assert-OfficialPreview($data) {
         'transaction_number','registration_number','payment_reference','transaction_type','room','room_type',
         'package_name','check_in','check_out','current_payment','payment_history','total_bill','total_paid',
         'outstanding_balance','extra_guest_charge','payment_status','expires_at_ms')
+    $hasRefund = 'refund_total' -cin @($data.PSObject.Properties.Name)
+    if ($hasRefund) {
+        $fields += 'refund_total'
+    }
     if ($data -isnot [pscustomobject] -or @(Compare-Object $fields @($data.PSObject.Properties.Name) -CaseSensitive).Count -ne 0 -or
         $data.schema -isnot [string] -or $data.schema -cne 'pos58-official-preview-v1' -or
         $data.terminal_id -isnot [string] -or $data.terminal_id -cne $terminalId) {
@@ -184,6 +188,7 @@ function Assert-OfficialPreview($data) {
     foreach ($field in 'total_bill','total_paid','outstanding_balance','extra_guest_charge') {
         if (-not (Test-OfficialMoney $data.$field)) { throw "Nominal pratinjau tidak valid: $field" }
     }
+    if ($hasRefund -and -not (Test-OfficialMoney $data.refund_total)) { throw 'Nominal refund tidak valid.' }
     if (-not (Test-OfficialTime $data.check_in) -or ($null -ne $data.check_out -and -not (Test-OfficialTime $data.check_out))) {
         throw 'Waktu pratinjau tidak valid.'
     }
@@ -269,6 +274,9 @@ function Invoke-DemoRender($data, [switch]$Submit, [string]$OutputPath) {
             "Tamu tambahan: Rp $($data.extra_guest_charge.ToString('N0',$culture))",
             "Status: $($data.payment_status)", "Nomor cetak: $($data.print_no)"
         )
+        if ('refund_total' -cin @($data.PSObject.Properties.Name)) {
+            $lines += "Refund: Rp $($data.refund_total.ToString('N0',$culture))"
+        }
         foreach ($entry in $data.payment_history) {
             $lines += "Riwayat: $($entry.kind) $($entry.method) Rp $($entry.amount.ToString('N0',$culture)) $($entry.created_at)"
         }
