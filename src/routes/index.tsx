@@ -1114,11 +1114,6 @@ function Ringkasan() {
                     <p className="text-xs text-muted-foreground">Pantau transaksi dan pengeluaran operasional</p>
                   </div>
                 </div>
-                {bolehAksiTransaksi && (
-                  <Link to="/transaksi" className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-gold hover:text-gold-light">
-                    Lihat semua <ChevronRight className="size-3.5" />
-                  </Link>
-                )}
               </div>
               {transaksiTerbaru.length === 0 ? (
                 <div className="db-activity-empty mx-4 mb-4 flex min-w-0 flex-1 items-center justify-center rounded-xl border border-dashed border-gold/25 bg-navy-deep/50 px-4 py-8 text-center">
@@ -1211,10 +1206,10 @@ function Ringkasan() {
                 </span>
                 <span className="db-room-operational-note-heading shrink-0">Informasi Aktivitas</span>
                 <span className="db-room-operational-colon shrink-0" aria-hidden="true">:</span>
-                <p className="db-room-operational-note-text min-w-0 text-[11px] italic leading-snug">
-                  Nominal hijau menunjukkan pemasukan
+                <p className="db-room-operational-note-text db-activity-legend-text min-w-0 text-[11px] italic leading-snug">
+                  Hijau = pemasukan
                   <span className="db-room-note-separator" aria-hidden="true"> / </span>
-                  Nominal merah menunjukkan pengeluaran.
+                  Merah = pengeluaran.
                 </p>
               </div>
             </section>

@@ -16,9 +16,11 @@ assert.ok(css.includes('overscroll-behavior: contain;') && css.includes('scrollb
 assert.ok(css.includes('.db-recent-transactions-panel {\n    height: 30rem;'), 'stacked panel matches Status Kamar fixed height');
 assert.ok(css.includes('.db-room-status-panel,\n  .db-recent-transactions-panel {\n    height: 26rem;'), 'mobile panel matches Status Kamar fixed height');
 assert.ok(section.includes('role="note" aria-label="Informasi Aktivitas"'), 'activity legend is present below scrollable table');
-assert.ok(section.includes('Nominal hijau menunjukkan pemasukan') && section.includes('Nominal merah menunjukkan pengeluaran.'), 'legend explains income and expenses without touching financial records');
+assert.ok(section.includes('Hijau = pemasukan') && section.includes('Merah = pengeluaran.'), 'compact single-line legend explains income and expenses');
+assert.ok(!section.includes('Lihat semua'), 'activity panel no longer includes the See All button');
 assert.ok(section.includes('db-room-operational-note db-activity-operational-note'), 'footer shares room information style');
-assert.ok(css.includes('flex: 0 0 108px;'), 'desktop room/activity headers use equal heights');
+assert.ok(!css.includes('flex: 0 0 108px;') && !css.includes('height: 108px;'), 'heading remains naturally sized without a large gap');
+assert.ok(css.includes('.db-activity-legend-text {\n  white-space: nowrap;'), 'legend stays aligned as a single row on desktop');
 assert.ok(css.includes('.db-activity-operational-note {'), 'footer stays outside scroll area');
 assert.ok(!section.includes('max-h-[330px]'), 'removed old hard list height');
-console.log('PASS Dashboard activity: fixed heights, scroll, complete records and detail actions (17 assertions)');
+console.log('PASS Dashboard activity: fixed heights, scroll, complete records and detail actions (19 assertions)');

@@ -19,7 +19,12 @@ test('activity table reuses Status Kamar panel and warm-white table design', () 
   expect(block).toContain('db-room-operational-note-icon');
   expect(block).toContain('db-room-operational-note-heading');
   expect(block).toContain('db-room-note-separator');
-  expect(css).toContain('flex: 0 0 108px;');
+  expect(css).not.toContain('flex: 0 0 108px;');
+  expect(css).not.toContain('height: 108px;');
+  expect(block).not.toContain('Lihat semua');
+  expect(block).toContain('Hijau = pemasukan');
+  expect(block).toContain('Merah = pengeluaran.');
+  expect(block).toContain('db-activity-legend-text');
   expect(block).toContain(': "EXPENSE"');
   expect(css).toContain('background: var(--premium-paper)');
   expect(css).toContain('background: linear-gradient(180deg, var(--premium-highlight), var(--success-paper))');
