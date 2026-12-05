@@ -75,9 +75,23 @@ begin
     where idempotency_key='05630300-0000-4000-8000-000000000040';
   begin
     perform public.confirm_pos58_owner_evidence(request_id,spool_event,confirm_event,owner_id);
+  if jsonb_array_length(public.list_pos58_pending_owner_confirmation(owner_id,25)) <> 0 then
+    raise exception 'Confirmed job still in Owner queue';
+  end if;
     raise exception 'Missing spool evidence accepted';
   exception when insufficient_privilege then null; end;
   perform public.record_receipt_gdi_evidence(spool_event,request_id,terminal,19001,'SPOOL_SUBMITTED',null,'synthetic-stage-observation');
+  if jsonb_array_length(public.list_pos58_pending_owner_confirmation(owner_id,25)) <> 1 then
+    raise exception 'Owner audit queue did not expose the verified spool event';
+  end if;
+  if (public.list_pos58_pending_owner_confirmation(owner_id,25)->0->>'spool_event_id')::uuid <> spool_event
+    or (public.list_pos58_pending_owner_confirmation(owner_id,25)->0->>'job_id')::int <> 19001
+    or public.list_pos58_pending_owner_confirmation(owner_id,25)->0->>'payment_method' <> 'Cash'
+  then raise exception 'Owner audit queue bound wrong job or payment'; end if;
+  begin
+    perform public.list_pos58_pending_owner_confirmation(gen_random_uuid(),25);
+    raise exception 'Unauthorized Owner audit queue accepted';
+  exception when insufficient_privilege then null; end;
   perform public.record_receipt_gdi_evidence(spool_event,request_id,terminal,19001,'SPOOL_SUBMITTED',null,'synthetic-stage-observation');
   begin
     perform public.record_receipt_gdi_evidence(spool_event,request_id,terminal,19002,'SPOOL_SUBMITTED',null,'synthetic-stage-observation');
