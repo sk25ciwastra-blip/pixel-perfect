@@ -571,14 +571,15 @@ function Ringkasan() {
       const paket = packages.rows.find((item) => item.id === trx.package_id);
       const chargeKind = first.charge_event_id ? chargeEventKinds.data?.[first.charge_event_id] : undefined;
       const jenisTransaksi = jenisPembayaranAktivitas(first.kind, chargeKind, Boolean(trx.scheduled_check_in), Boolean(first.charge_event_id));
-      const lokasi = [room?.room_number, paket?.name ? kodePaket(paket.name) : null].filter(Boolean).join("/");
+      const lokasi = [room?.room_number, paket?.name ? kodePaket(paket.name) : null].filter(Boolean).join(" | ");
       return [{
         id: "in-" + first.id,
         trxId: trx.id,
         expenseId: null,
         jenis: "masuk" as const,
         judul: namaDepan(guest?.full_name),
-        detailAkhiran: lokasi,
+        detailAkhiran: guest?.phone ? guest.phone.replace(/\D/g, "").slice(-4) : "",
+        lokasi,
         catatan: "",
         operator: "",
         sub: jenisTransaksi,
@@ -600,6 +601,7 @@ function Ringkasan() {
             jenis: "keluar" as const,
             judul: expense.category,
             detailAkhiran: bagianCatatan || operator,
+            lokasi: "",
             catatan,
             operator,
             sub: "Expense",
@@ -1168,14 +1170,15 @@ function Ringkasan() {
                 </div>
               ) : (
                 <div className="db-activity-table mx-4 mb-0 min-h-0 min-w-0 flex-1 overflow-auto rounded-lg tabel-krem shadow-lg" aria-label="Daftar aktivitas terbaru yang dapat digulir">
-                  <table className="db-activity-grid w-full min-w-[490px] table-fixed text-center text-xs font-semibold pemisah-kolom [&_th]:text-center [&_td]:text-center">
-                    <colgroup><col /><col /><col /><col /><col /></colgroup>
+                  <table className="db-activity-grid w-full min-w-[520px] table-fixed text-center text-xs font-semibold pemisah-kolom [&_th]:text-center [&_td]:text-center">
+                    <colgroup><col /><col /><col /><col /><col /><col /></colgroup>
                     <thead className="sticky top-0 z-10">
                       <tr>
                         <th scope="col">Arus</th>
                         <th scope="col">Detail Transaksi</th>
-                        <th scope="col">Jenis Transaksi</th>
+                        <th scope="col">ID Transaksi</th>
                         <th scope="col">Waktu</th>
+                        <th scope="col">Metode Pembayaran</th>
                         <th scope="col">Nominal</th>
                       </tr>
                     </thead>
@@ -1183,9 +1186,8 @@ function Ringkasan() {
                       {transaksiTerbaru.map((t) => {
                         const metodeDitampilkan = t.metode.map((metode) => {
                           const kode = metode.toLowerCase();
-                          const warna = kode === "qris" ? "var(--premium-info)" : kode === "transfer" ? "var(--v0-ungu)" : "var(--gold-dark)";
-                          return { kode: metode, label: kode === "qris" ? "QRIS" : kode === "transfer" ? "TRANSFER" : "CASH", warna };
-                        });
+                          return kode === "qris" ? "QRIS" : kode === "transfer" ? "TRANSFER" : "CASH";
+                        }).join(" · ");
                         const bisaBukaDetail = Boolean(t.trxId || t.expenseId);
                         const bukaDetail = () => {
                           if (t.trxId) setDetailTransactionId(t.trxId);
@@ -1214,9 +1216,17 @@ function Ringkasan() {
                               </span>
                             </td>
                             <td className="db-activity-identity">
-                              <p className="db-activity-name" title={[t.judul, t.detailAkhiran].filter(Boolean).join(" • ")}>
-                                {t.judul}{t.detailAkhiran && <span className="db-activity-detail-suffix"> • {t.detailAkhiran}</span>}
+                              <p className="db-activity-name" title={[t.judul, t.detailAkhiran].filter(Boolean).join(" · ")}>
+                                {t.judul}{t.detailAkhiran && <span className="db-activity-detail-suffix"> · {t.detailAkhiran}</span>}
                               </p>
+                              <p className="db-activity-subdetail" title={[t.sub, t.lokasi].filter(Boolean).join(" · ")}>
+                                {t.sub}{t.lokasi && <span> · {t.lokasi}</span>}
+                              </p>
+                              {t.jenis === "keluar" && catatanAktivitas && (
+                                <span className="sr-only">{catatanAktivitas}</span>
+                              )}
+                            </td>
+                            <td className="db-activity-reference">
                               {t.nomor !== "—" && bisaBukaDetail ? (
                                 <Button
                                   type="button"
@@ -1228,27 +1238,17 @@ function Ringkasan() {
                               ) : (
                                 <span className="db-activity-number block font-mono">{t.nomor}</span>
                               )}
-                              {t.jenis === "keluar" && catatanAktivitas && (
-                                <span className="sr-only">{catatanAktivitas}</span>
-                              )}
-                            </td>
-                            <td>
-                              <span className={"db-activity-kind " + (t.jenis === "masuk" ? "db-activity-kind-income" : "db-activity-kind-expense")}>{t.sub}</span>
                             </td>
                             <td className="tabular-nums">
                               <time dateTime={t.waktu} title={jamWib(t.waktu) + " WIB"} className="db-activity-time">{jamWib(t.waktu)}</time>
                             </td>
                             <td>
-                              <div className="db-activity-payment">
-                                <span className={"db-activity-amount tabular-nums " + (t.jenis === "masuk" ? "db-activity-income" : "db-activity-expense")}>
-                                  {t.jenis === "masuk" ? "+" : "–"}{rupiah(t.nominal)}
-                                </span>
-                                <span className="db-activity-methods">
-                                  {metodeDitampilkan.map((metode) => (
-                                    <span key={metode.kode} className="db-activity-method" style={{ color: metode.warna, borderColor: "color-mix(in oklab, " + metode.warna + " 48%, transparent)", backgroundColor: "color-mix(in oklab, " + metode.warna + " 8%, transparent)" }}>{metode.label}</span>
-                                  ))}
-                                </span>
-                              </div>
+                              <span className="db-activity-payment-method" title={metodeDitampilkan}>{metodeDitampilkan}</span>
+                            </td>
+                            <td>
+                              <span className={"db-activity-amount tabular-nums " + (t.jenis === "masuk" ? "db-activity-income" : "db-activity-expense")}>
+                                {t.jenis === "masuk" ? "+" : "–"}{rupiah(t.nominal)}
+                              </span>
                             </td>
                           </tr>
                         );
