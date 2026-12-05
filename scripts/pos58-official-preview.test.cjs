@@ -228,6 +228,92 @@ test('HTTP spool intake requires enabled origin, enrolled key and signed technic
   assert.equal(calls[0].args._confirmed_by, null);
 });
 
+test('Owner confirmation form requires observation and reuses its identifier after an uncertain response', async () => {
+  const values = [];
+  const refs = [];
+  const calls = [];
+  let stateIndex = 0;
+  let refIndex = 0;
+  let fail = true;
+  const jsx = (type, props) => ({ type, props });
+  const { Pos58OwnerConfirmation } = load('src/components/pos58-owner-confirmation.tsx', {
+    'react/jsx-runtime': { jsx, jsxs: jsx },
+    react: {
+      useState(initial) {
+        const i = stateIndex++;
+        if (!(i in values)) values[i] = initial;
+        return [values[i], value => { values[i] = value; }];
+      },
+      useRef(initial) {
+        const i = refIndex++;
+        return refs[i] ??= { current: initial };
+      },
+    },
+    '@/components/ui/button': { Button: 'Button' },
+    '@/components/ui/input': { Input: 'Input' },
+    '@/lib/pos58-official.functions': { async confirmPos58Physical(value) {
+      calls.push(value.data);
+      if (fail) throw Error('Uncertain');
+    } },
+  }, { crypto: { randomUUID } });
+  function render() {
+    stateIndex = 0;
+    refIndex = 0;
+    return Pos58OwnerConfirmation();
+  }
+  const submit = () => render().props.onSubmit({ preventDefault() {} });
+  let children = render().props.children;
+  assert.equal(children[3].props.disabled, true);
+  children[0].props.children[1].props.onChange({ target: { value: fixture.print_request_id } });
+  children[1].props.children[1].props.onChange({ target: { value: randomUUID() } });
+  await submit();
+  assert.equal(calls.length, 0);
+  children = render().props.children;
+  children[2].props.children[0].props.onChange({ target: { checked: true } });
+  await Promise.all([submit(), submit()]);
+  assert.equal(calls.length, 1);
+  assert.equal(render().props.children[4].props.role, 'alert');
+  fail = false;
+  await submit();
+  assert.equal(calls[1].confirmationId, calls[0].confirmationId);
+  assert.equal(render().props.children[4].props.role, 'status');
+  assert.equal(render().props.children[3].props.disabled, true);
+});
+
+test('Owner confirmation endpoint derives actor from the session and denies other roles', async () => {
+  const handlers = [];
+  const validators = [];
+  const writes = [];
+  let enabled = false;
+  const chain = {
+    middleware() { return this; },
+    validator(schema) { validators.push(schema); return this; },
+    handler(fn) { handlers.push(fn); return fn; },
+  };
+  const { confirmPos58Physical } = load('src/lib/pos58-official.functions.ts', {
+    '@tanstack/react-start': { createServerFn: () => chain },
+    '@tanstack/react-start/server': { getRequest: () => ({ url: 'http://127.0.0.1:4184' }) },
+    '@/integrations/supabase/auth-middleware': { requireSupabaseAuth: {} },
+    './pos58-audit-http.server': { pos58AuditAllowed: () => enabled },
+    '@/integrations/supabase/client.server': { supabaseAdmin: { rpc(name, args) {
+      writes.push({ name, args });
+      return { error: null };
+    } } },
+  });
+  const data = { printRequestId: randomUUID(), spoolEventId: randomUUID(), confirmationId: randomUUID() };
+  const context = { userId: fixture.actor_id, supabase: { rpc: () => ({ data: false }) } };
+  assert.equal(validators[0].safeParse({ ...data, _owner_id: randomUUID() }).success, false);
+  await assert.rejects(confirmPos58Physical({ data, context }), /belum diizinkan/);
+  enabled = true;
+  await assert.rejects(confirmPos58Physical({ data, context }), /Hanya Owner/);
+  assert.equal(writes.length, 0);
+  context.supabase.rpc = (name, args) => ({ data: name === 'has_role' && args._user_id === fixture.actor_id && args._role === 'owner' });
+  await confirmPos58Physical({ data, context });
+  assert.equal(writes[0].name, 'confirm_pos58_owner_evidence');
+  assert.equal(writes[0].args._owner_id, fixture.actor_id);
+  assert.equal(writes[0].args._spool_event_id, data.spoolEventId);
+});
+
 test('Windows verifies the separately pinned key and renders official data only in preview', {
   skip: process.platform !== 'win32' || process.env['POS58_VERIFY_WINDOWS'] !== '1',
 }, () => {
