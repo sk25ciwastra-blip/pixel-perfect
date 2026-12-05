@@ -1089,12 +1089,11 @@ function Ringkasan() {
                   </table>
                 </div>
               )}
-              <div className="db-room-operational-note mt-auto px-4 pb-3 pt-2" role="note" aria-label="Informasi Operasional">
-                <div className="db-room-operational-note-heading mb-1 flex items-center gap-2">
-                  <Info className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span>Informasi Operasional</span>
-                </div>
-                <p className="db-room-operational-note-text text-[11px] italic leading-relaxed">
+              <div className="db-room-operational-note mt-auto flex min-w-0 items-center gap-1.5 px-4 pb-2 pt-1" role="note" aria-label="Informasi Operasional">
+                <Info className="db-room-operational-note-icon size-3.5 shrink-0 text-white" strokeWidth={2.4} aria-hidden="true" />
+                <span className="db-room-operational-note-heading shrink-0">Informasi Operasional</span>
+                <span className="db-room-operational-colon shrink-0" aria-hidden="true">:</span>
+                <p className="db-room-operational-note-text min-w-0 text-[11px] italic leading-snug">
                   Booking ditampilkan mulai 24 jam sebelum jadwal check-in
                   <span className="db-room-note-separator" aria-hidden="true"> / </span>
                   Masa toleransi check-out berlaku selama 15 menit.
