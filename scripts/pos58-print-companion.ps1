@@ -6,6 +6,9 @@ param(
     [Parameter(ParameterSetName='Import')][string]$PreviewPath,
     [Parameter(ParameterSetName='Import')][switch]$PrintOnce,
     [Parameter(ParameterSetName='Import')]
+    [Parameter(ParameterSetName='Gui')]
+    [Parameter(ParameterSetName='Inbox')][switch]$EnableOfficialPhysicalPrint,
+    [Parameter(ParameterSetName='Import')]
     [Parameter(ParameterSetName='Gui')][switch]$PreviewOnly,
     [Parameter(Mandatory, ParameterSetName='Gui')][switch]$Gui,
     [Parameter(Mandatory, ParameterSetName='Identity')][switch]$ShowTerminalId,
@@ -62,12 +65,16 @@ function Import-DemoData($path) {
         $reader = [IO.StreamReader]::new($file)
         try { $encoded = $reader.ReadToEnd() } finally { $reader.Dispose() }
     } finally { $file.Dispose() }
-    $official = $encoded.StartsWith('B25POS58O1.', [StringComparison]::Ordinal)
+    $officialPreview = $encoded.StartsWith('B25POS58O1.', [StringComparison]::Ordinal)
+    $officialPhysical = $encoded.StartsWith('B25POS58P1.', [StringComparison]::Ordinal)
+    $official = $officialPreview -or $officialPhysical
     $signed = $official -or $encoded.StartsWith('B25POS58S1.', [StringComparison]::Ordinal)
     if ($signed) {
         $parts = $encoded.Split('.')
         if ($parts.Count -ne 3) { throw 'Format paket bertanda tangan tidak valid.' }
-        $keyName = if ($official) { 'pos58-official-preview-public-key.json' } else { 'pos58-demo-public-key.json' }
+        $keyName = if ($officialPhysical) { 'pos58-official-print-public-key.json' }
+            elseif ($officialPreview) { 'pos58-official-preview-public-key.json' }
+            else { 'pos58-demo-public-key.json' }
         $keyPath = Join-Path $PSScriptRoot $keyName
         if (-not (Test-Path -LiteralPath $keyPath -PathType Leaf)) { throw 'Kunci paket belum dipasang pada pendamping.' }
         $key = Get-Content -LiteralPath $keyPath -Raw | ConvertFrom-Json
@@ -94,7 +101,7 @@ function Import-DemoData($path) {
     }
     $data = [Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json
     if ($official) {
-        Assert-OfficialPreview $data
+        Assert-OfficialPreview $data -Physical:$officialPhysical
         Assert-DemoExpiry $data
         return $data
     }
@@ -158,7 +165,8 @@ function Test-OfficialTime($value) {
         [DateTimeOffset]::TryParse($value,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::None,[ref]$parsed)
 }
 
-function Assert-OfficialPreview($data) {
+function Assert-OfficialPreview($data, [switch]$Physical) {
+    $expectedSchema = if ($Physical) { 'pos58-official-print-v1' } else { 'pos58-official-preview-v1' }
     $fields = @('schema','terminal_id','receipt_id','payment_id','actor_id','print_request_id','print_no',
         'transaction_number','registration_number','payment_reference','transaction_type','room','room_type',
         'package_name','check_in','check_out','current_payment','payment_history','total_bill','total_paid',
@@ -168,7 +176,7 @@ function Assert-OfficialPreview($data) {
         $fields += 'refund_total'
     }
     if ($data -isnot [pscustomobject] -or @(Compare-Object $fields @($data.PSObject.Properties.Name) -CaseSensitive).Count -ne 0 -or
-        $data.schema -isnot [string] -or $data.schema -cne 'pos58-official-preview-v1' -or
+        $data.schema -isnot [string] -or $data.schema -cne $expectedSchema -or
         $data.terminal_id -isnot [string] -or $data.terminal_id -cne $terminalId) {
         throw 'Skema atau identitas terminal pratinjau resmi tidak valid.'
     }
@@ -206,6 +214,7 @@ function Assert-DemoExpiry($data) {
     $minutes = switch -CaseSensitive ($data.schema) {
         'pos58-web-demo-v1' {31}
         'pos58-official-preview-v1' {6}
+        'pos58-official-print-v1' {6}
         default {return}
     }
     $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
@@ -214,7 +223,9 @@ function Assert-DemoExpiry($data) {
 }
 
 function Test-PackagePreviewOnly($data) {
-    return $PreviewOnly.IsPresent -or $data.schema -cne 'pos58-demo-v1'
+    return $PreviewOnly.IsPresent -or
+        ($data.schema -cne 'pos58-demo-v1' -and
+         -not ($data.schema -ceq 'pos58-official-print-v1' -and $EnableOfficialPhysicalPrint.IsPresent))
 }
 
 function Write-PrintEvent($file, $data, $status, $detail) {
