@@ -200,6 +200,9 @@
   overscroll-behavior: contain;
 }
 .db-panel-operasional .db-activity-table .db-activity-grid {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
   height: auto;
   font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
   background: var(--premium-paper);
@@ -209,15 +212,14 @@
   border-collapse: separate;
   border-spacing: 0;
 }
-.db-activity-grid colgroup > col:nth-child(1) { width: 7%; }
-.db-activity-grid colgroup > col:nth-child(2) { width: 29%; }
-.db-activity-grid colgroup > col:nth-child(3) { width: 25%; }
-.db-activity-grid colgroup > col:nth-child(4) { width: 10%; }
-.db-activity-grid colgroup > col:nth-child(5) { width: 13%; }
-.db-activity-grid colgroup > col:nth-child(6) { width: 16%; }
+.db-activity-grid colgroup > col:nth-child(1) { width: 12%; } /* Waktu */
+.db-activity-grid colgroup > col:nth-child(2) { width: 28%; } /* Detail */
+.db-activity-grid colgroup > col:nth-child(3) { width: 25%; } /* ID */
+.db-activity-grid colgroup > col:nth-child(4) { width: 15%; } /* Metode */
+.db-activity-grid colgroup > col:nth-child(5) { width: 20%; } /* Nominal */
 .db-activity-grid thead tr { height: 56px; }
 /* Keep headers and their content centered on identical column axes.
-   The horizontal space is distributed across six fixed columns; modest cell
+   The horizontal space is distributed across five fixed columns; modest cell
    padding leaves safe breathing room on narrow desktop dashboard cards. */
 .db-panel-operasional .db-activity-table .db-activity-grid thead th {
   background: linear-gradient(180deg, var(--premium-highlight), var(--success-paper));
@@ -267,7 +269,7 @@
 .db-panel-operasional .db-activity-table .db-activity-grid :is(thead th, tbody td):nth-child(3) {
   padding-inline: 3px;
 }
-.db-panel-operasional .db-activity-table .db-activity-grid :is(thead th, tbody td):nth-child(5) {
+.db-panel-operasional .db-activity-table .db-activity-grid :is(thead th, tbody td):nth-child(4) {
   padding-inline: 3px;
 }
 .db-panel-operasional .db-activity-table .db-activity-grid tbody tr:nth-child(even) td {
@@ -282,15 +284,6 @@
   outline: 2px solid var(--gold-dark);
   outline-offset: -2px;
 }
-.db-activity-flow {
-  display: inline-flex;
-  width: 24px;
-  height: 24px;
-  align-items: center;
-  justify-content: center;
-}
-.db-activity-flow-in { color: #166d49; }
-.db-activity-flow-out { color: #ad2939; }
 .db-activity-identity { text-align: center !important; }
 .db-activity-name {
   max-width: 100%;
@@ -325,11 +318,14 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 9.5px;
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 700;
   line-height: 1.35;
+  letter-spacing: -0.02em;
   margin-inline: auto;
   text-align: center;
-  color: var(--gold-dark);
+  color: var(--premium-ink);
 }
 .db-panel-operasional .db-activity-table button.db-activity-number:hover,
 .db-panel-operasional .db-activity-table button.db-activity-number:focus-visible {
@@ -373,6 +369,8 @@
   border-color: color-mix(in oklab, #ad2939 36%, var(--premium-line));
 }
 @media (max-width: 640px) {
+  /* Phones may scroll horizontally; desktop panels must fit without it. */
+  .db-panel-operasional .db-activity-table .db-activity-grid { min-width: 440px; }
   .db-panel-operasional .db-activity-table .db-activity-grid thead th { font-size: 11px; }
   .db-panel-operasional .db-activity-table .db-activity-grid tbody td { font-size: 12px; padding-block: 8px; }
 }

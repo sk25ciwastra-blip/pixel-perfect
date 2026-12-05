@@ -5,7 +5,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Info,
   CreditCard,
-  ArrowDownLeft,
   ArrowUpRight,
   ArrowLeftRight,
   X,
@@ -1170,14 +1169,13 @@ function Ringkasan() {
                 </div>
               ) : (
                 <div className="db-activity-table mx-4 mb-0 min-h-0 min-w-0 flex-1 overflow-auto rounded-lg tabel-krem shadow-lg" aria-label="Daftar aktivitas terbaru yang dapat digulir">
-                  <table className="db-activity-grid w-full min-w-[520px] table-fixed text-center text-xs font-semibold pemisah-kolom [&_th]:text-center [&_td]:text-center">
-                    <colgroup><col /><col /><col /><col /><col /><col /></colgroup>
+                  <table className="db-activity-grid w-full min-w-0 table-fixed text-center text-xs font-semibold pemisah-kolom [&_th]:text-center [&_td]:text-center">
+                    <colgroup><col /><col /><col /><col /><col /></colgroup>
                     <thead className="sticky top-0 z-10">
                       <tr>
-                        <th scope="col">Arus</th>
+                        <th scope="col">Waktu</th>
                         <th scope="col">Detail Transaksi</th>
                         <th scope="col">ID Transaksi</th>
-                        <th scope="col">Waktu</th>
                         <th scope="col">Metode Pembayaran</th>
                         <th scope="col">Nominal</th>
                       </tr>
@@ -1208,12 +1206,8 @@ function Ringkasan() {
                               }
                             } : undefined}
                           >
-                            <td>
-                              <span className={"db-activity-flow " + (t.jenis === "masuk" ? "db-activity-flow-in" : "db-activity-flow-out")}
-                                role="img" aria-label={t.jenis === "masuk" ? "Uang masuk" : "Uang keluar"}
-                                title={t.jenis === "masuk" ? "Pemasukan" : "Pengeluaran"}>
-                                {t.jenis === "masuk" ? <ArrowUpRight className="size-4" strokeWidth={2.2} /> : <ArrowDownLeft className="size-4" strokeWidth={2.2} />}
-                              </span>
+                            <td className="tabular-nums">
+                              <time dateTime={t.waktu} title={jamWib(t.waktu) + " WIB"} className="db-activity-time">{jamWib(t.waktu)}</time>
                             </td>
                             <td className="db-activity-identity">
                               <p className="db-activity-name" title={[t.judul, t.detailAkhiran].filter(Boolean).join(" · ")}>
@@ -1231,16 +1225,13 @@ function Ringkasan() {
                                 <Button
                                   type="button"
                                   variant="link"
-                                  className="db-activity-number h-auto max-w-full p-0 font-mono font-bold"
+                                  className="db-activity-number h-auto max-w-full p-0 font-bold"
                                   aria-label={"Lihat detail " + (t.jenis === "masuk" ? "transaksi " : "pengeluaran ") + t.nomor}
                                   onClick={(event) => { event.stopPropagation(); bukaDetail(); }}
                                 >{t.nomor}</Button>
                               ) : (
-                                <span className="db-activity-number block font-mono">{t.nomor}</span>
+                                <span className="db-activity-number block">{t.nomor}</span>
                               )}
-                            </td>
-                            <td className="tabular-nums">
-                              <time dateTime={t.waktu} title={jamWib(t.waktu) + " WIB"} className="db-activity-time">{jamWib(t.waktu)}</time>
                             </td>
                             <td>
                               <span className="db-activity-payment-method" title={metodeDitampilkan}>{metodeDitampilkan}</span>
