@@ -1105,13 +1105,13 @@ function Ringkasan() {
             </section>
 
             {/* Transaksi terbaru */}
-            <section className="panel-mewah db-panel-operasional db-recent-transactions-panel flex min-h-0 min-w-0 flex-col overflow-hidden p-4" aria-labelledby="judul-trx-terbaru">
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-                <div className="flex min-w-0 items-center gap-2">
+            <section className="panel-mewah db-panel-operasional db-recent-transactions-panel flex min-h-0 min-w-0 flex-col overflow-hidden" aria-labelledby="judul-trx-terbaru">
+              <div className="db-room-status-heading flex flex-wrap items-center justify-between gap-x-3 gap-y-3 px-4 pb-3 pt-4">
+                <div className="flex min-w-0 items-center gap-3">
                   <span className="ikon-bulat size-10 shrink-0 text-gold"><FileText className="size-5" strokeWidth={1.6} /></span>
-                  <div>
-                    <h2 id="judul-trx-terbaru" className="font-serif text-lg font-semibold">Transaksi Terbaru</h2>
-                    <p className="text-xs text-muted-foreground">Aktivitas Cash Flow Terkini</p>
+                  <div className="min-w-0">
+                    <h2 id="judul-trx-terbaru" className="font-serif text-lg font-semibold">Aktivitas Terbaru <span className="text-gold-light">(Real-time)</span></h2>
+                    <p className="text-xs text-muted-foreground">Pantau transaksi dan pengeluaran operasional</p>
                   </div>
                 </div>
                 {bolehAksiTransaksi && (
@@ -1120,44 +1120,90 @@ function Ringkasan() {
                   </Link>
                 )}
               </div>
-              <div className="mt-4 h-px bg-gradient-to-r from-gold/40 via-gold/10 to-transparent" />
               {transaksiTerbaru.length === 0 ? (
-                <div className="grid flex-1 place-items-center py-10 text-center">
+                <div className="db-activity-empty mx-4 mb-4 flex min-w-0 flex-1 items-center justify-center rounded-xl border border-dashed border-gold/25 bg-navy-deep/50 px-4 py-8 text-center">
                   <div>
                     <Receipt className="mx-auto size-8 text-gold/60" strokeWidth={1.4} />
-                    <p className="mt-3 text-sm text-muted-foreground">Belum ada transaksi tercatat.</p>
+                    <p className="mt-3 text-sm text-muted-foreground">Belum ada aktivitas tercatat.</p>
                   </div>
                 </div>
               ) : (
-                <ol className="db-transaksi-list mt-1 min-h-0 flex-1 overflow-y-auto overflow-x-hidden pr-2 divide-y divide-gold/15" aria-label="Daftar transaksi terbaru yang dapat digulir">
-                  {transaksiTerbaru.map((t) => {
-                    const metodeKode = t.metode.toLowerCase();
-                    const warnaMetode = metodeKode === "qris" ? "var(--v0-info)" : metodeKode === "transfer" ? "var(--v0-ungu)" : "var(--gold)";
-                    const labelMetode = metodeKode === "qris" ? "QRIS" : metodeKode === "transfer" ? "TRANSFER" : "CASH";
-                    return (
-                      <li key={t.id} className="db-recent-row py-1.5">
-                        <span aria-hidden="true" className={`inline-flex size-9 shrink-0 items-center justify-center rounded-lg border ${t.jenis === "masuk" ? "border-siap/40 bg-siap/10 text-siap-foreground" : "border-bahaya/40 bg-bahaya/10 text-bahaya-foreground"}`}>
-                          {t.jenis === "masuk" ? <ArrowDownLeft className="size-4" strokeWidth={2} /> : <ArrowUpRight className="size-4" strokeWidth={2} />}
-                        </span>
-                        <div className="db-recent-identity min-w-0">
-                          <p className="truncate text-sm font-medium leading-snug">{t.judul}{t.jenis === "masuk" && t.wa && <span className="tabular-nums"> - {t.wa}</span>}</p>
-                          <p className="truncate text-[10px] leading-snug text-muted-foreground" aria-hidden={t.jenis !== "keluar" || !(t.catatan || t.operator)}>{t.jenis === "keluar" ? [t.catatan, t.operator && `Oleh ${t.operator}`].filter(Boolean).join(" - ") || "\u00a0" : "\u00a0"}</p>
-                          {t.nomor !== "—" && (t.trxId || t.expenseId) ? (
-                            <Button variant="link" className="h-auto p-0 font-mono text-[11px] font-bold leading-snug text-gold hover:text-gold-light" onClick={() => (t.trxId ? setDetailTransactionId(t.trxId) : t.expenseId ? setDetailExpenseId(t.expenseId) : undefined)}>{t.nomor}</Button>
-                          ) : <span className="font-mono text-[11px] text-gold">{t.nomor}</span>}
-                        </div>
-                        <div className="db-recent-status flex flex-col items-center justify-center border-l border-gold/20">
-                          <span className={`db-recent-badge rounded-full border text-[9px] font-semibold uppercase tracking-wide ${t.jenis === "masuk" ? "border-gold/40 text-foreground/90" : "border-bahaya/50 bg-bahaya/10 text-bahaya-foreground"}`}>{t.jenis === "masuk" ? (t.sub || "Pembayaran") : "EXPENSE"}</span>
-                          <span className="db-recent-time tabular-nums text-muted-foreground">{jamWib(t.waktu)} WIB</span>
-                        </div>
-                        <div className="db-recent-amount flex flex-col items-end justify-center">
-                          <p className={`whitespace-nowrap text-base font-bold tabular-nums ${t.jenis === "masuk" ? "text-siap-foreground" : "text-bahaya-foreground"}`}>{t.jenis === "masuk" ? "+ " : "– "}{rupiah(t.nominal)}</p>
-                          <span className="db-recent-method inline-flex items-center rounded-md border px-2 text-[9px] font-bold tracking-[0.08em]" style={{ color: warnaMetode, borderColor: `color-mix(in oklab, ${warnaMetode} 45%, transparent)`, backgroundColor: `color-mix(in oklab, ${warnaMetode} 12%, transparent)` }}>{labelMetode}</span>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ol>
+                <div className="db-activity-table mx-4 mb-4 min-h-0 min-w-0 flex-1 overflow-auto rounded-lg tabel-krem shadow-lg" aria-label="Daftar aktivitas terbaru yang dapat digulir">
+                  <table className="db-activity-grid w-full min-w-[360px] table-fixed text-center text-xs font-semibold [&_th]:text-center [&_td]:text-center">
+                    <colgroup><col /><col /><col /><col /></colgroup>
+                    <thead className="sticky top-0 z-10">
+                      <tr>
+                        <th scope="col">Nama / ID</th>
+                        <th scope="col">Jenis</th>
+                        <th scope="col">Waktu</th>
+                        <th scope="col">Nominal</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {transaksiTerbaru.map((t) => {
+                        const metodeKode = t.metode.toLowerCase();
+                        const warnaMetode = metodeKode === "qris" ? "var(--premium-info)" : metodeKode === "transfer" ? "var(--v0-ungu)" : "var(--gold-dark)";
+                        const labelMetode = metodeKode === "qris" ? "QRIS" : metodeKode === "transfer" ? "TRANSFER" : "CASH";
+                        const bisaBukaDetail = Boolean(t.trxId || t.expenseId);
+                        const bukaDetail = () => {
+                          if (t.trxId) setDetailTransactionId(t.trxId);
+                          else if (t.expenseId) setDetailExpenseId(t.expenseId);
+                        };
+                        const tipeAktivitas = t.jenis === "masuk" ? (t.sub || "Pembayaran") : "EXPENSE";
+                        const catatanAktivitas = [t.catatan, t.operator && ("Oleh " + t.operator)].filter(Boolean).join(" - ");
+                        return (
+                          <tr
+                            key={t.id}
+                            className={"db-activity-row " + (bisaBukaDetail ? "db-activity-row-action" : "")}
+                            tabIndex={bisaBukaDetail ? 0 : undefined}
+                            title={bisaBukaDetail ? ("Lihat detail " + (t.jenis === "masuk" ? "transaksi" : "pengeluaran")) : undefined}
+                            onClick={bisaBukaDetail ? bukaDetail : undefined}
+                            onKeyDown={bisaBukaDetail ? (event) => {
+                              if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                                event.preventDefault();
+                                bukaDetail();
+                              }
+                            } : undefined}
+                          >
+                            <td className="db-activity-identity">
+                              <p className="db-activity-name" title={t.judul + (t.jenis === "masuk" && t.wa ? " - " + t.wa : "")}>
+                                {t.judul}{t.jenis === "masuk" && t.wa && <span className="tabular-nums"> - {t.wa}</span>}
+                              </p>
+                              {t.jenis === "keluar" && catatanAktivitas && (
+                                <p className="db-activity-note" title={catatanAktivitas}>{catatanAktivitas}</p>
+                              )}
+                              {t.nomor !== "—" && bisaBukaDetail ? (
+                                <Button
+                                  type="button"
+                                  variant="link"
+                                  className="db-activity-number h-auto max-w-full p-0 font-mono font-bold"
+                                  aria-label={"Lihat detail " + (t.jenis === "masuk" ? "transaksi " : "pengeluaran ") + t.nomor}
+                                  onClick={(event) => { event.stopPropagation(); bukaDetail(); }}
+                                >{t.nomor}</Button>
+                              ) : (
+                                <span className="db-activity-number block font-mono">{t.nomor}</span>
+                              )}
+                            </td>
+                            <td>
+                              <span className={"db-activity-kind " + (t.jenis === "masuk" ? "db-activity-kind-income" : "db-activity-kind-expense")}>{tipeAktivitas}</span>
+                            </td>
+                            <td className="tabular-nums">
+                              <time dateTime={t.waktu} className="db-activity-time">{jamWib(t.waktu)}<span> WIB</span></time>
+                            </td>
+                            <td>
+                              <div className="db-activity-payment">
+                                <span className={"db-activity-amount tabular-nums " + (t.jenis === "masuk" ? "db-activity-income" : "db-activity-expense")}>
+                                  {t.jenis === "masuk" ? "+ " : "– "}{rupiah(t.nominal)}
+                                </span>
+                                <span className="db-activity-method" style={{ color: warnaMetode, borderColor: "color-mix(in oklab, " + warnaMetode + " 48%, transparent)", backgroundColor: "color-mix(in oklab, " + warnaMetode + " 8%, transparent)" }}>{labelMetode}</span>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </section>
           </div>

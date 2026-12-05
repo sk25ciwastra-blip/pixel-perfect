@@ -30,23 +30,24 @@ check("Icon, title, description are centered as one group", room.includes(
 check("Copy for no monitored rooms is explicit", room.includes(
   "Belum ada kamar yang perlu dipantau saat ini"
 ));
-check("Real-time labels include all 6 statuses", room.includes(
-  "terisi, booking, persiapan, terlambat, toleransi, dan overtime"
+check("Real-time labels match the five current indicators", room.includes(
+  "terisi, booking, terlambat, toleransi, dan overtime"
 ));
 check("If cleaning/action is outstanding, avoid false no-rooms-to-monitor claim",
   view.includes('indikator.persiapan > 0 || (indikator.perluTindakan ?? 0) > 0') &&
-  room.includes('adaKondisiKamarLain ? "Tidak ada kamar terisi atau booking hari ini"')
+  room.includes('adaKondisiKamarLain ? "Tidak ada kamar terisi atau Booking dalam 24 jam mendatang"')
 );
-check("Bottom status chips remain, except the Owner-removed orange Perlu Tindakan",
-  room.includes('aria-label="Indikator status kamar" className="mt-auto') &&
+check("Status indicators stay in the header, excluding retired Persiapan and Perlu Tindakan",
+  room.includes('aria-label="Indikator status kamar" className="db-room-status-indicators') &&
   room.includes("indikatorStatus.map((status) =>") &&
   view.includes('label: "Overtime"') &&
   view.includes('label: "Terlambat"') &&
   view.includes('label: "Toleransi"') &&
-  !view.includes('label: "Perlu Tindakan", warna: "var(--v0-oranye)"')
+  !view.includes('label: "Perlu Tindakan", warna: "var(--v0-oranye)"') &&
+  !view.includes('label: "Persiapan", warna:')
 );
 check("Existing room and booking action targets remain", room.includes(
-  'Link to="/kamar" search={{ bagian: "terisi" } as never'
+  'onClick={() => setDetailTransactionId(item.id)}'
 ) && room.includes("onClick={() => void checkOut(item.id)}")
   && room.includes("openWhatsApp(guest.phone,")
 );
@@ -55,7 +56,7 @@ check("Transient alerts and overtime actions remain", room.includes("dashboardMe
   && room.includes("overtimePerluTindakan.length > 0 &&")
 );
 check("Populated room table fills remaining fixed-height viewport", room.includes(
-  'db-room-status-table mx-4 mb-3 min-h-0 min-w-0 flex-1 overflow-auto'
+  'db-room-status-table mx-4 mb-0 min-h-0 min-w-0 flex-1 overflow-auto'
 ) && !room.includes('max-h-[400px]'));
 check("Long room lists scroll without increasing paired card height",
   css.includes('.db-room-status-table {') &&
@@ -63,7 +64,7 @@ check("Long room lists scroll without increasing paired card height",
   css.includes('overflow: auto;') &&
   css.includes('overscroll-behavior: contain;') &&
   css.includes('height: 32rem;'));
-check("Empty state fills remainder before bottom chips", css.includes(
+check("Empty state fills remainder before operational note", css.includes(
   ".db-room-status-empty {"
 ) && css.includes("flex: 1 1 auto;") && css.includes("min-height: 0;"));
 check("Mobile status panel is height-bounded", css.includes(

@@ -158,152 +158,157 @@
   }
 }
 
-.db-transaksi-list {
-  min-height: 0;
-  padding-right: 12px;
-  scrollbar-gutter: stable;
-  overscroll-behavior-y: contain;
-}
-.db-recent-transactions-panel .db-transaksi-list {
-  /* Use every available pixel inside the paired 32rem dashboard card.
-     The old max-h-[330px] cut the fifth/sixth transaction halfway and
-     left a large unused dark band below the list. */
-  flex: 1 1 auto;
+/* Aktivitas Terbaru: same warm-white satin paper and header as Status Kamar.
+   Only columns/content differ; no payment, transaction, or expense logic changes. */
+.db-activity-table {
   min-height: 0;
   max-height: none;
-  overflow-y: auto;
-  overflow-x: hidden;
+  flex: 1 1 auto;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
 }
-
-.db-transaksi-list li {
-  min-height: 67px;
-  transition: background 180ms ease;
+.db-panel-operasional .db-activity-table .db-activity-grid {
+  height: auto;
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  background: var(--premium-paper);
+  color: var(--premium-ink);
+  font-size: 13px;
+  font-weight: 600;
+  border-collapse: separate;
+  border-spacing: 0;
 }
-
-.db-transaksi-list li:hover {
-  background: color-mix(in oklab, var(--gold) 5%, transparent);
+.db-activity-grid colgroup > col:nth-child(1) { width: 38%; }
+.db-activity-grid colgroup > col:nth-child(2) { width: 19%; }
+.db-activity-grid colgroup > col:nth-child(3) { width: 17%; }
+.db-activity-grid colgroup > col:nth-child(4) { width: 26%; }
+.db-panel-operasional .db-activity-table .db-activity-grid thead th {
+  background: linear-gradient(180deg, var(--premium-highlight), var(--success-paper));
+  color: var(--premium-ink);
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: 0;
+  padding: 10px 3px;
+  border-bottom: 2px solid color-mix(in oklab, var(--gold-dark) 35%, var(--premium-line));
+  box-shadow: inset 0 1px 0 var(--premium-surface), inset 0 -1px 0 var(--premium-line);
 }
-
-.db-transaksi-list li > span:first-child {
-  box-shadow: var(--finance-panel-relief);
+.db-panel-operasional .db-activity-table .db-activity-grid thead th:not(:last-child) {
+  border-right: 1px solid color-mix(in oklab, var(--premium-line) 80%, transparent);
 }
-
-.db-transaksi-list li > div:nth-child(2) > p:first-child {
-  font-weight: 650;
-  color: var(--foreground);
-  line-height: 1.45;
+.db-panel-operasional .db-activity-table .db-activity-grid tbody td {
+  background: var(--premium-paper);
+  color: var(--premium-ink);
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  padding: 8px 3px;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--premium-line);
 }
-
-.db-transaksi-list li > div:nth-child(2) button {
-  margin-top: 4px;
-  color: var(--gold-light);
-  font-size: 11px;
+.db-panel-operasional .db-activity-table .db-activity-grid tbody tr:nth-child(even) td {
+  background: color-mix(in oklab, var(--premium-highlight) 14%, var(--premium-paper));
 }
-
-.db-transaksi-list li > div:nth-child(3) > span:last-child {
-  color: color-mix(in oklab, var(--foreground) 78%, var(--muted-foreground));
-  font-weight: 500;
+.db-panel-operasional .db-activity-table .db-activity-grid tbody tr:hover td,
+.db-panel-operasional .db-activity-table .db-activity-grid tbody tr:focus-visible td {
+  background: color-mix(in oklab, var(--premium-highlight) 45%, var(--premium-surface));
 }
-
-.db-transaksi-list li > div:last-child > span {
-  box-shadow: var(--finance-panel-relief);
+.db-activity-row-action { cursor: pointer; }
+.db-activity-row-action:focus-visible {
+  outline: 2px solid var(--gold-dark);
+  outline-offset: -2px;
 }
-
-@media (max-width: 600px) {
-  .db-transaksi-list li {
-    column-gap: 6px;
-  }
-  .db-transaksi-list li > span:first-child {
-    width: 28px;
-    height: 32px;
-  }
-  .db-transaksi-list li > div:nth-child(3) {
-    padding-left: 6px;
-  }
-  .db-transaksi-list li > div:nth-child(2) > p:first-child {
-    font-size: 12px;
-  }
-  .db-transaksi-list li > div:nth-child(2) button {
-    font-size: 10px;
-  }
-  .db-transaksi-list li > div:last-child > p {
-    font-size: 14px;
-  }
-}
-
-
-/* Transaksi Terbaru: identical four-column alignment across income/expense rows.
-   Scoped to dashboard only; never changes amounts or transaction logic. */
-.db-transaksi-list .db-recent-row {
-  display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) 84px 112px;
-  align-items: center;
-  column-gap: 8px;
-  min-width: 0;
-  min-height: 66px;
-}
-.db-recent-row .db-recent-icon { place-self: center; }
-.db-recent-row .db-recent-identity {
-  display: grid;
-  grid-template-rows: 19px 14px 20px;
-  align-content: center;
-  min-width: 0;
-}
-.db-recent-row .db-recent-identity > * {
-  min-width: 0;
+.db-activity-identity { text-align: left !important; }
+.db-activity-name {
   max-width: 100%;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--premium-ink);
 }
-.db-transaksi-list .db-recent-row .db-recent-identity button {
-  justify-self: start;
-  margin-top: 0;
+.db-activity-note {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  color: color-mix(in oklab, var(--premium-ink) 65%, var(--premium-paper));
+  font-size: 10px;
+  font-weight: 500;
 }
-.db-recent-row .db-recent-status {
-  min-width: 0;
-  min-height: 42px;
-  padding-left: 7px;
-  gap: 5px;
+.db-panel-operasional .db-activity-table .db-activity-number {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 10px;
+  line-height: 1.35;
+  margin-top: 3px;
+  color: var(--gold-dark);
 }
-.db-recent-row .db-recent-badge {
+.db-panel-operasional .db-activity-table button.db-activity-number:hover,
+.db-panel-operasional .db-activity-table button.db-activity-number:focus-visible {
+  color: var(--premium-ink);
+  text-decoration: underline;
+}
+.db-activity-kind {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 73px;
-  height: 21px;
-  padding: 0 4px;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.db-recent-row .db-recent-time {
+  width: min(100%, 68px);
+  min-height: 21px;
+  padding: 2px 3px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--gold-dark) 40%, var(--premium-line));
   font-size: 10px;
-  white-space: nowrap;
-  text-align: center;
+  font-weight: 750;
+  line-height: 1.15;
+  text-transform: uppercase;
 }
-.db-recent-row .db-recent-amount {
+.db-activity-kind-income { color: var(--premium-ink); }
+.db-activity-kind-expense {
+  color: #ad2939;
+  border-color: color-mix(in oklab, #ad2939 45%, var(--premium-line));
+  background: color-mix(in oklab, #ad2939 5%, var(--premium-paper));
+}
+.db-activity-time { font-size: 10px; white-space: nowrap; }
+.db-activity-payment {
   min-width: 0;
-  gap: 5px;
-  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
 }
-.db-transaksi-list .db-recent-row .db-recent-amount > p {
-  font-size: 14px;
-  line-height: 21px;
-  letter-spacing: -0.025em;
+.db-activity-amount {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
 }
-.db-recent-row .db-recent-method {
+.db-activity-income { color: #166d49; }
+.db-activity-expense { color: #ad2939; }
+.db-activity-method {
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
+  max-width: 100%;
   min-height: 18px;
-  line-height: 1.2;
+  padding: 1px 5px;
+  border: 1px solid;
+  border-radius: 5px;
+  font-size: 9px;
+  line-height: 1.1;
+  font-weight: 750;
+  white-space: nowrap;
 }
-@media (max-width: 440px) {
-  .db-transaksi-list .db-recent-row {
-    grid-template-columns: 29px minmax(0, 1fr) 76px 98px;
-    column-gap: 6px;
-  }
-  .db-recent-row .db-recent-status { padding-left: 5px; }
-  .db-recent-row .db-recent-badge { width: 67px; font-size: 8px; }
-  .db-transaksi-list .db-recent-row .db-recent-amount > p { font-size: 12px; }
+@media (max-width: 640px) {
+  .db-panel-operasional .db-activity-table .db-activity-grid thead th { font-size: 11px; }
+  .db-panel-operasional .db-activity-table .db-activity-grid tbody td { font-size: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -426,16 +431,17 @@
     min-height: 0;
     max-height: 30rem;
   }
-  /* In stacked layouts the right card is not tied to another card's height.
-     Avoid growing infinitely while allowing deliberate internal scrolling. */
-  .db-recent-transactions-panel .db-transaksi-list {
-    flex: 0 1 auto;
-    max-height: min(70dvh, 32rem);
+  /* Match Status Kamar height even when panels stack. Only the table scrolls. */
+  .db-recent-transactions-panel {
+    height: 30rem;
+    min-height: 0;
+    max-height: 30rem;
   }
 }
 
 @media (max-width: 640px) {
-  .db-room-status-panel {
+  .db-room-status-panel,
+  .db-recent-transactions-panel {
     height: 26rem;
     max-height: 26rem;
   }

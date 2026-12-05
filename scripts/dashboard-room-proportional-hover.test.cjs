@@ -22,7 +22,7 @@ assert.ok(css.includes('@media (prefers-reduced-motion: reduce)'), 'Respect redu
 assert.ok(view.includes('room.status !== "ready"'), 'DIRTY and CLEANING remain blocked');
 assert.ok(existing.includes('openCheckIn(booking.id)'), 'Reuse secured Booking flow');
 assert.ok(view.includes('className="sticky top-0 z-10'), 'Sticky header preserved');
-assert.ok(view.includes('aria-label="Indikator status kamar" className="mt-auto'), 'Status chips remain outside the scrolling table');
+assert.ok(view.includes('aria-label="Indikator status kamar" className="db-room-status-indicators'), 'Status chips remain outside the scrolling table');
 assert.ok(css.includes('overflow-y: auto;'), 'Many rooms retain internal scroll');
 assert.ok(!view.includes('rowSpan={'), 'No unstable row merges introduced');
 assert.ok(!css.includes('min-height: 58px;'), 'No forced tall table rows');

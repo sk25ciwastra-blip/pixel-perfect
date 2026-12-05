@@ -1,30 +1,36 @@
 import { test, expect } from 'bun:test';
 import { readFileSync } from 'node:fs';
-const page=readFileSync('src/routes/index.tsx','utf8');
-const css=readFileSync('src/components/dashboard-panel.css','utf8');
-const start=page.indexOf('{/* Transaksi terbaru */}');
-const end=page.indexOf('{/* Tiga modul analitik berjajar */}',start);
-const block=page.slice(start,end);
-test('recent dashboard transaction uses aligned four-column layout and EXPENSE badge',()=>{
+const page = readFileSync('src/routes/index.tsx', 'utf8');
+const css = readFileSync('src/components/dashboard-panel.css', 'utf8');
+const start = page.indexOf('{/* Transaksi terbaru */}');
+const end = page.indexOf('{/* Tiga modul analitik berjajar */}', start);
+const block = page.slice(start, end);
+test('activity table reuses Status Kamar panel and warm-white table design', () => {
   expect(start).toBeGreaterThan(-1);
   expect(end).toBeGreaterThan(start);
-  expect(block).toContain('className="db-recent-row py-1.5"');
-  expect(block).toContain('className="db-recent-identity min-w-0"');
-  expect(block).toContain('className="db-recent-status');
-  expect(block).toContain('className="db-recent-amount');
-  expect(block).toContain('className="db-recent-time');
+  expect(block).toContain('db-room-status-heading flex flex-wrap');
+  expect(block).toContain('Aktivitas Terbaru');
+  expect(block).toContain('db-activity-table mx-4 mb-4');
+  expect(block).toContain('rounded-lg tabel-krem shadow-lg');
+  expect(block).toContain('db-activity-grid w-full min-w-[360px] table-fixed');
+  for (const label of ['Nama / ID', 'Jenis', 'Waktu', 'Nominal']) expect(block).toContain(label);
+  expect(block).toContain('className="sticky top-0 z-10"');
   expect(block).toContain(': "EXPENSE"');
-  expect(block).not.toContain(': "Pengeluaran"');
-  expect(css).toContain('grid-template-columns: 36px minmax(0, 1fr) 84px 112px;');
-  expect(css).toContain('grid-template-rows: 19px 14px 20px;');
-  expect(css).toContain('@media (max-width: 440px)');
+  expect(css).toContain('background: var(--premium-paper)');
+  expect(css).toContain('background: linear-gradient(180deg, var(--premium-highlight), var(--success-paper))');
+  expect(css).toContain('.db-activity-grid colgroup > col:nth-child(4) { width: 26%; }');
 });
-test('original financial records, time, payment method, amount and clickable detail remain',()=>{
+test('payments/expenses keep original data and each detail remains accessible', () => {
+  expect(block).toContain('transaksiTerbaru.map((t)');
   expect(block).toContain('rupiah(t.nominal)');
   expect(block).toContain('jamWib(t.waktu)');
+  expect(block).toContain('t.metode.toLowerCase()');
   expect(block).toContain('labelMetode');
+  expect(block).toContain('t.catatan');
+  expect(block).toContain('t.operator');
   expect(block).toContain('setDetailTransactionId(t.trxId)');
   expect(block).toContain('setDetailExpenseId(t.expenseId)');
+  expect(block).toContain('onKeyDown={bisaBukaDetail ?');
   expect(page).toContain('record_finance_expense');
   expect(page).toContain('const transaksiTerbaru = useMemo');
 });
