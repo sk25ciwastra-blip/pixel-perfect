@@ -931,6 +931,15 @@ function Ringkasan() {
                           expired: "Booking kedaluwarsa",
                           unknown: "Status belum tersedia",
                         }[avsState];
+                        const labelTimerStatus = {
+                          occupied: "TERISI",
+                          grace: "TOLERANSI",
+                          overtime: "OVERTIME",
+                          booking: "BOOKING",
+                          late: "TERLAMBAT",
+                          expired: "KEDALUWARSA",
+                          unknown: "STATUS",
+                        }[avsState];
                         const batasTimer = terisi ? item?.ends_at : sisa?.status === "booking" ? item?.scheduled_check_in : item?.scheduled_check_out;
                         const packageItem = item ? packages.rows.find((p) => p.id === item.package_id) : undefined;
                         const phoneNumber = guest?.phone ? normalizeWhatsAppNumber(guest.phone) : "";
@@ -970,9 +979,16 @@ function Ringkasan() {
                               {roomType?.name || "—"}
                             </td>
                             <td className="px-1 py-2">
-                              <span className="db-room-number font-bold tabular-nums">
-                                {room.room_number}
-                              </span>
+                              <div className="db-room-number-wrap">
+                                <span className="db-room-number font-bold tabular-nums">{room.room_number}</span>
+                                {bookingBerikutnya && (
+                                  <span className="db-room-followup-booking" role="img"
+                                    aria-label={`Ada Booking lanjutan: ${tanggalWaktuKamarWib(bookingBerikutnya.scheduled_check_in ?? bookingBerikutnya.created_at)}`}
+                                    title={`Ada Booking lanjutan: ${tanggalWaktuKamarWib(bookingBerikutnya.scheduled_check_in ?? bookingBerikutnya.created_at)}`}>
+                                    <Clock3 className="size-3" aria-hidden="true" />
+                                  </span>
+                                )}
+                              </div>
                             </td>
                             <td className="px-1 py-2">
                               {guest
@@ -990,19 +1006,8 @@ function Ringkasan() {
                                 : <span className="text-muted-foreground">—</span>}
                             </td>
                             <td className="px-1 py-2">
-                              {item ? (
-                                <div className="flex flex-col items-center gap-0.5">
-                                  <span className="font-bold">{kodePaket(packageItem?.name)}</span>
-                                  {!terisi && booking && <span className="db-room-booking-label">BOOKING</span>}
-                                  {bookingBerikutnya && (
-                                    <span className="db-room-next-booking" role="img"
-                                      aria-label={`Booking berikutnya ${jamWib(bookingBerikutnya.scheduled_check_in ?? bookingBerikutnya.created_at)}`}
-                                      title={`Booking berikutnya ${jamWib(bookingBerikutnya.scheduled_check_in ?? bookingBerikutnya.created_at)}`}>
-                                      <Clock3 className="size-3" aria-hidden="true" />
-                                    </span>
-                                  )}
-                                </div>
-                              ) : <span className="text-muted-foreground">—</span>}
+                              {item ? <span className="font-bold">{kodePaket(packageItem?.name)}</span>
+                                : <span className="text-muted-foreground">—</span>}
                             </td>
                             <td className="px-1 py-2 tabular-nums">
                               {((terisi ? item?.started_at : item?.scheduled_check_in) ?? null)
@@ -1026,10 +1031,13 @@ function Ringkasan() {
                             </td>
                             <td className="px-1 py-2">
                               {sisa ? (
-                                <span className={`db-room-timer whitespace-nowrap font-extrabold leading-none tabular-nums db-room-timer-${avsState}`}
-                                  style={{ fontVariantNumeric: "tabular-nums lining-nums" }}>
-                                  {formatTimerKamar(batasTimer ?? null, sekarang)}
-                                </span>
+                                <div className="db-room-timer-cell" data-state={avsState}>
+                                  <span className={`db-room-timer whitespace-nowrap font-extrabold leading-none tabular-nums db-room-timer-${avsState}`}
+                                    style={{ fontVariantNumeric: "tabular-nums lining-nums" }}>
+                                    {formatTimerKamar(batasTimer ?? null, sekarang)}
+                                  </span>
+                                  <span className="db-room-timer-label">{labelTimerStatus}</span>
+                                </div>
                               ) : <span className="text-muted-foreground">—</span>}
                             </td>
                             <td className="px-1 py-2">
