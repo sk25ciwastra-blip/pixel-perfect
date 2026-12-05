@@ -11,6 +11,7 @@ function ReceiptAction({ paymentIds, transactionNumber, label }: {
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const keys = useRef(new Map<string, string>());
   const inFlight = useRef(false);
   if (!featureFlags.receipt58mm) return null;
@@ -20,8 +21,16 @@ function ReceiptAction({ paymentIds, transactionNumber, label }: {
     inFlight.current = true;
     setBusy(true);
     setError('');
+    setNotice('');
     let popup: Window | null = null;
     try {
+      if (import.meta.env['VITE_POS58_OFFICIAL_PREVIEW_ENABLED'] === 'true') {
+        const { openPos58OfficialPreview } = await import('@/lib/pos58-official-download');
+        const ids = transactionNumber ? await receiptPaymentIds(transactionNumber) : paymentIds ?? [];
+        await openPos58OfficialPreview(ids);
+        setNotice('Paket pratinjau siap. Buka di Pendamping POS58. Status fisik belum terverifikasi.');
+        return;
+      }
       // Keep this synchronous with the click, before any lookup or RPC.
       popup = openReceiptPrintWindow();
       const ids = transactionNumber ? await receiptPaymentIds(transactionNumber) : paymentIds ?? [];
@@ -40,6 +49,7 @@ function ReceiptAction({ paymentIds, transactionNumber, label }: {
       <Printer className="size-4" />{busy ? 'Menyiapkan…' : label}
     </Button>
     {error && <span role="alert" className="text-xs text-destructive">{error}</span>}
+    {notice && <span role="status" className="text-xs">{notice}</span>}
   </span>;
 }
 

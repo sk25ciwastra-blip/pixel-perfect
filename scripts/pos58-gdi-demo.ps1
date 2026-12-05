@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$PrintOnce, [switch]$PreviewOnly, [switch]$FullReceipt, [string]$PreviewPath,
+param([switch]$PrintOnce, [switch]$PreviewOnly, [switch]$FullReceipt, [switch]$OfficialPreview, [string]$PreviewPath,
     [string[]]$ReceiptLines, [string]$CopyLabel, [guid]$RequestId = [guid]::Empty)
 
 $ErrorActionPreference = 'Stop'
@@ -68,7 +68,7 @@ public static class Pos58GdiDemo
         return target;
     }
 
-    private static Bitmap RenderReceipt(string logoPath, string[] details, string copyLabel)
+    private static Bitmap RenderReceipt(string logoPath, string[] details, string copyLabel, bool officialPreview)
     {
         const int width = 352;
         using (var logo = Image.FromFile(logoPath))
@@ -99,23 +99,31 @@ public static class Pos58GdiDemo
                 paint.Add(g => g.DrawLine(Pens.Black, 8, ruleY, width - 8, ruleY));
                 y += 10;
             };
-            line("DEMO - STRUK UJI", bold, centered);
+            line(officialPreview ? "PRATINJAU - BELUM DICETAK" : "DEMO - STRUK UJI", bold, centered);
             if (!String.IsNullOrEmpty(copyLabel)) line(copyLabel, bold, centered);
             separator();
-            line(details[0], regular, StringFormat.GenericDefault);
-            line(details[1], bold, StringFormat.GenericDefault);
-            line(details[2], regular, StringFormat.GenericDefault);
-            line(details[3], regular, StringFormat.GenericDefault);
-            line(details[4], regular, StringFormat.GenericDefault);
-            separator();
-            line("RINCIAN PEMBAYARAN", bold, StringFormat.GenericDefault);
-            line(details[5], regular, StringFormat.GenericDefault);
-            line(details[6], bold, StringFormat.GenericDefault);
-            line(details[7], regular, StringFormat.GenericDefault);
-            line(details[8], bold, StringFormat.GenericDefault);
+            if (officialPreview)
+            {
+                foreach (string detail in details)
+                    line(detail, regular, StringFormat.GenericDefault);
+            }
+            else
+            {
+                line(details[0], regular, StringFormat.GenericDefault);
+                line(details[1], bold, StringFormat.GenericDefault);
+                line(details[2], regular, StringFormat.GenericDefault);
+                line(details[3], regular, StringFormat.GenericDefault);
+                line(details[4], regular, StringFormat.GenericDefault);
+                separator();
+                line("RINCIAN PEMBAYARAN", bold, StringFormat.GenericDefault);
+                line(details[5], regular, StringFormat.GenericDefault);
+                line(details[6], bold, StringFormat.GenericDefault);
+                line(details[7], regular, StringFormat.GenericDefault);
+                line(details[8], bold, StringFormat.GenericDefault);
+            }
             separator();
             line("Terima kasih atas kunjungan", regular, centered);
-            line("AKHIR DEMO", bold, centered);
+            line(officialPreview ? "AKHIR PRATINJAU" : "AKHIR DEMO", bold, centered);
             using (var rendered = CreateReceiptBitmap(width, (int)Math.Ceiling(y) + 8))
             {
                 using (var graphics = Graphics.FromImage(rendered))
@@ -172,10 +180,21 @@ public static class Pos58GdiDemo
     public static void Run(bool printOnce, bool previewOnly, string logoPath, string previewPath, string[] details,
         string copyLabel, Guid requestId)
     {
+        RunCore(printOnce, previewOnly, logoPath, previewPath, details, copyLabel, requestId, false);
+    }
+
+    public static void RunOfficialPreview(string logoPath, string previewPath, string[] details, string copyLabel)
+    {
+        RunCore(false, true, logoPath, previewPath, details, copyLabel, Guid.Empty, true);
+    }
+
+    private static void RunCore(bool printOnce, bool previewOnly, string logoPath, string previewPath,
+        string[] details, string copyLabel, Guid requestId, bool officialPreview)
+    {
         if (previewOnly && printOnce)
             throw new InvalidOperationException("Preview Only: physical GDI submission is disabled.");
 
-        using (Bitmap receipt = String.IsNullOrEmpty(logoPath) ? null : RenderReceipt(logoPath, details, copyLabel))
+        using (Bitmap receipt = String.IsNullOrEmpty(logoPath) ? null : RenderReceipt(logoPath, details, copyLabel, officialPreview))
         using (var document = new PrintDocument())
         {
             int height = receipt == null ? 138 : (int)Math.Ceiling(receipt.Height * 100.0 / 203);
@@ -261,6 +280,7 @@ public static class Pos58GdiDemo
 '@
 }
 
+if ($OfficialPreview -and $PrintOnce) { throw 'Preview Only: physical GDI submission is disabled.' }
 if ($PrintOnce) {
     if ($PreviewOnly) { throw 'Preview Only: physical GDI submission is disabled.' }
     $printer = Get-Printer -Name 'POS-58 (1)'
@@ -269,9 +289,14 @@ if ($PrintOnce) {
         throw 'Printer atau antrean tidak sesuai untuk satu uji fisik.'
     }
 }
-$logoPath = if ($FullReceipt) {
+$logoPath = if ($FullReceipt -or $OfficialPreview) {
     Join-Path (Split-Path -Parent $PSScriptRoot) 'src/assets/receipt-thermal-logo-monochrome.png'
 } else { '' }
+if ($OfficialPreview) {
+    if (-not $ReceiptLines -or $ReceiptLines.Count -gt 48) { throw 'Jumlah baris pratinjau tidak valid.' }
+    [Pos58GdiDemo]::RunOfficialPreview($logoPath, $PreviewPath, $ReceiptLines, $CopyLabel)
+    return
+}
 if (-not $ReceiptLines) {
     $ReceiptLines = @(
         'Referensi: DEMO-001', 'Kamar 09 - Standard', 'Paket: 2 Jam',

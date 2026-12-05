@@ -63,6 +63,13 @@ export function usePaymentConfirmation() {
       printing.current = true;
       let popup: Window | null = null;
       try {
+        if (import.meta.env['VITE_POS58_OFFICIAL_PREVIEW_ENABLED'] === 'true') {
+          const { openPos58OfficialPreview } = await import('./pos58-official-download');
+          const ids = await receiptPaymentIds(number);
+          if (!active.current) throw new Error('Sesi berubah; unduhan dibatalkan.');
+          await openPos58OfficialPreview(ids);
+          return;
+        }
         popup = openReceiptPrintWindow(); // Synchronous user gesture, existing engine/guards/copy semantics.
         const ids = await receiptPaymentIds(number);
         await printReceiptBatch(ids, popup, keys.current);

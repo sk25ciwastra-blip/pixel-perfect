@@ -55,16 +55,18 @@ function Export-DemoData($path, $data) {
 function Import-DemoData($path) {
     $file = [IO.File]::OpenRead((Resolve-Path -LiteralPath $path).ProviderPath)
     try {
-        if ($file.Length -lt 1 -or $file.Length -gt 8192) { throw 'Ukuran paket tidak valid.' }
+        if ($file.Length -lt 1 -or $file.Length -gt 16000) { throw 'Ukuran paket tidak valid.' }
         $reader = [IO.StreamReader]::new($file)
         try { $encoded = $reader.ReadToEnd() } finally { $reader.Dispose() }
     } finally { $file.Dispose() }
-    $signed = $encoded.StartsWith('B25POS58S1.', [StringComparison]::Ordinal)
+    $official = $encoded.StartsWith('B25POS58O1.', [StringComparison]::Ordinal)
+    $signed = $official -or $encoded.StartsWith('B25POS58S1.', [StringComparison]::Ordinal)
     if ($signed) {
         $parts = $encoded.Split('.')
         if ($parts.Count -ne 3) { throw 'Format paket bertanda tangan tidak valid.' }
-        $keyPath = Join-Path $PSScriptRoot 'pos58-demo-public-key.json'
-        if (-not (Test-Path -LiteralPath $keyPath -PathType Leaf)) { throw 'Kunci DEMO belum dipasang pada pendamping.' }
+        $keyName = if ($official) { 'pos58-official-preview-public-key.json' } else { 'pos58-demo-public-key.json' }
+        $keyPath = Join-Path $PSScriptRoot $keyName
+        if (-not (Test-Path -LiteralPath $keyPath -PathType Leaf)) { throw 'Kunci paket belum dipasang pada pendamping.' }
         $key = Get-Content -LiteralPath $keyPath -Raw | ConvertFrom-Json
         $parameters = New-Object Security.Cryptography.RSAParameters
         $parameters.Modulus = [Convert]::FromBase64String($key.modulus)
@@ -88,6 +90,11 @@ function Import-DemoData($path) {
         } catch { throw 'Paket rusak atau berasal dari terminal atau pengguna Windows lain.' }
     }
     $data = [Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json
+    if ($official) {
+        Assert-OfficialPreview $data
+        Assert-DemoExpiry $data
+        return $data
+    }
 
     $fields = @('schema','terminal_id','print_request_id','payment_id','print_no','reference',
         'room','room_type','package_name','check_in','check_out','amount','paid')
@@ -133,11 +140,73 @@ function Import-DemoData($path) {
     return $data
 }
 
+function Test-OfficialText($value) {
+    return $value -is [string] -and $value.Length -le 96 -and
+        -not [string]::IsNullOrWhiteSpace($value) -and $value -cnotmatch '[\p{C}\p{Zl}\p{Zp}<>]'
+}
+
+function Test-OfficialMoney($value) {
+    return ($value -is [int] -or $value -is [long]) -and $value -ge 0 -and $value -le 999999999
+}
+
+function Test-OfficialTime($value) {
+    $parsed = [DateTimeOffset]::MinValue
+    return $value -is [string] -and $value -cmatch '\A\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)\z' -and
+        [DateTimeOffset]::TryParse($value,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::None,[ref]$parsed)
+}
+
+function Assert-OfficialPreview($data) {
+    $fields = @('schema','terminal_id','receipt_id','payment_id','actor_id','print_request_id','print_no',
+        'transaction_number','registration_number','payment_reference','transaction_type','room','room_type',
+        'package_name','check_in','check_out','current_payment','payment_history','total_bill','total_paid',
+        'outstanding_balance','extra_guest_charge','payment_status','expires_at_ms')
+    if ($data -isnot [pscustomobject] -or @(Compare-Object $fields @($data.PSObject.Properties.Name) -CaseSensitive).Count -ne 0 -or
+        $data.schema -isnot [string] -or $data.schema -cne 'pos58-official-preview-v1' -or
+        $data.terminal_id -isnot [string] -or $data.terminal_id -cne $terminalId) {
+        throw 'Skema atau identitas terminal pratinjau resmi tidak valid.'
+    }
+    foreach ($field in 'receipt_id','payment_id','actor_id','print_request_id') {
+        $id = [guid]::Empty
+        if ($data.$field -isnot [string] -or -not [guid]::TryParseExact($data.$field,'D',[ref]$id) -or $id -eq [guid]::Empty) {
+            throw "ID pratinjau resmi tidak valid: $field"
+        }
+    }
+    if (($data.print_no -isnot [int] -and $data.print_no -isnot [long]) -or $data.print_no -lt 1 -or $data.print_no -gt 9999 -or
+        $data.transaction_type -isnot [string] -or $data.transaction_type -cnotin @('BOOKING','WALK_IN')) {
+        throw 'Nomor cetak atau jenis transaksi tidak valid.'
+    }
+    foreach ($field in 'transaction_number','registration_number','payment_reference','room','room_type','package_name','payment_status') {
+        if (-not (Test-OfficialText $data.$field)) { throw "Rincian pratinjau tidak valid: $field" }
+    }
+    foreach ($field in 'total_bill','total_paid','outstanding_balance','extra_guest_charge') {
+        if (-not (Test-OfficialMoney $data.$field)) { throw "Nominal pratinjau tidak valid: $field" }
+    }
+    if (-not (Test-OfficialTime $data.check_in) -or ($null -ne $data.check_out -and -not (Test-OfficialTime $data.check_out))) {
+        throw 'Waktu pratinjau tidak valid.'
+    }
+    if ($data.payment_history -isnot [array] -or $data.payment_history.Count -gt 20) { throw 'Riwayat pratinjau tidak valid.' }
+    foreach ($payment in @($data.current_payment) + $data.payment_history) {
+        if ($payment -isnot [pscustomobject] -or
+            @(Compare-Object @('amount','method','kind','created_at') @($payment.PSObject.Properties.Name) -CaseSensitive).Count -ne 0 -or
+            $payment.method -isnot [string] -or $payment.method -cnotin @('Cash','QRIS','Transfer') -or
+            -not (Test-OfficialMoney $payment.amount) -or -not (Test-OfficialText $payment.kind) -or
+            -not (Test-OfficialTime $payment.created_at)) { throw 'Rincian pembayaran pratinjau tidak valid.' }
+    }
+}
+
 function Assert-DemoExpiry($data) {
-    if ($data.schema -cne 'pos58-web-demo-v1') { return }
+    $minutes = switch -CaseSensitive ($data.schema) {
+        'pos58-web-demo-v1' {31}
+        'pos58-official-preview-v1' {6}
+        default {return}
+    }
     $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
     if ($data.expires_at_ms -isnot [long] -or $data.expires_at_ms -le $now -or
-        $data.expires_at_ms -gt ($now + 31 * 60 * 1000)) { throw 'Masa berlaku paket web DEMO tidak valid.' }
+        $data.expires_at_ms -gt ($now + $minutes * 60 * 1000)) { throw 'Masa berlaku paket web tidak valid.' }
+}
+
+function Test-PackagePreviewOnly($data) {
+    return $PreviewOnly.IsPresent -or $data.schema -cne 'pos58-demo-v1'
 }
 
 function Write-PrintEvent($file, $data, $status, $detail) {
@@ -179,8 +248,30 @@ function Open-PrintReservation($directory, $data) {
 }
 
 function Invoke-DemoRender($data, [switch]$Submit, [string]$OutputPath) {
-    $previewMode = $PreviewOnly.IsPresent -or $data.schema -ceq 'pos58-web-demo-v1'
+    $previewMode = Test-PackagePreviewOnly $data
     if ($previewMode -and $Submit) { throw 'Preview Only: pengiriman fisik dinonaktifkan.' }
+    if ($data.schema -ceq 'pos58-official-preview-v1') {
+        $copy = if ($data.print_no -gt 1) { 'SALINAN ' + ($data.print_no - 1) } else { '' }
+        $payment = $data.current_payment
+        $lines = @(
+            "No. transaksi: $($data.transaction_number)", "Registrasi: $($data.registration_number)",
+            "Referensi: $($data.payment_reference)", "Jenis: $($data.transaction_type)",
+            "Kamar $($data.room) - $($data.room_type)", "Paket: $($data.package_name)",
+            "Check-in: $($data.check_in)", "Check-out snapshot: $($data.check_out)",
+            "Pembayaran: $($payment.kind) - $($payment.method)",
+            "Nominal: Rp $($payment.amount.ToString('N0',$culture))", "Waktu bayar: $($payment.created_at)",
+            "Total tagihan: Rp $($data.total_bill.ToString('N0',$culture))",
+            "Total dibayar: Rp $($data.total_paid.ToString('N0',$culture))",
+            "Sisa tagihan: Rp $($data.outstanding_balance.ToString('N0',$culture))",
+            "Tamu tambahan: Rp $($data.extra_guest_charge.ToString('N0',$culture))",
+            "Status: $($data.payment_status)", "Nomor cetak: $($data.print_no)"
+        )
+        foreach ($entry in $data.payment_history) {
+            $lines += "Riwayat: $($entry.kind) $($entry.method) Rp $($entry.amount.ToString('N0',$culture)) $($entry.created_at)"
+        }
+        & $renderer -OfficialPreview -PreviewPath $OutputPath -ReceiptLines $lines -CopyLabel $copy
+        return
+    }
     $charge = $data.amount.ToString('N0', $culture)
     $paid = $data.paid.ToString('N0', $culture)
     $balance = ($data.amount - $data.paid).ToString('N0', $culture)
@@ -303,8 +394,10 @@ if ($Gui) {
         $form = New-Object Windows.Forms.Form
         $picture = New-Object Windows.Forms.PictureBox
         try {
-            $previewMode = $PreviewOnly.IsPresent -or $data.schema -ceq 'pos58-web-demo-v1'
-            $form.Text = if ($previewMode) { 'Preview Only - DEMO POS58' } else { 'Pratinjau DEMO - POS-58 (1)' }
+            $previewMode = Test-PackagePreviewOnly $data
+            $form.Text = if ($data.schema -ceq 'pos58-official-preview-v1') { 'Preview Only - Snapshot Struk POS58' }
+                elseif ($previewMode) { 'Preview Only - DEMO POS58' }
+                else { 'Pratinjau DEMO - POS-58 (1)' }
             $form.ClientSize = New-Object Drawing.Size(420, 690)
             $picture.Image = [Drawing.Image]::FromFile($preview)
             $picture.Dock = 'Fill'
@@ -330,14 +423,14 @@ if ($Gui) {
     }
 } else {
     $data = Import-DemoData $PackagePath
-    if ($PrintOnce -and ($PreviewOnly.IsPresent -or $data.schema -ceq 'pos58-web-demo-v1')) {
+    if ($PrintOnce -and (Test-PackagePreviewOnly $data)) {
         throw 'Preview Only: pengiriman fisik dinonaktifkan.'
     }
     Invoke-DemoRender $data -OutputPath $PreviewPath
     if (-not $PrintOnce -or -not $PSCmdlet.ShouldProcess('POS-58 (1)', "Kirim satu DEMO $($data.print_request_id)")) { return }
 }
 
-if ($PreviewOnly.IsPresent -or $data.schema -ceq 'pos58-web-demo-v1') {
+if (Test-PackagePreviewOnly $data) {
     throw 'Preview Only: pengiriman fisik dinonaktifkan.'
 }
 Assert-DemoExpiry $data

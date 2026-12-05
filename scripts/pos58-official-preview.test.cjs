@@ -1,0 +1,198 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { generateKeyPairSync, randomUUID, sign, verify } = require('node:crypto');
+const { execFileSync } = require('node:child_process');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const ts = require('typescript');
+
+const file = path.join(__dirname, '../src/lib/pos58-official-package.server.ts');
+const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+}).outputText;
+const { signPos58OfficialPreview } = new Function('require', 'exports', source + '\nreturn exports;')(require, {});
+const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const pem = keys.privateKey.export({ type: 'pkcs8', format: 'pem' });
+const terminal = Buffer.alloc(32, 5).toString('base64');
+const fixture = {
+  receipt_id: randomUUID(), payment_id: randomUUID(), actor_id: randomUUID(),
+  transaction_number: 'BTRDTRX-TEST-001', print_request_id: randomUUID(), print_no: 2,
+  receipt_snapshot: {
+    registration_number: 'REG-SYNTHETIC-001', payment_reference: 'PAY-SYNTHETIC-001',
+    transaction_type: 'BOOKING', room: { number: '09', type: 'Standard' }, package: 'Paket 2 Jam',
+    scheduled_check_in: '2026-12-05T14:00:00+07:00', scheduled_check_out: '2026-12-05T16:00:00+07:00',
+    current_payment: { method: 'QRIS', amount: 50000, kind: 'FINAL_PAYMENT', created_at: '2026-12-05T13:00:00+07:00' },
+    payment_history: [{ method: 'Cash', amount: 30000, kind: 'DEPOSIT', created_at: '2026-12-05T12:00:00+07:00' }],
+    total_bill: 80000, total_paid: 80000, outstanding_balance: 0, payment_status: 'PAID IN FULL',
+  },
+};
+
+function load(relative, mocks, extras) {
+  const content = fs.readFileSync(path.join(__dirname, '..', relative), 'utf8');
+  const out = ts.transpileModule(content.replaceAll('import.meta.env', '__env'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  const context = { exports: {}, require: name => mocks[name] ?? require(name), ...extras };
+  vm.runInNewContext(out, context);
+  return context.exports;
+}
+
+test('browser keeps the same idempotency key after remount or retry in the same tab', () => {
+  const map = new Map();
+  const storage = { getItem: key => map.get(key), setItem: (key, value) => map.set(key, value) };
+  const loadClient = () => load('src/lib/pos58-official-download.ts', {}, { crypto: { randomUUID } });
+  const id = randomUUID();
+  const first = loadClient().pos58RequestKey(id, storage);
+  assert.equal(loadClient().pos58RequestKey(id, storage), first);
+  assert.notEqual(loadClient().pos58RequestKey(randomUUID(), storage), first);
+});
+
+test('button ignores a second click while pending and never falls back after an uncertain GDI request', async () => {
+  const jsx = (type, props) => ({ type, props });
+  let release;
+  let preparations = 0;
+  let popups = 0;
+  const messages = [];
+  const { ReceiptPrintButton } = load('src/components/receipt-actions.tsx', {
+    'react/jsx-runtime': { jsx, jsxs: jsx },
+    react: { useState: value => [value, next => messages.push(next)], useRef: value => ({ current: value }) },
+    'lucide-react': { Printer: 'icon' },
+    '@/components/ui/button': { Button: 'button' },
+    '@/lib/feature-flags': { featureFlags: { receipt58mm: true } },
+    '@/lib/receipt-print': { openReceiptPrintWindow() { popups++; } },
+    '@/lib/pos58-official-download': {
+      openPos58OfficialPreview() {
+        preparations++;
+        return new Promise((_, reject) => { release = reject; });
+      },
+    },
+  }, { __env: { VITE_POS58_OFFICIAL_PREVIEW_ENABLED: 'true' }, Error });
+  const entry = ReceiptPrintButton({ paymentId: fixture.payment_id });
+  const click = entry.type(entry.props).props.children[0].props.onClick;
+  click();
+  click();
+  await new Promise(setImmediate);
+  assert.equal(preparations, 1);
+  release(Error('Status pengiriman tidak pasti.'));
+  await new Promise(setImmediate);
+  assert.equal(popups, 0);
+  assert(messages.includes('Status pengiriman tidak pasti.'));
+});
+
+test('authenticated endpoint fails closed and accepts only the bound server snapshot', async () => {
+  let validator, handler;
+  const auth = {};
+  const origin = 'http://127.0.0.1:4179';
+  const env = {
+    POS58_OFFICIAL_PREVIEW_ENABLED: 'true', POS58_OFFICIAL_PREVIEW_ORIGIN: origin,
+    POS58_OFFICIAL_PREVIEW_PRIVATE_KEY_PEM: pem,
+    POS58_OFFICIAL_PREVIEW_BINDINGS: JSON.stringify({ [fixture.actor_id]: terminal }),
+  };
+  const chain = {
+    middleware(list) { assert.equal(list[0], auth); return this; },
+    validator(schema) { validator = schema; return this; },
+    handler(fn) { handler = fn; return fn; },
+  };
+  load('src/lib/pos58-official.functions.ts', {
+    '@tanstack/react-start': { createServerFn: () => chain },
+    '@tanstack/react-start/server': { getRequest: () => ({ url: origin }) },
+    '@/integrations/supabase/auth-middleware': { requireSupabaseAuth: auth },
+    './pos58-official-package.server': { signPos58OfficialPreview },
+  }, { process: { env }, URL });
+  const data = { paymentId: fixture.payment_id, requestKey: randomUUID() };
+  assert.equal(validator.safeParse({ ...data, amount: 1 }).success, false);
+  let calls = 0;
+  let result = fixture;
+  const context = { userId: fixture.actor_id, supabase: { rpc(name, args) {
+    calls++;
+    assert.equal(name, 'prepare_receipt_gdi');
+    assert.equal(args._payment_id, data.paymentId);
+    assert.equal(args._idempotency_key, data.requestKey);
+    return { data: result };
+  } } };
+  await assert.rejects(handler({ data, context }), /belum diizinkan/);
+  env.POS58_OFFICIAL_RPC_REVIEWED = 'true';
+  await assert.rejects(handler({ data, context: { ...context, userId: randomUUID() } }), /belum terdaftar/);
+  assert.equal(calls, 0);
+  result = { ...fixture, payment_id: randomUUID() };
+  await assert.rejects(handler({ data, context }), /Binding/);
+  result = fixture;
+  const first = await handler({ data, context });
+  const retry = await handler({ data, context });
+  for (const envelope of [first, retry]) {
+    const parsed = JSON.parse(Buffer.from(envelope.contents.split('.')[1], 'base64'));
+    assert.equal(parsed.print_request_id, fixture.print_request_id);
+    assert.equal(parsed.current_payment.amount, 50000);
+  }
+});
+
+test('official preview keeps authoritative IDs, ordinal, method and nominal', () => {
+  const [header, body, signature] = signPos58OfficialPreview(fixture, terminal, pem, 0).split('.');
+  const bytes = Buffer.from(body, 'base64');
+  const payload = JSON.parse(bytes);
+  assert.equal(header, 'B25POS58O1');
+  for (const field of ['receipt_id', 'payment_id', 'actor_id', 'transaction_number', 'print_request_id', 'print_no']) {
+    assert.equal(payload[field], fixture[field]);
+  }
+  assert.deepEqual(payload.current_payment, fixture.receipt_snapshot.current_payment);
+  assert.deepEqual(payload.payment_history, fixture.receipt_snapshot.payment_history);
+  assert.equal(payload.payment_status, 'PAID IN FULL');
+  assert.equal(payload.expires_at_ms, 300000);
+  assert(verify('RSA-SHA256', bytes, keys.publicKey, Buffer.from(signature, 'base64')));
+  assert.throws(() => signPos58OfficialPreview({ ...fixture, amount: 1 }, terminal, pem));
+  assert.throws(() => signPos58OfficialPreview({ ...fixture, print_no: 0 }, terminal, pem));
+});
+
+test('Windows verifies the separately pinned key and renders official data only in preview', {
+  skip: process.platform !== 'win32' || process.env['POS58_VERIFY_WINDOWS'] !== '1',
+}, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pos58-official-preview-'));
+  const files = ['scripts/pos58-print-companion.ps1', 'scripts/pos58-gdi-demo.ps1',
+    'src/assets/receipt-thermal-logo-monochrome.png'];
+  try {
+    for (const file of files) {
+      const dest = path.join(dir, file);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.copyFileSync(path.join(__dirname, '..', file), dest);
+    }
+    const script = path.join(dir, files[0]);
+    const run = (...args) => execFileSync('powershell.exe', [
+      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, ...args,
+    ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const receiver = run('-ShowTerminalId').trim();
+    const packagePath = path.join(dir, 'synthetic.pos58');
+    const preview = path.join(dir, 'preview.png');
+    const publicKeyPath = path.join(dir, 'scripts/pos58-official-preview-public-key.json');
+    const jwk = keys.publicKey.export({ format: 'jwk' });
+    const b64 = value => Buffer.from(value, 'base64url').toString('base64');
+    fs.writeFileSync(packagePath, signPos58OfficialPreview(fixture, receiver, pem));
+    assert.throws(() => run('-PackagePath', packagePath), /Kunci paket belum dipasang/);
+    fs.writeFileSync(publicKeyPath, JSON.stringify({ modulus: b64(jwk.n), exponent: b64(jwk.e) }));
+    const result = run('-PackagePath', packagePath, '-PreviewPath', preview);
+    assert.match(result, /optimized: 2\/48 pixels/);
+    assert.match(result, /Preflight: target/);
+    assert(fs.statSync(preview).size > 5000);
+    assert.throws(() => run('-PackagePath', packagePath, '-PrintOnce'), /Preview Only/);
+    assert.throws(() => run('-NewDemoPackage', path.join(dir, 'copy.pos58'), '-CopyOf', packagePath), /diterbitkan oleh server/);
+
+    fs.writeFileSync(packagePath, signPos58OfficialPreview(fixture, terminal, pem));
+    assert.throws(() => run('-PackagePath', packagePath), /identitas terminal/);
+    fs.writeFileSync(packagePath, signPos58OfficialPreview(fixture, receiver, pem, Date.now() - 360000));
+    assert.throws(() => run('-PackagePath', packagePath), /Masa berlaku/);
+    const [tag, body, signature] = signPos58OfficialPreview(fixture, receiver, pem).split('.');
+    const data = JSON.parse(Buffer.from(body, 'base64'));
+    const altered = Buffer.from(JSON.stringify({ ...data, total_paid: 1 }));
+    fs.writeFileSync(packagePath, `${tag}.${altered.toString('base64')}.${signature}`);
+    assert.throws(() => run('-PackagePath', packagePath), /Tanda tangan/);
+    const extra = Buffer.from(JSON.stringify({ ...data, command: 'unexpected' }));
+    fs.writeFileSync(packagePath, `${tag}.${extra.toString('base64')}.${sign('RSA-SHA256', extra, keys.privateKey).toString('base64')}`);
+    assert.throws(() => run('-PackagePath', packagePath), /Skema/);
+  } finally {
+    for (const file of [...files,'synthetic.pos58','preview.png','scripts/pos58-official-preview-public-key.json','copy.pos58']) {
+      fs.rmSync(path.join(dir, file), { force: true });
+    }
+    for (const name of ['scripts','src/assets','src','.']) fs.rmdirSync(path.join(dir, name));
+  }
+});

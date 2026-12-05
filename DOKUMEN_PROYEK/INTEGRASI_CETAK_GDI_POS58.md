@@ -4,6 +4,8 @@
 
 Owner mengonfirmasi Job 12 lulus secara fisik pada antrean `POS-58 (1)`, port `USB002`, driver `POS-58 11.3.0.1`. Gambar asli berukuran 352 × 612 piksel pada 203 dpi dan halaman aktual 57,81 × 76,70 mm. Renderer mempertahankan 48 baris putih setelah tinta terakhir, dengan ruang sekitar 6,1 mm setelah pembulatan halaman. Jangan mengurangi ruang ini sebelum perilaku feed dan jarak mekanis dipahami.
 
+Owner juga mengonfirmasi Job 13 lulus melalui pendamping dan Job 18 lulus dengan isi lebih panjang. Job 18 menghasilkan 352 × 696 piksel pada halaman aktual 57,81 × 87,09 mm. Seluruh isi dan footer tercetak. Konfigurasi feed 9 mm dan aturan ruang bawah dipertahankan.
+
 ## Audit alur aplikasi
 
 - `src/components/receipt-actions.tsx` memakai pengunci klik dalam satu sesi UI. `src/lib/feature-flags.ts` mewajibkan flag fitur, kesiapan backend, dan persetujuan Owner. Flag UI tidak menggantikan otorisasi server.
@@ -48,3 +50,17 @@ DPAPI dan jurnal per profil cukup untuk UAT lokal dengan data fiktif. Keduanya t
 Jalankan rekonsiliasi katalog pada proyek staging yang telah diverifikasi. Ambil definisi RPC dengan pg_get_functiondef dan ACL dengan has_function_privilege untuk issue_payment_receipt, request_receipt_print, dan record_receipt_print_result. Periksa RLS, indeks unik pembayaran, dan penguncian atau batasan yang menjaga ordinal dan idempotensi. Cakupan aktor harus divalidasi di server untuk pembayaran, permintaan cetak, dan pencatatan hasilnya.
 
 Pada fixture sintetis staging yang disetujui, uji pemanggil tanpa izin, dua permintaan bersamaan untuk pembayaran yang sama, pengulangan kunci idempotensi, permintaan salinan baru, dan upaya merekam hasil atas permintaan lain. Nomor cetak awal harus 1. Salinan pertama memakai ordinal 2 dan label SALINAN 1. Daftar pemeriksaan ini belum menjadi bukti implementasi server. Source repo hanya membuktikan kontrak pemanggilan web dan aturan label.
+
+## Persiapan lokal jalur struk resmi
+
+Signer server-only mempertahankan ID, ordinal, nomor transaksi, metode, nominal, status dan riwayat dari snapshot. Endpoint pratinjau memakai sesi pengguna, origin eksplisit, dan daftar pasangan aktor/terminal yang dikendalikan server. Endpoint meminta paket melalui prepare_receipt_gdi dan mencocokkan pembayaran serta aktor sebelum menandatangani hasilnya. Browser hanya memasok ID pembayaran dan kunci idempotensi. Semua flag tetap mati. Fixture sintetis saja yang diuji.
+
+Di cabang review, tombol Cetak Struk dapat diarahkan ke pratinjau GDI secara eksplisit dengan VITE_POS58_OFFICIAL_PREVIEW_ENABLED, POS58_OFFICIAL_PREVIEW_ENABLED dan POS58_OFFICIAL_RPC_REVIEWED. Server memerlukan POS58_OFFICIAL_PREVIEW_ORIGIN, POS58_OFFICIAL_PREVIEW_BINDINGS (objek JSON dari UUID operator ke ID terminal), dan kunci privat pratinjau. Pengaturan ini belum dipasang. Cabang pratinjau hanya menerima satu pembayaran per klik. Kunci disimpan per pembayaran di sessionStorage sehingga klik ulang atau reload tab mengambil permintaan yang sama. Jalur tidak membuka dialog browser sebagai fallback saat gagal. Paket unduhan dibuka melalui pemilih berkas lokal.
+
+Migrasi pending membungkus RPC lama yang dipindahkan ke skema internal dan menutup akses langsung. Uji lokal memakai fixture PostgreSQL sintetis. Sebelum instalasi staging, cocokkan definisi fungsi, owner dan ACL lama, status awal REQUESTED, tipe pengembalian, indeks idempotensi dan ordinal, dan semua CHECK constraints status dengan katalog riil. Validasi status SPOOL_SUBMITTED dan SUBMISSION_UNCERTAIN sebagai tahap teknis tanpa physical_confirmed_at. Perubahan platform atau status yang tidak cocok memerlukan rekonsiliasi tersendiri.
+
+Pendamping menerima paket versi B25POS58O1 melalui pemilih berkas yang sama. Format ini memakai public key tersendiri di pos58-official-preview-public-key.json. Import memeriksa tanda tangan, terminal, masa berlaku, skema dan tipe field. Paket resmi tahap ini selalu Preview Only. Ia tidak dapat dirender melalui jalur PrintOnce, diterbitkan ulang melalui generator DEMO, atau mencatat keberhasilan cetak. Pendamping menghitung label SALINAN dari ordinal yang ditandatangani. Renderer mempertahankan logo, ukuran 203 dpi, klip dan ruang footer baseline. Riwayat di atas 20 pembayaran ditolak untuk pratinjau ini. UAT resmi perlu menyepakati penanganan riwayat panjang tanpa menghilangkan data.
+
+Untuk alur satu klik setelah UAT, tombol web akan mengirim referensi pembayaran dan kunci idempotensi ke server. Server harus menentukan terminal dari pemasangan terverifikasi, memanggil RPC yang sudah diperbaiki, dan menerbitkan paket dari snapshot otoritatif. Mulai dengan handoff berkas saat UAT. Untuk penerusan otomatis, rancang kanal terotorisasi dari origin terdaftar ke pendamping terpasang, tanpa menerima instruksi cetak arbitrer dari halaman lain. Pemilihan antrean dan parameter GDI dikendalikan instalasi Windows.
+
+Sebelum pengiriman fisik resmi, buat reservasi jurnal yang tahan restart dengan print_request_id serta pasangan payment_id dan print_no. Sinkronkan hasil melalui kontrak RPC yang telah diaudit, dengan korelasi Job ID Windows. Bedakan pengiriman spooler, status tidak pasti, dan konfirmasi fisik operator. Pada kegagalan tidak pasti, blokir retry dan fallback browser otomatis. Pengujian ini tidak mengaktifkan flag, mendaftarkan terminal produksi, atau memasang komponen Windows secara permanen.
