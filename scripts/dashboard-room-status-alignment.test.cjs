@@ -62,41 +62,31 @@ test('state labels are dark and as small as CI/CO dates, while timer keeps AVS c
   assert.match(css, /\.db-room-timer-booking \{\s*color:\s*var\(--premium-info\)/);
 });
 
-test('follow-up Booking uses a centered blue circle with clearance from digits', () => {
+test('following Booking marks only room-number cell top-right with small blue corner', () => {
   const cell = tdFor('db-room-number-wrap');
+  assert.match(cell, /db-room-number-has-followup/);
+  assert.match(cell, /bookingBerikutnya \? " db-room-number-has-followup" : ""/);
   assert.match(cell, /\{bookingBerikutnya \? \(/);
   assert.match(cell, /className="db-room-followup-badge"/);
   assert.match(cell, /Kamar \$\{room\.room_number\} memiliki Booking lanjutan/);
   assert.match(cell, /tanggalWaktuKamarWib\(bookingBerikutnya\.scheduled_check_in/);
-  assert.match(cell, /\) : \(\s*<span className="db-room-number font-bold tabular-nums"/);
   assert.doesNotMatch(cell, /<svg|<path|db-room-followup-ring|db-room-followup-number/);
-
   const wrap = declaration(scope + '.db-room-number-wrap');
-  const number = declaration(scope + '.db-room-number');
   const badge = declaration(scope + '.db-room-followup-badge');
+  const cornerCell = declaration(scope + 'tbody td.db-room-number-has-followup');
+  const corner = declaration(scope + 'tbody td.db-room-number-has-followup::after');
   assert.match(wrap, /min-height:\s*28px/);
   assert.match(wrap, /justify-content:\s*center/);
   assert.match(badge, /display:\s*inline-flex/);
-  assert.match(badge, /align-items:\s*center/);
-  assert.match(badge, /justify-content:\s*center/);
-  assert.match(badge, /width:\s*28px/);
-  assert.match(badge, /height:\s*28px/);
-  assert.match(badge, /box-sizing:\s*border-box/);
-  assert.match(badge, /position:\s*relative/);
   assert.match(badge, /color:\s*var\(--premium-ink\)/);
-  assert.doesNotMatch(badge, /border:\s*2px/);
-  const outline = declaration(scope + '.db-room-followup-badge::before');
-  assert.match(outline, /width:\s*34px/);
-  assert.match(outline, /height:\s*34px/);
-  assert.match(outline, /border:\s*2px solid var\(--v0-info, #2879bb\)/);
-  assert.match(outline, /top:\s*50%/);
-  assert.match(outline, /left:\s*50%/);
-  assert.match(outline, /transform:\s*translate\(-50%, -50%\)/);
-  assert.match(outline, /border-radius:\s*50%/);
-  assert.match(outline, /pointer-events:\s*none/);
-  assert.match(number, /line-height:\s*1/);
-  assert.doesNotMatch(css, /db-room-followup-ring|db-room-followup-number/);
-  assert.doesNotMatch(table, /db-room-next-booking|db-room-booking-label/);
+  assert.doesNotMatch(badge, /border:|border-radius/);
+  assert.match(cornerCell, /position:\s*relative/);
+  assert.match(corner, /top:\s*0/);
+  assert.match(corner, /right:\s*0/);
+  assert.match(corner, /border-top:\s*13px solid var\(--v0-info, #2879bb\)/);
+  assert.match(corner, /border-left:\s*13px solid transparent/);
+  assert.match(corner, /pointer-events:\s*none/);
+  assert.doesNotMatch(css, /db-room-followup-badge::before/);
 });
 
 test('Booking, check-in, checkout, and AVS decisions are not modified', () => {
@@ -141,17 +131,19 @@ test('five real-time indicators live in Status Kamar header, not below the table
   assert.doesNotMatch(list, /Persiapan/);
 });
 
-test('compact operational footer is inline, white-icon and preserves warm white table space', () => {
+test('gold info icon, title and slash centered vertically and horizontally with no extra prose', () => {
   const panel = page.slice(
     page.indexOf('<section className="panel-mewah db-panel-operasional db-room-status-panel'),
     page.indexOf('{/* Transaksi terbaru */}'),
   );
   const noteIndex = panel.indexOf('className="db-room-operational-note');
-  assert(noteIndex > panel.indexOf('</table>'), 'Note must be below the table');
-  const footer = panel.slice(noteIndex, noteIndex + 940);
+  assert(noteIndex > panel.indexOf('</table>'), 'Note stays beneath warm-white table');
+  const footer = panel.slice(noteIndex, noteIndex + 1150);
   assert.match(footer, /role="note" aria-label="Informasi Operasional"/);
-  assert.match(footer, /className="db-room-operational-note mt-auto flex min-w-0 items-center gap-1\.5 px-4 pb-2 pt-1"/);
-  assert.match(footer, /<Info className="db-room-operational-note-icon size-3\.5 shrink-0 text-white" strokeWidth=\{2\.4\}/);
+  assert.match(footer, /db-room-operational-note mt-auto flex min-w-0 flex-wrap items-center justify-center/);
+  assert.match(footer, /gap-x-1\.5 gap-y-0\.5 px-3 py-1/);
+  assert.match(footer, /className="db-room-operational-note-icon inline-flex size-5 shrink-0 items-center justify-center rounded-full"/);
+  assert.match(footer, /<Info className="size-3" strokeWidth=\{2\}/);
   assert.match(footer, /db-room-operational-note-heading shrink-0">Informasi Operasional<\/span>/);
   assert.match(footer, /db-room-operational-colon shrink-0" aria-hidden="true">:<\/span>/);
   assert.match(footer, /className="db-room-operational-note-text min-w-0 text-\[11px\] italic leading-snug"/);
@@ -159,12 +151,19 @@ test('compact operational footer is inline, white-icon and preserves warm white 
   assert.match(footer, /Masa toleransi check-out berlaku selama 15 menit\./);
   assert.doesNotMatch(footer, /Check-in hanya dapat dilakukan/);
   assert.equal((footer.match(/db-room-note-separator/g) ?? []).length, 1);
-  assert.match(footer, /> \/ <\/span>/);
-  const styleStart = css.indexOf('.db-room-operational-note {');
-  const style = css.slice(styleStart, css.indexOf('}', styleStart) + 1);
-  assert.doesNotMatch(style, /margin-inline|border-top|^\s*height:\s*[0-9]+/m);
-  assert.match(style, /flex-shrink:\s*0/);
-  assert.match(css, /\.db-room-operational-note-icon \{[\s\S]*?stroke:\s*#fff/);
+  const noteCSS = declaration('.db-room-operational-note');
+  const headingCSS = declaration('.db-room-operational-note-heading');
+  const iconCSS = declaration('.db-room-operational-note-icon');
+  const colonCSS = declaration('.db-room-operational-colon');
+  const slashCSS = declaration('.db-room-note-separator');
+  assert.match(noteCSS, /justify-content:\s*center/);
+  assert.match(noteCSS, /align-items:\s*center/);
+  assert.match(noteCSS, /min-height:\s*28px/);
+  assert.doesNotMatch(noteCSS, /margin-inline|border-top/);
+  assert.match(headingCSS, /linear-gradient\(180deg, var\(--gold-light\), var\(--gold\)\)/);
+  assert.match(iconCSS, /border:\s*1px solid color-mix\(in oklab, var\(--gold-light\)/);
+  assert.match(iconCSS, /color:\s*#fff/);
+  assert.match(colonCSS, /color:\s*var\(--gold-light\)/);
+  assert.match(slashCSS, /color:\s*var\(--gold-light\)/);
   assert.match(css, /\.db-room-status-indicators \{[\s\S]*?row-gap:\s*6px/);
-  assert.match(css, /\.db-room-operational-note-heading \{[\s\S]*?white-space:\s*nowrap/);
 });
