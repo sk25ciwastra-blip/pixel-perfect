@@ -480,6 +480,26 @@
 .db-panel-operasional .db-room-status-table .db-room-status-grid tbody tr:hover td {
   background: color-mix(in oklab, var(--premium-highlight) 45%, var(--premium-surface));
 }
+/* When a room is occupied and has another Booking within 24h, each
+ * transaction gets its own table row. Keep the incoming Booking distinct. */
+.db-room-status-table .db-room-status-grid tbody tr.db-room-booking-upcoming td {
+  background: color-mix(in oklab, var(--premium-info) 5%, var(--premium-paper));
+}
+.db-room-status-table .db-room-status-grid .db-room-booking-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in oklab, var(--premium-info) 32%, transparent);
+  border-radius: 999px;
+  color: var(--premium-info);
+  background: color-mix(in oklab, var(--premium-info) 9%, var(--premium-paper));
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.025em;
+  padding: 3px 5px;
+  white-space: nowrap;
+}
 .db-room-status-table .db-room-status-grid .db-room-guest {
   font-size: 12px;
   color: var(--premium-ink);
