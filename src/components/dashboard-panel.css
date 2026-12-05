@@ -351,28 +351,24 @@
   font-weight: 650;
   letter-spacing: 0;
 }
+/* Metode follows the same bold P24 package code typography in Status Kamar. */
 .db-activity-payment-method {
   display: inline-block;
   max-width: 100%;
-  font-size: 9.5px;
-  font-weight: 750;
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: normal;
   color: var(--premium-ink);
   text-align: center;
-  line-height: 1.3;
+  line-height: 1.35;
   overflow-wrap: normal;
 }
-/* Same typeface, size, weight and semantic colors as the Status Kamar timer.
-   The Owner-approved nominal capsule remains; green=in, red=out. */
+/* Nominal uses Status Kamar timer typography and semantic colors.
+   Plain text, without any capsule, fill, border or added padding. */
 .db-activity-amount {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: inline-block;
   max-width: 100%;
-  min-height: 27px;
-  padding: 3px 5px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  background: var(--premium-surface);
   font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
   font-size: clamp(11px, 1vw, 15px);
   font-weight: 800;
@@ -381,16 +377,8 @@
   line-height: 1.1;
   white-space: nowrap;
 }
-.db-activity-income {
-  color: var(--premium-success);
-  background: color-mix(in oklab, var(--premium-success) 7%, var(--premium-paper));
-  border-color: color-mix(in oklab, var(--premium-success) 36%, var(--premium-line));
-}
-.db-activity-expense {
-  color: var(--premium-danger);
-  background: color-mix(in oklab, var(--premium-danger) 7%, var(--premium-paper));
-  border-color: color-mix(in oklab, var(--premium-danger) 36%, var(--premium-line));
-}
+.db-activity-income { color: var(--premium-success); }
+.db-activity-expense { color: var(--premium-danger); }
 @media (max-width: 640px) {
   /* Phones may scroll horizontally; desktop panels must fit without it. */
   .db-panel-operasional .db-activity-table .db-activity-grid { min-width: 440px; }
