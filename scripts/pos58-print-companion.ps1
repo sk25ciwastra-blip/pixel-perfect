@@ -269,7 +269,7 @@ function Open-PrintReservation($directory, $data) {
 function Invoke-DemoRender($data, [switch]$Submit, [string]$OutputPath) {
     $previewMode = Test-PackagePreviewOnly $data
     if ($previewMode -and $Submit) { throw 'Preview Only: pengiriman fisik dinonaktifkan.' }
-    if ($data.schema -ceq 'pos58-official-preview-v1') {
+    if ($data.schema -cin @('pos58-official-preview-v1','pos58-official-print-v1')) {
         $copy = if ($data.print_no -gt 1) { 'SALINAN ' + ($data.print_no - 1) } else { '' }
         $payment = $data.current_payment
         $lines = @(
@@ -291,7 +291,11 @@ function Invoke-DemoRender($data, [switch]$Submit, [string]$OutputPath) {
         foreach ($entry in $data.payment_history) {
             $lines += "Riwayat: $($entry.kind) $($entry.method) Rp $($entry.amount.ToString('N0',$culture)) $($entry.created_at)"
         }
-        & $renderer -OfficialPreview -PreviewPath $OutputPath -ReceiptLines $lines -CopyLabel $copy
+        if ($data.schema -ceq 'pos58-official-print-v1' -and $Submit) {
+            & $renderer -OfficialPrint -PrintOnce -ReceiptLines $lines -CopyLabel $copy -RequestId ([guid]$data.print_request_id)
+        } else {
+            & $renderer -OfficialPreview -PreviewPath $OutputPath -ReceiptLines $lines -CopyLabel $copy
+        }
         return
     }
     $charge = $data.amount.ToString('N0', $culture)
