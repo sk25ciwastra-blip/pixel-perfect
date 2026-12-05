@@ -986,7 +986,7 @@ function Ringkasan() {
                             <td className="px-1 py-2 font-semibold leading-snug" title={roomType?.name}>
                               {roomType?.name || "—"}
                             </td>
-                            <td className="px-1 py-2">
+                            <td className={`px-1 py-2${bookingBerikutnya ? " db-room-number-has-followup" : ""}`}>
                               <div className="db-room-number-wrap">
                                 {bookingBerikutnya ? (
                                   <span className="db-room-followup-badge" role="img"
@@ -1089,8 +1089,10 @@ function Ringkasan() {
                   </table>
                 </div>
               )}
-              <div className="db-room-operational-note mt-auto flex min-w-0 items-center gap-1.5 px-4 pb-2 pt-1" role="note" aria-label="Informasi Operasional">
-                <Info className="db-room-operational-note-icon size-3.5 shrink-0 text-white" strokeWidth={2.4} aria-hidden="true" />
+              <div className="db-room-operational-note mt-auto flex min-w-0 flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 px-3 py-1" role="note" aria-label="Informasi Operasional">
+                <span className="db-room-operational-note-icon inline-flex size-5 shrink-0 items-center justify-center rounded-full" aria-hidden="true">
+                  <Info className="size-3" strokeWidth={2} />
+                </span>
                 <span className="db-room-operational-note-heading shrink-0">Informasi Operasional</span>
                 <span className="db-room-operational-colon shrink-0" aria-hidden="true">:</span>
                 <p className="db-room-operational-note-text min-w-0 text-[11px] italic leading-snug">
