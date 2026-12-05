@@ -15,6 +15,7 @@ on:
       - feat/status-kamar-header-indicators-operational-note-20261206
       - fix/status-kamar-info-operasional-2-notes-20261206
       - fix/status-kamar-compact-inline-info-20261206
+      - fix/status-kamar-blue-corner-gold-centered-note-20261206
   pull_request:
     paths:
       - src/lib/dashboard-booking-window.ts
