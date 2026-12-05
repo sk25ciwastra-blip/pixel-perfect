@@ -4,6 +4,7 @@ on:
     branches:
       - fix/dashboard-booking-24h-early-and-occupied-20261205
       - fix/status-kamar-premium-timer-label-20261206
+      - fix/room-number-booking-icon-timer-text-20261206
   pull_request:
     paths:
       - src/lib/dashboard-booking-window.ts
