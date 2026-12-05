@@ -236,7 +236,7 @@
   .db-top-kpi-desktop .db-mini-heading strong { font-size: 30px; }
   .db-top-kpi-desktop .db-reservation-text,
   .db-top-kpi-desktop .db-mini-content { flex: 0 0 auto; }
-  .db-top-kpi-desktop .db-stay-activity { grid-area: auto; }
+  .db-top-kpi-desktop .db-stay-activity { grid-area: 1 / 5; }
   .db-top-kpi-desktop .db-stay-activity header { gap: 6px; }
   .db-top-kpi-desktop .db-stay-activity header svg { width: 16px; height: 18px; }
   .db-top-kpi-desktop .db-stay-activity h2 { font-size: 14px; }
@@ -244,7 +244,7 @@
   .db-top-kpi-desktop .db-activity-caption { margin-top: 4px; font-size: 12px; }
   .db-top-kpi-desktop .db-activity-splits { margin-top: 7px; padding-top: 7px; gap: 4px; }
   .db-top-kpi-desktop .db-activity-splits b { font-size: 16px; }
-  .db-top-kpi-desktop .db-occupancy-card { grid-area: auto; min-width: 0; }
+  .db-top-kpi-desktop .db-occupancy-card { grid-area: 1 / 4; min-width: 0; }
   .db-top-kpi-desktop .db-occupancy-card > article {
     position: relative;
     flex-direction: column;
