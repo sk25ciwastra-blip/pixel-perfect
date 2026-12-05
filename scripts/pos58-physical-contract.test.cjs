@@ -13,7 +13,7 @@ function load(file, mocks = {}, globals = {}) {
   const compiled = ts.transpileModule(code.replaceAll('import.meta.env', '__env'), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
-  const context = { exports: {}, require(name) {
+  const context = { exports: {}, Buffer, require(name) {
     if (Object.hasOwn(mocks, name)) return mocks[name];
     return require(name);
   }, ...globals };
