@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Filter, FileClock, Pencil, Search, Trash2, Wallet, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, ChevronLeft, ChevronRight, FileClock, Filter, History, Pencil, Search, Trash2, Wallet, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { rpc, useTable } from '@/lib/data-live';
@@ -44,6 +44,35 @@ export function RiwayatPengeluaranKeuangan({ isTraining, position }: {
   const [selected, setSelected] = useState<ExpenseRow | null>(null);
   const [mutation, setMutation] = useState<ExpenseMutation | null>(null);
   const [mutationSuccess, setMutationSuccess] = useState<ExpenseMutationSuccess | null>(null);
+  const [auditOpen, setAuditOpen] = useState(false);
+  type MutationAudit = {
+    id: string; expense_id: string; expense_number: string;
+    operation: 'EDIT' | 'DELETE'; reason: string; actor_id: string; recorded_at: string;
+    before_snapshot: { amount: number; category: string; note: string };
+    after_snapshot: { amount: number; category: string; note: string } | null;
+  };
+  // Fail closed if LIVE backend has not yet installed migration 0020.
+  const mutationCapability = useQuery({
+    queryKey: ['expense-mutation-capability', position],
+    enabled: !isTraining && ['owner','supervisor','receptionist'].includes(position ?? ''),
+    queryFn: async () => {
+      const { data, error } = await rpc('read_finance_expense_changes', { _expense_id: null });
+      return !error && Array.isArray(data);
+    },
+    staleTime: 60_000,
+    retry: false,
+  });
+  const auditHistory = useQuery({
+    queryKey: ['expense-change-history', auditOpen],
+    enabled: auditOpen && mutationCapability.data === true,
+    queryFn: async () => {
+      const { data, error } = await rpc('read_finance_expense_changes', { _expense_id: null });
+      if (error) throw new Error(error.message);
+      if (!Array.isArray(data)) throw new Error('Riwayat koreksi tidak valid');
+      return data as MutationAudit[];
+    },
+    refetchOnWindowFocus: false,
+  });
   const actorId = useQuery({
     queryKey: ['expense-history-actor'],
     enabled: !isTraining,
@@ -100,7 +129,7 @@ export function RiwayatPengeluaranKeuangan({ isTraining, position }: {
   const sessionEmployee = (id: string) => expenseCashSessionEmployee(id, sessions.rows, employees.rows);
   const allowedToMutate = (row: ExpenseRow) => {
     const session = sessions.rows.find(value => value.id === row.session_id);
-    if (!session || session.status !== 'OPEN' ||
+    if (mutationCapability.data !== true || !session || session.status !== 'OPEN' ||
       session.closed_at || session.closing_snapshot ||
       deposits.loading || deposits.error ||
       deposits.rows.some(deposit => deposit.session_id === session.id)) return false;
@@ -120,7 +149,10 @@ export function RiwayatPengeluaranKeuangan({ isTraining, position }: {
     setMutationSuccess(value);
     // The financial mutation already committed on the server. Refreshing the
     // read model cannot undo success or safely justify repeating the write.
-    void queryClient.invalidateQueries({ queryKey: ['finance-expense-history-wib'] });
+    void Promise.allSettled([
+      queryClient.invalidateQueries({ queryKey: ['finance-expense-history-wib'] }),
+      queryClient.invalidateQueries({ queryKey: ['expense-change-history'] }),
+    ]);
   }
 
   const filtered = useMemo(() => {
@@ -165,6 +197,10 @@ export function RiwayatPengeluaranKeuangan({ isTraining, position }: {
           Arsip pengeluaran per tanggal pencatatan. Semua waktu menggunakan WIB.
         </p></div>
       </div>
+      {mutationCapability.data === true && <Button type="button" size="sm" variant="outline"
+        className="kf-expense-day-button" onClick={() => setAuditOpen(true)}>
+        <History size={15} /> Riwayat Koreksi
+      </Button>}
     </div>
 
     <div className="kf-expense-filters grid gap-3 rounded-xl border border-gold/25 bg-background/35 p-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -277,6 +313,33 @@ export function RiwayatPengeluaranKeuangan({ isTraining, position }: {
         </table>
       </div>
     </>}
+
+    {auditOpen && <div className="expense-mutation-overlay" role="presentation">
+      <section className="expense-mutation-dialog w-full max-w-xl" role="dialog" aria-modal="true"
+        aria-labelledby="expense-audit-title">
+        <div className="expense-mutation-heading">
+          <div><p>AUDIT KEUANGAN</p><h2 id="expense-audit-title"><History size={20}/>Riwayat Koreksi Pengeluaran</h2></div>
+          <Button type="button" variant="ghost" size="icon" onClick={() => setAuditOpen(false)} aria-label="Tutup Riwayat Koreksi"><X size={18}/></Button>
+        </div>
+        {auditHistory.isLoading && <p className="py-4 text-sm">Memuat riwayat koreksi…</p>}
+        {auditHistory.error && <p role="alert" className="expense-mutation-error">{auditHistory.error instanceof Error ? auditHistory.error.message : 'Riwayat audit tidak tersedia'}</p>}
+        {auditHistory.data && <div className="mt-3 max-h-[55dvh] space-y-2 overflow-y-auto">
+          {auditHistory.data.map(event => <article key={event.id} className="rounded-xl border border-gold/30 p-3 text-sm">
+            <div className="flex flex-wrap justify-between gap-2 font-bold">
+              <span>{event.expense_number} · {event.operation === 'DELETE' ? 'Dihapus' : 'Diedit'}</span>
+              <time className="text-xs font-normal">{tanggalWib(event.recorded_at)}</time>
+            </div>
+            <p className="mt-1 text-xs">{event.reason}</p>
+            <p className="mt-1 text-xs">Oleh: {operator(event.actor_id)}</p>
+            <p className="mt-1 text-xs">Sebelum: {rupiah(Number(event.before_snapshot.amount))}{event.after_snapshot
+              ? ` · Sesudah: ${rupiah(Number(event.after_snapshot.amount))}`
+              : ' · Pengeluaran dihapus'}</p>
+          </article>)}
+          {auditHistory.data.length === 0 && <p className="py-4 text-center text-sm">Belum ada koreksi pengeluaran.</p>}
+        </div>}
+        <div className="expense-mutation-footer"><Button variant="outline" onClick={() => setAuditOpen(false)}>Selesai</Button></div>
+      </section>
+    </div>}
 
     {mutation && <ExpenseMutationDialog
       key={mutation.expense.id + mutation.action}
