@@ -1151,6 +1151,13 @@ function Ringkasan() {
                                     onClick={() => void navigate({ to: "/booking", search: { bagian: "semua", checkin: booking.id } })}
                                   ><LogIn className="h-4 w-4" /></IkonAksi>}
                                   {terisi && <IkonAksi
+                                    label={!checkoutRoleAllowed || training.is_training || isCheckoutTraining
+                                      ? "Role ini tidak memiliki akses Pindah Kamar" : "Pindah Kamar saat menginap"}
+                                    disabled={!checkoutRoleAllowed || training.is_training || isCheckoutTraining || checkingOutId !== null}
+                                    kelas="db-room-stay-transfer-action text-gold-krem"
+                                    onClick={() => void navigate({ to: "/booking", search: { bagian: "semua", pindah: item.id } })}
+                                  ><ArrowLeftRight className="h-4 w-4" /></IkonAksi>}
+                                  {terisi && <IkonAksi
                                     label={checkoutDisabled ? checkoutReason || "Check-out sedang diproses" : "Check-out"}
                                     disabled={checkoutDisabled}
                                     kelas="text-bahaya-foreground"

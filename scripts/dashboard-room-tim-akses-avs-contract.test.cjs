@@ -10,14 +10,18 @@ const start=view.indexOf('<table className="pemisah-kolom db-room-status-grid');
 const end=view.indexOf('</table>',start);
 assert.ok(start>=0 && end>start, 'Dashboard Status Kamar table exists');
 const table=view.slice(start,end+8);
+const bodyStart=view.indexOf('<table className="pemisah-kolom db-room-status-grid',end+8);
+const bodyEnd=view.indexOf('</table>',bodyStart);
+assert.ok(bodyStart>=0 && bodyEnd>bodyStart,'Scrollable room body table exists');
+const bodyTable=view.slice(bodyStart,bodyEnd+8);
 const header=table.slice(table.indexOf('<thead'),table.indexOf('</thead>'));
 const headings=[...header.matchAll(/<th\s+scope="col"[^>]*>([^<]+)<\/th>/g)].map(m=>m[1]);
 assert.deepEqual(headings,[
   'AVS','Tipe Kamar','No. Kamar','Nama Tamu','ID Transaksi',
   'Kode Paket','CI','CO','Timer','Aksi'
 ], 'Owner-approved exact ten-column order');
-const rowStart=table.indexOf('<tr key={room.id}');
-const row=table.slice(rowStart,table.indexOf('</tr>',rowStart)+5);
+const rowStart=bodyTable.indexOf('<tr key={`${room.id}:${item?.id ?? \'tanpa-transaksi\'}`}');
+const row=bodyTable.slice(rowStart,bodyTable.indexOf('</tr>',rowStart)+5);
 assert.ok(rowStart>=0, 'Room row exists');
 assert.equal((row.match(/<td(?=[\s>])/g)||[]).length,10,'Exactly ten body cells');
 const cellOffsets=[...row.matchAll(/<td(?=[\s>])/g)].map(m=>m.index);
@@ -25,7 +29,7 @@ const cells=cellOffsets.map((offset,i)=>row.slice(offset,cellOffsets[i+1] ?? row
 const markers=[
   'data-state={avsState}', 'roomType?.name', 'db-room-number',
   'guest.full_name', 'setDetailTransactionId(item.id)', 'kodePaket(packageItem?.name)',
-  'item?.started_at', 'item?.ends_at', 'formatSisaTabel(batasTimer ?? null, sekarang)',
+  'item?.started_at', 'item?.ends_at', 'formatTimerKamar(batasTimer ?? null, sekarang)',
   'onClick={() => void checkOut(item.id)}'
 ];
 markers.forEach((marker,index)=>{
@@ -42,8 +46,8 @@ assert.ok(view.includes('!checkoutRoleAllowed') && view.includes('room.status !=
 assert.ok(row.includes('onClick={() => void navigate({ to: "/booking"'), 'Booking Check-in opens secured Booking route');
 assert.ok(row.includes('openWhatsApp(guest.phone'), 'WhatsApp action preserved');
 assert.ok(row.includes('onClick={() => void checkOut(item.id)}'), 'Checkout action preserved');
-assert.ok(view.includes('db-room-status-table mx-4 mb-3 min-h-0 min-w-0 flex-1 overflow-auto'), 'Table scroll and fixed panel preserved');
-assert.ok(css.includes('.db-room-status-grid {\n  height: auto;'), 'Rows use natural height, never forced to expand');
+assert.ok(view.includes('db-room-status-table mx-4 mb-0 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-auto overflow-y-hidden') && view.includes('db-room-table-scroll min-h-0 flex-1 overflow-y-auto'), 'Table scroll and fixed panel preserved');
+assert.ok(css.includes('.db-room-status-table .db-room-status-grid {\n  height: auto;'), 'Rows use natural height, never forced to expand');
 assert.ok(!css.includes('.db-room-status-grid[data-few-rooms="true"]'), 'No full-height short-row regression');
 for (const token of ['--premium-paper','--finance-paper-satin','--premium-ink','--premium-line','--premium-panel-shadow','--font-sans']) {
   assert.ok(tim.includes(token), 'Original Tim & Akses uses '+token);

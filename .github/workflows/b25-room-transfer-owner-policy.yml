@@ -1,0 +1,66 @@
+name: B25 Room Transfer Owner Fee Matrix (Stage)
+on:
+  pull_request:
+    paths:
+      - 'src/lib/room-transfer-pricing.ts'
+      - 'src/routes/booking.tsx'
+      - 'src/routes/index.tsx'
+      - 'src/lib/dashboard-activity-type.ts'
+      - 'scripts/dashboard-activity-types.test.ts'
+      - 'scripts/booking-room-transfer-contract.test.cjs'
+      - 'scripts/room-transfer-owner-policy.test.ts'
+      - 'scripts/room-transfer-atomic-fixture.sql'
+      - 'scripts/room-transfer-atomic-assertions.sql'
+      - 'supabase/pending/20261206_room_transfer_owner_fee_atomic_DRAFT.sql'
+      - 'DOKUMEN_PROYEK/ROOM_TRANSFER_OWNER_RULES_2026-12-06.md'
+      - '.github/workflows/b25-room-transfer-owner-policy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-fee-policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Test Booking / Check-in fee matrix and safe room preflight
+        run: bun test scripts/room-transfer-owner-policy.test.ts scripts/dashboard-activity-types.test.ts
+      - name: Verify legacy Booking and new transfer UI contracts
+        run: node scripts/booking-room-transfer-contract.test.cjs
+      - name: TypeScript check
+        run: bunx tsc --noEmit
+      - name: Build
+        run: bun run build
+
+  validate-atomic-sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Start isolated PostgreSQL 17 (not Supabase/LIVE)
+        run: |
+          docker run --rm -d --name b25_transfer_isolated -e POSTGRES_PASSWORD=isolated-only -e POSTGRES_DB=postgres postgres:17
+          for i in {1..60}; do
+            if docker exec b25_transfer_isolated pg_isready -U postgres -d postgres >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec b25_transfer_isolated pg_isready -U postgres -d postgres
+      - name: Apply synthetic schema and pending transfer RPC
+        run: |
+          docker exec -i b25_transfer_isolated psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/room-transfer-atomic-fixture.sql
+          docker exec -i b25_transfer_isolated psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/pending/20261206_room_transfer_owner_fee_atomic_DRAFT.sql
+          docker exec b25_transfer_isolated psql -X -U postgres -d postgres -At -c "SELECT has_function_privilege('authenticated','public.transfer_room_with_charge(uuid,uuid,text,text,numeric,jsonb,uuid,uuid)','EXECUTE')" | grep -qx t
+          docker exec b25_transfer_isolated psql -X -U postgres -d postgres -At -c "SELECT has_function_privilege('anon','public.transfer_room_with_charge(uuid,uuid,text,text,numeric,jsonb,uuid,uuid)','EXECUTE')" | grep -qx f
+      - name: Prove atomic quote, booking/check-in, payment, retry, collision, RBAC
+        run: docker exec -i b25_transfer_isolated psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/room-transfer-atomic-assertions.sql
+      - name: Clean isolated database
+        if: always()
+        run: docker rm -f b25_transfer_isolated || true
