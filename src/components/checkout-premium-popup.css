@@ -87,6 +87,177 @@
   .co-popup *, .co-popup *::before, .co-popup *::after { transition: none !important; animation: none !important; }
 }
 
+/* 15-minute grace: no total room invoice on Check-out, two required actions
+ * beyond the grace. Match premium Check-in success theme. */
+.co-time-overdue {
+  margin: 0 0 14px;
+  padding: 13px;
+  border: 1px solid var(--success-gold);
+  border-radius: 12px;
+  background: var(--premium-highlight);
+  color: var(--premium-ink);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: left;
+}
+.co-time-overdue-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--success-gold-deep);
+  font-size: 14px;
+  font-weight: 800;
+  margin-bottom: 5px;
+}
+.co-time-overdue-title svg { flex-shrink: 0; }
+.co-time-overdue-helper {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--checkin-muted);
+}
+.co-time-choices {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 10px;
+}
+.co-time-choices button {
+  min-width: 0;
+  min-height: 50px;
+  padding: 8px;
+  border: 1px solid var(--success-gold);
+  border-radius: 12px;
+  background: var(--checkin-button);
+  color: var(--checkin-ink);
+  box-shadow: var(--finance-metal-relief);
+  font-size: 14px;
+  font-weight: 800;
+}
+.co-time-choices button:focus-visible {
+  outline: 2px solid var(--success-gold-deep);
+  outline-offset: 2px;
+}
+.co-time-choices button svg { flex-shrink: 0; }
+@media (max-width: 390px) {
+  .co-time-choices { gap: 8px; }
+  .co-time-choices button { font-size: 13px; }
+}
+
+/* Premium Overtime/Extend payment popup, scoped to the 15-minute flow. */
+.co-time-payment {
+  width: min(calc(100vw - 24px), 480px);
+  max-height: 90dvh;
+  overflow-y: auto;
+  color: var(--checkin-ink);
+  font-family: var(--font-sans);
+}
+.co-time-payment .cib-details {
+  text-align: left;
+}
+.co-time-payment .co-time-field {
+  display: grid;
+  gap: 7px;
+  text-align: left;
+  color: var(--checkin-ink);
+  font-size: 12px;
+  font-weight: 800;
+  margin: 12px 0;
+}
+.co-time-payment .co-time-field small {
+  font-weight: 500;
+  color: var(--checkin-muted);
+  font-size: 11px;
+}
+.co-time-payment .co-time-control {
+  min-height: 43px;
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--checkin-border);
+  background: var(--premium-paper);
+  color: var(--checkin-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 12px;
+  color-scheme: light;
+}
+.co-time-payment select.co-time-control option {
+  color: var(--checkin-ink);
+  background: var(--premium-paper);
+}
+.co-time-payment .co-time-info {
+  color: var(--checkin-muted);
+  font-size: 12px;
+  line-height: 1.55;
+  margin: 10px 0;
+  text-align: left;
+}
+.co-time-payment .co-time-amount {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 13px 11px;
+  border: 1px solid var(--checkin-panel-border);
+  border-radius: 12px;
+  background: var(--checkin-highlight);
+  color: var(--checkin-heading);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  margin: 12px 0;
+}
+.co-time-payment .co-time-amount strong {
+  font-size: 18px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.co-time-payment .co-time-label {
+  color: var(--checkin-heading);
+  font-size: 12px;
+  font-weight: 800;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 10px 0;
+}
+.co-time-payment .co-time-methods {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 8px;
+}
+.co-time-payment .co-time-methods button {
+  min-width: 0;
+  height: 41px;
+  padding-inline: 5px;
+  border: 1px solid var(--checkin-border);
+  background: var(--success-paper);
+  color: var(--checkin-ink);
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.co-time-payment .co-time-methods button[aria-pressed="true"] {
+  border-color: var(--checkin-gold);
+  background: var(--checkin-button);
+  box-shadow: var(--finance-metal-relief);
+}
+.co-time-payment .co-time-methods button:disabled:not([aria-pressed="true"]) { opacity: .5; }
+.co-time-payment .co-time-footnote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  color: var(--checkin-muted);
+  font-size: 11px;
+  text-align: left;
+}
+.co-time-payment .co-time-footnote svg { flex-shrink: 0; }
+@media(max-width: 390px) {
+  .co-time-payment .co-time-amount strong { font-size: 15px; }
+}
+
 /* The Checkout operation is NOT a new invoice or payment request.
  * Keep the official premium popup styling, without repeating the room price.
  */

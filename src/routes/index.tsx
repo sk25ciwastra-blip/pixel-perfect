@@ -44,6 +44,8 @@ import { canPreviewBookingQuote } from "@/lib/booking-quote";
 import type { OfferDetail } from "@/lib/reservation-offers";
 import { PopupBerhasil } from "@/components/check-in-berhasil";
 import { KonfirmasiCheckout, CheckoutBerhasil, type CheckoutPresentation } from "@/components/checkout-premium-popup";
+import { CheckoutTimeResolution, type StayTimeKind, type StayTimeActionResult } from "@/components/checkout-time-resolution";
+import { checkoutTimeWindow } from "@/lib/checkout-time-policy";
 import { skalaGrafik, skalaAdaptif, posisiSkala, labelJuta, type ModeGrafik } from "@/lib/skala-grafik";
 import { DetailTransaksi } from "@/components/detail-transaksi";
 import { TambahTamuAction } from "@/components/tambah-tamu-action";
@@ -278,6 +280,11 @@ function Ringkasan() {
   const [checkoutPending, setCheckoutPending] = useState<CheckoutPresentation | null>(null);
   const [checkoutSuccess, setCheckoutSuccess] = useState<{ checkout: CheckoutPresentation; checkedOutAt: string } | null>(null);
   const [checkoutError, setCheckoutError] = useState("");
+  const [checkoutTimeMode, setCheckoutTimeMode] = useState<StayTimeKind | null>(null);
+  const [checkoutTimeResult, setCheckoutTimeResult] = useState<{
+    checkout: CheckoutPresentation; result: StayTimeActionResult;
+  } | null>(null);
+  const [checkoutOvertimeApprovedId, setCheckoutOvertimeApprovedId] = useState<string | null>(null);
   const [dashboardMessage, setDashboardMessage] = useState("");
   const [overtimeNoticeTrigger, setOvertimeNoticeTrigger] = useState<HTMLButtonElement | null>(null);
   const [pencarian, setPencarian] = useState("");
@@ -431,6 +438,7 @@ function Ringkasan() {
       roomNumber: room.room_number,
       startedAt: item.started_at,
       amount: Number(item.price_snapshot ?? 0),
+      endsAt: item.ends_at,
     };
     if (!confirmed) {
       setCheckoutError("");
@@ -438,6 +446,13 @@ function Ringkasan() {
       return;
     }
     if (checkoutPending?.id !== item.id) return;
+    // Recheck with the live clock before calling RPC. This is UI defense only:
+    // the database checkout guard is the authoritative rule.
+    if (checkoutTimeWindow(item.ends_at, Date.now()).overdue &&
+        checkoutOvertimeApprovedId !== item.id) {
+      setCheckoutError('Toleransi 15 menit telah berakhir. Pilih Overtime atau Extend terlebih dahulu.');
+      return;
+    }
 
     setCheckingOutId(item.id);
     setDashboardMessage("");
@@ -463,6 +478,8 @@ function Ringkasan() {
       // The backend has confirmed success. Never leave the dialog actionable if
       // refreshing view state fails; retrying could duplicate operational actions.
       setCheckoutPending(null);
+      setCheckoutOvertimeApprovedId(null);
+      setCheckoutTimeMode(null);
       setCheckoutSuccess({ checkout, checkedOutAt: new Date().toISOString() });
       setDashboardMessage(`Check-out ${item.transaction_number} berhasil. Kamar masuk alur Housekeeping.`);
       try {
@@ -1432,14 +1449,75 @@ function Ringkasan() {
           onClose={() => setOvertimeNoticeTrigger(null)}
         />
       )}
-      {checkoutPending && !checkoutSuccess && (
+      {checkoutPending && !checkoutSuccess && !checkoutTimeMode && !checkoutTimeResult && (
         <KonfirmasiCheckout
           checkout={checkoutPending}
           processing={checkingOutId === checkoutPending.id}
           error={checkoutError}
-          onClose={() => { if (!checkingOutId) { setCheckoutPending(null); setCheckoutError(""); } }}
+          nowMs={sekarang}
+          overtimeResolved={checkoutOvertimeApprovedId === checkoutPending.id}
+          onClose={() => { if (!checkingOutId) { setCheckoutPending(null); setCheckoutError(""); setCheckoutOvertimeApprovedId(null); } }}
+          onOvertime={() => { setCheckoutError(''); setCheckoutTimeMode('overtime'); }}
+          onExtend={() => { setCheckoutError(''); setCheckoutTimeMode('extend'); }}
           onConfirm={() => void checkOut(checkoutPending.id, true)}
         />
+      )}
+      {checkoutPending && checkoutTimeMode && !checkoutTimeResult && !checkoutSuccess && (
+        <CheckoutTimeResolution
+          key={checkoutPending.id + checkoutTimeMode}
+          transactionId={checkoutPending.id}
+          transactionNumber={checkoutPending.number}
+          guestName={checkoutPending.guestName}
+          endsAt={checkoutPending.endsAt}
+          mode={checkoutTimeMode}
+          packages={packages.rows}
+          sessionId={checkoutSessionId}
+          sessionLoading={checkoutSessionLoading}
+          sessionError={checkoutSessionError}
+          onClose={() => setCheckoutTimeMode(null)}
+          onSuccess={(result) => {
+            // A committed financial action is successful even if refreshing
+            // follows later. Do not rerun this action to reach Checkout.
+            setCheckoutTimeMode(null);
+            setCheckoutTimeResult({ checkout: checkoutPending, result });
+            if (result.kind === 'overtime') setCheckoutOvertimeApprovedId(checkoutPending.id);
+            void Promise.allSettled([transactions.refresh(), payments.refresh(), rooms.refresh()]);
+          }}
+        />
+      )}
+      {checkoutTimeResult && !checkoutSuccess && (
+        <PopupBerhasil
+          title={checkoutTimeResult.result.kind === 'overtime' ? 'Overtime Berhasil!' : 'Extend Berhasil!'}
+          subtitle={checkoutTimeResult.result.kind === 'overtime'
+            ? 'Biaya Overtime telah dicatat. Lanjutkan Check-out tamu.'
+            : 'Paket tambahan tercatat dan batas Check-out telah diperbarui.'}
+          number={checkoutTimeResult.checkout.number}
+          onClose={() => {
+            const kind = checkoutTimeResult.result.kind;
+            setCheckoutTimeResult(null);
+            if (kind === 'extend') {
+              setCheckoutPending(null);
+              setCheckoutOvertimeApprovedId(null);
+            }
+          }}>
+          <div className="cib-total"><span>Biaya Tindakan</span><strong>{rupiah(checkoutTimeResult.result.charge)}</strong></div>
+          <p className="cib-reminder">
+            {checkoutTimeResult.result.kind === 'extend'
+              ? 'Batas baru: ' + tanggalWaktuKamarWib(checkoutTimeResult.result.newDeadline)
+              : 'Check-out hanya bisa dilanjutkan selama waktu Overtime yang telah dibayar.'}
+          </p>
+          {checkoutTimeResult.result.receiptWarning && <p className="co-error" role="alert">
+            Pembayaran berhasil. Penerbitan struk belum selesai: {checkoutTimeResult.result.receiptWarning}.
+            Jangan mengulang pembayaran.
+          </p>}
+          <div className="cib-actions cib-actions-single">
+            <Button type="button" className="cib-digital" onClick={() => {
+              const kind = checkoutTimeResult.result.kind;
+              setCheckoutTimeResult(null);
+              if (kind === 'extend') { setCheckoutPending(null); setCheckoutOvertimeApprovedId(null); }
+            }}>{checkoutTimeResult.result.kind === 'overtime' ? 'Lanjut Check-out' : 'Selesai'}</Button>
+          </div>
+        </PopupBerhasil>
       )}
       {checkoutSuccess && (
         <CheckoutBerhasil

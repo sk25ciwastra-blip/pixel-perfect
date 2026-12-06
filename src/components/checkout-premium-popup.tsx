@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { BedDouble, CalendarDays, CheckCircle2, Clock3, FileText, LogOut, ShieldCheck, UserRound, X } from 'lucide-react';
+import { BedDouble, CalendarDays, CheckCircle2, Clock3, ClockAlert, FileText, LogOut, ShieldCheck, UserRound, X, RefreshCcw, CalendarPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PopupBerhasil } from '@/components/check-in-berhasil';
+import { checkoutTimeWindow } from '@/lib/checkout-time-policy';
 import logoPopup from '@/assets/logo-popup-wordmark.png.asset.json';
 import '@/components/checkout-premium-popup.css';
 
@@ -12,6 +13,7 @@ export type CheckoutPresentation = {
   roomNumber: string;
   startedAt: string | null;
   amount: number;
+  endsAt: string | null;
 };
 
 function waktuWib(value: string | null) {
@@ -24,13 +26,19 @@ function waktuWib(value: string | null) {
   }).format(time) + ' WIB';
 }
 
-export function KonfirmasiCheckout({ checkout, processing, error, onClose, onConfirm }: {
+export function KonfirmasiCheckout({ checkout, processing, error, onClose, onConfirm, onOvertime, onExtend, nowMs, overtimeResolved = false }: {
   checkout: CheckoutPresentation;
   processing: boolean;
   error: string;
   onClose: () => void;
   onConfirm: () => void;
+  onOvertime: () => void;
+  onExtend: () => void;
+  nowMs: number;
+  overtimeResolved?: boolean;
 }) {
+  const timeState = checkoutTimeWindow(checkout.endsAt, nowMs);
+  const needsAction = timeState.overdue && !overtimeResolved;
   const cancelRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { cancelRef.current?.focus(); }, []);
   useEffect(() => {
@@ -54,22 +62,48 @@ export function KonfirmasiCheckout({ checkout, processing, error, onClose, onCon
       <div className="co-emblem" aria-hidden="true"><LogOut /></div>
       <p className="co-eyebrow">KONFIRMASI OPERASIONAL</p>
       <h2 id="co-title">Konfirmasi Check-out</h2>
-      <p id="co-description" className="cib-subtitle">Pastikan rincian tamu dan kamar sudah benar sebelum menyelesaikan transaksi.</p>
+      <p id="co-description" className="cib-subtitle">{needsAction ? 'Masa toleransi telah berakhir. Selesaikan salah satu tindakan berikut sebelum Check-out.' : 'Pastikan tamu sudah meninggalkan kamar sebelum menyelesaikan Check-out.'}</p>
       <div className="cib-number"><FileText />{checkout.number}</div>
       <dl className="cib-details">
         <div className="cib-row"><UserRound /><dt>Nama Tamu</dt><span>:</span><dd>{checkout.guestName}</dd></div>
         <div className="cib-row"><BedDouble /><dt>Nomor Kamar</dt><span>:</span><dd>{checkout.roomNumber}</dd></div>
         <div className="cib-row"><CalendarDays /><dt>Check-in</dt><span>:</span><dd>{waktuWib(checkout.startedAt)}</dd></div>
+        <div className="cib-row"><Clock3 /><dt>Batas Check-out</dt><span>:</span><dd>{waktuWib(checkout.endsAt)}</dd></div>
       </dl>
-      <p className="co-checkout-clarity"><CheckCircle2 />Check-out hanya menyelesaikan proses menginap. Rincian pembayaran tetap tersedia di Detail Transaksi.</p>
-      <p className="co-hk-notice"><ShieldCheck />Setelah Check-out berhasil, kamar masuk ke alur Housekeeping untuk dibersihkan.</p>
+      {needsAction ? (
+        <div className="co-time-overdue" role="alert">
+          <div className="co-time-overdue-title"><ClockAlert className="size-5"/>Toleransi 15 menit terlewati</div>
+          <p>Lewat toleransi {timeState.overtimeMinutes} menit. Check-out biasa tidak tersedia sebelum Overtime atau Extend diproses.</p>
+          <p className="co-time-overdue-helper">Pilih satu tindakan. Biaya dan pembayaran akan ditampilkan terpisah, bukan mengulang tagihan kamar.</p>
+        </div>
+      ) : (
+        <p className="co-hk-notice"><ShieldCheck />{timeState.inGrace
+          ? 'Masih dalam toleransi 15 menit. Check-out dapat diselesaikan tanpa biaya Overtime.'
+          : overtimeResolved
+            ? 'Overtime sudah ditangani. Selesaikan Check-out sebelum batas waktu yang telah dibayar.'
+            : 'Setelah Check-out berhasil, kamar masuk ke alur Housekeeping untuk dibersihkan.'}</p>
+      )}
+      {!needsAction && <p className="co-checkout-clarity"><CheckCircle2 />
+        Rincian pembayaran tetap tersedia di Detail Transaksi.
+      </p>}
       {error && <p className="co-error" role="alert">{error}</p>}
-      <div className="co-actions">
-        <Button ref={cancelRef} type="button" variant="outline" disabled={processing} onClick={onClose}>Batal</Button>
-        <Button type="button" disabled={processing} onClick={onConfirm}>
-          <LogOut className="size-4" />{processing ? 'Memproses…' : 'Konfirmasi Check-out'}
-        </Button>
-      </div>
+      {needsAction ? (
+        <div className="co-time-choices" aria-label="Pilihan penanganan keterlambatan">
+          <Button type="button" disabled={processing} onClick={onOvertime}>
+            <RefreshCcw className="size-5"/> Overtime
+          </Button>
+          <Button type="button" disabled={processing} onClick={onExtend}>
+            <CalendarPlus className="size-5"/> Extend
+          </Button>
+        </div>
+      ) : (
+        <div className="co-actions">
+          <Button ref={cancelRef} type="button" variant="outline" disabled={processing} onClick={onClose}>Batal</Button>
+          <Button type="button" disabled={processing} onClick={onConfirm}>
+            <LogOut className="size-4" />{processing ? 'Memproses…' : 'Konfirmasi Check-out'}
+          </Button>
+        </div>
+      )}
     </section>
   </div>;
 }
@@ -91,7 +125,7 @@ export function CheckoutBerhasil({ checkout, checkedOutAt, onClose }: {
       <div className="cib-row"><CalendarDays /><dt>Check-in</dt><span>:</span><dd>{waktuWib(checkout.startedAt)}</dd></div>
       <div className="cib-row"><Clock3 /><dt>Check-out</dt><span>:</span><dd>{waktuWib(checkedOutAt)}</dd></div>
     </dl>
-    <p className="co-checkout-clarity co-checkout-clarity-success"><CheckCircle2 />Transaksi menginap telah selesai. Tidak ada penagihan ulang pada proses Check-out.</p>
+    <p className="co-checkout-clarity co-checkout-clarity-success"><CheckCircle2 />Tidak ada penagihan ulang pada proses Check-out.</p>
     <p className="co-hk-notice co-hk-success"><CheckCircle2 />Kamar telah dialihkan ke proses Housekeeping. Status READY menunggu pekerjaan kebersihan selesai.</p>
     <div className="cib-actions cib-actions-single"><Button type="button" className="cib-digital co-done" onClick={onClose}>Selesai</Button></div>
   </PopupBerhasil>;
