@@ -940,7 +940,7 @@ function Ringkasan() {
                   </div>
                 </div>
               ) : (
-                <div className="db-room-status-table mx-4 mb-0 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-auto overflow-y-hidden rounded-lg tabel-krem shadow-lg" aria-label="Daftar kamar terisi dan booking hari ini">
+                <div className="db-room-status-table mx-4 mb-0 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-auto overflow-y-hidden rounded-lg tabel-krem shadow-lg" role="region" tabIndex={0} aria-label="Daftar kamar terisi dan booking hari ini, dapat digeser kiri dan kanan">
   <div className="db-room-status-table-inner flex min-h-0 w-full flex-1 flex-col">
     <div className="db-room-table-head shrink-0 overflow-hidden" aria-hidden="true">
       <table className="pemisah-kolom db-room-status-grid w-full table-fixed text-center text-xs font-semibold [&_th]:text-center [&_td]:text-center">
@@ -1219,7 +1219,7 @@ function Ringkasan() {
                   </div>
                 </div>
               ) : (
-                <div className="db-activity-table mx-4 mb-0 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-auto overflow-y-hidden rounded-lg tabel-krem shadow-lg" aria-label="Daftar aktivitas terbaru yang dapat digulir">
+                <div className="db-activity-table mx-4 mb-0 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-auto overflow-y-hidden rounded-lg tabel-krem shadow-lg" role="region" tabIndex={0} aria-label="Daftar aktivitas terbaru, dapat digeser kiri dan kanan">
   <div className="db-activity-table-inner flex min-h-0 w-full flex-1 flex-col">
     <div className="db-activity-table-head shrink-0 overflow-hidden" aria-hidden="true">
       <table className="db-activity-grid w-full min-w-0 table-fixed text-center text-xs font-semibold pemisah-kolom [&_th]:text-center [&_td]:text-center">
