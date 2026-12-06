@@ -20,4 +20,47 @@ assert.ok(css.includes('.db-room-table-scroll, .db-activity-table-scroll {'), 'B
 assert.ok(css.includes('overscroll-behavior: contain;'), 'Wheel scroll is contained in the table');
 assert.ok(css.includes('@media (max-width: 640px)'), 'Mobile height is bounded');
 assert.ok(!css.includes('max-height: min(70dvh, 42rem)'), 'Remove old table height that grows with room count');
+
+// On narrow touch screens the old nested x/y scroll containers intercepted
+// horizontal pan gestures. Both tables now use one native scroll owner, with
+// sticky headings and the same mobile panel heights. Desktop remains intact.
+const mobileStart=css.indexOf('/* Touch fix (phone/tablet):');
+const mobileEnd=css.indexOf('/* Status Kamar: keep each row',mobileStart);
+assert.ok(mobileStart>=0 && mobileEnd>mobileStart,'Mobile two-axis swipe override exists');
+const mobile=css.slice(mobileStart,mobileEnd);
+assert.ok(mobile.includes('@media (max-width: 1279px)'), 'Touch fix scoped to tablets/phones');
+for(const cls of ['.db-panel-operasional .db-room-status-table',
+  '.db-panel-operasional .db-activity-table']){
+  assert.ok(mobile.includes(cls),'Both panels receive one native two-axis scroll owner: '+cls);
+}
+assert.ok(mobile.includes('overflow-x: auto;') && mobile.includes('overflow-y: auto;'),
+  'Outer table frame scrolls horizontally and vertically on touch');
+assert.ok(mobile.includes('-webkit-overflow-scrolling: touch;') &&
+  mobile.includes('touch-action: pan-x pan-y;'),
+  'iOS inertial scrolling and one-finger pan gestures supported');
+for(const cls of ['.db-panel-operasional .db-room-table-scroll',
+  '.db-panel-operasional .db-activity-table-scroll']){
+  assert.ok(mobile.includes(cls), 'Nested body disables competing scroll: '+cls);
+}
+assert.ok(mobile.includes('overflow: visible;') &&
+  mobile.includes('flex: 0 0 auto;'), 'Body no longer intercepts horizontal swipes');
+assert.ok(mobile.includes('position: sticky;') &&
+  mobile.includes('top: 0;') &&
+  mobile.includes('scrollbar-gutter: auto;'),
+  'Both table headers remain sticky and aligned with the body');
+assert.ok(mobile.includes('min-height: 100%;'), 'Wide inner table fills the frame vertically');
+assert.ok(css.includes('.db-room-status-table-inner {\n  min-width: 768px;'),
+  'Status Kamar keeps its horizontal overflow width on phones');
+assert.ok(css.includes('.db-panel-operasional .db-activity-table-inner { min-width: 440px; }'),
+  'Aktivitas Terbaru keeps its horizontal overflow width on phones');
+assert.ok(dashboard.includes('db-room-status-table mx-4 mb-0') &&
+  dashboard.includes('role="region" tabIndex={0} aria-label="Daftar kamar terisi dan booking hari ini, dapat digeser kiri dan kanan"'),
+  'Room table horizontal frame remains keyboard accessible');
+assert.ok(dashboard.includes('db-activity-table mx-4 mb-0') &&
+  dashboard.includes('role="region" tabIndex={0} aria-label="Daftar aktivitas terbaru, dapat digeser kiri dan kanan"'),
+  'Activity table horizontal frame remains keyboard accessible');
+assert.ok(css.includes('.db-room-status-panel,\n  .db-recent-transactions-panel {'),
+  'Existing mobile panel height remains fixed');
+console.log('PASS: mobile touch left/right swipe in both fixed-height dashboard tables');
+
 console.log('PASS dashboard fixed equal-height panels and internal room scroll (14 assertions)');
