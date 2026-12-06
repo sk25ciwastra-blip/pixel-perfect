@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import '@/components/tambah-tamu-reference.css';
 import { UserRoundPlus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RupiahInput } from '@/components/rupiah-input';
@@ -127,60 +128,60 @@ export function TambahTamuAction({
     </Button>
     {open && <div className="fixed inset-0 z-[200] grid place-items-center bg-[#0e0d0b]/85 p-3 backdrop-blur-sm">
       <section role="dialog" aria-modal="true" aria-label="Tambah Tamu"
-        className="w-full max-w-md space-y-4 overflow-y-auto rounded-2xl border border-[#c7ad76] bg-[#fdf8ed] p-5 text-[#29241b] shadow-2xl"
+        className="extra-guest-reference w-full max-w-md space-y-4 overflow-y-auto rounded-2xl border p-5 shadow-2xl"
         style={{maxHeight:'90dvh'}}>
         <header className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-extrabold">Tambah Tamu</h2>
-            <p className="text-xs text-[#755f3f]">{transactionNumber} · {status === 'booking' ? 'Booking' : 'Sedang Menginap'}</p>
+            <h2 className="extra-guest-heading">Tambah Tamu</h2>
+            <p className="extra-guest-subtitle">{transactionNumber} · {status === 'booking' ? 'Booking' : 'Sedang Menginap'}</p>
           </div>
-          <Button type="button" variant="outline" size="icon" aria-label="Tutup" onClick={close} disabled={busy}>
+          <Button type="button" variant="outline" size="icon" className="extra-guest-close" aria-label="Tutup" onClick={close} disabled={busy}>
             <X className="size-4"/>
           </Button>
         </header>
         {success
           ? <>
               <div className="rounded-xl border border-green-300 bg-green-50 p-4 text-sm font-semibold text-green-800" role="status">{success}</div>
-              <Button type="button" className="w-full" onClick={close}>Selesai</Button>
+              <Button type="button" className="extra-guest-primary w-full" onClick={close}>Selesai</Button>
             </>
           : <>
-            <label className="block text-sm font-semibold">
+            <label className="extra-guest-field-label">
               Jumlah tamu yang ditambahkan
               <input type="number" min={1} max={BATAS_JUMLAH_TAMU - guestCount} step={1}
-                inputMode="numeric" className="mt-1 h-11 w-full rounded-lg border border-[#cdbd9f] bg-white px-3 text-[#29241b]"
+                inputMode="numeric" className="extra-guest-input mt-1 h-11 px-3 normal-case"
                 value={added} disabled={busy}
                 onChange={e=>{setAdded(e.target.value);resetRequest();setSplitAmount('');}}/>
             </label>
-            <dl className="space-y-2 rounded-xl border border-[#dcccae] bg-white p-3 text-sm">
+            <dl className="extra-guest-summary space-y-2 rounded-xl border p-3">
               <div className="flex justify-between"><dt>Jumlah tamu saat ini</dt><dd className="font-bold">{guestCount} orang</dd></div>
               <div className="flex justify-between"><dt>Setelah ditambahkan</dt><dd className="font-bold">{quote ? quote.sesudah+' orang' : '—'}</dd></div>
               <div className="flex justify-between"><dt>Tarif per tamu tambahan (di atas 2 orang)</dt><dd className="font-bold">Rp50.000</dd></div>
-              <div className="flex justify-between border-t border-[#dcccae] pt-2">
+              <div className="extra-guest-total flex justify-between gap-2 border-t px-2 py-2">
                 <dt className="font-bold">Total biaya tambahan</dt>
-                <dd className="font-extrabold text-green-800">{quote ? rupiah(quote.biaya) : '—'}</dd>
+                <dd>{quote ? rupiah(quote.biaya) : '—'}</dd>
               </div>
-              <p className="text-xs text-[#755f3f]">Yang dikenakan hanya tamu berbayar yang baru ditambahkan, bukan mengulang biaya tamu sebelumnya.</p>
+              <p className="extra-guest-note">Yang dikenakan hanya tamu berbayar yang baru ditambahkan, bukan mengulang biaya tamu sebelumnya.</p>
             </dl>
-            {quote && quote.biaya > 0 && <div className="space-y-3 rounded-xl border border-[#dcccae] bg-white p-3">
-              <p className="text-sm font-bold">Metode Pembayaran</p>
-              <label className="block text-sm">Metode utama
-                <select value={method} disabled={busy} className="mt-1 h-10 w-full rounded-lg border px-3"
+            {quote && quote.biaya > 0 && <div className="extra-guest-payment space-y-3 rounded-xl border p-3">
+              <p className="extra-guest-payment-title">Metode Pembayaran</p>
+              <label className="extra-guest-field-label">Metode utama
+                <select value={method} disabled={busy} className="extra-guest-input mt-1 h-10 px-3 normal-case"
                   onChange={e=>{setMethod(e.target.value as Metode);setSecondMethod('');setSplitAmount('');resetRequest();}}>
                   {(['Cash','QRIS','Transfer'] as const).map(m=><option value={m} key={m}>{m}</option>)}
                 </select>
               </label>
-              <label className="block text-sm">Metode kedua (opsional)
-                <select value={secondMethod} disabled={busy} className="mt-1 h-10 w-full rounded-lg border px-3"
+              <label className="extra-guest-field-label">Metode kedua (opsional)
+                <select value={secondMethod} disabled={busy} className="extra-guest-input mt-1 h-10 px-3 normal-case"
                   onChange={e=>{setSecondMethod(e.target.value as Metode | '');setSplitAmount('');resetRequest();}}>
                   <option value="">Satu metode saja</option>
                   {(['Cash','QRIS','Transfer'] as const).filter(m=>m!==method).map(m=><option key={m} value={m}>{m}</option>)}
                 </select>
               </label>
-              {secondMethod && <label className="block text-sm">Nominal {method}
+              {secondMethod && <label className="extra-guest-field-label">Nominal {method}
                 <RupiahInput min="1" max={quote.biaya-1} value={splitAmount} disabled={busy}
                   onChange={value=>{setSplitAmount(value);resetRequest();}}
-                  className="mt-1 h-10 w-full rounded-lg border bg-white px-3"/>
-                <span className="mt-1 block text-xs text-[#755f3f]">
+                  className="extra-guest-input mt-1 h-10 px-3 normal-case"/>
+                <span className="extra-guest-note mt-1 block normal-case">
                   Nominal {secondMethod}: {rupiah(Math.max(0,quote.biaya - Number(splitAmount||0)))}
                 </span>
               </label>}
@@ -189,9 +190,9 @@ export function TambahTamuAction({
               </p>}
             </div>}
             {error && <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700" role="alert">{error}</p>}
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" disabled={busy} onClick={close}>Batal</Button>
-              <Button type="button" disabled={!quote || busy || blockedPayment || invalidSplit}
+            <div className="extra-guest-footer">
+              <Button type="button" variant="outline" className="extra-guest-cancel" disabled={busy} onClick={close}>Batal</Button>
+              <Button type="button" className="extra-guest-primary" disabled={!quote || busy || blockedPayment || invalidSplit}
                 onClick={()=>void confirm()}>
                 {busy ? 'Memproses…' : quote?.biaya ? 'Konfirmasi & Catat Pembayaran' : 'Konfirmasi Tambah Tamu'}
               </Button>

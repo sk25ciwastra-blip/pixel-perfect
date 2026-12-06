@@ -1,0 +1,183 @@
+/* Baturaden 25 Homestay — Tambah Tamu.
+ * Compact modal dimensions stay untouched. Typography, contrast, input and
+ * button styling reuse the official Check-in / Booking design tokens.
+ * Scoped selectors must not affect global forms or financial behaviour.
+ */
+.extra-guest-reference {
+  --foreground: var(--checkin-ink);
+  --muted-foreground: var(--checkin-muted);
+  --background: var(--success-paper);
+  --input: var(--checkin-border);
+  --secondary: var(--checkin-read);
+  --gold: var(--checkin-gold);
+  color: var(--checkin-ink);
+  color-scheme: light;
+  font-family: var(--font-sans);
+  border-color: var(--checkin-border);
+  background: var(--finance-paper-satin);
+  box-shadow: var(--premium-shadow), var(--finance-paper-relief);
+}
+.extra-guest-reference .extra-guest-heading {
+  color: var(--checkin-heading);
+  font-family: var(--font-sans);
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+.extra-guest-reference .extra-guest-subtitle {
+  color: var(--checkin-muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+}
+.extra-guest-reference .extra-guest-close {
+  flex-shrink: 0;
+  color: var(--checkin-ink);
+  border-color: var(--checkin-border);
+  background: var(--success-paper);
+  box-shadow: var(--premium-panel-shadow);
+}
+.extra-guest-reference .extra-guest-field-label {
+  display: block;
+  color: var(--checkin-ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+.extra-guest-reference .extra-guest-input {
+  min-width: 0;
+  width: 100%;
+  color: var(--checkin-ink);
+  border: 1px solid var(--checkin-border);
+  border-radius: 8px;
+  background: var(--premium-paper);
+  box-shadow: var(--finance-field-inset);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color-scheme: light;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.extra-guest-reference .extra-guest-input:focus-visible {
+  border-color: var(--checkin-gold);
+  outline: 2px solid var(--checkin-gold);
+  outline-offset: 2px;
+}
+.extra-guest-reference select.extra-guest-input,
+.extra-guest-reference select.extra-guest-input option {
+  color: var(--checkin-ink);
+  background-color: var(--premium-paper);
+  color-scheme: light;
+}
+.extra-guest-reference .extra-guest-summary,
+.extra-guest-reference .extra-guest-payment {
+  color: var(--checkin-ink);
+  border-color: var(--checkin-panel-border);
+  background: var(--success-surface);
+  box-shadow: var(--premium-panel-shadow);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+}
+.extra-guest-reference .extra-guest-summary dt {
+  color: var(--checkin-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.extra-guest-reference .extra-guest-summary dd {
+  color: var(--checkin-ink);
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.extra-guest-reference .extra-guest-total {
+  align-items: center;
+  border-color: var(--checkin-panel-border);
+  border-radius: 8px;
+  background: var(--checkin-highlight);
+  box-shadow: var(--premium-panel-shadow);
+  font-size: 16px;
+  font-weight: 800;
+}
+.extra-guest-reference .extra-guest-total dt,
+.extra-guest-reference .extra-guest-total dd {
+  color: var(--checkin-heading);
+  font-size: 16px;
+  font-weight: 800;
+}
+.extra-guest-reference .extra-guest-note {
+  color: var(--checkin-muted);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+}
+.extra-guest-reference .extra-guest-payment-title {
+  position: relative;
+  padding-bottom: 12px;
+  margin-bottom: 3px;
+  color: var(--checkin-heading);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 800;
+}
+.extra-guest-reference .extra-guest-payment-title::after {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  left: 0;
+  height: 4px;
+  width: 64px;
+  border-radius: 4px;
+  background: var(--checkin-button);
+}
+.extra-guest-reference .extra-guest-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--checkin-panel-border);
+}
+.extra-guest-reference .extra-guest-footer button {
+  min-height: 42px;
+  height: auto;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 18px;
+  white-space: normal;
+  box-shadow: var(--premium-panel-shadow);
+}
+.extra-guest-reference .extra-guest-cancel {
+  color: var(--checkin-ink);
+  background: transparent;
+  border-color: var(--checkin-border);
+}
+.extra-guest-reference .extra-guest-primary {
+  color: var(--checkin-ink);
+  background: var(--checkin-button);
+  border: 1px solid var(--checkin-gold);
+  box-shadow: var(--finance-metal-relief);
+}
+.extra-guest-reference .extra-guest-primary:not(:disabled):hover {
+  filter: brightness(1.04);
+  box-shadow: var(--finance-hover-relief);
+}
+@media (max-width: 420px) {
+  .extra-guest-reference .extra-guest-heading { font-size: 22px; }
+  .extra-guest-reference .extra-guest-footer { flex-wrap: nowrap; }
+  .extra-guest-reference .extra-guest-cancel { flex: 0 0 auto; }
+  .extra-guest-reference .extra-guest-primary { min-width: 0; flex: 1 1 auto; font-size: 13px; padding-inline: 10px; }
+  .extra-guest-reference .extra-guest-summary > div { gap: 10px; }
+  .extra-guest-reference .extra-guest-summary dt { min-width: 0; }
+  .extra-guest-reference .extra-guest-summary dd { flex-shrink: 0; text-align: right; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .extra-guest-reference .extra-guest-input { transition: none; }
+}
