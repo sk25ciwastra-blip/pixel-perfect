@@ -61,6 +61,8 @@ CREATE TABLE public.activity_logs(
 CREATE FUNCTION public.enforce_test_payment_session()
 RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
+ IF current_setting('test.fail_payment',true) = 'yes'
+ THEN RAISE EXCEPTION 'INJECTED PAYMENT FAILURE'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.finance_cash_sessions s
    WHERE s.id=NEW.cash_session_id AND s.opened_by=NEW.recorded_by AND s.status='OPEN')
  THEN RAISE EXCEPTION 'Sesi kas tidak aktif untuk pembayaran'; END IF;

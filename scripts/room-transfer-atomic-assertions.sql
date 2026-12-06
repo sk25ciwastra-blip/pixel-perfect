@@ -70,6 +70,40 @@ DO $verify$ BEGIN
  THEN RAISE EXCEPTION 'FAIL CHECK-IN transfer status and fee'; END IF;
 END $verify$;
 
+-- Inject a payment failure after room updates would have happened:
+-- the entire RPC must roll back room identity, both room statuses, invoice and
+-- charge event. The move must not partially complete.
+DO $rollback$
+DECLARE before_payments int; before_charges int;
+BEGIN
+ SELECT count(*) INTO before_payments FROM public.payments;
+ SELECT count(*) INTO before_charges FROM public.finance_charge_events;
+ PERFORM set_config('test.fail_payment','yes',true);
+ BEGIN
+   PERFORM public.transfer_room_with_charge(
+     'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2',
+     'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbb002',
+     'BTRDTRX-900002','Uji rollback ketika pembayaran ditolak',15000,
+     '[{"method":"Cash","amount":15000,"idempotency_key":"11111111-2222-4333-8444-555555555554"}]'::jsonb,
+     'dddddddd-dddd-4ddd-8ddd-dddddddddddd','44444444-4444-4444-8444-444444444446'
+   );
+   RAISE EXCEPTION 'FAIL: payment failure not enforced';
+ EXCEPTION WHEN OTHERS THEN
+   IF SQLERRM NOT LIKE '%INJECTED PAYMENT FAILURE%' THEN RAISE; END IF;
+ END;
+ PERFORM set_config('test.fail_payment','no',true);
+ IF (SELECT room_id FROM public.transactions WHERE transaction_number='BTRDTRX-900002')
+       <> 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbb008'::uuid
+   OR (SELECT price_snapshot FROM public.transactions WHERE transaction_number='BTRDTRX-900002') <> 185000
+   OR (SELECT status FROM public.rooms WHERE room_number='08') <> 'occupied'
+   OR (SELECT status FROM public.rooms WHERE room_number='02') <> 'ready'
+   OR (SELECT count(*) FROM public.payments) <> before_payments
+   OR (SELECT count(*) FROM public.finance_charge_events) <> before_charges
+   OR EXISTS(SELECT 1 FROM public.room_transfer_events
+      WHERE request_idempotency_key='44444444-4444-4444-8444-444444444446'::uuid)
+ THEN RAISE EXCEPTION 'FAIL: payment rollback left partial room or finance changes'; END IF;
+END $rollback$;
+
 -- Bad quote cannot move or alter money (transaction statement rolls back).
 DO $deny$ BEGIN
  BEGIN
