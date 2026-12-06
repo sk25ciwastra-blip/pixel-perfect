@@ -82,6 +82,12 @@ assert.ok(migration.includes('BEGIN;') && migration.trim().endsWith('COMMIT;'),
   'Live migration applies atomically, not piecemeal');
 assert.ok(migration.includes("md5(pg_get_functiondef('public.check_out_transaction(uuid)'::regprocedure))"),
   'Exact Checkout source guard prevents patching unknown function');
+assert.ok(migration.includes('CREATE TABLE public.stay_checkout_release_guard') &&
+  migration.includes('VALUES(true,false,NULL)') &&
+  migration.includes('WHERE only_row=true AND enabled'),
+  'Backend enforcement is safely OFF until matched frontend publishes and Owner tests it');
+assert.ok(migration.includes('REVOKE ALL ON public.stay_checkout_release_guard FROM PUBLIC,anon,authenticated'),
+  'No cashier can silently change rollout gate through REST');
 assert.ok(migration.includes('ENABLE ROW LEVEL SECURITY') &&
   migration.includes('REVOKE ALL ON public.stay_time_actions FROM PUBLIC,anon,authenticated'),
   'New ledger table not directly exposed');
