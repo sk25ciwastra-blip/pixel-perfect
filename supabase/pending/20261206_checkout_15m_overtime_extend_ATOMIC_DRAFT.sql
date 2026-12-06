@@ -81,6 +81,68 @@ BEGIN
 END;
 $guard$;
 
+-- Read-only official amount preview; the write RPC always recalculates.
+CREATE FUNCTION public.quote_stay_time_action(
+  _transaction_id uuid,_action text,_package_id uuid
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
+AS $quote$
+DECLARE
+  actor uuid:=auth.uid();
+  stay public.transactions%ROWTYPE;
+  priced public.packages%ROWTYPE;
+  group_name text;
+  due numeric;
+  next_end timestamptz;
+  required_hours int;
+  paid_hours int;
+BEGIN
+  IF actor IS NULL OR NOT public.finance_is_booking_operator(actor)
+    OR public.finance_training_is_restricted(actor)
+  THEN RAISE EXCEPTION 'Akses ditolak'; END IF;
+  SELECT * INTO stay FROM public.transactions WHERE id=_transaction_id;
+  IF NOT FOUND OR stay.status<>'check_in' OR stay.ends_at IS NULL
+    OR stay.checked_out_at IS NOT NULL
+  THEN RAISE EXCEPTION 'Transaksi Check-in aktif tidak tersedia'; END IF;
+  IF clock_timestamp() <= stay.ends_at + interval '15 minutes' THEN
+    RAISE EXCEPTION 'Belum melewati batas toleransi 15 menit'; END IF;
+
+  IF _action='overtime' THEN
+    IF _package_id IS NOT NULL THEN RAISE EXCEPTION 'Overtime tidak memerlukan paket'; END IF;
+    required_hours:=CEIL(EXTRACT(EPOCH FROM
+      (clock_timestamp()-stay.ends_at-interval '15 minutes'))/3600.0)::int;
+    SELECT COALESCE(sum(a.hours_billed),0) INTO paid_hours FROM public.stay_time_actions a
+    WHERE a.transaction_id=_transaction_id AND a.kind='overtime'
+      AND a.deadline_before=stay.ends_at;
+    due:=GREATEST(required_hours-paid_hours,0)*50000;
+    next_end:=stay.ends_at;
+  ELSIF _action='extend' THEN
+    IF _package_id IS NULL THEN RAISE EXCEPTION 'Paket Extend wajib dipilih'; END IF;
+    SELECT * INTO priced FROM public.packages WHERE id=_package_id AND active
+      AND time_mode IN ('duration','duration_midnight_cap') AND duration_minutes>0;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Paket tidak aktif atau tidak mendukung Extend'; END IF;
+    SELECT rt.pricing_group INTO group_name FROM public.room_types rt
+      JOIN public.rooms r ON r.room_type_id=rt.id
+      WHERE r.id=stay.room_id AND r.status='occupied' AND rt.active;
+    SELECT CASE stay.day_mode WHEN 'weekday' THEN pr.weekday_price ELSE pr.weekend_price END
+      INTO due FROM public.package_room_type_prices pr
+      WHERE pr.package_id=priced.id AND pr.pricing_group=group_name;
+    IF due IS NULL OR due<=0 THEN RAISE EXCEPTION 'Tarif resmi tidak tersedia'; END IF;
+    next_end:=stay.ends_at+(priced.duration_minutes*interval '1 minute');
+    IF next_end<=clock_timestamp() THEN
+      RAISE EXCEPTION 'Paket Extend terlalu singkat; pilih durasi lebih panjang'; END IF;
+    IF EXISTS (SELECT 1 FROM public.transactions other
+      WHERE other.room_id=stay.room_id AND other.id<>stay.id
+        AND other.status='booking' AND other.scheduled_check_in<next_end
+        AND other.scheduled_check_out>stay.ends_at) THEN
+      RAISE EXCEPTION 'Extend bertabrakan dengan Booking berikutnya'; END IF;
+  ELSE RAISE EXCEPTION 'Tindakan harus Overtime atau Extend';
+  END IF;
+  RETURN jsonb_build_object('action',_action,'charge',due,
+    'current_deadline',stay.ends_at,'new_deadline',next_end,
+    'hours_billed',CASE WHEN _action='overtime' THEN GREATEST(required_hours-paid_hours,0) ELSE 0 END);
+END;
+$quote$;
+
 CREATE FUNCTION public.resolve_stay_time_action(
   _transaction_id uuid, _action text, _package_id uuid,
   _expected_charge numeric, _payments jsonb, _session_id uuid,
@@ -297,6 +359,8 @@ BEGIN
  EXECUTE updated;
 END $$;
 
+REVOKE ALL ON FUNCTION public.quote_stay_time_action(uuid,text,uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.quote_stay_time_action(uuid,text,uuid) TO authenticated;
 REVOKE ALL ON FUNCTION public.resolve_stay_time_action(uuid,text,uuid,numeric,jsonb,uuid,uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.resolve_stay_time_action(uuid,text,uuid,numeric,jsonb,uuid,uuid) TO authenticated;
 REVOKE ALL ON FUNCTION public.guard_checkout_grace_resolution(uuid) FROM PUBLIC,anon,authenticated;
