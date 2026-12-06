@@ -122,8 +122,7 @@ begin
   select r.id into strict existing from public.payment_receipts r where r.payment_id=payment.id;
   return existing;
 end;
-$function$
-
+$function$;
 
 -- Match actual STAGING: public receipt issuance has no anon/authenticated EXECUTE.
 REVOKE EXECUTE ON FUNCTION public.issue_payment_receipt(uuid) FROM PUBLIC, anon, authenticated;
