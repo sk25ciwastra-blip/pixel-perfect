@@ -32,7 +32,7 @@ const drizzleJournal=JSON.parse(read('drizzle/migrations/meta/_journal.json'));
 assert.ok(drizzleJournal.entries.some(e=>e.idx===18&&e.tag==='0018_checkout_time_grace_resolution'),
   'Correct native Drizzle migration history entry exists');
 assert.equal(drizzleMigration.trim(),
-  migration.replace(/^BEGIN;\\s*/m,'').replace(/\\s*COMMIT;\\s*$/,'').trim(),
+  migration.replace('\nBEGIN;\n','\n').replace('\nCOMMIT;','').trim(),
   'Registered Drizzle migration contains same checksum-guarded SQL as staged source');
 
 assert.ok(!popup.includes('Total Tagihan'), 'Do not confuse paid room price with checkout charge');
