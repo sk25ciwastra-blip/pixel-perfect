@@ -52,6 +52,7 @@ CREATE TABLE public.room_transfer_events (
   invoice_after numeric(12,2) NOT NULL CHECK (invoice_after >= invoice_before),
   charge_event_id uuid REFERENCES public.finance_charge_events(id),
   payment_ids jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(payment_ids) = 'array'),
+  payment_request jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(payment_request) = 'array'),
   cash_session_id uuid REFERENCES public.finance_cash_sessions(id),
   reason text NOT NULL CHECK (length(btrim(reason)) BETWEEN 10 AND 500),
   processed_by uuid NOT NULL,
@@ -137,6 +138,8 @@ BEGIN
       OR existing.target_room_id <> _target_room_id
       OR existing.processed_by <> actor OR existing.reason <> btrim(_reason)
       OR existing.charge_amount IS DISTINCT FROM _expected_charge
+      OR existing.cash_session_id IS DISTINCT FROM _session_id
+      OR existing.payment_request IS DISTINCT FROM COALESCE(_payments,'[]'::jsonb)
     THEN RAISE EXCEPTION 'Idempotency key sudah digunakan dengan permintaan berbeda'; END IF;
     RETURN jsonb_build_object(
       'transaction_number', existing.transaction_number,
@@ -319,13 +322,13 @@ BEGIN
     request_idempotency_key,transaction_id,transaction_number,
     source_room_id,target_room_id,transfer_status,source_group,target_group,
     source_rate,target_rate,administration_fee,price_difference,charge_amount,
-    invoice_before,invoice_after,charge_event_id,payment_ids,cash_session_id,
+    invoice_before,invoice_after,charge_event_id,payment_ids,payment_request,cash_session_id,
     reason,processed_by
   ) VALUES(
     _request_idempotency_key,booked.id,booked.transaction_number,
     from_room.id,to_room.id,booked.status,original_group,target_group,
     original_rate,target_rate,admin_fee,rate_delta,due,
-    price_before,price_before+due,event_id,to_jsonb(payment_ids),_session_id,
+    price_before,price_before+due,event_id,to_jsonb(payment_ids),COALESCE(_payments,'[]'::jsonb),_session_id,
     btrim(_reason),actor
   );
 
