@@ -13,7 +13,7 @@ CREATE FUNCTION public.finance_is_booking_operator(uuid) RETURNS boolean LANGUAG
     '33333333-3333-4333-8333-333333333333'::uuid
   ) $booking_operator$;
 CREATE FUNCTION public.finance_is_owner_or_supervisor(uuid) RETURNS boolean LANGUAGE sql STABLE AS
-  $ SELECT $1='33333333-3333-4333-8333-333333333333'::uuid $;
+  $owner_helper$ SELECT $1='33333333-3333-4333-8333-333333333333'::uuid $owner_helper$;
 CREATE FUNCTION public.finance_training_is_restricted(uuid) RETURNS boolean LANGUAGE sql STABLE AS
   $$ SELECT $1='22222222-2222-4222-8222-222222222222'::uuid $$;
 CREATE FUNCTION public.finance_commission_at(timestamptz)
