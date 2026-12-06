@@ -36,10 +36,7 @@ CREATE TABLE public.transactions(
  scheduled_check_in timestamptz,scheduled_check_out timestamptz,
  ends_at timestamptz,package_id uuid REFERENCES public.packages(id),
  price_snapshot numeric,day_mode text,
- commission_mode_snapshot text,commission_rate_snapshot numeric,commission_rounding_snapshot text,
- demo_archived_at timestamptz,guest_count int NOT NULL DEFAULT 2,
- extra_guest_count int NOT NULL DEFAULT 0,extra_guest_unit_price numeric NOT NULL DEFAULT 50000,
- extra_guest_charge numeric NOT NULL DEFAULT 0
+ commission_mode_snapshot text,commission_rate_snapshot numeric,commission_rounding_snapshot text
 );
 CREATE TABLE public.finance_cash_sessions (
  id uuid PRIMARY KEY,opened_by uuid NOT NULL,status text NOT NULL
@@ -126,9 +123,7 @@ INSERT INTO public.transactions(
 );
 
 -- Initial historical payments. A later add must never overwrite them.
-UPDATE public.transactions SET guest_count=3,extra_guest_count=1,extra_guest_charge=50000
- WHERE transaction_number='BTRDTRX-900002';
-UPDATE public.transactions SET guest_count=1 WHERE transaction_number='BTRDTRX-900003';
+-- Guest-count columns do not yet exist here. Pending SQL must install them.
 INSERT INTO public.payments(transaction_id,amount,method,kind,recorded_by,cash_session_id)
 VALUES
  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',60000,'Cash','dp',

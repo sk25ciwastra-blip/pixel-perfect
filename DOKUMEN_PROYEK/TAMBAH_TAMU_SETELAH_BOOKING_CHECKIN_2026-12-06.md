@@ -18,3 +18,10 @@ Tanggal: 6 Desember 2026. Implementasi staged; **belum aktivasi LIVE**.
 - Perubahan constraint finance_charge_events.kind harus memasukkan room_transfer dan extra_guest sekaligus bila kedua fitur hendak diaktifkan. Jangan pernah mengaktifkan migrasi salah satu dengan menimpa jenis biaya yang lain.
 - Uji schema STAGING, RLS/role, pembayaran dua metode, sesi bantuan, komisi 7%/PER_ROOM, booking DP minimum 50%, closing, refund, bukti digital/struk, dan UAT popup serta Detail Transaksi sebelum LIVE.
 - Feature gate mengikuti extraGuestAktif(), memerlukan persetujuan tiga variabel dan hostname. **Tidak diaktifkan untuk produksi dengan commit ini.**
+
+
+## Audit STAGING read-only (6 Desember 2026)
+- Project STAGING aktif, tetapi tabel transactions di sana masih **belum memiliki** guest_count, extra_guest_count, extra_guest_unit_price, extra_guest_charge, dan demo_archived_at.
+- Migrasi pending menambah empat kolom jumlah tamu jika belum ada, sedangkan pengecekan arsip dibuat kompatibel dengan versi skema yang lebih lama.
+- Fungsi autentikasi finance_is_booking_operator, finance_is_owner_or_supervisor, finance_training_is_restricted, dan finance_commission_at tersedia.
+- Pemeriksaan ini hanya SELECT metadata; **tidak ada migrasi yang dijalankan** pada STAGING maupun LIVE.

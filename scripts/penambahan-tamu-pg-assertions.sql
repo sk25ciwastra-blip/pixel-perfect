@@ -1,5 +1,10 @@
 -- Synthetic, rollback-only tests for incremental guest addition.
 BEGIN;
+-- After the pending migration, legacy transactions now have guest count
+-- columns without rewriting the original invoice or historical payments.
+UPDATE public.transactions SET guest_count=3,extra_guest_count=1,extra_guest_charge=50000
+ WHERE transaction_number='BTRDTRX-900002';
+UPDATE public.transactions SET guest_count=1 WHERE transaction_number='BTRDTRX-900003';
 SELECT set_config('test.actor','11111111-1111-4111-8111-111111111111',true);
 
 -- Booking 2 -> 3: +50k, two methods, unchanged original payment.

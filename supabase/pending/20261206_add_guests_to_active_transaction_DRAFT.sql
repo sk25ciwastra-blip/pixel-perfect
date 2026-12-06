@@ -25,6 +25,28 @@ BEGIN
  ) THEN RAISE EXCEPTION 'Finance charge kind schema drift'; END IF;
 END $gate$;
 
+-- Bring STAGING's older transaction schema into parity with the existing
+-- operational model. Existing LIVE columns and values are left unchanged.
+ALTER TABLE public.transactions
+ ADD COLUMN IF NOT EXISTS guest_count integer NOT NULL DEFAULT 2,
+ ADD COLUMN IF NOT EXISTS extra_guest_count integer NOT NULL DEFAULT 0,
+ ADD COLUMN IF NOT EXISTS extra_guest_unit_price numeric(12,2) NOT NULL DEFAULT 50000,
+ ADD COLUMN IF NOT EXISTS extra_guest_charge numeric(12,2) NOT NULL DEFAULT 0;
+DO $cols$
+BEGIN
+ IF EXISTS (
+   SELECT 1 FROM information_schema.columns
+   WHERE table_schema='public' AND table_name='transactions'
+     AND column_name IN ('guest_count','extra_guest_count','extra_guest_unit_price','extra_guest_charge')
+   GROUP BY table_schema,table_name
+   HAVING count(*) <> 4
+ ) THEN RAISE EXCEPTION 'Transaction guest count columns incomplete'; END IF;
+ IF (SELECT count(*) FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='transactions'
+     AND column_name IN ('guest_count','extra_guest_count','extra_guest_unit_price','extra_guest_charge')) <> 4
+ THEN RAISE EXCEPTION 'Transaction guest count columns absent'; END IF;
+END $cols$;
+
 -- Explicitly preserve both the room-transfer and extra-guest type in any
 -- future deployment order. Do not break historical Extend or Overtime.
 ALTER TABLE public.finance_charge_events
@@ -128,7 +150,7 @@ BEGIN
  END IF;
 
  IF tx.status NOT IN ('booking','check_in') OR tx.checked_out_at IS NOT NULL
-   OR tx.demo_archived_at IS NOT NULL THEN
+   OR to_jsonb(tx)->>'demo_archived_at' IS NOT NULL THEN
    RAISE EXCEPTION 'Tambah Tamu hanya untuk Booking atau Check-in aktif'; END IF;
  IF tx.status='booking' AND
     (tx.scheduled_check_out IS NULL OR tx.scheduled_check_out <= clock_timestamp())
