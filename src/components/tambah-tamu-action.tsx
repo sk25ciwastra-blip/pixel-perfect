@@ -205,15 +205,26 @@ export function TambahTamuAction({
     && (secondMethod === method || !Number.isSafeInteger(Number(splitAmount))
       || Number(splitAmount) <= 0 || Number(splitAmount) >= quote.biaya);
 
+  function showAddGuest() {
+    setAdded('1'); setMethod('Cash'); setSecondMethod(''); setSplitAmount('');
+    resetRequest(); printKeys.current.clear(); setSuccess(''); setReceiptStatus('idle');
+    setReceiptError(''); setActionMessage(''); setNewPaymentIds([]); setOpen(true);
+  }
+
   return <>
-    <Button type="button" variant="outline" className={className} onClick={() => {
-      setAdded('1'); setMethod('Cash'); setSecondMethod(''); setSplitAmount('');
-      resetRequest(); printKeys.current.clear(); setSuccess(''); setReceiptStatus('idle');
-      setReceiptError(''); setActionMessage(''); setNewPaymentIds([]); setOpen(true);
-    }}>
-      <UserRoundPlus className="size-4" />Tambah Tamu
-    </Button>
-    {open && <div className="fixed inset-0 z-[200] grid place-items-center bg-[#0e0d0b]/85 p-3 backdrop-blur-sm">
+    {compactTrigger
+      ? <span title={'Tambah Tamu · ' + transactionNumber} className="inline-flex shrink-0">
+          <Button type="button" variant="ghost" size="icon"
+            aria-label={'Tambah Tamu transaksi ' + transactionNumber}
+            className={['db-room-guest-action grid size-7 shrink-0 place-items-center rounded-lg border border-current/40 bg-[var(--pil-tombol,var(--secondary))] text-gold-krem [&_svg]:size-4 transition hover:border-current focus-visible:ring-2 focus-visible:ring-ring', className ?? ''].join(' ')}
+            onClick={showAddGuest}>
+            <UserRoundPlus className="size-4" />
+          </Button>
+        </span>
+      : <Button type="button" variant="outline" className={className} onClick={showAddGuest}>
+          <UserRoundPlus className="size-4" />Tambah Tamu
+        </Button>}
+    {open && typeof document !== 'undefined' && createPortal(<div className="fixed inset-0 z-[200] grid place-items-center bg-[#0e0d0b]/85 p-3 backdrop-blur-sm">
       <section role="dialog" aria-modal="true" aria-label={success ? 'Tambah Tamu Berhasil' : 'Tambah Tamu'}
         className="extra-guest-reference w-full max-w-md space-y-4 overflow-y-auto rounded-2xl border p-5 shadow-2xl"
         style={{maxHeight:'90dvh'}}>
@@ -314,6 +325,6 @@ export function TambahTamuAction({
             </div>
           </>}
       </section>
-    </div>}
+    </div>, document.body)}
   </>;
 }
