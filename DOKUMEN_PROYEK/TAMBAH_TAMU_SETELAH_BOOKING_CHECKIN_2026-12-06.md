@@ -1,0 +1,20 @@
+# Tambah Tamu setelah Booking atau Check-in — keputusan Owner
+
+Tanggal: 6 Desember 2026. Implementasi staged; **belum aktivasi LIVE**.
+
+## Alur
+- Setelah Booking resmi tercatat, setelah Check-in berhasil, atau saat masih berstatus CHECK_IN (sedang menginap), operator berwenang bisa membuka **Tambah Tamu** dari popup berhasil atau Detail Transaksi.
+- Ini menambah **jumlah tamu pada nomor transaksi/kamar yang sama**, bukan membuat pemesanan kamar baru, bukan mengubah tamu utama. Sistem saat ini tidak menyimpan identitas setiap tamu tambahan; membutuhkan keputusan lain bila nama/nomor HP tamu tambahan juga harus dicatat.
+- 2 tamu termasuk tarif kamar. Tamu ke-3 biaya Rp50.000; tamu ke-4 total ekstra menjadi Rp100.000. Setelah ada tiga orang, menambahkan satu orang lagi **hanya** menambah Rp50.000, bukan mengenakan kembali semua biaya.
+- Status booking atau check_in aktif saja; check-out/cancelled, Training, Inspector, Housekeeping dan demo terarsip tidak bisa menambah. UI menggunakan maksimum yang sama dengan form Check-in (20 tamu total).
+- Setiap penambahan berhasil memperbarui guest_count, extra_guest_count, extra_guest_charge, price_snapshot. Bukti lama, transaksi pokok, waktu CI/CO, kamar dan pembayaran lama **tidak diubah**.
+- Biaya tambahan bila >Rp0 dilunasi saat menambahkan; satu atau dua metode Cash, QRIS, Transfer. Operator mengikuti sesi kas aktif termasuk Bantu Sesi Aktif oleh Owner/Supervisor, dengan aktor aktual dicatat terpisah.
+- Mutasi dilakukan atomik oleh RPC server dengan lock, anti-double-submit idempotency, verifikasi jumlah sebelumnya dan total biaya, audit append-only, serta event biaya extra_guest. Gagal membayar berarti tidak menambah tamu.
+- Riwayat aktivitas transaksi diberi label ExtraGuest; rincian pembayaran menampilkan pembayaran terbaru. Riwayat transaction_extra_guest_events mencatat setiap penambahan, bukan hanya total.
+- Ketika satu tamu ditambahkan dari jumlah 1 menjadi 2 (masih dalam paket), tambah gratis tanpa membuat baris pembayaran.
+
+## Release gate
+- Implementasi terpisah dari PR #341 Pindah Kamar dan belum merge/deploy.
+- Perubahan constraint finance_charge_events.kind harus memasukkan room_transfer dan extra_guest sekaligus bila kedua fitur hendak diaktifkan. Jangan pernah mengaktifkan migrasi salah satu dengan menimpa jenis biaya yang lain.
+- Uji schema STAGING, RLS/role, pembayaran dua metode, sesi bantuan, komisi 7%/PER_ROOM, booking DP minimum 50%, closing, refund, bukti digital/struk, dan UAT popup serta Detail Transaksi sebelum LIVE.
+- Feature gate mengikuti extraGuestAktif(), memerlukan persetujuan tiga variabel dan hostname. **Tidak diaktifkan untuk produksi dengan commit ini.**
