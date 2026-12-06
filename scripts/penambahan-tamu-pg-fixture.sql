@@ -9,7 +9,7 @@ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
 CREATE FUNCTION public.finance_is_booking_operator(uuid) RETURNS boolean LANGUAGE sql STABLE AS
   $$ SELECT $1='11111111-1111-4111-8111-111111111111'::uuid OR $1='22222222-2222-4222-8222-222222222222'::uuid $$;
 CREATE FUNCTION public.finance_is_owner_or_supervisor(uuid) RETURNS boolean LANGUAGE sql STABLE AS
-  $ SELECT $1='33333333-3333-4333-8333-333333333333'::uuid $;
+  $owner$ SELECT $1='33333333-3333-4333-8333-333333333333'::uuid $owner$;
 CREATE FUNCTION public.finance_training_is_restricted(uuid) RETURNS boolean LANGUAGE sql STABLE AS
   $$ SELECT $1='22222222-2222-4222-8222-222222222222'::uuid $$;
 CREATE FUNCTION public.finance_commission_at(timestamptz)
