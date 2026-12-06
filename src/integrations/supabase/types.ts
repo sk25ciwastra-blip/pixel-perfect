@@ -2538,6 +2538,121 @@ export type Database = {
           },
         ]
       }
+      room_transfer_events: {
+        Row: {
+          administration_fee: number
+          cash_session_id: string | null
+          charge_amount: number
+          charge_event_id: string | null
+          created_at: string
+          id: string
+          invoice_after: number
+          invoice_before: number
+          payment_ids: NonNullable<Json>
+          payment_request: NonNullable<Json>
+          price_difference: number
+          processed_by: string
+          reason: string
+          request_idempotency_key: string
+          source_group: string
+          source_rate: number
+          source_room_id: string
+          target_group: string
+          target_rate: number
+          target_room_id: string
+          transaction_id: string
+          transaction_number: string
+          transfer_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          administration_fee: number
+          cash_session_id?: string | null
+          charge_amount: number
+          charge_event_id?: string | null
+          created_at?: string
+          id?: string
+          invoice_after: number
+          invoice_before: number
+          payment_ids?: NonNullable<Json>
+          payment_request?: NonNullable<Json>
+          price_difference: number
+          processed_by: string
+          reason: string
+          request_idempotency_key: string
+          source_group: string
+          source_rate: number
+          source_room_id: string
+          target_group: string
+          target_rate: number
+          target_room_id: string
+          transaction_id: string
+          transaction_number: string
+          transfer_status: string
+        }
+        Update: {
+          administration_fee?: number
+          cash_session_id?: string | null
+          charge_amount?: number
+          charge_event_id?: string | null
+          created_at?: string
+          id?: string
+          invoice_after?: number
+          invoice_before?: number
+          payment_ids?: NonNullable<Json>
+          payment_request?: NonNullable<Json>
+          price_difference?: number
+          processed_by?: string
+          reason?: string
+          request_idempotency_key?: string
+          source_group?: string
+          source_rate?: number
+          source_room_id?: string
+          target_group?: string
+          target_rate?: number
+          target_room_id?: string
+          transaction_id?: string
+          transaction_number?: string
+          transfer_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "room_transfer_events_cash_session_id_fkey"
+            columns: ["cash_session_id"]
+            isOneToOne: false
+            referencedRelation: "finance_cash_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_transfer_events_charge_event_id_fkey"
+            columns: ["charge_event_id"]
+            isOneToOne: false
+            referencedRelation: "finance_charge_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_transfer_events_source_room_id_fkey"
+            columns: ["source_room_id"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_transfer_events_target_room_id_fkey"
+            columns: ["target_room_id"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_transfer_events_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       room_types: {
         Row: {
           active: boolean
@@ -2613,6 +2728,195 @@ export type Database = {
             columns: ["room_type_id"]
             isOneToOne: false
             referencedRelation: "room_types"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stay_checkout_release_guard: {
+        Row: {
+          activated_at: string | null
+          enabled: boolean
+          only_row: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          activated_at?: string | null
+          enabled?: boolean
+          only_row?: boolean
+        }
+        Update: {
+          activated_at?: string | null
+          enabled?: boolean
+          only_row?: boolean
+        }
+        Relationships: []
+      }
+      stay_time_actions: {
+        Row: {
+          cash_session_id: string | null
+          charge_amount: number
+          charge_event_id: string
+          created_at: string
+          deadline_after: string
+          deadline_before: string
+          hours_billed: number
+          id: string
+          kind: string
+          package_id: string | null
+          payment_ids: NonNullable<Json>
+          payment_request: NonNullable<Json>
+          processed_by: string
+          request_idempotency_key: string
+          transaction_id: string
+          transaction_number: string
+        }
+        ComputedFields: never
+        Insert: {
+          cash_session_id?: string | null
+          charge_amount: number
+          charge_event_id: string
+          created_at?: string
+          deadline_after: string
+          deadline_before: string
+          hours_billed?: number
+          id?: string
+          kind: string
+          package_id?: string | null
+          payment_ids?: NonNullable<Json>
+          payment_request?: NonNullable<Json>
+          processed_by: string
+          request_idempotency_key: string
+          transaction_id: string
+          transaction_number: string
+        }
+        Update: {
+          cash_session_id?: string | null
+          charge_amount?: number
+          charge_event_id?: string
+          created_at?: string
+          deadline_after?: string
+          deadline_before?: string
+          hours_billed?: number
+          id?: string
+          kind?: string
+          package_id?: string | null
+          payment_ids?: NonNullable<Json>
+          payment_request?: NonNullable<Json>
+          processed_by?: string
+          request_idempotency_key?: string
+          transaction_id?: string
+          transaction_number?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stay_time_actions_cash_session_id_fkey"
+            columns: ["cash_session_id"]
+            isOneToOne: false
+            referencedRelation: "finance_cash_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stay_time_actions_charge_event_id_fkey"
+            columns: ["charge_event_id"]
+            isOneToOne: false
+            referencedRelation: "finance_charge_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stay_time_actions_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stay_time_actions_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      transaction_extra_guest_events: {
+        Row: {
+          added_count: number
+          cash_session_id: string | null
+          charge_amount: number
+          charge_event_id: string | null
+          created_at: string
+          current_guest_count: number
+          current_paid_extra_count: number
+          expected_amount: number
+          id: string
+          idempotency_key: string
+          payment_ids: NonNullable<Json>
+          payment_request: NonNullable<Json>
+          previous_guest_count: number
+          previous_paid_extra_count: number
+          processed_by: string
+          transaction_id: string
+          transaction_number: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_count: number
+          cash_session_id?: string | null
+          charge_amount: number
+          charge_event_id?: string | null
+          created_at?: string
+          current_guest_count: number
+          current_paid_extra_count: number
+          expected_amount: number
+          id?: string
+          idempotency_key: string
+          payment_ids?: NonNullable<Json>
+          payment_request?: NonNullable<Json>
+          previous_guest_count: number
+          previous_paid_extra_count: number
+          processed_by: string
+          transaction_id: string
+          transaction_number: string
+        }
+        Update: {
+          added_count?: number
+          cash_session_id?: string | null
+          charge_amount?: number
+          charge_event_id?: string | null
+          created_at?: string
+          current_guest_count?: number
+          current_paid_extra_count?: number
+          expected_amount?: number
+          id?: string
+          idempotency_key?: string
+          payment_ids?: NonNullable<Json>
+          payment_request?: NonNullable<Json>
+          previous_guest_count?: number
+          previous_paid_extra_count?: number
+          processed_by?: string
+          transaction_id?: string
+          transaction_number?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transaction_extra_guest_events_cash_session_id_fkey"
+            columns: ["cash_session_id"]
+            isOneToOne: false
+            referencedRelation: "finance_cash_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transaction_extra_guest_events_charge_event_id_fkey"
+            columns: ["charge_event_id"]
+            isOneToOne: false
+            referencedRelation: "finance_charge_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transaction_extra_guest_events_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
             referencedColumns: ["id"]
           },
         ]
@@ -2833,6 +3137,18 @@ export type Database = {
       activate_receipt_template_version: {
         Args: { _template_id: string }
         Returns: undefined
+      }
+      add_extra_guests: {
+        Args: {
+          _add_count: number
+          _expected_amount: number
+          _expected_guest_count: number
+          _idempotency_key: string
+          _payments: Json
+          _session_id: string
+          _transaction_id: string
+        }
+        Returns: Json
       }
       advance_room_cleaning:
         | { Args: { _room_id: string }; Returns: undefined }
@@ -3255,6 +3571,10 @@ export type Database = {
         Args: { _session_id: string }
         Returns: Json
       }
+      guard_checkout_grace_resolution: {
+        Args: { _transaction_id: string }
+        Returns: undefined
+      }
       has_employee_position: {
         Args: {
           _positions: Database["public"]["Enums"]["employee_position"][]
@@ -3308,6 +3628,10 @@ export type Database = {
         Args: { _body: string; _kind: string }
         Returns: string
       }
+      quote_stay_time_action: {
+        Args: { _action: string; _package_id: string; _transaction_id: string }
+        Returns: Json
+      }
       read_active_whatsapp_reminder_template: {
         Args: { _kind: string }
         Returns: {
@@ -3323,6 +3647,10 @@ export type Database = {
           kind: string
           revision: number
         }[]
+      }
+      read_dashboard_stay_activity_today: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
       }
       read_dashboard_turnover: {
         Args: Record<PropertyKey, never>
@@ -3515,6 +3843,18 @@ export type Database = {
         Args: { _room_id: string }
         Returns: string
       }
+      resolve_stay_time_action: {
+        Args: {
+          _action: string
+          _expected_charge: number
+          _package_id: string
+          _payments: Json
+          _request_idempotency_key: string
+          _session_id: string
+          _transaction_id: string
+        }
+        Returns: Json
+      }
       save_dashboard_turnover: {
         Args: { _bonus: number; _standard: number }
         Returns: Json
@@ -3545,6 +3885,19 @@ export type Database = {
       set_finance_settings: {
         Args: { _minimum_dp_mode: string; _minimum_dp_value: number }
         Returns: undefined
+      }
+      transfer_room_with_charge: {
+        Args: {
+          _confirmation: string
+          _expected_charge: number
+          _payments: Json
+          _reason: string
+          _request_idempotency_key: string
+          _session_id: string
+          _target_room_id: string
+          _transaction_id: string
+        }
+        Returns: Json
       }
       transition_reservation_offer: {
         Args: {
