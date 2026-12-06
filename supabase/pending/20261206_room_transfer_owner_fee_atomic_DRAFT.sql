@@ -12,6 +12,7 @@ BEGIN
   IF to_regprocedure('public.transfer_room_with_charge(uuid,uuid,text,text,numeric,jsonb,uuid,uuid)') IS NOT NULL
   THEN RAISE EXCEPTION 'transfer_room_with_charge already exists: reconcile schema first'; END IF;
   IF to_regprocedure('public.finance_is_booking_operator(uuid)') IS NULL
+    OR to_regprocedure('public.finance_is_owner_or_supervisor(uuid)') IS NULL
     OR to_regprocedure('public.finance_training_is_restricted(uuid)') IS NULL
     OR to_regprocedure('public.finance_commission_at(timestamp with time zone)') IS NULL
   THEN RAISE EXCEPTION 'Finance auth/commission RPC prerequisites are missing'; END IF;
@@ -238,8 +239,11 @@ BEGIN
 
   IF due > 0 THEN
     IF _session_id IS NULL THEN RAISE EXCEPTION 'Sesi kas aktif wajib dipilih'; END IF;
+    -- Owner/Supervisor may record a payment into the receptionist's OPEN
+    -- cash session. Keep the real actor in payments.recorded_by and audit.
     PERFORM 1 FROM public.finance_cash_sessions s
-      WHERE s.id = _session_id AND s.opened_by = actor AND s.status = 'OPEN'
+      WHERE s.id = _session_id AND s.status = 'OPEN'
+        AND (s.opened_by = actor OR public.finance_is_owner_or_supervisor(actor))
       FOR UPDATE;
     IF NOT FOUND THEN RAISE EXCEPTION 'Sesi kas operator tidak aktif'; END IF;
     IF jsonb_typeof(_payments) IS DISTINCT FROM 'array'

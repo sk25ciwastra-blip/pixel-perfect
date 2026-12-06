@@ -160,4 +160,29 @@ DO $verify$ BEGIN
  IF (SELECT count(*) FROM public.activity_logs WHERE action IN ('booking_room_transfer','stay_room_transfer'))<>2
  THEN RAISE EXCEPTION 'FAIL missing append-only audit events'; END IF;
 END $verify$;
+-- Owner/Supervisor helps an OPEN receptionist session without rewriting
+-- the actual recorded_by/payment audit identity. In-stay downgrade: Rp15.000.
+SELECT set_config('test.actor','33333333-3333-4333-8333-333333333333',true);
+SELECT public.transfer_room_with_charge(
+ 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2',
+ 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbb002',
+ 'BTRDTRX-900002','Owner membantu receptionist saat tamu pindah kamar',15000,
+ '[{"method":"Cash","amount":15000,"idempotency_key":"11111111-2222-4333-8444-555555555555"}]'::jsonb,
+ 'dddddddd-dddd-4ddd-8ddd-dddddddddddd','44444444-4444-4444-8444-444444444447');
+DO $verify$ BEGIN
+ IF (SELECT recorded_by FROM public.payments
+      WHERE idempotency_key='11111111-2222-4333-8444-555555555555')
+        <> '33333333-3333-4333-8333-333333333333'::uuid
+   OR (SELECT cash_session_id FROM public.payments
+      WHERE idempotency_key='11111111-2222-4333-8444-555555555555')
+        <> 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid
+   OR (SELECT processed_by FROM public.room_transfer_events
+      WHERE request_idempotency_key='44444444-4444-4444-8444-444444444447')
+        <> '33333333-3333-4333-8333-333333333333'::uuid
+   OR (SELECT charge_amount FROM public.room_transfer_events
+      WHERE request_idempotency_key='44444444-4444-4444-8444-444444444447') <> 15000
+   OR (SELECT status FROM public.rooms WHERE room_number='08') <> 'dirty'
+   OR (SELECT status FROM public.rooms WHERE room_number='02') <> 'occupied'
+ THEN RAISE EXCEPTION 'FAIL Owner-assisted payment/room move operator vs session attribution'; END IF;
+END $verify$;
 ROLLBACK;

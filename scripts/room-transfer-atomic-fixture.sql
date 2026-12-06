@@ -7,7 +7,13 @@ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
   $$ SELECT nullif(current_setting('test.actor',true),'')::uuid $$;
 
 CREATE FUNCTION public.finance_is_booking_operator(uuid) RETURNS boolean LANGUAGE sql STABLE AS
-  $$ SELECT $1='11111111-1111-4111-8111-111111111111'::uuid OR $1='22222222-2222-4222-8222-222222222222'::uuid $$;
+  $booking_operator$ SELECT $1 IN (
+    '11111111-1111-4111-8111-111111111111'::uuid,
+    '22222222-2222-4222-8222-222222222222'::uuid,
+    '33333333-3333-4333-8333-333333333333'::uuid
+  ) $booking_operator$;
+CREATE FUNCTION public.finance_is_owner_or_supervisor(uuid) RETURNS boolean LANGUAGE sql STABLE AS
+  $ SELECT $1='33333333-3333-4333-8333-333333333333'::uuid $;
 CREATE FUNCTION public.finance_training_is_restricted(uuid) RETURNS boolean LANGUAGE sql STABLE AS
   $$ SELECT $1='22222222-2222-4222-8222-222222222222'::uuid $$;
 CREATE FUNCTION public.finance_commission_at(timestamptz)
@@ -64,7 +70,9 @@ BEGIN
  IF current_setting('test.fail_payment',true) = 'yes'
  THEN RAISE EXCEPTION 'INJECTED PAYMENT FAILURE'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.finance_cash_sessions s
-   WHERE s.id=NEW.cash_session_id AND s.opened_by=NEW.recorded_by AND s.status='OPEN')
+   WHERE s.id=NEW.cash_session_id AND s.status='OPEN'
+     AND (s.opened_by=NEW.recorded_by
+          OR public.finance_is_owner_or_supervisor(NEW.recorded_by)))
  THEN RAISE EXCEPTION 'Sesi kas tidak aktif untuk pembayaran'; END IF;
  RETURN NEW;
 END $$;

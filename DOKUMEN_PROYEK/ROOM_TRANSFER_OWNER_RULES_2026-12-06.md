@@ -30,3 +30,8 @@
 ## Kompatibilitas Tambah Tamu (PR #342)
 - Constraint jenis biaya tetap mengizinkan Extend, Overtime, Pindah Kamar **dan ExtraGuest**. Jangan menerapkan migrasi Pindah Kamar dengan versi sebelumnya yang akan menghilangkan ExtraGuest.
 - PR #341 dan #342 masih DRAFT; merge/deploy masing-masing tetap ditahan sampai pemeriksaan skema dan UAT STAGING.
+
+## Bantu Sesi Aktif (Owner/Supervisor)
+- Pada Pindah Kamar berbayar, aktor Owner atau Supervisor boleh membukukan biaya ke sesi kas receptionist berstatus OPEN, sesuai fungsi otorisasi `finance_is_owner_or_supervisor` yang sudah ada di STAGING.
+- `payments.recorded_by`, `finance_charge_events.processed_by`, dan `room_transfer_events.processed_by` menyimpan identitas **operator aktual**, sedangkan `cash_session_id` menunjuk sesi receptionist. Tidak pernah menukar aktor dengan pemilik sesi.
+- Pengujian PostgreSQL sintetik memverifikasi pindah kamar saat menginap, biaya turun tipe Rp15.000, pembaruan Housekeeping, dan sesi bantuan. UAT browser STAGING tetap perlu dilakukan.
