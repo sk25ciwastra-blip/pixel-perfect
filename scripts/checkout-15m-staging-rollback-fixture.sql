@@ -10,6 +10,14 @@ DECLARE
   paid_count int; charge_count int; blocked boolean:=false;
   settled text;
 BEGIN
+  IF (SELECT enabled FROM public.stay_checkout_release_guard WHERE only_row=true) THEN
+    RAISE EXCEPTION 'Backend release gate must default disabled before frontend publication';
+  END IF;
+  -- Simulate the explicitly approved publish gate in this rollback-only fixture.
+  UPDATE public.stay_checkout_release_guard
+    SET enabled=true, activated_at=clock_timestamp() WHERE only_row=true;
+  IF NOT (SELECT enabled FROM public.stay_checkout_release_guard WHERE only_row=true) THEN
+    RAISE EXCEPTION 'Unable to simulate checked-out policy activation'; END IF;
   PERFORM set_config('request.jwt.claim.sub',actor::text,true);
   IF NOT public.finance_is_booking_operator(actor) OR
     NOT public.finance_is_owner_or_supervisor(actor) OR
