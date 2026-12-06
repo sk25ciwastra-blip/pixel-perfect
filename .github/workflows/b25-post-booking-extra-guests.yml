@@ -4,6 +4,10 @@ on:
     paths:
       - 'src/lib/penambahan-tamu.ts'
       - 'src/components/tambah-tamu-action.tsx'
+      - 'src/lib/extra-guest-receipt.ts'
+      - 'src/lib/extra-guest-mini-pdf.ts'
+      - 'src/lib/receipt-print.ts'
+      - 'scripts/extra-guest-compact-artifacts.test.cjs'
       - 'src/components/detail-transaksi.tsx'
       - 'src/components/check-in-berhasil.tsx'
       - 'src/lib/dashboard-activity-type.ts'
@@ -29,6 +33,8 @@ jobs:
         run: bun test scripts/penambahan-tamu.test.ts scripts/tamu-tambahan.test.ts scripts/dashboard-activity-types.test.ts
       - name: Guard UI and finance integration contracts
         run: node scripts/penambahan-tamu-contract.test.cjs
+      - name: Compact guest 58mm receipt and A6 PDF contract
+        run: node scripts/extra-guest-compact-artifacts.test.cjs
       - name: TypeScript verification
         run: bunx tsc --noEmit
       - name: Build application
