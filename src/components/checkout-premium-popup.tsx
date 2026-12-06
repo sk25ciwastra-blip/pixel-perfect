@@ -83,6 +83,9 @@ export function KonfirmasiCheckout({ checkout, processing, error, onClose, onCon
             ? 'Overtime sudah ditangani. Selesaikan Check-out sebelum batas waktu yang telah dibayar.'
             : 'Setelah Check-out berhasil, kamar masuk ke alur Housekeeping untuk dibersihkan.'}</p>
       )}
+      {!needsAction && <p className="co-checkout-clarity"><CheckCircle2 />
+        Rincian pembayaran tetap tersedia di Detail Transaksi.
+      </p>}
       {error && <p className="co-error" role="alert">{error}</p>}
       {needsAction ? (
         <div className="co-time-choices" aria-label="Pilihan penanganan keterlambatan">
@@ -122,7 +125,7 @@ export function CheckoutBerhasil({ checkout, checkedOutAt, onClose }: {
       <div className="cib-row"><CalendarDays /><dt>Check-in</dt><span>:</span><dd>{waktuWib(checkout.startedAt)}</dd></div>
       <div className="cib-row"><Clock3 /><dt>Check-out</dt><span>:</span><dd>{waktuWib(checkedOutAt)}</dd></div>
     </dl>
-    <p className="co-hk-notice co-hk-success"><ShieldCheck />Check-out selesai. Tidak ada penagihan ulang saat menutup transaksi.</p>
+    <p className="co-checkout-clarity co-checkout-clarity-success"><CheckCircle2 />Tidak ada penagihan ulang pada proses Check-out.</p>
     <p className="co-hk-notice co-hk-success"><CheckCircle2 />Kamar telah dialihkan ke proses Housekeeping. Status READY menunggu pekerjaan kebersihan selesai.</p>
     <div className="cib-actions cib-actions-single"><Button type="button" className="cib-digital co-done" onClick={onClose}>Selesai</Button></div>
   </PopupBerhasil>;
