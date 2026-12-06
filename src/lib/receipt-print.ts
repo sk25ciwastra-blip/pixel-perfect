@@ -70,7 +70,7 @@ function paymentRow(payment: JsonRecord, showMethod = true) {
 }
 /** Present only the NEW extra-guest fee; official receipt snapshots remain immutable.
  * The ordinary Booking/Check-in thermal template continues unchanged. */
-function compactExtraGuestReceiptHtml(data: ReceiptPrintData, info: CompactExtraGuestPrint) {
+export function compactExtraGuestReceiptHtml(data: ReceiptPrintData, info: CompactExtraGuestPrint) {
   // Reuse all original official snapshot/template integrity checks.
   receiptHtml(data);
   const snap = data.receipt_snapshot ?? {};
