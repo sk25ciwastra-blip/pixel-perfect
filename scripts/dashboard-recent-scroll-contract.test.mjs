@@ -33,7 +33,9 @@ assert.ok(css.includes('overscroll-behavior: contain;') && css.includes('scrollb
 assert.ok(css.includes('.db-recent-transactions-panel {\n    height: 30rem;'), 'stacked panel matches Status Kamar fixed height');
 assert.ok(css.includes('.db-room-status-panel,\n  .db-recent-transactions-panel {\n    height: 26rem;'), 'mobile panel matches Status Kamar fixed height');
 assert.ok(section.includes('role="note" aria-label="Informasi Aktivitas"'), 'activity legend is present below scrollable table');
-assert.ok(section.includes('Gulir hingga 20 aktivitas') && section.includes('Klik ID untuk rincian.'), 'compact footer explains the 20-entry scroll and transaction details');
+assert.ok(section.includes('Terbaru ditampilkan di atas') && section.includes('Klik baris untuk rincian.'), 'footer explains latest-first order and clickable activity rows');
+assert.ok(section.includes('db-activity-location-divider') && section.includes('t.lokasi.split(" | ")'), 'room/package separator has an independently styled gold span');
+assert.ok(css.includes('font-size: 9.5px;') && css.includes('.db-activity-location-divider {'), 'second line smaller with bold gold separator');
 assert.ok(!section.includes('Lihat semua'), 'activity panel no longer includes the See All button');
 assert.ok(section.includes('db-activity-subdetail') && section.includes('db-activity-reference'), 'second detail line and dedicated transaction ID column');
 const amountStyles = css.slice(css.indexOf('.db-activity-amount {'), css.indexOf('@media (max-width: 640px)', css.indexOf('.db-activity-amount {')));
@@ -44,7 +46,7 @@ assert.ok(!css.includes('flex: 0 0 108px;') && !css.includes('height: 108px;'), 
 assert.ok(css.includes('.db-activity-legend-text {\n  white-space: nowrap;'), 'legend stays aligned as a single row on desktop');
 assert.ok(css.includes('.db-activity-name {') && css.includes('font-size: 13px;\n  font-weight: 700;\n  line-height: 1.1;'), 'top detail typography matches Waktu');
 assert.ok(css.includes('.db-activity-detail-suffix { font-weight: inherit; }'), '4-digit WhatsApp suffix keeps Waktu font weight');
-assert.ok(css.includes('.db-activity-subdetail {\n  margin-top: 2px;') && css.includes('.db-activity-time-date {'), 'bottom detail matches the date typography');
+assert.ok(css.includes('.db-activity-subdetail {\n  margin-top: 2px;') && css.includes('.db-activity-time-date {'), 'bottom detail retains the date typography apart from its reduced size');
 assert.ok(css.includes('.db-activity-operational-note {'), 'footer stays outside scroll area');
 assert.ok(!section.includes('max-h-[330px]'), 'removed old hard list height');
-console.log('PASS Dashboard activity: fixed heights, scroll, complete records and detail actions (34 assertions)');
+console.log('PASS Dashboard activity: fixed heights, scroll, complete records and detail actions (36 assertions)');

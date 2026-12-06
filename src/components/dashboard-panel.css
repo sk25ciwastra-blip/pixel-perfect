@@ -302,7 +302,7 @@
   color: var(--premium-ink);
 }
 .db-activity-detail-suffix { font-weight: inherit; }
-/* Match the small WIB date below Waktu: same sans font, 10px, muted, 650. */
+/* Keep the WIB date typography, with the second line one step smaller. */
 .db-activity-subdetail {
   margin-top: 2px;
   max-width: 100%;
@@ -311,11 +311,17 @@
   white-space: nowrap;
   font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
   color: var(--premium-muted, #6b6254);
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 650;
   letter-spacing: 0;
   line-height: 1.1;
   text-transform: uppercase;
+}
+/* The separator between room number and package is more legible while
+   remaining part of the same second line, not a badge or new column. */
+.db-activity-location-divider {
+  color: var(--gold-dark);
+  font-weight: 850;
 }
 .db-activity-reference { text-align: center !important; }
 .db-panel-operasional .db-activity-table .db-activity-number {
