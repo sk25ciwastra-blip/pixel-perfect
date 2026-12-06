@@ -166,8 +166,13 @@ export function TambahTamuAction({
     setActionBusy('pdf');
     setActionMessage('');
     try {
-      await digitalProof.download(transactionId);
-      setActionMessage('Bukti Digital PDF berhasil disiapkan. Periksa folder unduhan.');
+      const { downloadExtraGuestMiniPdf } = await import('@/lib/extra-guest-mini-pdf');
+      await downloadExtraGuestMiniPdf({
+        transactionId, transactionNumber, paymentIds: newPaymentIds,
+        addedCount: paidGuestCount, currentGuestCount: finalGuestCount,
+        chargeTotal: confirmedCharge,
+      });
+      setActionMessage('PDF ringkas ukuran A6 berhasil disiapkan. Periksa folder unduhan.');
     } catch (failure) {
       setActionMessage(failure instanceof Error ? failure.message : 'Bukti Digital PDF gagal diunduh.');
     } finally { setActionBusy(''); }
@@ -178,7 +183,12 @@ export function TambahTamuAction({
     setActionBusy('print');
     setActionMessage('');
     try {
-      await printExtraGuestReceipts(newPaymentIds, printKeys.current);
+      await printExtraGuestReceipts(newPaymentIds, printKeys.current, {
+        addedCount: paidGuestCount,
+        currentGuestCount: finalGuestCount,
+        chargeTotal: confirmedCharge,
+        paymentCount: newPaymentIds.length,
+      });
       setReceiptStatus('ready');
       setReceiptError('');
       setActionMessage('Dialog cetak struk resmi dibuka. Periksa hasil fisik printer; sistem tidak bisa memastikan kertas tercetak.');
@@ -232,13 +242,13 @@ export function TambahTamuAction({
               </p>}
               {receiptStatus === 'not_required' && <p className="extra-guest-success-note">Tidak ada biaya tambahan, sehingga tidak ada struk pembayaran baru.</p>}
               <div className="extra-guest-success-actions">
-                <Button type="button" variant="outline" className="extra-guest-success-pdf" disabled={Boolean(actionBusy) || !digitalProof.pdfAvailable} onClick={() => void downloadPdf()}>
-                  <FileText className="size-5"/>{actionBusy === 'pdf' ? 'Mengunduh…' : 'Unduh PDF'}
+                <Button type="button" variant="outline" className="extra-guest-success-pdf" disabled={Boolean(actionBusy) || confirmedCharge <= 0 || !newPaymentIds.length || !digitalProof.pdfAvailable} onClick={() => void downloadPdf()}>
+                  <FileText className="size-5"/>{actionBusy === 'pdf' ? 'Mengunduh…' : 'Unduh PDF A6'}
                 </Button>
                 <Button type="button" variant="outline" className="extra-guest-success-print"
                   disabled={Boolean(actionBusy) || busy || confirmedCharge === 0 || !newPaymentIds.length}
                   onClick={() => void printReceipt()}>
-                  <Printer className="size-5"/>{actionBusy === 'print' ? 'Menyiapkan…' : 'Cetak Struk'}
+                  <Printer className="size-5"/>{actionBusy === 'print' ? 'Menyiapkan…' : 'Cetak Struk Ringkas'}
                 </Button>
               </div>
               {!digitalProof.pdfAvailable && <p className="extra-guest-success-note">Bukti Digital PDF hanya tersedia bagi operator yang memiliki akses dan bukan Training.</p>}
