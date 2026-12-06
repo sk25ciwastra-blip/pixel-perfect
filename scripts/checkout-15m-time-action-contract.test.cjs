@@ -26,14 +26,12 @@ const approvedCases = [
   {time:'2026-12-06T12:14:59Z', billed:0},
   {time:'2026-12-06T12:15:00Z', billed:0},
   {time:'2026-12-06T12:16:00Z', billed:1},
-  {time:'2026-12-06T12:75:00Z', billed:1},
   {time:'2026-12-06T13:15:00Z', billed:1},
   {time:'2026-12-06T13:16:00Z', billed:2},
   {time:'2026-12-06T14:15:00Z', billed:2},
   {time:'2026-12-06T14:16:00Z', billed:3},
 ];
 for(const item of approvedCases) {
-  if(item.time.includes('12:75')) continue; // 75 min is 13:15 WIB relative to 12:00
   const hours=checkoutTimeWindow(deadline,now(item.time)).startedHours;
   assert.equal(hours,item.billed,'Approved Rp50k/hour boundary: '+item.time);
   assert.equal(hours*OVERTIME_HOURLY_RUPIAH,item.billed*50000);
