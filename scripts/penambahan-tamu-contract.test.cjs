@@ -49,8 +49,12 @@ assert.ok(modal.includes('setSuccess(') && modal.includes('setNewPaymentIds(paym
   'Payment success is committed before receipt issue');
 assert.ok(modal.includes("await issueExtraGuestReceipts(paymentIds)") && modal.includes("setReceiptStatus('failed')"),
   'Failed receipt issue never marks committed payment as failed');
-assert.ok(modal.includes('await digitalProof.download(transactionId)'),
-  'PDF uses existing role-protected digital proof');
+assert.ok(modal.includes('await downloadExtraGuestMiniPdf(') &&
+  modal.includes('digitalProof.pdfAvailable'),
+  'A6 PDF uses the existing role-protected button gate');
+const miniPdf = read('src/lib/extra-guest-mini-pdf.ts');
+assert.ok(miniPdf.includes('loadPaymentConfirmation(') && miniPdf.includes('revalidatePaymentConfirmation('),
+  'A6 PDF reuses authenticated full-ledger checks and final revalidation');
 assert.ok(modal.includes('onClick={() => void printReceipt()}'),
   'Physical print only from a user click');
 assert.ok(modal.includes('printKeys.current'), 'Print request keys retained for safe retry');
