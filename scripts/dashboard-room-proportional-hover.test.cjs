@@ -5,7 +5,7 @@ const view=readFileSync('src/routes/index.tsx','utf8');
 const css=readFileSync('src/components/dashboard-panel.css','utf8');
 const existing=readFileSync('scripts/booking-dashboard-p24-contract.test.cjs','utf8');
 
-assert.ok(view.includes('db-room-status-grid w-full min-w-[768px]'), 'Restore original compact table width while retaining horizontal scroll');
+assert.ok(view.includes('db-room-status-grid w-full table-fixed') && css.includes('.db-room-status-table-inner {\n  min-width: 768px;'), 'Shared mobile minimum width keeps header aligned with rows');
 assert.ok(!view.includes('data-few-rooms={'), 'Never stretch a short room list to fill the panel');
 assert.ok(css.includes('.db-room-status-table .db-room-status-grid {\n  height: auto;'), 'Table keeps natural content height');
 assert.ok(!css.includes('.db-room-status-grid[data-few-rooms="true"]'), 'Remove forced full-height short-list rule');
@@ -21,7 +21,7 @@ assert.ok(css.includes('.db-booking-checkin-action:disabled'), 'Disabled state d
 assert.ok(css.includes('@media (prefers-reduced-motion: reduce)'), 'Respect reduced-motion accessibility');
 assert.ok(view.includes('room.status !== "ready"'), 'DIRTY and CLEANING remain blocked');
 assert.ok(existing.includes('openCheckIn(booking.id)'), 'Reuse secured Booking flow');
-assert.ok(view.includes('className="sticky top-0 z-10'), 'Sticky header preserved');
+assert.ok(view.includes('db-room-table-head shrink-0 overflow-hidden') && view.includes('db-room-table-scroll min-h-0 flex-1 overflow-y-auto'), 'Header stays above the scrollable rows');
 assert.ok(view.includes('aria-label="Indikator status kamar" className="db-room-status-indicators'), 'Status chips remain outside the scrolling table');
 assert.ok(css.includes('overflow-y: auto;'), 'Many rooms retain internal scroll');
 assert.ok(!view.includes('rowSpan={'), 'No unstable row merges introduced');

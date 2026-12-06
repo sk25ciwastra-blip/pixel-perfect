@@ -8,12 +8,15 @@ assert.ok(dashboard.includes('db-room-status-panel flex min-w-0 flex-col overflo
 assert.ok(dashboard.includes('db-recent-transactions-panel flex min-h-0 min-w-0 flex-col overflow-hidden'), 'Recent activity is same grid row');
 assert.ok(dashboard.includes('db-room-status-table mx-4 mb-0 min-h-0'), 'Room table can shrink before scrolling');
 assert.ok(dashboard.includes('aria-label="Indikator status kamar"'), 'Keep indicators outside scrollable table');
-assert.ok(dashboard.includes('className="sticky top-0 z-10'), 'Keep the room table header visible while scrolling');
+assert.ok(dashboard.includes('db-room-table-head shrink-0 overflow-hidden'), 'Room header is fixed above rows');
+assert.ok(dashboard.includes('db-room-table-scroll min-h-0 flex-1 overflow-y-auto'), 'Room scrollbar starts below header');
+assert.ok(dashboard.includes('<thead className="sr-only">'), 'Scrollable table retains accessible column headings');
 assert.ok(dashboard.includes('statusKamarBaris.map('), 'All room entries are still rendered (not truncated)');
 assert.ok(css.includes('.db-room-transactions-row {\n    height: 32rem;'), 'Desktop panel row has fixed height');
 assert.ok(css.includes('.db-room-transactions-row > .db-panel-operasional'), 'Both panels have identical height');
 assert.ok(css.includes('grid-template-rows: minmax(0, 1fr);'), 'Grid row can shrink');
-assert.ok(css.includes('.db-room-status-table {\n  min-height: 0;\n  max-height: none;\n  flex: 1 1 auto;\n  overflow: auto;'), 'Only table is scrollable');
+assert.ok(css.includes('.db-room-status-table {\n  min-height: 0;\n  max-height: none;\n  flex: 1 1 auto;\n  overflow-x: auto;\n  overflow-y: hidden;'), 'Outer room frame only scrolls horizontally');
+assert.ok(css.includes('.db-room-table-scroll, .db-activity-table-scroll {'), 'Body scrolling shared by both panels');
 assert.ok(css.includes('overscroll-behavior: contain;'), 'Wheel scroll is contained in the table');
 assert.ok(css.includes('@media (max-width: 640px)'), 'Mobile height is bounded');
 assert.ok(!css.includes('max-height: min(70dvh, 42rem)'), 'Remove old table height that grows with room count');

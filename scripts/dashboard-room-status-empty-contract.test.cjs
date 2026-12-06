@@ -56,12 +56,13 @@ check("Transient alerts and overtime actions remain", room.includes("dashboardMe
   && room.includes("overtimePerluTindakan.length > 0 &&")
 );
 check("Populated room table fills remaining fixed-height viewport", room.includes(
-  'db-room-status-table mx-4 mb-0 min-h-0 min-w-0 flex-1 overflow-auto'
+  'db-room-status-table mx-4 mb-0 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-auto overflow-y-hidden'
 ) && !room.includes('max-h-[400px]'));
 check("Long room lists scroll without increasing paired card height",
   css.includes('.db-room-status-table {') &&
   css.includes('max-height: none;') &&
-  css.includes('overflow: auto;') &&
+  css.includes('.db-room-table-scroll, .db-activity-table-scroll {') &&
+  css.includes('overflow-y: auto;') &&
   css.includes('overscroll-behavior: contain;') &&
   css.includes('height: 32rem;'));
 check("Empty state fills remainder before operational note", css.includes(
