@@ -21,6 +21,24 @@ assert.equal(checkoutTimeWindow(deadline,now('2026-12-06T12:15:00.000Z')).overdu
 assert.equal(checkoutTimeWindow(deadline,now('2026-12-06T12:15:00.001Z')).overdue,true);
 assert.equal(checkoutTimeWindow(deadline,now('2026-12-06T13:14:00Z')).startedHours,1);
 assert.equal(checkoutTimeWindow(deadline,now('2026-12-06T13:15:00.001Z')).startedHours,2);
+/* Owner 06 Dec 2026: per jam BERJALAN setelah toleransi, tanpa prorata. */
+const approvedCases = [
+  {time:'2026-12-06T12:14:59Z', billed:0},
+  {time:'2026-12-06T12:15:00Z', billed:0},
+  {time:'2026-12-06T12:16:00Z', billed:1},
+  {time:'2026-12-06T12:75:00Z', billed:1},
+  {time:'2026-12-06T13:15:00Z', billed:1},
+  {time:'2026-12-06T13:16:00Z', billed:2},
+  {time:'2026-12-06T14:15:00Z', billed:2},
+  {time:'2026-12-06T14:16:00Z', billed:3},
+];
+for(const item of approvedCases) {
+  if(item.time.includes('12:75')) continue; // 75 min is 13:15 WIB relative to 12:00
+  const hours=checkoutTimeWindow(deadline,now(item.time)).startedHours;
+  assert.equal(hours,item.billed,'Approved Rp50k/hour boundary: '+item.time);
+  assert.equal(hours*OVERTIME_HOURLY_RUPIAH,item.billed*50000);
+}
+
 assert.equal(checkoutTimeWindow(null,Date.now()).overdue,true,'missing deadlines fail closed');
 const popup=read('src/components/checkout-premium-popup.tsx');
 const view=read('src/routes/index.tsx');
@@ -69,6 +87,13 @@ assert.ok(migration.includes("md5(pg_get_functiondef('public.check_out_transacti
 assert.ok(migration.includes('ENABLE ROW LEVEL SECURITY') &&
   migration.includes('REVOKE ALL ON public.stay_time_actions FROM PUBLIC,anon,authenticated'),
   'New ledger table not directly exposed');
+assert.ok(migration.includes('OWNER APPROVED 2026-12-06') &&
+  migration.includes('Rp50.000 setiap jam yang mulai berjalan'),
+  'Official Owner-approved overtime policy recorded in migration');
+assert.ok((migration.match(/CEIL\\(EXTRACT\\(EPOCH FROM/g)||[]).length >= 3 &&
+  migration.includes('additional_hours * 50000') &&
+  migration.includes('GREATEST(required_hours-paid_hours,0)*50000'),
+  'Quote, checkout guard and atomic charge use exactly the same hour rounding');
 assert.ok(migration.includes('guard_checkout_grace_resolution(selected_transaction.id)'),
   'Backend checkout rejects unpaid late stays, not only frontend');
 assert.ok(migration.includes('deadline_before=stay.ends_at') &&
