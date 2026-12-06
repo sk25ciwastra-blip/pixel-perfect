@@ -1,0 +1,30 @@
+name: B25 Receptionist Daily Stay Activity
+on:
+  pull_request:
+    paths:
+      - 'src/routes/index.tsx'
+      - 'src/lib/dashboard-stay-activity.ts'
+      - 'drizzle/migrations/0019_receptionist_stay_activity_counts.sql'
+      - 'drizzle/migrations/meta/_journal.json'
+      - 'scripts/dashboard-receptionist-stay-activity-contract.test.cjs'
+      - '.github/workflows/b25-receptionist-daily-stay-activity.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Verify Receptionist activity visibility and backend privacy
+        run: node scripts/dashboard-receptionist-stay-activity-contract.test.cjs
+      - name: TypeScript check
+        run: bunx tsc --noEmit
+      - name: Build
+        run: bun run build

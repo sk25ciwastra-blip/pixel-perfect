@@ -209,7 +209,8 @@ function Ringkasan() {
   }
   const { peran, nama, posisi, posisiKode, masuk, training } = usePeran();
 
-  const canReadFullActivity = peran === "owner" || posisiKode === "supervisor";
+  const isReceptionistActivity = posisiKode === "receptionist";
+  const canReadFullActivity = peran === "owner" || posisiKode === "supervisor" || isReceptionistActivity;
   const rooms = useTable("rooms");
   const transactions = useTransaksiOperasional();
   const payments = useTable("payments");
@@ -242,7 +243,7 @@ function Ringkasan() {
   const hariAktivitas = wibDayBounds(sekarang);
   const extendHariIni = useQuery({
     queryKey: ['dashboard-extend-count', hariAktivitas.key],
-    enabled: canReadFullActivity,
+    enabled: canReadFullActivity && !isReceptionistActivity,
     queryFn: async () => {
       const { count, error } = await supabase.from('finance_charge_events')
         .select('id', { head: true, count: 'exact' })
@@ -252,6 +253,32 @@ function Ringkasan() {
       if (error) throw error;
       if (count === null) throw new Error('Hitungan Extend belum tersedia');
       return count;
+    },
+    refetchInterval: 20_000,
+  });
+
+  // Receptionist needs the full daily activity totals, not the underlying
+  // commission or charge-event rows. This authenticated aggregate RPC uses
+  // server-side WIB dates and counts ALL operators' Extend actions.
+  const receptionistActivityToday = useQuery({
+    queryKey: ['dashboard-receptionist-stay-activity', hariAktivitas.key],
+    enabled: isReceptionistActivity,
+    queryFn: async () => {
+      const { data, error } = await rpc('read_dashboard_stay_activity_today', {});
+      if (error) throw error;
+      const row = data as {
+        date_wib?: string; new_stays?: number;
+        extend_events?: number; total?: number;
+      } | null;
+      if (!row || row.date_wib !== hariAktivitas.key
+        || !Number.isSafeInteger(row.new_stays)
+        || !Number.isSafeInteger(row.extend_events)
+        || row.new_stays! < 0 || row.extend_events! < 0) {
+        throw new Error('Hitungan aktivitas WIB belum tersedia');
+      }
+      const totals = stayActivityTotals(row.new_stays!, row.extend_events!);
+      if (totals.total !== row.total) throw new Error('Total aktivitas tidak konsisten');
+      return totals;
     },
     refetchInterval: 20_000,
   });
@@ -728,13 +755,18 @@ function Ringkasan() {
     () => countNewStaysToday(transaksi, hariAktivitas),
     [transaksi, hariAktivitas.startIso, hariAktivitas.endIso],
   );
-  const aktivitasLengkap = canReadFullActivity && !transactions.loading && !transactions.error && extendHariIni.isSuccess;
-  const statistikAktivitas = aktivitasLengkap && typeof extendHariIni.data === 'number'
-    ? stayActivityTotals(sewaBaruHariIni, extendHariIni.data)
-    : null;
+  const aktivitasLengkap = isReceptionistActivity
+    ? receptionistActivityToday.isSuccess
+    : canReadFullActivity && !transactions.loading && !transactions.error && extendHariIni.isSuccess;
+  const statistikAktivitas = isReceptionistActivity
+    ? receptionistActivityToday.data ?? null
+    : aktivitasLengkap && typeof extendHariIni.data === 'number'
+      ? stayActivityTotals(sewaBaruHariIni, extendHariIni.data)
+      : null;
   const keteranganAktivitas = !canReadFullActivity
-    ? 'Ringkasan lengkap khusus Owner / Supervisor'
-    : transactions.error || extendHariIni.isError
+    ? 'Ringkasan aktivitas sewa'
+    : receptionistActivityToday.isError && isReceptionistActivity
+      || !isReceptionistActivity && (transactions.error || extendHariIni.isError)
       ? 'Data aktivitas belum dapat dimuat'
       : 'Total aktivitas sewa';
 
