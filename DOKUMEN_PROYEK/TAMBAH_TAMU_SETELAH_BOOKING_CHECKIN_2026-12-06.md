@@ -37,3 +37,11 @@ Tanggal: 6 Desember 2026. Implementasi staged; **belum aktivasi LIVE**.
 - Skenario sintetik mencakup penambahan tamu lalu pindah kamar pada Booking (saldo DP tetap valid) serta CHECK_IN yang sedang dihuni (kamar asal DIRTY, tujuan OCCUPIED). Dilakukan pemeriksaan pembayaran, komisi 7% kumulatif, invoice, dan constraint `finance_charge_events.kind` empat jenis.
 - SQL Pindah Kamar diambil dari SHA tetap PR #341 `e7bd5f0`; jika PR #341 berubah lagi, pin harus diperbarui sebelum release.
 - Tidak menyentuh database STAGING/LIVE, hanya fixture synthetic disposable dan **tidak mengaktifkan fitur**.
+
+
+## BLOCKER kritis: Checkout menagih ganda tanpa patch kompatibilitas
+- Audit read-only Supabase STAGING (6 Desember 2026) membuktikan `check_out_transaction(uuid)` menghitung `settlement_due = transactions.price_snapshot + SUM(finance_charge_events.amount)` **untuk semua jenis charge**.
+- PR #341 dan #342 memperbarui `price_snapshot` sekaligus menambahkan charge event sehingga, tanpa patch, biaya baru akan ditagih **dua kali** saat Checkout. **Ini bukan PASS untuk LIVE** walaupun tes gabungan add/transfer sebelumnya PASS.
+- File DRAFT `20261206_checkout_embedded_charge_compatibility_DRAFT.sql` mengubah filter settlement agar hanya biaya `extend` dan `overtime` (yang tidak tertanam di harga pokok) dijumlahkan di atas `price_snapshot`. `room_transfer` dan `extra_guest` sudah termasuk dalam `price_snapshot` dan tidak dijumlahkan ulang.
+- Patch memverifikasi hash MD5 dari definisi Checkout STAGING `681484c78169adb27a9e9e8184b5c9f5`; saat fungsi LIVE berbeda, patch menolak jalan sampai audit manual, **bukan menimpa fungsi Checkout secara diam-diam**.
+- Perlu tes Checkout setelah tamu berbayar + pindah kamar + Extend; dan **uji struk**: `issue_payment_receipt` STAGING masih menolak setiap transaksi dengan `finance_charge_events`, sehingga jalur cetak/receipt untuk pembayaran extra masih BLOCKED dan perlu desain terpisah sebelum aktivasi.
