@@ -1,7 +1,8 @@
 -- BATURADEN 25 HOMESTAY | STAGED / NO LIVE DEPLOY WITHOUT REVIEW
 -- Atomic contract for owner-requested 15-minute grace Checkout choice.
--- Overtime: Rp50.000 per started hour beyond 15-minute grace. Duration
--- rounding is a policy assumption to reconfirm before real-money deployment.
+-- OWNER APPROVED 2026-12-06: toleransi 15 menit gratis. Sesudah itu
+-- Rp50.000 setiap jam yang mulai berjalan (CEIL dari sisa waktu setelah 15 menit).
+-- Contoh: menit terlambat 16-75 = Rp50.000; 76-135 = Rp100.000.
 -- Extend: official additional duration package rate for original day_mode and
 -- current room pricing_group, counting from prior official ends_at.
 --
