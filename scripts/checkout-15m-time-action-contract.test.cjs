@@ -88,7 +88,7 @@ assert.ok(migration.includes('ENABLE ROW LEVEL SECURITY') &&
 assert.ok(migration.includes('OWNER APPROVED 2026-12-06') &&
   migration.includes('Rp50.000 setiap jam yang mulai berjalan'),
   'Official Owner-approved overtime policy recorded in migration');
-assert.ok(([...migration.matchAll(/CEIL\(EXTRACT\(EPOCH FROM/g)].length >= 3 &&
+assert.ok([...migration.matchAll(/CEIL\(EXTRACT\(EPOCH FROM/g)].length >= 3 &&
   migration.includes('additional_hours * 50000') &&
   migration.includes('GREATEST(required_hours-paid_hours,0)*50000'),
   'Quote, checkout guard and atomic charge use exactly the same hour rounding');
