@@ -1258,9 +1258,9 @@ function Ringkasan() {
                 <span className="db-room-operational-note-heading shrink-0">Informasi Aktivitas</span>
                 <span className="db-room-operational-colon shrink-0" aria-hidden="true">:</span>
                 <p className="db-room-operational-note-text db-activity-legend-text min-w-0 text-[11px] italic leading-snug">
-                  Hijau = pemasukan
+                  Gulir hingga 20 aktivitas
                   <span className="db-room-note-separator" aria-hidden="true"> / </span>
-                  Merah = pengeluaran.
+                  Klik ID untuk rincian.
                 </p>
               </div>
             </section>
