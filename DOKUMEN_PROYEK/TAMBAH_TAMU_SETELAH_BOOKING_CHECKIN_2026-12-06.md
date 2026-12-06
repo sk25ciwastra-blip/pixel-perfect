@@ -25,3 +25,8 @@ Tanggal: 6 Desember 2026. Implementasi staged; **belum aktivasi LIVE**.
 - Migrasi pending menambah empat kolom jumlah tamu jika belum ada, sedangkan pengecekan arsip dibuat kompatibel dengan versi skema yang lebih lama.
 - Fungsi autentikasi finance_is_booking_operator, finance_is_owner_or_supervisor, finance_training_is_restricted, dan finance_commission_at tersedia.
 - Pemeriksaan ini hanya SELECT metadata; **tidak ada migrasi yang dijalankan** pada STAGING maupun LIVE.
+
+## Staging read-only audit: fee attribution and DP guards
+- The live STAGING function finance_prepare_payment allows Owner/Supervisor assisted cashier sessions. Keep the actual actor in payment.recorded_by; assign the active receptionist drawer through cash_session_id.
+- A deferred Booking minimum-DP constraint checks payments at the end of the same atomic operation. Synthetic Postgres checks force the constraint immediately after payments are inserted, and simulate cumulative 7% commission with final total rounded down to Rp1.000.
+- This does not prove final closing or browser UAT against STAGING. No STAGING/LIVE write or merge performed.

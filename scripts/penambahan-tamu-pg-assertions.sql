@@ -12,6 +12,9 @@ SELECT public.add_extra_guests(
  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',2,1,50000,
  '[{"method":"Cash","amount":20000,"idempotency_key":"cccccccc-1111-4111-8111-111111111111"},{"method":"QRIS","amount":30000,"idempotency_key":"cccccccc-1111-4111-8111-111111111112"}]'::jsonb,
  'dddddddd-dddd-4ddd-8ddd-dddddddddddd','99999999-1111-4111-8111-111111111111');
+-- Deferred DP guard is forced here to verify it also sees the new payment.
+SET CONSTRAINTS finance_booking_payment_guard_trigger IMMEDIATE;
+SET CONSTRAINTS finance_booking_payment_guard_trigger DEFERRED;
 DO $verify$ BEGIN
  IF (SELECT guest_count FROM public.transactions WHERE transaction_number='BTRDTRX-900001') <> 3
    OR (SELECT extra_guest_count FROM public.transactions WHERE transaction_number='BTRDTRX-900001') <> 1
@@ -21,6 +24,7 @@ DO $verify$ BEGIN
    OR (SELECT sum(amount) FROM public.payments WHERE transaction_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1') <> 110000
    OR (SELECT count(*) FROM public.finance_charge_events WHERE kind='extra_guest') <> 1
    OR (SELECT count(*) FROM public.activity_logs WHERE action='extra_guests_added') <> 1
+   OR (SELECT COALESCE(sum(commission_amount),0) FROM public.payments WHERE transaction_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1') <> 7000
  THEN RAISE EXCEPTION 'FAIL booking 2 -> 3, two payments, ledger or audit'; END IF;
 END $verify$;
 
@@ -58,6 +62,13 @@ DO $verify$ BEGIN
  THEN RAISE EXCEPTION 'FAIL fourth guest double charged'; END IF;
 END $verify$;
 
+-- Sum original DP and both guest-add payments before commission rounding.
+DO $verify$ BEGIN
+ IF (SELECT COALESCE(sum(commission_amount),0) FROM public.payments
+  WHERE transaction_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1') <> 11000
+ THEN RAISE EXCEPTION 'FAIL commission not based on cumulative payments'; END IF;
+END $verify$;
+
 -- Stay 3 -> 4, same physical room and checkout deadline unchanged.
 SELECT public.add_extra_guests(
  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2',3,1,50000,
@@ -82,6 +93,25 @@ DO $verify$ BEGIN
    OR (SELECT count(*) FROM public.transaction_extra_guest_events WHERE charge_amount=0)<>1
  THEN RAISE EXCEPTION 'FAIL free guest 1 -> 2'; END IF;
 END $verify$;
+
+-- Owner helps Receptionist's OPEN session. The operator is the Owner,
+-- while the cash_session_id stays owned by Receptionist.
+SELECT set_config('test.actor','33333333-3333-4333-8333-333333333333',true);
+SELECT public.add_extra_guests(
+ 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2',4,1,50000,
+ '[{"method":"Cash","amount":50000,"idempotency_key":"cccccccc-1111-4111-8111-111111111119"}]'::jsonb,
+ 'dddddddd-dddd-4ddd-8ddd-dddddddddddd','99999999-1111-4111-8111-111111111119');
+DO $verify$ BEGIN
+ IF (SELECT recorded_by FROM public.payments WHERE idempotency_key='cccccccc-1111-4111-8111-111111111119')
+       <> '33333333-3333-4333-8333-333333333333'::uuid
+   OR (SELECT cash_session_id FROM public.payments WHERE idempotency_key='cccccccc-1111-4111-8111-111111111119')
+       <> 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid
+   OR (SELECT processed_by FROM public.transaction_extra_guest_events WHERE idempotency_key='99999999-1111-4111-8111-111111111119')
+       <> '33333333-3333-4333-8333-333333333333'::uuid
+   OR (SELECT status FROM public.finance_cash_sessions WHERE id='dddddddd-dddd-4ddd-8ddd-dddddddddddd') <> 'OPEN'
+ THEN RAISE EXCEPTION 'FAIL assisted session operator vs cash owner'; END IF;
+END $verify$;
+SELECT set_config('test.actor','11111111-1111-4111-8111-111111111111',true);
 
 -- Stale headcount and tampered total fail-closed.
 DO $deny$ BEGIN

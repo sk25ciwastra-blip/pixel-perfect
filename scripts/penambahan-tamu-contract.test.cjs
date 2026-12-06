@@ -26,6 +26,9 @@ assert.ok(rpc.includes("public.finance_training_is_restricted(actor)"), 'Trainin
 assert.ok(rpc.includes("to_jsonb(tx)->>'demo_archived_at' IS NOT NULL"), 'Archived demo disabled even when STAGING lacks demo archive column');
 assert.ok(rpc.includes('FOR UPDATE'), 'Sequential locked addition');
 assert.ok(rpc.includes("additional_paid_count*50000"), 'Server recomputes charge');
+assert.ok(rpc.includes("payment_owner := actor"), 'Assisted cashier payments preserve actual operator');
+assert.ok(rpc.includes("tx.extra_guest_count IS DISTINCT FROM"), 'Reject corrupt previous guest counts');
+assert.ok(rpc.includes("tx.extra_guest_charge IS DISTINCT FROM"), 'Reject corrupt previous charge totals');
 assert.ok(rpc.includes("ADD COLUMN IF NOT EXISTS guest_count"), 'Legacy STAGING guest count schema is forward-compatible');
 assert.ok(rpc.includes('extra_guest_count=new_paid_count'), 'Guest count persisted');
 assert.ok(rpc.includes('price_snapshot=tx.price_snapshot+due'), 'Invoice increment only');

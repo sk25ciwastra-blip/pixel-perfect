@@ -159,6 +159,11 @@ BEGIN
   RAISE EXCEPTION 'Total harga transaksi belum valid'; END IF;
  IF _expected_guest_count IS NULL OR tx.guest_count IS DISTINCT FROM _expected_guest_count
  THEN RAISE EXCEPTION 'Jumlah tamu telah berubah; perbarui detail transaksi'; END IF;
+ -- Reject partial or corrupted legacy guest billing snapshots.
+ IF tx.extra_guest_count IS DISTINCT FROM GREATEST(tx.guest_count-2,0)
+   OR tx.extra_guest_charge IS DISTINCT FROM GREATEST(tx.guest_count-2,0)*50000
+   OR tx.extra_guest_unit_price IS DISTINCT FROM 50000
+ THEN RAISE EXCEPTION 'Data biaya tamu sebelumnya tidak konsisten. Perlu audit Owner'; END IF;
  IF tx.guest_count NOT BETWEEN 1 AND 20 OR _add_count IS NULL OR _add_count <= 0
   OR tx.guest_count+_add_count > 20
  THEN RAISE EXCEPTION 'Jumlah tamu tambahan tidak valid'; END IF;
@@ -179,9 +184,9 @@ BEGIN
    IF cash_session.opened_by <> actor
       AND NOT public.finance_is_owner_or_supervisor(actor)
    THEN RAISE EXCEPTION 'Tidak boleh mencatat uang ke sesi operator lain'; END IF;
-   -- Session primary operator owns the ledger; an assisting Owner/Supervisor
-   -- is retained in activity/event audit as processed_by.
-   payment_owner := cash_session.opened_by;
+   -- Preserve actual operator (recorded_by); session_id identifies the
+   -- receptionist's cash drawer when Owner/Supervisor is assisting.
+   payment_owner := actor;
    IF jsonb_typeof(_payments) IS DISTINCT FROM 'array' OR jsonb_array_length(_payments) NOT BETWEEN 1 AND 2
    THEN RAISE EXCEPTION 'Pilih satu atau dua metode pembayaran'; END IF;
    IF EXISTS (
