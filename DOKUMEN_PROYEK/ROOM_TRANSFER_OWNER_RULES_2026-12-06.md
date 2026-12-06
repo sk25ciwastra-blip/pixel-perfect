@@ -26,3 +26,7 @@
 - Constraint `finance_charge_events.kind` saat ini hanya `extend` dan `overtime`; perlu migrasi yang direkonsiliasi untuk `room_transfer` (serta pemeriksaan komisi, tanda bukti, closing, riwayat), **sebelum** mengaktifkan mutasi berbayar.
 - Uji SQL terisolasi: 6 kombinasi biaya, booking bentrok, checkout/booking bersamaan, retry idempotent, rollback ketika pembayaran gagal, dua metode, komisi 7%, closing FINAL, source dirty/destination occupied, unauthorized/Training.
 - **Tahap PR ini adalah fondasi kebijakan + preflight + tes, bukan fitur berbayar LIVE.** Tidak melakukan deploy migrasi ataupun memodifikasi uang/kamar LIVE sampai RPC, UAT dan release gate diverifikasi.
+
+## Kompatibilitas Tambah Tamu (PR #342)
+- Constraint jenis biaya tetap mengizinkan Extend, Overtime, Pindah Kamar **dan ExtraGuest**. Jangan menerapkan migrasi Pindah Kamar dengan versi sebelumnya yang akan menghilangkan ExtraGuest.
+- PR #341 dan #342 masih DRAFT; merge/deploy masing-masing tetap ditahan sampai pemeriksaan skema dan UAT STAGING.

@@ -1,6 +1,17 @@
 -- Synthetic and rollback-isolated checks. The test's outer transaction is
 -- rolled back, so individual scenarios never leak to the next test run.
 BEGIN;
+DO $verify$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint
+  WHERE conname='finance_charge_events_kind_check'
+    AND conrelid='public.finance_charge_events'::regclass
+    AND pg_get_constraintdef(oid) LIKE '%room_transfer%'
+    AND pg_get_constraintdef(oid) LIKE '%extra_guest%'
+    AND pg_get_constraintdef(oid) LIKE '%extend%'
+    AND pg_get_constraintdef(oid) LIKE '%overtime%')
+ THEN RAISE EXCEPTION 'FAIL: finance charge kind overwrites ExtraGuest'; END IF;
+END $verify$;
 SELECT set_config('test.actor','11111111-1111-4111-8111-111111111111',true);
 
 -- BOOKING Standard -> Deluxe: 10,000 + (240,000-120,000) = 130,000

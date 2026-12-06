@@ -31,7 +31,7 @@ END $preflight$;
 -- Preserve Extend/Overtime while enabling a separately auditable transfer charge.
 ALTER TABLE public.finance_charge_events DROP CONSTRAINT finance_charge_events_kind_check;
 ALTER TABLE public.finance_charge_events ADD CONSTRAINT finance_charge_events_kind_check
-  CHECK (kind IN ('extend','overtime','room_transfer'));
+  CHECK (kind IN ('extend','overtime','room_transfer','extra_guest'));
 
 CREATE TABLE public.room_transfer_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
