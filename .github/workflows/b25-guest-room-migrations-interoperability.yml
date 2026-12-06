@@ -1,0 +1,58 @@
+name: B25 ExtraGuest + Pindah Kamar Migration Interoperability
+on:
+  pull_request:
+    paths:
+      - 'supabase/pending/20261206_add_guests_to_active_transaction_DRAFT.sql'
+      - 'scripts/penambahan-tamu-pg-fixture.sql'
+      - 'scripts/extra-guest-room-transfer-interoperability.test.sql'
+      - '.github/workflows/b25-guest-room-migrations-interoperability.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cross-migration-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        order: ['extra-then-room', 'room-then-extra']
+    steps:
+      - name: Checkout this ExtraGuest PR
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: extra
+      - name: Checkout pinned Pindah Kamar draft (PR 341)
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: '8aa5ea7de30065c5b5f52906eb1664bce774a782'
+          path: room
+      - name: Start fresh disposable PostgreSQL 17
+        run: |
+          docker run --rm -d --name b25_cross_feature -e POSTGRES_PASSWORD=isolated-only -e POSTGRES_DB=postgres postgres:17
+          for i in {1..60}; do
+            if docker exec b25_cross_feature pg_isready -U postgres -d postgres >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec b25_cross_feature pg_isready -U postgres -d postgres
+      - name: Create synthetic fixture and apply both draft migrations
+        env:
+          ORDER: ${{ matrix.order }}
+        run: |
+          docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/scripts/penambahan-tamu-pg-fixture.sql
+          if [ "$ORDER" = 'extra-then-room' ]; then
+            docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/supabase/pending/20261206_add_guests_to_active_transaction_DRAFT.sql
+            docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < room/supabase/pending/20261206_room_transfer_owner_fee_atomic_DRAFT.sql
+          else
+            docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < room/supabase/pending/20261206_room_transfer_owner_fee_atomic_DRAFT.sql
+            docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/supabase/pending/20261206_add_guests_to_active_transaction_DRAFT.sql
+          fi
+      - name: Prove combined Booking/Check-in, payment, commission, HK and both charge kinds
+        run: docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/scripts/extra-guest-room-transfer-interoperability.test.sql
+      - name: Remove disposable database
+        if: always()
+        run: docker rm -f b25_cross_feature || true

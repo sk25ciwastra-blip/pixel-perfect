@@ -30,3 +30,10 @@ Tanggal: 6 Desember 2026. Implementasi staged; **belum aktivasi LIVE**.
 - The live STAGING function finance_prepare_payment allows Owner/Supervisor assisted cashier sessions. Keep the actual actor in payment.recorded_by; assign the active receptionist drawer through cash_session_id.
 - A deferred Booking minimum-DP constraint checks payments at the end of the same atomic operation. Synthetic Postgres checks force the constraint immediately after payments are inserted, and simulate cumulative 7% commission with final total rounded down to Rp1.000.
 - This does not prove final closing or browser UAT against STAGING. No STAGING/LIVE write or merge performed.
+
+
+## Pengujian integrasi silang PR #341 + #342 (GitHub Actions)
+- Workflow `b25-guest-room-migrations-interoperability.yml` menginstal migrasi ExtraGuest dan Pindah Kamar pada PostgreSQL 17 sekali pakai dalam **dua urutan berbeda**.
+- Skenario sintetik mencakup penambahan tamu lalu pindah kamar pada Booking (saldo DP tetap valid) serta CHECK_IN yang sedang dihuni (kamar asal DIRTY, tujuan OCCUPIED). Dilakukan pemeriksaan pembayaran, komisi 7% kumulatif, invoice, dan constraint `finance_charge_events.kind` empat jenis.
+- SQL Pindah Kamar diambil dari SHA tetap PR #341 `8aa5ea7`; jika PR #341 berubah lagi, pin harus diperbarui sebelum release.
+- Tidak menyentuh database STAGING/LIVE, hanya fixture synthetic disposable dan **tidak mengaktifkan fitur**.
