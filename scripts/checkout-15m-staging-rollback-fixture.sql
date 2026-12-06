@@ -34,11 +34,11 @@ BEGIN
   UPDATE public.rooms SET status='occupied' WHERE id=room_one;
   INSERT INTO public.transactions(
     transaction_number,guest_id,room_id,status,created_by,price_snapshot,
-    package_id,started_at,ends_at,day_mode,base_price_snapshot,
+    package_id,started_at,ends_at,day_mode,
     commission_mode_snapshot,commission_rate_snapshot,commission_rounding_snapshot
   ) VALUES (
     'STAGING-TIME-001',guest_id,room_one,'check_in',actor,120000,
-    p12,now()-interval '12 hours 30 minutes',now()-interval '30 minutes','weekend',120000,
+    p12,now()-interval '12 hours 30 minutes',now()-interval '30 minutes','weekend',
     'PERCENTAGE',7,'FLOOR_RP1000'
   ) RETURNING id,transaction_number,ends_at INTO tx1,trx_number,old_end;
   INSERT INTO public.payments(transaction_id,amount,method,kind,recorded_by,cash_session_id,idempotency_key)
@@ -84,11 +84,11 @@ BEGIN
   UPDATE public.rooms SET status='occupied' WHERE id=room_two;
   INSERT INTO public.transactions(
     transaction_number,guest_id,room_id,status,created_by,price_snapshot,
-    package_id,started_at,ends_at,day_mode,base_price_snapshot,
+    package_id,started_at,ends_at,day_mode,
     commission_mode_snapshot,commission_rate_snapshot,commission_rounding_snapshot
   ) VALUES (
     'STAGING-TIME-002',guest_id,room_two,'check_in',actor,90000,
-    p12,now()-interval '12 hours 45 minutes',now()-interval '45 minutes','weekend',90000,
+    p12,now()-interval '12 hours 45 minutes',now()-interval '45 minutes','weekend',
     'PERCENTAGE',7,'FLOOR_RP1000'
   ) RETURNING id,transaction_number,ends_at INTO tx2,trx_number,old_end;
   INSERT INTO public.payments(transaction_id,amount,method,kind,recorded_by,cash_session_id,idempotency_key)
