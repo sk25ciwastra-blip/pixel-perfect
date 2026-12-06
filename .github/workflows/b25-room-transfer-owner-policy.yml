@@ -5,6 +5,8 @@ on:
       - 'src/lib/room-transfer-pricing.ts'
       - 'src/routes/booking.tsx'
       - 'src/routes/index.tsx'
+      - 'src/lib/dashboard-activity-type.ts'
+      - 'scripts/dashboard-activity-types.test.ts'
       - 'scripts/booking-room-transfer-contract.test.cjs'
       - 'scripts/room-transfer-owner-policy.test.ts'
       - 'scripts/room-transfer-atomic-fixture.sql'
@@ -28,7 +30,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - name: Test Booking / Check-in fee matrix and safe room preflight
-        run: bun test scripts/room-transfer-owner-policy.test.ts
+        run: bun test scripts/room-transfer-owner-policy.test.ts scripts/dashboard-activity-types.test.ts
       - name: Verify legacy Booking and new transfer UI contracts
         run: node scripts/booking-room-transfer-contract.test.cjs
       - name: TypeScript check

@@ -12,6 +12,7 @@ export function jenisPembayaranAktivitas(
   if (charge === "extend" || payment === "extend") return "Extend";
   if (charge === "overtime" || payment === "overtime") return "Overtime";
   if (charge === "extraguest" || payment === "extraguest") return "ExtraGuest";
+  if (charge === "roomtransfer" || payment === "roomtransfer") return "Pindah Kamar";
   // A charge event without a readable kind must not be mislabeled Booking.
   if (hasChargeEvent) return "Pembayaran";
   if (payment === "dp") return "Booking";
