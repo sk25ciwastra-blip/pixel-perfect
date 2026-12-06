@@ -10,14 +10,18 @@ const start=view.indexOf('<table className="pemisah-kolom db-room-status-grid');
 const end=view.indexOf('</table>',start);
 assert.ok(start>=0 && end>start, 'Dashboard Status Kamar table exists');
 const table=view.slice(start,end+8);
+const bodyStart=view.indexOf('<table className="pemisah-kolom db-room-status-grid',end+8);
+const bodyEnd=view.indexOf('</table>',bodyStart);
+assert.ok(bodyStart>=0 && bodyEnd>bodyStart,'Scrollable room body table exists');
+const bodyTable=view.slice(bodyStart,bodyEnd+8);
 const header=table.slice(table.indexOf('<thead'),table.indexOf('</thead>'));
 const headings=[...header.matchAll(/<th\s+scope="col"[^>]*>([^<]+)<\/th>/g)].map(m=>m[1]);
 assert.deepEqual(headings,[
   'AVS','Tipe Kamar','No. Kamar','Nama Tamu','ID Transaksi',
   'Kode Paket','CI','CO','Timer','Aksi'
 ], 'Owner-approved exact ten-column order');
-const rowStart=table.indexOf('<tr key={`${room.id}:${item?.id ?? \'tanpa-transaksi\'}`}');
-const row=table.slice(rowStart,table.indexOf('</tr>',rowStart)+5);
+const rowStart=bodyTable.indexOf('<tr key={`${room.id}:${item?.id ?? \'tanpa-transaksi\'}`}');
+const row=bodyTable.slice(rowStart,bodyTable.indexOf('</tr>',rowStart)+5);
 assert.ok(rowStart>=0, 'Room row exists');
 assert.equal((row.match(/<td(?=[\s>])/g)||[]).length,10,'Exactly ten body cells');
 const cellOffsets=[...row.matchAll(/<td(?=[\s>])/g)].map(m=>m.index);
