@@ -23,6 +23,12 @@ export type CompactExtraGuestPrint = {
   chargeTotal: number;
   paymentCount: number;
 };
+export type CompactStayTimePrint = {
+  kind: 'overtime' | 'extend';
+  chargeTotal: number;
+  paymentCount: number;
+  newDeadline: string;
+};
 function esc(value: unknown) {
   return String(value ?? "").replace(
     /[&<>"']/g,
@@ -112,6 +118,57 @@ export function compactExtraGuestReceiptHtml(data: ReceiptPrintData, info: Compa
     '<p class="compact-note">Bukti biaya tamu tambahan, bukan rincian seluruh tagihan kamar.</p>' +
     '<small>Print #' + esc(data.print_no) + '</small></footer></article>';
 }
+/** Compact thermal 58mm receipt for exactly the newly recorded paid
+ * Overtime/Extend action; reuses immutable official receipt snapshots,
+ * the official POS58L printer dialog, and SALINAN copy numbering. */
+export function compactStayTimeReceiptHtml(data: ReceiptPrintData, info: CompactStayTimePrint) {
+  // Validate the template and snapshot by the same official renderer first.
+  receiptHtml(data);
+  const snap = data.receipt_snapshot ?? {};
+  const current = snap.current_payment ?? {};
+  const template = data.template_snapshot ?? {};
+  if ((info.kind !== 'overtime' && info.kind !== 'extend') ||
+      current.charge_kind !== info.kind ||
+      !Number.isSafeInteger(Number(current.amount)) || Number(current.amount) <= 0 ||
+      !Number.isSafeInteger(info.chargeTotal) || info.chargeTotal <= 0 ||
+      !Number.isSafeInteger(info.paymentCount) || info.paymentCount < 1 || info.paymentCount > 2 ||
+      !snap.registration_number || !snap.payment_reference || !current.method ||
+      !info.newDeadline || !Number.isFinite(Date.parse(info.newDeadline))) {
+    throw new Error('Snapshot struk Overtime/Extend tidak cocok dengan pembayaran resmi.');
+  }
+  const copyNo = Number(data.print_no);
+  const copyLabel = Number.isInteger(copyNo) && copyNo > 1
+    ? 'SALINAN ' + (copyNo - 1) + '/COPY ' + (copyNo - 1) : '';
+  const room = snap.room ?? {};
+  const title = template.header?.title || snap.header?.name || 'Baturaden 25 Homestay';
+  const shortRow = (label: string, value: unknown) =>
+    '<div class="row"><span>' + esc(label) + '</span><strong>' + esc(value) + '</strong></div>';
+  const heading = info.kind === 'overtime' ? 'BUKTI OVERTIME' : 'BUKTI EXTEND';
+  const deadlineLabel = info.kind === 'extend' ? 'Batas baru' : 'Batas Check-out';
+  const deadline = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short',
+    year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(new Date(info.newDeadline)) + ' WIB';
+  return '<article class="receipt compact-stay-time">' +
+    (snap.is_test_print === true ? '<div class="test-receipt-banner">TEST PRINT · DEMO<br>NOT A VALID RECEIPT</div>' : '') +
+    '<header><img class="thermal-logo" src="' + esc(thermalLogo) + '" alt="Baturaden 25 Homestay" width="1239" height="496">' +
+    '<strong>' + esc(title) + '</strong><span class="thermal-contact">' + esc(THERMAL_CONTACT.address) +
+    '</span><span>' + esc(THERMAL_CONTACT.city) + '</span><span>WhatsApp: ' + esc(THERMAL_CONTACT.whatsapp) + '</span>' +
+    (copyLabel ? '<b class="copy">' + esc(copyLabel) + '</b>' : '') + '</header>' +
+    '<hr><h1>' + heading + '</h1>' +
+    shortRow('ID Transaksi', snap.registration_number) +
+    shortRow('Ref. Pembayaran', snap.payment_reference) +
+    shortRow('Kamar', String(room.number ?? '—') + ' / ' + String(room.type ?? '—')) +
+    shortRow(deadlineLabel, deadline) +
+    (info.paymentCount > 1 ? '<p class="compact-note">Pembayaran terbagi menjadi ' + info.paymentCount + ' struk.</p>' : '') +
+    '<div class="compact-paid">' +
+    shortRow('DIBAYAR · ' + String(current.method), money(current.amount)) +
+    '</div><footer><strong>PEMBAYARAN DITERIMA</strong>' +
+    '<p class="compact-note">Hanya biaya ' + (info.kind === 'extend' ? 'Extend' : 'Overtime') +
+    ', bukan pembayaran ulang kamar.</p>' +
+    '<small>Print #' + esc(data.print_no) + '</small></footer></article>';
+}
+
 export function receiptHtml(data: ReceiptPrintData) {
   const s = data.receipt_snapshot ?? {};
   const t = data.template_snapshot ?? {};
@@ -265,7 +322,7 @@ function receiptPageLengthMm(heightPx: number, pxPerMm: number) {
 }
 
 export async function openReceiptPrintPreview(
-  receipts: ReceiptPrintData[], popup: Window, compact?: CompactExtraGuestPrint,
+  receipts: ReceiptPrintData[], popup: Window, compact?: CompactExtraGuestPrint | CompactStayTimePrint,
 ): Promise<void> {
   if (popup.closed) throw new Error("Print preview was closed before it was ready");
   // EPPOS PLUS POS58L: 58 mm roll with a conservative 48 mm print area.
@@ -313,12 +370,21 @@ export async function openReceiptPrintPreview(
     .compact-extra-guest .compact-paid strong{font-size:12px}
     .compact-extra-guest .compact-note{font-size:8px;line-height:1.35;margin:1.5mm 0}
     .compact-extra-guest footer{margin-top:1mm;border-top:0;padding-top:1mm}
-    .compact-extra-guest footer strong{font-size:10px}`;
+    .compact-extra-guest footer strong{font-size:10px}
+    .compact-stay-time .row{margin:1.1mm 0}
+    .compact-stay-time h1{font-size:11px;letter-spacing:.2px;margin:2mm 0}
+    .compact-stay-time .compact-paid{margin-top:2mm;padding:2mm 0;border-top:1px dashed #000;border-bottom:2px solid #000;font-size:12px;font-weight:800}
+    .compact-stay-time .compact-note{font-size:8px;line-height:1.35;margin:1.5mm 0}
+    .compact-stay-time footer{margin-top:1mm;border-top:0;padding-top:1mm}
+    .compact-stay-time footer strong{font-size:10px}`;
   popup.document.write(
     '<!doctype html><html><head><meta charset="utf-8"><title>Payment Receipt</title><style>' +
       css +
       "</style></head><body>" +
-      receipts.map(receipt => compact ? compactExtraGuestReceiptHtml(receipt, compact) : receiptHtml(receipt)).join("") +
+      receipts.map(receipt => compact
+        ? ('kind' in compact ? compactStayTimeReceiptHtml(receipt, compact)
+            : compactExtraGuestReceiptHtml(receipt, compact))
+        : receiptHtml(receipt)).join("") +
       "</body></html>",
   );
   popup.document.close();

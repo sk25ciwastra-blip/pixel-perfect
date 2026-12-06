@@ -1,0 +1,33 @@
+name: B25 Overtime Extend Mini PDF and POS58
+on:
+  pull_request:
+    paths:
+      - 'src/components/checkout-time-resolution.tsx'
+      - 'src/components/stay-time-proof-actions.tsx'
+      - 'src/components/stay-time-proof-actions.css'
+      - 'src/lib/stay-time-mini-pdf.ts'
+      - 'src/lib/stay-time-receipt.ts'
+      - 'src/lib/receipt-print.ts'
+      - 'src/routes/index.tsx'
+      - 'scripts/checkout-time-proof-contract.test.cjs'
+      - '.github/workflows/b25-checkout-time-proofs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+jobs:
+  checkout-proofs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Validate official A6 and thermal proof contracts
+        run: node scripts/checkout-time-proof-contract.test.cjs
+      - name: Typecheck
+        run: bunx tsc --noEmit
+      - name: Build
+        run: bun run build

@@ -1,0 +1,154 @@
+import { PDFDocument, rgb } from 'pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
+import { supabase } from '@/integrations/supabase/client';
+import { loadPaymentConfirmation, revalidatePaymentConfirmation } from './payment-confirmation-data';
+import { loadConfirmationPdfAssets } from './payment-confirmation-assets';
+import { stayTimePaymentIds } from './stay-time-receipt';
+
+export type StayTimeMiniPdfInput = {
+  transactionId: string;
+  transactionNumber: string;
+  paymentIds: string[];
+  kind: 'overtime' | 'extend';
+  newDeadline: string;
+  chargeTotal: number;
+};
+
+const A6_WIDTH = 105 * 72 / 25.4;
+const A6_HEIGHT = 148 * 72 / 25.4;
+const formatRupiah = (amount: number) => new Intl.NumberFormat('id-ID', {
+  style: 'currency', currency: 'IDR', maximumFractionDigits: 0,
+}).format(amount);
+
+/** One-page A6 receipt for the NEW Overtime/Extend settlement only.
+ * Uses existing authenticated Frontdesk/Owner and full-ledger digest checks.
+ * This read-only renderer never recharges, issues or stores a receipt. */
+export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput): Promise<void> {
+  if (!input.transactionId || !input.transactionNumber ||
+      stayTimePaymentIds(input.paymentIds).length !== input.paymentIds.length ||
+      !input.paymentIds.length || input.paymentIds.length > 2 ||
+      (input.kind !== 'overtime' && input.kind !== 'extend') ||
+      !Number.isSafeInteger(input.chargeTotal) || input.chargeTotal <= 0 ||
+      !input.newDeadline || !Number.isFinite(Date.parse(input.newDeadline))) {
+    throw new Error('Data Bukti Overtime/Extend belum lengkap.');
+  }
+  // Reject stale/inaccessible ledgers; these are the exact same access checks
+  // as the full-size official Payment Confirmation download.
+  const document = await loadPaymentConfirmation(input.transactionId, supabase);
+  if (document.transactionNumber !== input.transactionNumber) {
+    throw new Error('ID transaksi berubah; periksa Detail Transaksi.');
+  }
+  const history = input.paymentIds.map(id => {
+    const entry = document.history.find(item => item.id === id && item.type === 'payment');
+    if (!entry || !Number.isSafeInteger(entry.amount) || entry.amount <= 0) {
+      throw new Error('Pembayaran Overtime/Extend tidak ditemukan pada ledger resmi.');
+    }
+    return entry;
+  });
+  const paymentTotal = history.reduce((sum, item) => sum + item.amount, 0);
+  if (paymentTotal !== input.chargeTotal) {
+    throw new Error('Biaya Overtime/Extend tidak cocok dengan ledger pembayaran resmi.');
+  }
+
+  const { logoPng, fontBytes } = await loadConfirmationPdfAssets();
+  const pdf = await PDFDocument.create();
+  const kindLabel = input.kind === 'overtime' ? 'Overtime' : 'Extend';
+  pdf.setTitle('Bukti Pembayaran ' + kindLabel);
+  pdf.setAuthor(document.business.name);
+  pdf.setSubject('Bukti biaya ' + kindLabel + '; bukan tagihan seluruh kamar');
+  pdf.registerFontkit(fontkit);
+  const [regular, bold] = await Promise.all([
+    pdf.embedFont(fontBytes.regular, { subset: true }),
+    pdf.embedFont(fontBytes.bold, { subset: true }),
+  ]);
+  const image = await pdf.embedPng(logoPng);
+  const page = pdf.addPage([A6_WIDTH, A6_HEIGHT]);
+  const paper = rgb(0.995, 0.985, 0.96);
+  const ink = rgb(0.14, 0.13, 0.12);
+  const navy = rgb(0.13, 0.17, 0.28);
+  const muted = rgb(0.4, 0.37, 0.34);
+  const gold = rgb(0.68, 0.46, 0.17);
+  const line = rgb(0.84, 0.8, 0.71);
+  const x = 20;
+  const right = A6_WIDTH - 20;
+  const usable = right - x;
+  page.drawRectangle({ x: 0, y: 0, width: A6_WIDTH, height: A6_HEIGHT, color: paper });
+  page.drawRectangle({ x: 0, y: A6_HEIGHT - 6, width: A6_WIDTH, height: 6, color: gold });
+
+  // Preserve the exact official logo used by the existing payment PDF.
+  const logoH = 30;
+  const logoW = Math.min(155, logoH * image.width / image.height);
+  page.drawImage(image, { x: (A6_WIDTH - logoW) / 2, y: 371, width: logoW, height: logoH });
+  const center = (value: string, y: number, size: number, isBold = false, color = ink) => {
+    const font = isBold ? bold : regular;
+    const width = font.widthOfTextAtSize(value, size);
+    if (width > usable) throw new Error('Teks dokumen terlalu panjang untuk format A6.');
+    page.drawText(value, { x: (A6_WIDTH - width) / 2, y, size, font, color });
+  };
+  const fit = (value: string, maxWidth: number, start = 9, isBold = false) => {
+    const font = isBold ? bold : regular;
+    let size = start;
+    while (size > 6.6 && font.widthOfTextAtSize(value, size) > maxWidth) size -= 0.25;
+    if (font.widthOfTextAtSize(value, size) > maxWidth) {
+      throw new Error('Teks dokumen terlalu panjang untuk format A6.');
+    }
+    return size;
+  };
+  const pair = (label: string, value: string, y: number, emphasize = false) => {
+    const size = fit(value, usable * 0.54, emphasize ? 11 : 8.8, emphasize);
+    page.drawText(label, { x, y, size: emphasize ? 9.1 : 8.4, font: emphasize ? bold : regular, color: emphasize ? navy : muted });
+    page.drawText(value, { x: right - (emphasize ? bold : regular).widthOfTextAtSize(value, size),
+      y: y - (emphasize ? 0.6 : 0), size, font: emphasize ? bold : regular, color: emphasize ? navy : ink });
+  };
+  const rule = (y: number) => page.drawLine({ start: { x, y }, end: { x: right, y }, thickness: 0.7, color: line });
+
+  center('BATURADEN 25 HOMESTAY', 361, 9.8, true, navy);
+  center('BUKTI PEMBAYARAN ' + kindLabel.toUpperCase(), 342, 9.5, true, navy);
+  rule(334);
+  pair('ID Transaksi', document.transactionNumber, 318);
+  pair('Kamar', document.room.number + ' / ' + document.room.type, 300);
+  const guestName = document.guest.name.replace(/[\r\n\t]+/g, ' ').trim();
+  const nameSize = fit(guestName, usable, 10.5, true);
+  page.drawText('Nama tamu', { x, y: 279, size: 8.2, font: regular, color: muted });
+  page.drawText(guestName, { x, y: 264, size: nameSize, font: bold, color: ink });
+  rule(252);
+
+  const deadline = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short',
+    year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(new Date(input.newDeadline)) + ' WIB';
+  pair(input.kind === 'extend' ? 'Batas baru' : 'Batas awal', deadline, 230);
+  rule(215);
+  page.drawText('RINCIAN PEMBAYARAN BARU', { x, y: 198, size: 9.2, font: bold, color: navy });
+  history.forEach((payment, index) => {
+    const y = 177 - index * 17;
+    pair(payment.method.toUpperCase(), formatRupiah(payment.amount), y);
+  });
+  rule(135);
+  pair('TOTAL DITERIMA', formatRupiah(input.chargeTotal), 116, true);
+
+  center(kindLabel.toUpperCase() + ' BERHASIL DIBAYAR', 93, 8.4, true, navy);
+  center('Hanya biaya ' + kindLabel + ' yang baru dicatat.', 78, 7.8, false, muted);
+  center('Bukan total pembayaran kamar.', 67, 7.8, false, muted);
+  rule(56);
+  const contact = [document.business.address, document.business.city].filter(Boolean).join(', ');
+  if (contact) center(contact, 42, fit(contact, usable, 7.8), false, muted);
+  if (document.business.whatsapp) center('WhatsApp: ' + document.business.whatsapp, 30, 7.6, false, muted);
+  const ref = input.paymentIds.map(id => id.slice(-8).toUpperCase()).join(' / ');
+  center('Ref. Pembayaran ' + ref, 17, fit('Ref. Pembayaran ' + ref, usable, 6.8), false, muted);
+  const bytes = await pdf.save();
+
+  // Final ledger/identity/access verification after rendering, before download.
+  await revalidatePaymentConfirmation(document, supabase);
+  const blob = new Blob([new Uint8Array(bytes).buffer], { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  const anchor = globalThis.document.createElement('a');
+  anchor.href = url;
+  const safeTrx = input.transactionNumber.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 55);
+  anchor.download = input.kind.toUpperCase() + '-' + safeTrx + '-' + input.paymentIds[0]!.slice(-8) + '.pdf';
+  globalThis.document.body.appendChild(anchor);
+  try { anchor.click(); } finally {
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+}

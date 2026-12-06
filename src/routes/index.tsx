@@ -45,6 +45,7 @@ import type { OfferDetail } from "@/lib/reservation-offers";
 import { PopupBerhasil } from "@/components/check-in-berhasil";
 import { KonfirmasiCheckout, CheckoutBerhasil, type CheckoutPresentation } from "@/components/checkout-premium-popup";
 import { CheckoutTimeResolution, type StayTimeKind, type StayTimeActionResult } from "@/components/checkout-time-resolution";
+import { StayTimeProofActions } from "@/components/stay-time-proof-actions";
 import { checkoutTimeWindow } from "@/lib/checkout-time-policy";
 import { skalaGrafik, skalaAdaptif, posisiSkala, labelJuta, type ModeGrafik } from "@/lib/skala-grafik";
 import { DetailTransaksi } from "@/components/detail-transaksi";
@@ -1542,13 +1543,17 @@ function Ringkasan() {
             Pembayaran berhasil. Penerbitan struk belum selesai: {checkoutTimeResult.result.receiptWarning}.
             Jangan mengulang pembayaran.
           </p>}
-          <div className="cib-actions cib-actions-single">
-            <Button type="button" className="cib-digital" onClick={() => {
+          <StayTimeProofActions
+            transactionId={checkoutTimeResult.checkout.id}
+            transactionNumber={checkoutTimeResult.checkout.number}
+            result={checkoutTimeResult.result}
+            doneText={checkoutTimeResult.result.kind === 'overtime' ? 'Lanjut Check-out' : 'Selesai'}
+            onDone={() => {
               const kind = checkoutTimeResult.result.kind;
               setCheckoutTimeResult(null);
               if (kind === 'extend') { setCheckoutPending(null); setCheckoutOvertimeApprovedId(null); }
-            }}>{checkoutTimeResult.result.kind === 'overtime' ? 'Lanjut Check-out' : 'Selesai'}</Button>
-          </div>
+            }}
+          />
         </PopupBerhasil>
       )}
       {checkoutSuccess && (
