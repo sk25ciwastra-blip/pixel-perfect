@@ -17,6 +17,12 @@ export type ReceiptPrintData = {
   receipt_snapshot: JsonRecord;
   template_snapshot: JsonRecord;
 };
+export type CompactExtraGuestPrint = {
+  addedCount: number;
+  currentGuestCount: number;
+  chargeTotal: number;
+  paymentCount: number;
+};
 function esc(value: unknown) {
   return String(value ?? "").replace(
     /[&<>"']/g,
@@ -61,6 +67,50 @@ function paymentRow(payment: JsonRecord, showMethod = true) {
     esc(payment.created_at) +
     "</small></div>"
   );
+}
+/** Present only the NEW extra-guest fee; official receipt snapshots remain immutable.
+ * The ordinary Booking/Check-in thermal template continues unchanged. */
+function compactExtraGuestReceiptHtml(data: ReceiptPrintData, info: CompactExtraGuestPrint) {
+  // Reuse all original official snapshot/template integrity checks.
+  receiptHtml(data);
+  const snap = data.receipt_snapshot ?? {};
+  const current = snap.current_payment ?? {};
+  const template = data.template_snapshot ?? {};
+  if (current.charge_kind !== 'extra_guest' ||
+      !Number.isSafeInteger(Number(current.amount)) || Number(current.amount) <= 0 ||
+      !Number.isSafeInteger(info.addedCount) || info.addedCount <= 0 ||
+      !Number.isSafeInteger(info.currentGuestCount) || info.currentGuestCount < info.addedCount ||
+      !Number.isSafeInteger(info.chargeTotal) || info.chargeTotal <= 0 ||
+      !Number.isSafeInteger(info.paymentCount) || info.paymentCount < 1 || info.paymentCount > 2 ||
+      !snap.registration_number || !snap.payment_reference || !current.method) {
+    throw new Error('Snapshot struk Tambah Tamu belum valid atau tidak sesuai pembayaran tambahan.');
+  }
+  const copyNo = Number(data.print_no);
+  const copyLabel = Number.isInteger(copyNo) && copyNo > 1
+    ? 'SALINAN ' + (copyNo - 1) + '/COPY ' + (copyNo - 1) : '';
+  const room = snap.room ?? {};
+  const name = template.header?.title || snap.header?.name || 'Baturaden 25 Homestay';
+  const rowShort = (label: string, value: unknown) =>
+    '<div class="row"><span>' + esc(label) + '</span><strong>' + esc(value) + '</strong></div>';
+  return '<article class="receipt compact-extra-guest">' +
+    (snap.is_test_print === true ? '<div class="test-receipt-banner">TEST PRINT · DEMO<br>NOT A VALID RECEIPT</div>' : '') +
+    '<header><img class="thermal-logo" src="' + esc(thermalLogo) + '" alt="Baturaden 25 Homestay" width="1239" height="496">' +
+    '<strong>' + esc(name) + '</strong><span class="thermal-contact">' + esc(THERMAL_CONTACT.address) +
+    '</span><span>' + esc(THERMAL_CONTACT.city) + '</span><span>WhatsApp: ' + esc(THERMAL_CONTACT.whatsapp) + '</span>' +
+    (copyLabel ? '<b class="copy">' + esc(copyLabel) + '</b>' : '') + '</header>' +
+    '<hr><h1>BUKTI TAMU TAMBAHAN</h1>' +
+    rowShort('ID Transaksi', snap.registration_number) +
+    rowShort('Ref. Pembayaran', snap.payment_reference) +
+    rowShort('Kamar', String(room.number ?? '—') + ' / ' + String(room.type ?? '—')) +
+    '<hr>' +
+    rowShort('Tamu ditambahkan', '+' + String(info.addedCount) + ' orang') +
+    rowShort('Jumlah tamu sekarang', String(info.currentGuestCount) + ' orang') +
+    rowShort('Total biaya tambahan', money(info.chargeTotal)) +
+    (info.paymentCount > 1 ? '<p class="compact-note">Pembayaran dibagi menjadi ' + info.paymentCount + ' struk.</p>' : '') +
+    '<div class="compact-paid">' + rowShort('DIBAYAR · ' + String(current.method), money(current.amount)) + '</div>' +
+    '<footer><strong>PEMBAYARAN DITERIMA</strong>' +
+    '<p class="compact-note">Bukti biaya tamu tambahan, bukan rincian seluruh tagihan kamar.</p>' +
+    '<small>Print #' + esc(data.print_no) + '</small></footer></article>';
 }
 export function receiptHtml(data: ReceiptPrintData) {
   const s = data.receipt_snapshot ?? {};
@@ -214,7 +264,9 @@ function receiptPageLengthMm(heightPx: number, pxPerMm: number) {
   return Math.min(1000, Math.max(25, Math.ceil(safe * 10) / 10));
 }
 
-export async function openReceiptPrintPreview(receipts: ReceiptPrintData[], popup: Window): Promise<void> {
+export async function openReceiptPrintPreview(
+  receipts: ReceiptPrintData[], popup: Window, compact?: CompactExtraGuestPrint,
+): Promise<void> {
   if (popup.closed) throw new Error("Print preview was closed before it was ready");
   // EPPOS PLUS POS58L: 58 mm roll with a conservative 48 mm print area.
   // Explicit content-based page lengths avoid fixed/A4 driver stock creating
@@ -254,12 +306,19 @@ export async function openReceiptPrintPreview(receipts: ReceiptPrintData[], popu
     footer .payment-note{text-align:left;font-size:10px;line-height:1.35;margin:0 0 2mm}
     footer .payment-note h2{font-size:10px;font-weight:700;margin:0 0 1mm}
     footer .payment-note p{margin:0}
-    footer .payment-note strong em{font-weight:700;font-style:italic}`;
+    footer .payment-note strong em{font-weight:700;font-style:italic}
+    .compact-extra-guest .row{margin:1.1mm 0}
+    .compact-extra-guest h1{font-size:11px;letter-spacing:.2px;margin:2mm 0}
+    .compact-extra-guest .compact-paid{margin-top:2mm;padding:2mm 0;border-top:1px dashed #000;border-bottom:2px solid #000;font-size:12px;font-weight:800}
+    .compact-extra-guest .compact-paid strong{font-size:12px}
+    .compact-extra-guest .compact-note{font-size:8px;line-height:1.35;margin:1.5mm 0}
+    .compact-extra-guest footer{margin-top:1mm;border-top:0;padding-top:1mm}
+    .compact-extra-guest footer strong{font-size:10px}`;
   popup.document.write(
     '<!doctype html><html><head><meta charset="utf-8"><title>Payment Receipt</title><style>' +
       css +
       "</style></head><body>" +
-      receipts.map(receiptHtml).join("") +
+      receipts.map(receipt => compact ? compactExtraGuestReceiptHtml(receipt, compact) : receiptHtml(receipt)).join("") +
       "</body></html>",
   );
   popup.document.close();
