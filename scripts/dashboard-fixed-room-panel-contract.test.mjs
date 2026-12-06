@@ -70,9 +70,9 @@ assert.ok(scrollNavStart>=0 && scrollNavEnd>scrollNavStart,
   'Follow-up supplies measurable horizontal overflow and touch controls');
 const scrollCSS=css.slice(scrollNavStart,scrollNavEnd);
 assert.ok(scrollCSS.includes('@media (max-width: 640px)'), 'Phone-only changes');
-assert.match(scrollCSS, /\\.db-panel-operasional \\.db-room-status-table-inner \\{[^}]*width: 840px;[^}]*min-width: 840px;/,
+assert.ok(scrollCSS.includes('.db-panel-operasional .db-room-status-table-inner {\n    width: 840px;\n    min-width: 840px;'),
   'Status Kamar owns a true 840px wide child, not just overflow-auto');
-assert.match(scrollCSS, /\\.db-panel-operasional \\.db-activity-table-inner \\{[^}]*width: 720px;[^}]*min-width: 720px;/,
+assert.ok(scrollCSS.includes('.db-panel-operasional .db-activity-table-inner {\n    width: 720px;\n    min-width: 720px;'),
   'Aktivitas Terbaru owns a true 720px wide child');
 assert.ok(scrollCSS.includes('.db-panel-operasional .db-mobile-scroll-nav-buttons button'),
   'Mobile navigation buttons have visible styles and hit targets');
