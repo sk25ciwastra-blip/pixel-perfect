@@ -134,6 +134,13 @@
       "when": 1796558400000,
       "tag": "0018_checkout_time_grace_resolution",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796562000000,
+      "tag": "0019_receptionist_stay_activity_counts",
+      "breakpoints": true
     }
   ]
 }
