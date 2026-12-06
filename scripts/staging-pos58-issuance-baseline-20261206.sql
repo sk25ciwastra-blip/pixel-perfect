@@ -124,3 +124,6 @@ begin
 end;
 $function$
 
+
+-- Match actual STAGING: public receipt issuance has no anon/authenticated EXECUTE.
+REVOKE EXECUTE ON FUNCTION public.issue_payment_receipt(uuid) FROM PUBLIC, anon, authenticated;

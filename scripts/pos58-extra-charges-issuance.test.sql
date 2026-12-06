@@ -44,6 +44,9 @@ SELECT public.issue_payment_receipt(id) FROM public.payments
 DO $verify$
 DECLARE original uuid; old_snapshot jsonb;
 BEGIN
+ IF has_function_privilege('anon','public.issue_payment_receipt(uuid)','EXECUTE')
+    OR has_function_privilege('authenticated','public.issue_payment_receipt(uuid)','EXECUTE')
+ THEN RAISE EXCEPTION 'FAIL POS58 issuer direct EXECUTE exposed'; END IF;
  IF (SELECT count(*) FROM public.payment_receipts)<>3
     OR EXISTS(SELECT 1 FROM public.payment_receipts r
       WHERE (r.receipt_snapshot->>'total_bill')::numeric <> 315000

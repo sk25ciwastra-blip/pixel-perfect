@@ -36,6 +36,9 @@ BEGIN
   IF md5(old_sql) <> old_guard THEN
     RAISE EXCEPTION 'POS58 issuance baseline drift; audit the actual LIVE function before deployment';
   END IF;
+  IF has_function_privilege('anon','public.issue_payment_receipt(uuid)','EXECUTE')
+    OR has_function_privilege('authenticated','public.issue_payment_receipt(uuid)','EXECUTE')
+  THEN RAISE EXCEPTION 'POS58 issuance direct EXECUTE must stay unavailable to anon/authenticated'; END IF;
   rewritten := old_sql;
 
   searched := '  extra numeric;';
@@ -115,6 +118,9 @@ BEGIN
   rewritten := replace(rewritten,searched,target);
 
   EXECUTE rewritten;
+  IF has_function_privilege('anon','public.issue_payment_receipt(uuid)','EXECUTE')
+    OR has_function_privilege('authenticated','public.issue_payment_receipt(uuid)','EXECUTE')
+  THEN RAISE EXCEPTION 'POS58 patch unexpectedly broadened direct EXECUTE'; END IF;
 
   IF NOT EXISTS (
     SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
