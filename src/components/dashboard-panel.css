@@ -292,22 +292,26 @@
   text-overflow: ellipsis;
   text-align: center;
   text-transform: uppercase;
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
   font-size: 11px;
   font-weight: 750;
   line-height: 1.3;
   color: var(--premium-ink);
 }
 .db-activity-detail-suffix { font-weight: 650; }
+/* Match the small WIB date below Waktu: same sans font, 10px, muted, 650. */
 .db-activity-subdetail {
   margin-top: 3px;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: color-mix(in oklab, var(--premium-ink) 70%, var(--gold-dark));
-  font-size: 9.5px;
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  color: var(--premium-muted, #6b6254);
+  font-size: 10px;
   font-weight: 650;
-  line-height: 1.25;
+  letter-spacing: 0;
+  line-height: 1.1;
   text-transform: uppercase;
 }
 .db-activity-reference { text-align: center !important; }
@@ -319,13 +323,13 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.25;
   letter-spacing: -0.02em;
   margin-inline: auto;
   text-align: center;
-  color: var(--premium-ink);
+  color: var(--db-trx-readable-gold);
 }
 /* ID hover/focus follows the shared db-room-trx-link rules below. */
 /* Match Status Kamar's CI/CO format: bold time, muted WIB date below. */
@@ -351,12 +355,17 @@
   font-weight: 650;
   letter-spacing: 0;
 }
+/* Keep NADIRA · 8691 identical in ink color to the Waktu clock, even
+   when the surrounding satin-table cell styles change. */
+.db-panel-operasional .db-activity-table .db-activity-grid :is(.db-activity-name, .db-activity-time) {
+  color: var(--premium-ink);
+}
 /* Metode follows the same bold P24 package code typography in Status Kamar. */
 .db-activity-payment-method {
   display: inline-block;
   max-width: 100%;
   font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: normal;
   color: var(--premium-ink);
@@ -679,11 +688,12 @@
   border-left: 13px solid transparent;
   pointer-events: none;
 }
-/* Shared ID capsule: Status Kamar and Aktivitas Terbaru have identical
-   gold satin, font, hover lift/glow and accessible keyboard focus. */
+/* Shared gold ID color for both Status Kamar and Aktivitas Terbaru.
+   Mix brand gold with premium ink for readability on cream backgrounds. */
 .db-room-status-table .db-room-status-grid .db-room-trx-link,
 .db-panel-operasional .db-activity-table .db-activity-grid .db-activity-number {
-  color: var(--premium-ink);
+  --db-trx-readable-gold: color-mix(in oklab, var(--gold-dark) 65%, var(--premium-ink) 35%);
+  color: var(--db-trx-readable-gold);
   background: var(--success-paper);
   border: 1px solid color-mix(in oklab, var(--gold-dark) 70%, var(--premium-line));
   border-radius: 20px;
@@ -697,7 +707,7 @@
 }
 .db-room-status-table .db-room-status-grid .db-room-trx-link:is(:hover, :focus-visible),
 .db-panel-operasional .db-activity-table .db-activity-grid button.db-activity-number:is(:hover, :focus-visible) {
-  color: var(--premium-ink);
+  color: var(--db-trx-readable-gold);
   background: var(--premium-highlight);
   border-color: var(--gold-krem);
   box-shadow: var(--premium-panel-shadow), 0 2px 9px color-mix(in oklab, var(--gold-dark) 18%, transparent);
@@ -715,6 +725,14 @@
     transition: none;
     transform: none;
   }
+}
+/* One step smaller than room IDs: prevent the Activity capsule from crowding
+   the narrower ID column while preserving the same gold hover treatment. */
+.db-panel-operasional .db-activity-table .db-activity-grid .db-activity-number {
+  font-size: 10px;
+  line-height: 1.25;
+  padding: 2px 5px;
+  border-radius: 16px;
 }
 /* Show the WIB date under CI/CO so an overnight P24 does not look
  * as though check-in and check-out occurred on the same day. */

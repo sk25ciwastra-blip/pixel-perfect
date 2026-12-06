@@ -8,6 +8,7 @@ assert.ok(section.includes('db-recent-transactions-panel flex min-h-0 min-w-0 fl
 assert.ok(section.includes('db-activity-table mx-4 mb-0 min-h-0 min-w-0 flex-1 overflow-auto'), 'recent table fills remainder and scrolls');
 assert.ok(section.includes('aria-label="Daftar aktivitas terbaru yang dapat digulir"'), 'scroll region identified');
 assert.ok(section.includes('transaksiTerbaru.map((t)'), 'all latest source records remain accessible');
+assert.ok(source.includes('.slice(0, 20);'), 'the 20 most recent activities are kept in the internal scroll panel');
 assert.ok(source.includes('const paymentBatches = new Map'), 'split payment methods are grouped per atomic event');
 assert.ok(section.includes('metodeDitampilkan}</span>') && section.includes('.join(" · ")'), 'combined payment methods appear as plain text in their own column');
 assert.ok(section.includes('rupiah(t.nominal)') && section.includes('jamWib(t.waktu)'), 'amount and WIB time unchanged');
@@ -16,6 +17,8 @@ assert.ok(!section.includes('db-activity-flow') && !section.includes('<th scope=
 assert.ok(section.includes('Detail Transaksi') && section.includes('ID Transaksi') && section.includes('<th scope="col">Metode</th>') && section.includes('<th scope="col">Waktu</th>'), 'five-column header with short Metode label');
 assert.ok(section.includes('tanggalRingkasKamarWib(t.waktu)') && section.includes('db-activity-time-date'), 'WIB date is shown beneath activity clock');
 assert.ok(section.includes('db-room-trx-link db-activity-number'), 'activity ID inherits Status Kamar capsule design');
+assert.ok(css.includes('border-radius: 16px;') && css.includes('padding: 2px 5px;'), 'activity ID capsule is more compact');
+assert.ok(css.includes('color: var(--db-trx-readable-gold);'), 'both tables use readable dark gold transaction IDs');
 assert.ok(css.includes('color: var(--premium-success);') && css.includes('color: var(--premium-danger);'), 'nominal uses the timer semantic green/red palette');
 assert.ok(section.indexOf('db-activity-time') < section.indexOf('db-activity-identity'), 'Waktu cell before Detail');
 assert.ok(section.includes('db-activity-grid w-full min-w-0') && css.includes('table-layout: fixed;'), 'desktop table fits available panel width');
@@ -36,4 +39,4 @@ assert.ok(!css.includes('flex: 0 0 108px;') && !css.includes('height: 108px;'), 
 assert.ok(css.includes('.db-activity-legend-text {\n  white-space: nowrap;'), 'legend stays aligned as a single row on desktop');
 assert.ok(css.includes('.db-activity-operational-note {'), 'footer stays outside scroll area');
 assert.ok(!section.includes('max-h-[330px]'), 'removed old hard list height');
-console.log('PASS Dashboard activity: fixed heights, scroll, complete records and detail actions (31 assertions)');
+console.log('PASS Dashboard activity: fixed heights, scroll, complete records and detail actions (34 assertions)');
