@@ -16,7 +16,7 @@ assert.deepEqual(headings,[
   'AVS','Tipe Kamar','No. Kamar','Nama Tamu','ID Transaksi',
   'Kode Paket','CI','CO','Timer','Aksi'
 ], 'Owner-approved exact ten-column order');
-const rowStart=table.indexOf('<tr key={room.id}');
+const rowStart=table.indexOf('<tr key={`${room.id}:${item?.id ?? \'tanpa-transaksi\'}`}');
 const row=table.slice(rowStart,table.indexOf('</tr>',rowStart)+5);
 assert.ok(rowStart>=0, 'Room row exists');
 assert.equal((row.match(/<td(?=[\s>])/g)||[]).length,10,'Exactly ten body cells');
@@ -25,7 +25,7 @@ const cells=cellOffsets.map((offset,i)=>row.slice(offset,cellOffsets[i+1] ?? row
 const markers=[
   'data-state={avsState}', 'roomType?.name', 'db-room-number',
   'guest.full_name', 'setDetailTransactionId(item.id)', 'kodePaket(packageItem?.name)',
-  'item?.started_at', 'item?.ends_at', 'formatSisaTabel(batasTimer ?? null, sekarang)',
+  'item?.started_at', 'item?.ends_at', 'formatTimerKamar(batasTimer ?? null, sekarang)',
   'onClick={() => void checkOut(item.id)}'
 ];
 markers.forEach((marker,index)=>{
