@@ -50,6 +50,27 @@ CREATE TRIGGER finance_expense_audit_immutable
 BEFORE UPDATE OR DELETE ON public.finance_expense_changes
 FOR EACH ROW EXECUTE FUNCTION public.finance_expense_audit_immutable();
 
+-- The old record_finance_expense RPC uses the expense table as its
+-- idempotency store. Preserve a deletion tombstone so a delayed retry of the
+-- ORIGINAL create request cannot silently recreate a deleted expense.
+CREATE FUNCTION public.finance_expense_deleted_key_guard()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
+AS $tombstone$
+BEGIN
+ IF EXISTS (
+   SELECT 1 FROM public.finance_expense_changes a
+   WHERE a.operation='DELETE'
+     AND a.before_snapshot->>'idempotency_key'=NEW.idempotency_key::text
+ ) THEN
+   RAISE EXCEPTION 'Permintaan pengeluaran pernah dihapus; tidak boleh dibuat ulang dengan kunci yang sama';
+ END IF;
+ RETURN NEW;
+END;
+$tombstone$;
+CREATE TRIGGER finance_expense_deleted_key_guard
+BEFORE INSERT ON public.finance_expenses
+FOR EACH ROW EXECUTE FUNCTION public.finance_expense_deleted_key_guard();
+
 CREATE FUNCTION public.manage_finance_expense(
  _expense_id uuid,
  _action text,
@@ -192,3 +213,4 @@ GRANT EXECUTE ON FUNCTION public.manage_finance_expense(uuid,text,jsonb,jsonb,te
 REVOKE ALL ON FUNCTION public.read_finance_expense_changes(uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.read_finance_expense_changes(uuid) TO authenticated;
 REVOKE ALL ON FUNCTION public.finance_expense_audit_immutable() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.finance_expense_deleted_key_guard() FROM PUBLIC,anon,authenticated;
