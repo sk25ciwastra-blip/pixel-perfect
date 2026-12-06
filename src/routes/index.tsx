@@ -613,7 +613,7 @@ function Ringkasan() {
       : [];
     return [...masuk, ...keluar]
       .sort((a, b) => new Date(b.waktu).getTime() - new Date(a.waktu).getTime())
-      .slice(0, 6);
+      .slice(0, 20);
   }, [payments.rows, transaksi, guests.rows, rooms.rows, packages.rows, chargeEventKinds.data, pengeluaranRows, financeExpenses.error, isFinanceViewer, employees.rows]);
 
   const [modeGrafik, setModeGrafik] = useState<ModeGrafik>("harian");
@@ -1228,12 +1228,12 @@ function Ringkasan() {
                                 <Button
                                   type="button"
                                   variant="link"
-                                  className="db-room-trx-link db-activity-number h-auto max-w-full whitespace-nowrap rounded-full px-2 py-1 font-bold leading-snug"
+                                  className="db-room-trx-link db-activity-number h-auto max-w-full whitespace-nowrap rounded-full px-1.5 py-0.5 font-bold leading-snug"
                                   aria-label={"Lihat detail " + (t.jenis === "masuk" ? "transaksi " : "pengeluaran ") + t.nomor}
                                   onClick={(event) => { event.stopPropagation(); bukaDetail(); }}
                                 >{t.nomor}</Button>
                               ) : (
-                                <span className="db-room-trx-link db-activity-number inline-flex rounded-full px-2 py-1 leading-snug">{t.nomor}</span>
+                                <span className="db-room-trx-link db-activity-number inline-flex rounded-full px-1.5 py-0.5 leading-snug">{t.nomor}</span>
                               )}
                             </td>
                             <td>
