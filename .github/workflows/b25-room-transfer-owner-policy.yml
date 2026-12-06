@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'src/lib/room-transfer-pricing.ts'
+      - 'src/routes/booking.tsx'
+      - 'src/routes/index.tsx'
+      - 'scripts/booking-room-transfer-contract.test.cjs'
       - 'scripts/room-transfer-owner-policy.test.ts'
       - 'scripts/room-transfer-atomic-fixture.sql'
       - 'scripts/room-transfer-atomic-assertions.sql'
@@ -26,6 +29,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Test Booking / Check-in fee matrix and safe room preflight
         run: bun test scripts/room-transfer-owner-policy.test.ts
+      - name: Verify legacy Booking and new transfer UI contracts
+        run: node scripts/booking-room-transfer-contract.test.cjs
       - name: TypeScript check
         run: bunx tsc --noEmit
       - name: Build
