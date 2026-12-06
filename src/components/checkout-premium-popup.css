@@ -86,3 +86,59 @@
 @media (prefers-reduced-motion: reduce) {
   .co-popup *, .co-popup *::before, .co-popup *::after { transition: none !important; animation: none !important; }
 }
+
+/* 15-minute grace: no total room invoice on Check-out, two required actions
+ * beyond the grace. Match premium Check-in success theme. */
+.co-time-overdue {
+  margin: 0 0 14px;
+  padding: 13px;
+  border: 1px solid var(--success-gold);
+  border-radius: 12px;
+  background: var(--premium-highlight);
+  color: var(--premium-ink);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: left;
+}
+.co-time-overdue-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--success-gold-deep);
+  font-size: 14px;
+  font-weight: 800;
+  margin-bottom: 5px;
+}
+.co-time-overdue-title svg { flex-shrink: 0; }
+.co-time-overdue-helper {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--checkin-muted);
+}
+.co-time-choices {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 10px;
+}
+.co-time-choices button {
+  min-width: 0;
+  min-height: 50px;
+  padding: 8px;
+  border: 1px solid var(--success-gold);
+  border-radius: 12px;
+  background: var(--checkin-button);
+  color: var(--checkin-ink);
+  box-shadow: var(--finance-metal-relief);
+  font-size: 14px;
+  font-weight: 800;
+}
+.co-time-choices button:focus-visible {
+  outline: 2px solid var(--success-gold-deep);
+  outline-offset: 2px;
+}
+.co-time-choices button svg { flex-shrink: 0; }
+@media (max-width: 390px) {
+  .co-time-choices { gap: 8px; }
+  .co-time-choices button { font-size: 13px; }
+}
