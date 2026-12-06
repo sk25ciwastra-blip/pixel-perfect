@@ -28,7 +28,7 @@ assert.ok(css.includes('overscroll-behavior: contain;') && css.includes('scrollb
 assert.ok(css.includes('.db-recent-transactions-panel {\n    height: 30rem;'), 'stacked panel matches Status Kamar fixed height');
 assert.ok(css.includes('.db-room-status-panel,\n  .db-recent-transactions-panel {\n    height: 26rem;'), 'mobile panel matches Status Kamar fixed height');
 assert.ok(section.includes('role="note" aria-label="Informasi Aktivitas"'), 'activity legend is present below scrollable table');
-assert.ok(section.includes('Hijau = pemasukan') && section.includes('Merah = pengeluaran.'), 'compact single-line legend explains income and expenses');
+assert.ok(section.includes('Gulir hingga 20 aktivitas') && section.includes('Klik ID untuk rincian.'), 'compact footer explains the 20-entry scroll and transaction details');
 assert.ok(!section.includes('Lihat semua'), 'activity panel no longer includes the See All button');
 assert.ok(section.includes('db-activity-subdetail') && section.includes('db-activity-reference'), 'second detail line and dedicated transaction ID column');
 const amountStyles = css.slice(css.indexOf('.db-activity-amount {'), css.indexOf('@media (max-width: 640px)', css.indexOf('.db-activity-amount {')));
