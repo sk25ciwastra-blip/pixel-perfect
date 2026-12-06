@@ -1,0 +1,62 @@
+name: B25 Tambah Tamu setelah Booking atau Check-in
+on:
+  pull_request:
+    paths:
+      - 'src/lib/penambahan-tamu.ts'
+      - 'src/components/tambah-tamu-action.tsx'
+      - 'src/components/detail-transaksi.tsx'
+      - 'src/components/check-in-berhasil.tsx'
+      - 'src/lib/dashboard-activity-type.ts'
+      - 'scripts/penambahan-tamu*'
+      - 'supabase/pending/20261206_add_guests_to_active_transaction_DRAFT.sql'
+      - '.github/workflows/b25-post-booking-extra-guests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-guest-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Test extra guest pricing
+        run: bun test scripts/penambahan-tamu.test.ts scripts/tamu-tambahan.test.ts scripts/dashboard-activity-types.test.ts
+      - name: Guard UI and finance integration contracts
+        run: node scripts/penambahan-tamu-contract.test.cjs
+      - name: TypeScript verification
+        run: bunx tsc --noEmit
+      - name: Build application
+        run: bun run build
+
+  validate-guest-atomic-sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Start disposable PostgreSQL 17 without LIVE access
+        run: |
+          docker run --rm -d --name b25_extra_guest_isolated -e POSTGRES_PASSWORD=only-isolated -e POSTGRES_DB=postgres postgres:17
+          for i in {1..60}; do
+            if docker exec b25_extra_guest_isolated pg_isready -U postgres -d postgres >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec b25_extra_guest_isolated pg_isready -U postgres -d postgres
+      - name: Create synthetic fixture and install pending RPC
+        run: |
+          docker exec -i b25_extra_guest_isolated psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/penambahan-tamu-pg-fixture.sql
+          docker exec -i b25_extra_guest_isolated psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/pending/20261206_add_guests_to_active_transaction_DRAFT.sql
+          docker exec b25_extra_guest_isolated psql -X -U postgres -d postgres -At -c "SELECT has_function_privilege('authenticated','public.add_extra_guests(uuid,integer,integer,numeric,jsonb,uuid,uuid)','EXECUTE')" | grep -qx t
+          docker exec b25_extra_guest_isolated psql -X -U postgres -d postgres -At -c "SELECT has_function_privilege('anon','public.add_extra_guests(uuid,integer,integer,numeric,jsonb,uuid,uuid)','EXECUTE')" | grep -qx f
+      - name: Verify Booking, Check-in, two payment methods, idempotency and rollback
+        run: docker exec -i b25_extra_guest_isolated psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/penambahan-tamu-pg-assertions.sql
+      - name: Remove isolated database
+        if: always()
+        run: docker rm -f b25_extra_guest_isolated || true
