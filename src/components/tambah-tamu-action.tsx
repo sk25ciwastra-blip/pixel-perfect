@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import '@/components/tambah-tamu-reference.css';
-import { UserRoundPlus, X } from 'lucide-react';
+import { CheckCircle2, CreditCard, FileText, Printer, UserRoundPlus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RupiahInput } from '@/components/rupiah-input';
 import { rpc } from '@/lib/data-live';
 import { rupiah } from '@/lib/data-contoh';
+import { usePaymentConfirmation } from '@/lib/use-payment-confirmation';
+import { extraGuestPaymentIds, issueExtraGuestReceipts, printExtraGuestReceipts } from '@/lib/extra-guest-receipt';
 import { extraGuestAktif } from '@/lib/feature-flags';
 import { usePeran } from '@/lib/peran';
 import { useSesiKasKonteks } from '@/lib/sesi-kas';
@@ -30,6 +32,9 @@ export function TambahTamuAction({
   transactionId, transactionNumber, guestCount, status, archived = false, onSuccess, className,
 }: Props) {
   const { posisiKode } = usePeran();
+  const digitalProof = usePaymentConfirmation();
+  const submitting = useRef(false);
+  const printKeys = useRef(new Map<string, string>());
   const { sessionId, needsAssistedContext, isTraining, loading: sessionLoading, error: sessionError } = useSesiKasKonteks();
   const [open, setOpen] = useState(false);
   const [added, setAdded] = useState('1');
@@ -41,6 +46,14 @@ export function TambahTamuAction({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [paidGuestCount, setPaidGuestCount] = useState(0);
+  const [finalGuestCount, setFinalGuestCount] = useState(guestCount);
+  const [confirmedCharge, setConfirmedCharge] = useState(0);
+  const [newPaymentIds, setNewPaymentIds] = useState<string[]>([]);
+  const [receiptStatus, setReceiptStatus] = useState<'idle' | 'issuing' | 'ready' | 'failed' | 'not_required'>('idle');
+  const [receiptError, setReceiptError] = useState('');
+  const [actionBusy, setActionBusy] = useState<'' | 'pdf' | 'print'>('');
+  const [actionMessage, setActionMessage] = useState('');
 
   const gate = typeof window !== 'undefined' && extraGuestAktif(window.location.hostname);
   const permitted = ['owner', 'receptionist', 'supervisor'].includes(posisiKode ?? '')
@@ -61,13 +74,14 @@ export function TambahTamuAction({
     setError('');
   }
   function close() {
-    if (busy) return;
+    if (busy || actionBusy) return;
     setOpen(false);
     setSuccess('');
     setError('');
+    setActionMessage('');
   }
   async function confirm() {
-    if (!quote || busy) return;
+    if (!quote || busy || submitting.current) return;
     if (quote.biaya > 0 && (!sessionId || needsAssistedContext || sessionLoading || sessionError)) {
       setError(sessionError || 'Buka atau pilih sesi kas aktif sebelum menerima biaya tambahan.');
       return;
@@ -83,6 +97,7 @@ export function TambahTamuAction({
       setError('Pembagian pembayaran tidak valid. Gunakan nominal positif dan metode berbeda.');
       return;
     }
+    submitting.current = true;
     setBusy(true);
     setError('');
     try {
@@ -99,18 +114,77 @@ export function TambahTamuAction({
         setError(failure.message);
         return;
       }
-      setSuccess(
-        `Berhasil menambah ${quote.ditambahkan} tamu pada ${transactionNumber}. ` +
-        `Jumlah sekarang ${data?.guest_count ?? quote.sesudah} orang. ` +
-        `Pembayaran ${rupiah(quote.biaya)} telah dicatat.`,
-      );
-      // RPC already committed: a readback failure must never cause a repeat payment.
-      try { await onSuccess?.(); } catch { /* safe to refresh by reopening detail */ }
+      // The financial RPC committed. Any later receipt/PDF failure MUST NOT
+      // retry it or present the operation as a failed payment.
+      const paymentIds = extraGuestPaymentIds(data?.payment_ids);
+      setNewPaymentIds(paymentIds);
+      setPaidGuestCount(quote.ditambahkan);
+      setFinalGuestCount(data?.guest_count ?? quote.sesudah);
+      setConfirmedCharge(quote.biaya);
+      setSuccess(`Berhasil menambah ${quote.ditambahkan} tamu. Pembayaran ${rupiah(quote.biaya)} tercatat.`);
+      setReceiptError('');
+      setReceiptStatus(quote.biaya > 0 ? 'issuing' : 'not_required');
+      if (quote.biaya > 0) {
+        try {
+          if (paymentIds.length !== parts.length) throw new Error('Referensi pembayaran belum lengkap.');
+          await issueExtraGuestReceipts(paymentIds);
+          setReceiptStatus('ready');
+        } catch (receiptFailure) {
+          setReceiptStatus('failed');
+          setReceiptError(receiptFailure instanceof Error ? receiptFailure.message : 'Struk belum dapat diterbitkan.');
+        }
+      }
+      // Readback errors do not invalidate an already committed payment.
+      try { await onSuccess?.(); } catch { /* reopen Detail to refresh */ }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Penambahan tamu gagal diproses.');
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
+  }
+
+  function toggleMethod(choice: Metode) {
+    if (busy) return;
+    if (choice === method) {
+      if (!secondMethod) return; // At least one method stays selected.
+      setMethod(secondMethod);
+      setSecondMethod('');
+    } else if (choice === secondMethod) {
+      setSecondMethod('');
+    } else if (!secondMethod) {
+      setSecondMethod(choice);
+    } else {
+      return; // Maximum two methods, matching the Check-in form.
+    }
+    setSplitAmount('');
+    resetRequest();
+  }
+
+  async function downloadPdf() {
+    if (!success || actionBusy || !digitalProof.pdfAvailable) return;
+    setActionBusy('pdf');
+    setActionMessage('');
+    try {
+      await digitalProof.download(transactionId);
+      setActionMessage('Bukti Digital PDF berhasil disiapkan. Periksa folder unduhan.');
+    } catch (failure) {
+      setActionMessage(failure instanceof Error ? failure.message : 'Bukti Digital PDF gagal diunduh.');
+    } finally { setActionBusy(''); }
+  }
+
+  async function printReceipt() {
+    if (!success || actionBusy || confirmedCharge <= 0 || !newPaymentIds.length) return;
+    setActionBusy('print');
+    setActionMessage('');
+    try {
+      await printExtraGuestReceipts(newPaymentIds, printKeys.current);
+      setReceiptStatus('ready');
+      setReceiptError('');
+      setActionMessage('Dialog cetak struk resmi dibuka. Periksa hasil fisik printer; sistem tidak bisa memastikan kertas tercetak.');
+    } catch (failure) {
+      setActionMessage(failure instanceof Error ? failure.message : 'Struk belum dapat disiapkan.');
+    } finally { setActionBusy(''); }
   }
 
   const blockedPayment = !!quote && quote.biaya > 0
@@ -122,28 +196,55 @@ export function TambahTamuAction({
   return <>
     <Button type="button" variant="outline" className={className} onClick={() => {
       setAdded('1'); setMethod('Cash'); setSecondMethod(''); setSplitAmount('');
-      resetRequest(); setSuccess(''); setOpen(true);
+      resetRequest(); printKeys.current.clear(); setSuccess(''); setReceiptStatus('idle');
+      setReceiptError(''); setActionMessage(''); setNewPaymentIds([]); setOpen(true);
     }}>
       <UserRoundPlus className="size-4" />Tambah Tamu
     </Button>
     {open && <div className="fixed inset-0 z-[200] grid place-items-center bg-[#0e0d0b]/85 p-3 backdrop-blur-sm">
-      <section role="dialog" aria-modal="true" aria-label="Tambah Tamu"
+      <section role="dialog" aria-modal="true" aria-label={success ? 'Tambah Tamu Berhasil' : 'Tambah Tamu'}
         className="extra-guest-reference w-full max-w-md space-y-4 overflow-y-auto rounded-2xl border p-5 shadow-2xl"
         style={{maxHeight:'90dvh'}}>
         <header className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="extra-guest-heading">Tambah Tamu</h2>
+            <h2 className="extra-guest-heading">{success ? 'Tambah Tamu Berhasil!' : 'Tambah Tamu'}</h2>
             <p className="extra-guest-subtitle">{transactionNumber} · {status === 'booking' ? 'Booking' : 'Sedang Menginap'}</p>
           </div>
-          <Button type="button" variant="outline" size="icon" className="extra-guest-close" aria-label="Tutup" onClick={close} disabled={busy}>
+          <Button type="button" variant="outline" size="icon" className="extra-guest-close" aria-label="Tutup" onClick={close} disabled={busy || Boolean(actionBusy)}>
             <X className="size-4"/>
           </Button>
         </header>
         {success
-          ? <>
-              <div className="rounded-xl border border-green-300 bg-green-50 p-4 text-sm font-semibold text-green-800" role="status">{success}</div>
-              <Button type="button" className="extra-guest-primary w-full" onClick={close}>Selesai</Button>
-            </>
+          ? <div className="extra-guest-success space-y-3">
+              <div className="extra-guest-success-mark" aria-hidden="true"><CheckCircle2 className="size-11"/></div>
+              <p className="extra-guest-success-title" role="status">Penambahan tamu berhasil!</p>
+              <p className="extra-guest-success-detail">{success}</p>
+              <dl className="extra-guest-success-summary">
+                <div><dt>Tamu ditambahkan</dt><dd>{paidGuestCount} orang</dd></div>
+                <div><dt>Jumlah tamu sekarang</dt><dd>{finalGuestCount} orang</dd></div>
+                <div><dt>Pembayaran tambahan</dt><dd>{rupiah(confirmedCharge)}</dd></div>
+              </dl>
+              {receiptStatus === 'issuing' && <p className="extra-guest-success-note" role="status">Sedang menerbitkan struk resmi…</p>}
+              {receiptStatus === 'ready' && <p className="extra-guest-success-note" role="status">Struk pembayaran resmi telah diterbitkan.</p>}
+              {receiptStatus === 'failed' && <p className="extra-guest-success-warning" role="alert">
+                Pembayaran sudah tercatat, tetapi struk belum berhasil diterbitkan: {receiptError}
+                {' '}Gunakan tombol Cetak Struk untuk mencoba lagi. Jangan ulangi pembayaran.
+              </p>}
+              {receiptStatus === 'not_required' && <p className="extra-guest-success-note">Tidak ada biaya tambahan, sehingga tidak ada struk pembayaran baru.</p>}
+              <div className="extra-guest-success-actions">
+                <Button type="button" variant="outline" className="extra-guest-success-pdf" disabled={Boolean(actionBusy) || !digitalProof.pdfAvailable} onClick={() => void downloadPdf()}>
+                  <FileText className="size-5"/>{actionBusy === 'pdf' ? 'Mengunduh…' : 'Unduh PDF'}
+                </Button>
+                <Button type="button" variant="outline" className="extra-guest-success-print"
+                  disabled={Boolean(actionBusy) || busy || confirmedCharge === 0 || !newPaymentIds.length}
+                  onClick={() => void printReceipt()}>
+                  <Printer className="size-5"/>{actionBusy === 'print' ? 'Menyiapkan…' : 'Cetak Struk'}
+                </Button>
+              </div>
+              {!digitalProof.pdfAvailable && <p className="extra-guest-success-note">Bukti Digital PDF hanya tersedia bagi operator yang memiliki akses dan bukan Training.</p>}
+              {actionMessage && <p role="status" className="extra-guest-success-note">{actionMessage}</p>}
+              <Button type="button" className="extra-guest-primary w-full" disabled={busy || Boolean(actionBusy)} onClick={close}>Selesai</Button>
+            </div>
           : <>
             <label className="extra-guest-field-label">
               Jumlah tamu yang ditambahkan
@@ -163,28 +264,30 @@ export function TambahTamuAction({
               <p className="extra-guest-note">Yang dikenakan hanya tamu berbayar yang baru ditambahkan, bukan mengulang biaya tamu sebelumnya.</p>
             </dl>
             {quote && quote.biaya > 0 && <div className="extra-guest-payment space-y-3 rounded-xl border p-3">
-              <p className="extra-guest-payment-title">Metode Pembayaran</p>
-              <label className="extra-guest-field-label">Metode utama
-                <select value={method} disabled={busy} className="extra-guest-input mt-1 h-10 px-3 normal-case"
-                  onChange={e=>{setMethod(e.target.value as Metode);setSecondMethod('');setSplitAmount('');resetRequest();}}>
-                  {(['Cash','QRIS','Transfer'] as const).map(m=><option value={m} key={m}>{m}</option>)}
-                </select>
-              </label>
-              <label className="extra-guest-field-label">Metode kedua (opsional)
-                <select value={secondMethod} disabled={busy} className="extra-guest-input mt-1 h-10 px-3 normal-case"
-                  onChange={e=>{setSecondMethod(e.target.value as Metode | '');setSplitAmount('');resetRequest();}}>
-                  <option value="">Satu metode saja</option>
-                  {(['Cash','QRIS','Transfer'] as const).filter(m=>m!==method).map(m=><option key={m} value={m}>{m}</option>)}
-                </select>
-              </label>
-              {secondMethod && <label className="extra-guest-field-label">Nominal {method}
-                <RupiahInput min="1" max={quote.biaya-1} value={splitAmount} disabled={busy}
-                  onChange={value=>{setSplitAmount(value);resetRequest();}}
-                  className="extra-guest-input mt-1 h-10 px-3 normal-case"/>
-                <span className="extra-guest-note mt-1 block normal-case">
-                  Nominal {secondMethod}: {rupiah(Math.max(0,quote.biaya - Number(splitAmount||0)))}
-                </span>
-              </label>}
+              <div className="extra-guest-payment-header">
+                <CreditCard className="size-5" aria-hidden="true"/>
+                <p className="extra-guest-payment-title">Pembayaran</p>
+              </div>
+              <p className="extra-guest-method-label">METODE PEMBAYARAN (MAKS. 2)</p>
+              <div className="extra-guest-methods" role="group" aria-label="Pilih maksimal dua metode pembayaran">
+                {(['Cash', 'QRIS', 'Transfer'] as const).map(choice => {
+                  const selected = choice === method || choice === secondMethod;
+                  return <Button key={choice} type="button" variant="outline" aria-pressed={selected}
+                    disabled={busy || (!selected && Boolean(secondMethod))}
+                    onClick={() => toggleMethod(choice)}>{choice.toUpperCase()}</Button>;
+                })}
+              </div>
+              {secondMethod && <>
+                <p className="extra-guest-note">Pembayaran dibagi antara {method.toUpperCase()} dan {secondMethod.toUpperCase()}.</p>
+                <label className="extra-guest-field-label">Nominal {method}
+                  <RupiahInput min="1" max={quote.biaya-1} value={splitAmount} disabled={busy}
+                    onChange={value=>{setSplitAmount(value);resetRequest();}}
+                    className="extra-guest-input mt-1 h-10 px-3 normal-case"/>
+                  <span className="extra-guest-note mt-1 block normal-case">
+                    Nominal {secondMethod}: {rupiah(Math.max(0,quote.biaya - Number(splitAmount||0)))}
+                  </span>
+                </label>
+              </>}
               {blockedPayment && <p role="alert" className="text-xs font-semibold text-red-700">
                 {sessionError || 'Sesi kas operator belum siap. Buka sesi kas di Keuangan sebelum menerima pembayaran.'}
               </p>}
@@ -194,7 +297,7 @@ export function TambahTamuAction({
               <Button type="button" variant="outline" className="extra-guest-cancel" disabled={busy} onClick={close}>Batal</Button>
               <Button type="button" className="extra-guest-primary" disabled={!quote || busy || blockedPayment || invalidSplit}
                 onClick={()=>void confirm()}>
-                {busy ? 'Memproses…' : quote?.biaya ? 'Konfirmasi & Catat Pembayaran' : 'Konfirmasi Tambah Tamu'}
+                {busy ? 'Memproses…' : quote?.biaya ? 'Konfirmasi & Terbitkan Struk' : 'Konfirmasi Tambah Tamu'}
               </Button>
             </div>
           </>}
