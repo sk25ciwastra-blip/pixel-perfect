@@ -35,5 +35,5 @@ Tanggal: 6 Desember 2026. Implementasi staged; **belum aktivasi LIVE**.
 ## Pengujian integrasi silang PR #341 + #342 (GitHub Actions)
 - Workflow `b25-guest-room-migrations-interoperability.yml` menginstal migrasi ExtraGuest dan Pindah Kamar pada PostgreSQL 17 sekali pakai dalam **dua urutan berbeda**.
 - Skenario sintetik mencakup penambahan tamu lalu pindah kamar pada Booking (saldo DP tetap valid) serta CHECK_IN yang sedang dihuni (kamar asal DIRTY, tujuan OCCUPIED). Dilakukan pemeriksaan pembayaran, komisi 7% kumulatif, invoice, dan constraint `finance_charge_events.kind` empat jenis.
-- SQL Pindah Kamar diambil dari SHA tetap PR #341 `8aa5ea7`; jika PR #341 berubah lagi, pin harus diperbarui sebelum release.
+- SQL Pindah Kamar diambil dari SHA tetap PR #341 `e7bd5f0`; jika PR #341 berubah lagi, pin harus diperbarui sebelum release.
 - Tidak menyentuh database STAGING/LIVE, hanya fixture synthetic disposable dan **tidak mengaktifkan fitur**.
