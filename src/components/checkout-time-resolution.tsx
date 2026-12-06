@@ -5,6 +5,7 @@ import { RupiahInput } from '@/components/rupiah-input';
 import { rpc } from '@/lib/data-live';
 import { rupiah } from '@/lib/data-contoh';
 import { checkoutTimeWindow } from '@/lib/checkout-time-policy';
+import { stayTimePaymentIds } from '@/lib/stay-time-receipt';
 import logoPopup from '@/assets/logo-popup-wordmark.png.asset.json';
 import '@/components/checkout-premium-popup.css';
 
@@ -29,6 +30,7 @@ export type StayTimeActionResult = {
   charge: number;
   newDeadline: string;
   receiptWarning: string;
+  paymentIds: string[];
 };
 type Props = {
   transactionId: string;
@@ -127,7 +129,7 @@ export function CheckoutTimeResolution({
   async function confirm() {
     if (busy || submitted.current || !quote || loading || invalidSession || invalidSplit || !overdue) return;
     if (quote.charge === 0 && mode === 'overtime') {
-      onSuccess({ kind: 'overtime', charge: 0, newDeadline: quote.new_deadline, receiptWarning: '' });
+      onSuccess({ kind: 'overtime', charge: 0, newDeadline: quote.new_deadline, receiptWarning: '', paymentIds: [] });
       return;
     }
     if (quote.charge <= 0) return;
@@ -153,16 +155,17 @@ export function CheckoutTimeResolution({
       });
       if (result.error) { setError(result.error.message); return; }
       const saved = result.data as ActionResult | null;
-      if (!saved || !Array.isArray(saved.payment_ids) || !saved.action_id
-        || !Number.isSafeInteger(Number(saved.charge))) {
-        setError('Status tindakan belum pasti. Periksa transaksi terlebih dahulu; jangan buat pembayaran ulang.');
+      const settledIds = stayTimePaymentIds(saved?.payment_ids);
+      if (!saved || !saved.action_id || settledIds.length !== components.length ||
+        !Number.isSafeInteger(Number(saved.charge)) || Number(saved.charge) !== quote.charge) {
+        setError('Pembayaran berhasil dikirim tetapi hasil belum lengkap. Periksa Detail Transaksi, jangan bayar ulang.');
         return;
       }
       // The financial action is committed: optional receipt issuance cannot
       // re-run or invalidate the recorded payment.
       let receiptWarning = '';
       try {
-        for (const paymentId of saved.payment_ids) {
+        for (const paymentId of settledIds) {
           const issued = await rpc('issue_payment_receipt', { _payment_id: paymentId });
           if (issued.error) throw issued.error;
         }
@@ -171,7 +174,7 @@ export function CheckoutTimeResolution({
       }
       onSuccess({
         kind: mode, charge: Number(saved.charge),
-        newDeadline: saved.new_deadline, receiptWarning,
+        newDeadline: saved.new_deadline, receiptWarning, paymentIds: settledIds,
       });
     } catch (cause) {
       setError('Hasil pembayaran belum bisa dipastikan: '
