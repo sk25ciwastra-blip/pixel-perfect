@@ -1,0 +1,76 @@
+/* Pindah Kamar: the Owner-approved Tambah Tamu typography and control tokens.
+ * Modal max-w-lg/p-5/90dvh remains unchanged. Other Booking dialogs are not affected.
+ */
+.transfer-room-reference.extra-guest-reference {
+  color: var(--checkin-ink);
+  font-family: var(--font-sans);
+}
+.transfer-room-reference .transfer-room-note {
+  padding: 12px;
+  border: 1px solid var(--checkin-panel-border);
+  border-radius: 10px;
+  background: var(--success-surface);
+  color: var(--checkin-muted);
+  font: 500 12px/1.55 var(--font-sans);
+  box-shadow: var(--premium-panel-shadow);
+}
+.transfer-room-reference .transfer-room-pricing,
+.transfer-room-reference .transfer-room-payment {
+  border-radius: 12px;
+}
+.transfer-room-reference .transfer-room-pricing > div:not(.extra-guest-total) {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.transfer-room-reference .transfer-room-pricing dt {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--checkin-muted);
+  font-weight: 600;
+}
+.transfer-room-reference .transfer-room-pricing dd {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--checkin-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.transfer-room-reference .transfer-room-pricing .extra-guest-total {
+  padding-block: 10px;
+  margin-top: 9px;
+}
+.transfer-room-reference .transfer-room-pricing .extra-guest-total dt,
+.transfer-room-reference .transfer-room-pricing .extra-guest-total dd {
+  color: var(--checkin-heading);
+  font-weight: 800;
+}
+.transfer-room-reference textarea.extra-guest-input {
+  min-height: 85px;
+  resize: vertical;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.transfer-room-reference .extra-guest-input::placeholder {
+  color: var(--checkin-muted);
+  opacity: 0.85;
+}
+.transfer-room-reference .transfer-room-confirm-id {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.transfer-room-reference .extra-guest-footer {
+  flex-wrap: nowrap;
+}
+.transfer-room-reference .extra-guest-footer .extra-guest-primary {
+  min-width: 0;
+}
+.transfer-room-reference .extra-guest-primary:disabled {
+  opacity: 0.55;
+}
+@media(max-width: 420px) {
+  .transfer-room-reference .extra-guest-footer .extra-guest-primary {
+    font-size: 12px;
+  }
+}
