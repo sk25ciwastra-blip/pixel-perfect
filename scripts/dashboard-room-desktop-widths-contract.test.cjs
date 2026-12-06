@@ -1,4 +1,4 @@
-// Static regression for the Owner-approved desktop-only Status Kamar width fix.
+// Static regression for the Owner-approved Status Kamar four-action width update.
 // Read-only checks: no transaction, timetable, Housekeeping or finance code.
 const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
@@ -13,10 +13,10 @@ assert.equal(columns.length,10,'Ten original columns remain unchanged');
 assert.equal(columns[3][1],undefined,'Nama Tamu retains its original fluid width outside desktop');
 assert.deepEqual(columns.map(x=>x[1]??null),[
   'w-[38px]','w-[89px]','w-[62px]',null,'w-[126px]',
-  'w-[66px]','w-[52px]','w-[52px]','w-[90px]','w-[98px]'
-],'Mobile/tablet pixel widths remain exactly as before');
+  'w-[66px]','w-[52px]','w-[52px]','w-[90px]','w-[116px]'
+],'Mobile/tablet action column reserves 116px for four buttons without changing the other columns');
 
-const anchor = '/* Desktop only: the former fluid Nama Tamu';
+const anchor = '/* Desktop: reserve room for four compact action icons';
 const start = css.indexOf(anchor);
 assert.ok(start>=0,'Scoped desktop-only rules found');
 const next = css.indexOf('.db-room-status-table .db-room-trx-link',start);
@@ -25,7 +25,7 @@ assert.match(changed,/\@media \(min-width: 1024px\)/,'Only desktop viewport appl
 const widths = [...changed.matchAll(/\.db-room-status-table \.db-room-status-grid colgroup > col:nth-child\((\d+)\) \{ width: (\d+)%; \}/g)]
   .map(x=>({index:Number(x[1]),percent:Number(x[2])}));
 assert.deepEqual(widths.map(x=>x.index),[1,2,3,4,5,6,7,8,9,10],'Ten explicit desktop percentages in correct order');
-assert.deepEqual(widths.map(x=>x.percent),[4,9,6,19,17,7,7,7,12,12]);
+assert.deepEqual(widths.map(x=>x.percent),[4,9,6,13,17,7,7,7,12,18]);
 assert.equal(widths.reduce((total,x)=>total+x.percent,0),100,'Desktop widths exactly fit the table');
 assert.ok(widths[3].percent < widths[4].percent+widths[8].percent+widths[9].percent,'Right side gets more space than guest');
 assert.ok(!changed.includes('height:'),'Never increase row or panel height');
@@ -35,4 +35,6 @@ assert.ok(view.includes('db-room-timer-\u0024{avsState}'),'Timer rendering uncha
 assert.ok(view.includes('db-booking-transfer-action'),'Booking room-transfer action preserved');
 assert.ok(view.includes('db-booking-checkin-action'),'Booking check-in action preserved');
 assert.ok(view.includes('onClick={() => void checkOut(item.id)}'),'Check-out action preserved');
-console.log('PASS: desktop Nama Tamu narrower; ID/Timer/Aksi wider, unchanged mobile and row height');
+assert.ok(css.includes('.db-room-status-table-inner { min-width: 650px; }'), 'Narrow desktop uses horizontal scroll rather than crushing four action buttons');
+assert.ok(css.includes('.db-room-status-table .db-room-actions'), 'Four-button action group has a scoped layout');
+console.log('PASS: four action icons fit, ten columns, narrower Nama Tamu and unchanged row height');

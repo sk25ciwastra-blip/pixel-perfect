@@ -497,7 +497,7 @@
   min-height: 0;
 }
 @media (min-width: 1280px) {
-  .db-room-status-table-inner { min-width: 0; }
+  .db-room-status-table-inner { min-width: 650px; }
 }
 /* Fixed headers and the scrollable bodies reserve identical vertical
    scrollbar gutters so all column dividers remain aligned. */
@@ -575,20 +575,19 @@
   vertical-align: middle;
 }
 
-/* Desktop only: the former fluid Nama Tamu column consumed all spare width.
- * Share that space with ID Transaksi, Timer and Aksi instead. At <=1023px,
- * retain the exact existing colgroup widths and horizontal scrolling. */
+/* Desktop: reserve room for four compact action icons by giving some of
+ * Nama Tamu's width to Aksi. On small screens the table scrolls horizontally. */
 @media (min-width: 1024px) {
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(1) { width: 4%; }  /* AVS */
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(2) { width: 9%; }  /* Tipe */
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(3) { width: 6%; }  /* No. */
-  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(4) { width: 19%; } /* Nama Tamu */
+  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(4) { width: 13%; } /* Nama Tamu: hover shows full name */
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(5) { width: 17%; } /* ID Transaksi */
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(6) { width: 7%; }  /* Paket */
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(7) { width: 7%; }  /* CI */
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(8) { width: 7%; }  /* CO */
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(9) { width: 12%; } /* Timer */
-  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(10) { width: 12%; } /* Aksi */
+  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(10) { width: 18%; } /* Four actions */
 }
 .db-room-status-table .db-room-trx-link {
   white-space: nowrap;
@@ -877,6 +876,40 @@
     opacity: .25;
     box-shadow: 0 0 0 5px color-mix(in oklab, var(--avs-light) 11%, transparent);
   }
+}
+
+/* Booking and occupied rooms: four accessible action buttons in one row.
+ * At compact 24px targets, 4 buttons + gaps fit the 116px action column.
+ * Never wrap into a second row or compress the guest name's font size. */
+.db-panel-operasional .db-room-status-table .db-room-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+.db-panel-operasional .db-room-status-table .db-room-actions button {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  border-radius: 7px;
+}
+.db-panel-operasional .db-room-status-table .db-room-actions button svg {
+  width: 15px;
+  height: 15px;
+}
+.db-panel-operasional .db-room-status-table .db-room-actions .db-room-guest-action {
+  color: var(--gold-krem);
+}
+.db-room-status-table .db-room-status-grid .db-room-guest {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Existing WA, Check-in and Check-out targets are untouched; only colors
