@@ -41,7 +41,7 @@ assert.ok(pdf.includes("const A6_WIDTH = 105 * 72 / 25.4;") &&
   'A6 proof is truly 105 x 148 mm');
 assert.ok(pdf.includes('loadPaymentConfirmation(input.transactionId, supabase)') &&
   pdf.includes('revalidatePaymentConfirmation(document, supabase)') &&
-  pdf.includes("entry.type === 'payment'") &&
+  pdf.includes("item.type === 'payment'") &&
   pdf.includes('paymentTotal !== input.chargeTotal'),
   'Proof revalidates full authorized ledger, payment IDs, and exact paid charge');
 assert.ok(pdf.includes("anchor.download = input.kind.toUpperCase()") &&
