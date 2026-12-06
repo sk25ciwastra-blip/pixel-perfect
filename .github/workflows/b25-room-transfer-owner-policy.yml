@@ -1,0 +1,29 @@
+name: B25 Room Transfer Owner Fee Matrix (Stage)
+on:
+  pull_request:
+    paths:
+      - 'src/lib/room-transfer-pricing.ts'
+      - 'scripts/room-transfer-owner-policy.test.ts'
+      - 'DOKUMEN_PROYEK/ROOM_TRANSFER_OWNER_RULES_2026-12-06.md'
+      - '.github/workflows/b25-room-transfer-owner-policy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-fee-policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Test Booking / Check-in fee matrix and safe room preflight
+        run: bun test scripts/room-transfer-owner-policy.test.ts
+      - name: TypeScript check
+        run: bunx tsc --noEmit
+      - name: Build
+        run: bun run build
