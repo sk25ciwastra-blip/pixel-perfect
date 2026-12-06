@@ -6,6 +6,10 @@ on:
       - 'scripts/penambahan-tamu-pg-fixture.sql'
       - 'scripts/extra-guest-room-transfer-interoperability.test.sql'
       - 'scripts/staging-checkout-baseline-20261206.sql'
+      - 'scripts/staging-pos58-issuance-baseline-20261206.sql'
+      - 'scripts/pos58-extra-charges-pg-fixture.sql'
+      - 'scripts/pos58-extra-charges-issuance.test.sql'
+      - 'supabase/pending/20261206_pos58_extra_charges_issuance_compatibility_DRAFT.sql'
       - 'scripts/checkout-embedded-charge-integration.test.sql'
       - 'supabase/pending/20261206_checkout_embedded_charge_compatibility_DRAFT.sql'
       - '.github/workflows/b25-guest-room-migrations-interoperability.yml'
@@ -62,6 +66,14 @@ jobs:
         run: docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/supabase/pending/20261206_checkout_embedded_charge_compatibility_DRAFT.sql
       - name: Verify checkout never double-charges ExtraGuest/Pindah but adds legacy Extend
         run: docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/scripts/checkout-embedded-charge-integration.test.sql
+      - name: Create synthetic immutable POS58 receipt tables and frozen templates
+        run: docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/scripts/pos58-extra-charges-pg-fixture.sql
+      - name: Install actual audited STAGING POS58 issuance baseline
+        run: docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/scripts/staging-pos58-issuance-baseline-20261206.sql
+      - name: Apply strictly hash-guarded POS58 compatibility patch in disposable PostgreSQL
+        run: docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/supabase/pending/20261206_pos58_extra_charges_issuance_compatibility_DRAFT.sql
+      - name: Test official frozen receipt after ExtraGuest + Room Transfer + Extend; reject corruption
+        run: docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/scripts/pos58-extra-charges-issuance.test.sql
       - name: Remove disposable database
         if: always()
         run: docker rm -f b25_cross_feature || true
