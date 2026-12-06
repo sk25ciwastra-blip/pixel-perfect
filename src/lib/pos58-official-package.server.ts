@@ -9,8 +9,13 @@ const payment = z.object({
   method: z.enum(['Cash', 'QRIS', 'Transfer']),
   amount: money,
   kind: text,
+  charge_kind: z.enum(['extra_guest','room_transfer','extend','overtime']).nullish(),
   created_at: time,
 });
+function cleanPayment(raw: z.infer<typeof payment>) {
+  const { charge_kind, ...rest } = raw;
+  return charge_kind ? { ...rest, charge_kind } : rest;
+}
 const snapshot = z.object({
   registration_number: text,
   payment_reference: text,
@@ -28,6 +33,9 @@ const snapshot = z.object({
   total_paid: money,
   outstanding_balance: money,
   extra_guest_charge: money.default(0),
+  room_transfer_charge: money.default(0),
+  extend_charge: money.default(0),
+  overtime_charge: money.default(0),
   refund_total: money.default(0),
   payment_status: text,
 });
@@ -79,12 +87,15 @@ function signPos58Official(input: unknown, terminalId: string, privateKeyPem: st
     package_name: receipt.package,
     check_in: checkIn,
     check_out: checkOut ?? null,
-    current_payment: receipt.current_payment,
-    payment_history: receipt.payment_history,
+    current_payment: cleanPayment(receipt.current_payment),
+    payment_history: receipt.payment_history.map(cleanPayment),
     total_bill: receipt.total_bill,
     total_paid: receipt.total_paid,
     outstanding_balance: receipt.outstanding_balance,
     extra_guest_charge: receipt.extra_guest_charge,
+    ...(receipt.room_transfer_charge > 0 ? { room_transfer_charge: receipt.room_transfer_charge } : {}),
+    ...(receipt.extend_charge > 0 ? { extend_charge: receipt.extend_charge } : {}),
+    ...(receipt.overtime_charge > 0 ? { overtime_charge: receipt.overtime_charge } : {}),
     ...(receipt.refund_total > 0 ? { refund_total: receipt.refund_total } : {}),
     payment_status: receipt.payment_status,
     expires_at_ms: now + 5 * 60 * 1000,

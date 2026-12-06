@@ -38,7 +38,15 @@ function row(label: string, value: unknown) {
   );
 }
 function paymentRow(payment: JsonRecord, showMethod = true) {
-  const kind =
+  const chargeLabels: Record<string, string> = {
+    extra_guest: "Extra Guest",
+    room_transfer: "Pindah Kamar",
+    extend: "Extend",
+    overtime: "Overtime",
+  };
+  const kind = payment.charge_kind && chargeLabels[payment.charge_kind]
+    ? chargeLabels[payment.charge_kind] :
+  
     payment.kind === "dp" || payment.kind === "DEPOSIT" ? "Deposit" :
       payment.kind === "FINAL_PAYMENT" ? "Final Payment" :
       payment.kind === "PARTIAL_PAYMENT" ? "Partial Payment" :
@@ -83,6 +91,15 @@ export function receiptHtml(data: ReceiptPrintData) {
   const room = s.room ?? {};
   const current = s.current_payment ?? {};
   const history = Array.isArray(s.payment_history) ? s.payment_history : [];
+  const extraCharge = Number(s.extra_guest_charge || 0);
+  const transferCharge = Number(s.room_transfer_charge || 0);
+  const extendCharge = Number(s.extend_charge || 0);
+  const overtimeCharge = Number(s.overtime_charge || 0);
+  const baseRoomCharge = Number(s.total_bill || 0) - extraCharge - transferCharge - extendCharge - overtimeCharge;
+  if (![extraCharge, transferCharge, extendCharge, overtimeCharge, baseRoomCharge]
+    .every(value => Number.isSafeInteger(value) && value >= 0)) {
+    throw new Error("Snapshot rincian tagihan struk tidak konsisten.");
+  }
   const hasHistory = history.length > 0;
   const copyNo = Number(data.print_no);
   const copyLabel = Number.isInteger(copyNo) && copyNo > 1
@@ -123,10 +140,19 @@ export function receiptHtml(data: ReceiptPrintData) {
       '<table class="description"><colgroup><col class="item-col"><col class="package-col"><col class="amount-col"></colgroup>' +
       '<thead><tr><th scope="col">DESCRIPTION</th><th scope="col">PACKAGE</th><th scope="col">AMOUNT</th></tr></thead><tbody>' +
       '<tr><td>Room ' + esc(String(room.number || "—")) + '<small>' + esc(room.type || "—") + '</small></td><td>' +
-      esc(s.package) + '</td><td class="amount">' + money(Number(s.total_bill || 0) - Number(s.extra_guest_charge || 0)) + '</td></tr>' +
-      (Number(s.extra_guest_charge || 0) > 0
+      esc(s.package) + '</td><td class="amount">' + money(baseRoomCharge) + '</td></tr>' +
+      (extraCharge > 0
         ? '<tr><td>Extra Guest</td><td>' + esc(String(s.extra_guest_count) + " × " + money(50000)) +
-          '</td><td class="amount">' + money(s.extra_guest_charge) + '</td></tr>'
+          '</td><td class="amount">' + money(extraCharge) + '</td></tr>'
+        : "") +
+      (transferCharge > 0
+        ? '<tr><td>Pindah Kamar</td><td>Biaya pindah &amp; selisih tipe</td><td class="amount">' + money(transferCharge) + '</td></tr>'
+        : "") +
+      (extendCharge > 0
+        ? '<tr><td>Extend</td><td>Perpanjangan</td><td class="amount">' + money(extendCharge) + '</td></tr>'
+        : "") +
+      (overtimeCharge > 0
+        ? '<tr><td>Overtime</td><td>Biaya overtime</td><td class="amount">' + money(overtimeCharge) + '</td></tr>'
         : "") + '</tbody></table>',
     payment_history: hasHistory
       ? '<section class="payment-section"><h2>PAYMENT HISTORY</h2>' +

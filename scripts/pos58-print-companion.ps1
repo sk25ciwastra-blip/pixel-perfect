@@ -172,6 +172,10 @@ function Assert-OfficialPreview($data, [switch]$Physical) {
         'transaction_number','registration_number','payment_reference','transaction_type','room','room_type',
         'package_name','check_in','check_out','current_payment','payment_history','total_bill','total_paid',
         'outstanding_balance','extra_guest_charge','payment_status','expires_at_ms')
+    $optionalCharges = @('room_transfer_charge','extend_charge','overtime_charge')
+    foreach ($optionalCharge in $optionalCharges) {
+        if ($optionalCharge -cin @($data.PSObject.Properties.Name)) { $fields += $optionalCharge }
+    }
     $hasRefund = 'refund_total' -cin @($data.PSObject.Properties.Name)
     if ($hasRefund) {
         $fields += 'refund_total'
@@ -197,17 +201,33 @@ function Assert-OfficialPreview($data, [switch]$Physical) {
     foreach ($field in 'total_bill','total_paid','outstanding_balance','extra_guest_charge') {
         if (-not (Test-OfficialMoney $data.$field)) { throw "Nominal pratinjau tidak valid: $field" }
     }
+    foreach ($optionalCharge in $optionalCharges) {
+        if ($optionalCharge -cin @($data.PSObject.Properties.Name) -and -not (Test-OfficialMoney $data.$optionalCharge)) {
+            throw "Nominal pratinjau tidak valid: $optionalCharge"
+        }
+    }
+    $sumCharges = [long]$data.extra_guest_charge
+    foreach ($optionalCharge in $optionalCharges) {
+        if ($optionalCharge -cin @($data.PSObject.Properties.Name)) { $sumCharges += [long]$data.$optionalCharge }
+    }
+    if ($sumCharges -gt [long]$data.total_bill) { throw 'Rincian biaya melebihi total tagihan.' }
     if ($hasRefund -and -not (Test-OfficialMoney $data.refund_total)) { throw 'Nominal refund tidak valid.' }
     if (-not (Test-OfficialTime $data.check_in) -or ($null -ne $data.check_out -and -not (Test-OfficialTime $data.check_out))) {
         throw 'Waktu pratinjau tidak valid.'
     }
     if ($data.payment_history -isnot [array] -or $data.payment_history.Count -gt 20) { throw 'Riwayat pratinjau tidak valid.' }
     foreach ($payment in @($data.current_payment) + $data.payment_history) {
+        $paymentFields = @('amount','method','kind','created_at')
+        if ('charge_kind' -cin @($payment.PSObject.Properties.Name)) { $paymentFields += 'charge_kind' }
         if ($payment -isnot [pscustomobject] -or
-            @(Compare-Object @('amount','method','kind','created_at') @($payment.PSObject.Properties.Name) -CaseSensitive).Count -ne 0 -or
+            @(Compare-Object $paymentFields @($payment.PSObject.Properties.Name) -CaseSensitive).Count -ne 0 -or
             $payment.method -isnot [string] -or $payment.method -cnotin @('Cash','QRIS','Transfer') -or
             -not (Test-OfficialMoney $payment.amount) -or -not (Test-OfficialText $payment.kind) -or
             -not (Test-OfficialTime $payment.created_at)) { throw 'Rincian pembayaran pratinjau tidak valid.' }
+        if ('charge_kind' -cin @($payment.PSObject.Properties.Name) -and
+            ($payment.charge_kind -isnot [string] -or $payment.charge_kind -cnotin @('extra_guest','room_transfer','extend','overtime'))) {
+            throw 'Jenis biaya pada pembayaran tidak valid.'
+        }
     }
 }
 
@@ -286,6 +306,19 @@ function Invoke-DemoRender($data, [switch]$Submit, [string]$OutputPath) {
             "Tamu tambahan: Rp $($data.extra_guest_charge.ToString('N0',$culture))",
             "Status: $($data.payment_status)", "Nomor cetak: $($data.print_no)"
         )
+        foreach ($spec in @(
+            @{ Key = 'room_transfer_charge'; Label = 'Pindah Kamar' },
+            @{ Key = 'extend_charge'; Label = 'Extend' },
+            @{ Key = 'overtime_charge'; Label = 'Overtime' }
+        )) {
+            if ($spec.Key -cin @($data.PSObject.Properties.Name) -and $data.($spec.Key) -gt 0) {
+                $lines += "$($spec.Label): Rp $($data.($spec.Key).ToString('N0',$culture))"
+            }
+        }
+        if ('charge_kind' -cin @($payment.PSObject.Properties.Name)) {
+            $chargeLabels = @{ extra_guest = 'Tambah Tamu'; room_transfer = 'Pindah Kamar'; extend = 'Extend'; overtime = 'Overtime' }
+            $lines += "Jenis biaya: $($chargeLabels[$payment.charge_kind])"
+        }
         if ('refund_total' -cin @($data.PSObject.Properties.Name)) {
             $lines += "Refund: Rp $($data.refund_total.ToString('N0',$culture))"
         }
