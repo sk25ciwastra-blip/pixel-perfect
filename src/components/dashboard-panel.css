@@ -564,6 +564,52 @@
 }
 
 
+/* Touch fix (phone/tablet): a nested overflow-y scroller was absorbing
+ * horizontal swipe gestures before they reached the outer table frame.
+ * Give each table ONE native two-axis scroll owner, while the header stays
+ * sticky. Do not change the desktop two-layer scroll or the panel heights.
+ *
+ * Header and body share the same wide inner box; horizontal scrolling moves
+ * both together and leaves action buttons reachable by swiping with one finger.
+ */
+@media (max-width: 1279px) {
+  .db-panel-operasional .db-room-status-table,
+  .db-panel-operasional .db-activity-table {
+    overflow-x: auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+    overscroll-behavior-x: contain;
+    scrollbar-gutter: auto;
+  }
+
+  .db-panel-operasional .db-room-status-table-inner,
+  .db-panel-operasional .db-activity-table-inner {
+    flex: 0 0 auto;
+    height: auto;
+    min-height: 100%;
+  }
+
+  .db-panel-operasional .db-room-table-head,
+  .db-panel-operasional .db-activity-table-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    overflow: visible;
+    scrollbar-gutter: auto;
+    background: var(--premium-paper);
+  }
+
+  .db-panel-operasional .db-room-table-scroll,
+  .db-panel-operasional .db-activity-table-scroll {
+    flex: 0 0 auto;
+    overflow: visible;
+    max-height: none;
+    scrollbar-gutter: auto;
+    overscroll-behavior: auto;
+  }
+}
+
 /* Status Kamar: keep each row naturally compact, including short lists.
  * Header and row content are centered, without stretching the table to the
  * dashboard panel's full height. Existing panel height and scrolling remain. */
