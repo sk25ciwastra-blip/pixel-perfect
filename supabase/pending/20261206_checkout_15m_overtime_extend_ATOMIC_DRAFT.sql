@@ -128,6 +128,10 @@ BEGIN
       WHERE pr.package_id=priced.id AND pr.pricing_group=group_name;
     IF due IS NULL OR due<=0 THEN RAISE EXCEPTION 'Tarif resmi tidak tersedia'; END IF;
     next_end:=stay.ends_at+(priced.duration_minutes*interval '1 minute');
+    IF priced.time_mode='duration_midnight_cap' AND next_end >
+      ((date_trunc('day',stay.ends_at AT TIME ZONE 'Asia/Jakarta') + interval '1 day')
+       AT TIME ZONE 'Asia/Jakarta')
+    THEN RAISE EXCEPTION 'Paket Extend ini dibatasi sampai tengah malam WIB; pilih paket lain'; END IF;
     IF next_end<=clock_timestamp() THEN
       RAISE EXCEPTION 'Paket Extend terlalu singkat; pilih durasi lebih panjang'; END IF;
     IF EXISTS (SELECT 1 FROM public.transactions other
@@ -249,6 +253,10 @@ BEGIN
       WHERE pr.package_id=_package_id AND pr.pricing_group=selected_group;
     IF due IS NULL OR due<=0 THEN RAISE EXCEPTION 'Harga Extend resmi tidak tersedia'; END IF;
     next_deadline := stay.ends_at + (package_record.duration_minutes * interval '1 minute');
+    IF package_record.time_mode='duration_midnight_cap' AND next_deadline >
+      ((date_trunc('day',stay.ends_at AT TIME ZONE 'Asia/Jakarta') + interval '1 day')
+       AT TIME ZONE 'Asia/Jakarta')
+    THEN RAISE EXCEPTION 'Paket Extend ini dibatasi sampai tengah malam WIB; pilih paket lain'; END IF;
     IF next_deadline <= clock_timestamp() THEN
       RAISE EXCEPTION 'Paket terlalu pendek untuk waktu terlewati; pilih paket yang lebih panjang'; END IF;
     IF EXISTS (
