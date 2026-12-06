@@ -30,13 +30,28 @@ SELECT public.transfer_room_with_charge(
  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbb004',
  'BTRDTRX-900001','Tamu memilih tipe Deluxe saat tiba',130000,
- '[{"method":"Cash","amount":80000,"idempotency_key":"11111111-2222-4333-8444-555555555551"}]'::jsonb,
+ '[{"method":"Cash","amount":80000,"idempotency_key":"11111111-2222-4333-8444-555555555551"},{"method":"QRIS","amount":50000,"idempotency_key":"11111111-2222-4333-8444-555555555552"}]'::jsonb,
  'dddddddd-dddd-4ddd-8ddd-dddddddddddd','44444444-4444-4444-8444-444444444441'
 );
 DO $verify$ BEGIN
  IF (SELECT count(*) FROM public.payments WHERE transaction_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1')<>2
  THEN RAISE EXCEPTION 'FAIL idempotent retry duplicated payment'; END IF;
 END $verify$;
+
+-- A replay with the same key but a different split is rejected.
+DO $deny$ BEGIN
+ BEGIN
+  PERFORM public.transfer_room_with_charge(
+   'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+   'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbb004',
+   'BTRDTRX-900001','Tamu memilih tipe Deluxe saat tiba',130000,
+   '[{"method":"Cash","amount":130000,"idempotency_key":"11111111-2222-4333-8444-555555555551"}]'::jsonb,
+   'dddddddd-dddd-4ddd-8ddd-dddddddddddd','44444444-4444-4444-8444-444444444441');
+  RAISE EXCEPTION 'FAIL: reused request key with different payment allocation';
+ EXCEPTION WHEN OTHERS THEN
+  IF SQLERRM NOT LIKE '%permintaan berbeda%' THEN RAISE; END IF;
+ END;
+END $deny$;
 
 -- CHECK-IN Standard -> Superior: 15,000 + (170,000 - 120,000) = 65,000.
 SELECT public.transfer_room_with_charge(
