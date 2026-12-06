@@ -33,7 +33,7 @@ export function ExpenseMutationDialog({ selected, categoryChoices, purposeChoice
   const initial = splitExpenseNote(expense.note);
   const [category, setCategory] = useState(expense.category);
   const [purpose, setPurpose] = useState(initial.keperluan);
-  const [note, setNote] = useState(initial.catatan);
+  const [note, setNote] = useState(initial.catatan === '—' ? '' : initial.catatan);
   const [amount, setAmount] = useState(String(expense.amount));
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
