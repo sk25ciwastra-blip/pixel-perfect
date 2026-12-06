@@ -873,7 +873,7 @@ function HalamanKeuangan() {
           <p className="mt-3 text-xs text-muted-foreground">Komisi Awal adalah snapshot asli saat pembayaran. Koreksi retro dicatat terpisah tanpa mengubah struk historis. Nominal per baris merupakan komisi mentah; pembulatan Rp1.000 hanya dilakukan sekali pada jumlah total komisi persentase sesi. Mode per kamar tetap mengikuti nominal tetap.</p>
         </section>
       )}
-      {tab === 'Pengeluaran' && <RiwayatPengeluaranKeuangan isTraining={isTraining} />}
+      {tab === 'Pengeluaran' && <RiwayatPengeluaranKeuangan isTraining={isTraining} position={posisiKode} />}
       {tab !== 'Ringkasan' && tab !== 'Komisi' && tab !== 'Pengeluaran' && (
       <div className="kf-grille kf-focus">
         {(tab === 'Sesi Kas' || tab === 'Arus Kas') && <div className="kf-colonne">

@@ -1,0 +1,31 @@
+name: B25 Finance Expense Edit Delete Audit
+on:
+  pull_request:
+    paths:
+      - 'src/components/finance-expense-mutation.tsx'
+      - 'src/components/finance-expense-mutation.css'
+      - 'src/components/riwayat-pengeluaran-keuangan.tsx'
+      - 'src/routes/keuangan.tsx'
+      - 'drizzle/migrations/0020_finance_expense_edit_delete_audited.sql'
+      - 'drizzle/migrations/meta/_journal.json'
+      - 'scripts/finance-expense-edit-delete-contract.test.cjs'
+      - '.github/workflows/b25-finance-expense-edit-delete.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  guarded-expense-change:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Verify Edit/Delete source policy
+        run: node scripts/finance-expense-edit-delete-contract.test.cjs
+      - name: Verify TypeScript
+        run: bunx tsc --noEmit
+      - name: Verify build
+        run: bun run build

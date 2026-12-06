@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Filter, FileClock, Search, Wallet, X } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, ArrowRight, CalendarDays, ChevronLeft, ChevronRight, FileClock, Filter, History, Pencil, Search, Trash2, Wallet, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
-import { useTable } from '@/lib/data-live';
+import { rpc, useTable } from '@/lib/data-live';
 import { rupiah } from '@/lib/data-contoh';
 import { financeExpensePeriodWib, financeExpenseDayWib, financeExpenseDayLabel, financeShiftMonth, financeShiftExpenseDay, financeExpenseDayForMonth } from '@/lib/finance-expense-period';
 import { splitExpenseNote, expenseCashSessionEmployee, displayExpenseOptionName, type ExpenseOptionAlias } from '@/lib/finance-expense-display';
+import { ExpenseMutationDialog, type ExpenseMutation, type ExpenseMutationSuccess } from '@/components/finance-expense-mutation';
+import { PopupBerhasil } from '@/components/check-in-berhasil';
 
 type ExpenseRow = {
   id: string;
@@ -27,7 +29,11 @@ function tanggalWib(iso: string) {
   }).format(new Date(iso)) + ' WIB';
 }
 
-export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean }) {
+export function RiwayatPengeluaranKeuangan({ isTraining, position }: {
+  isTraining: boolean;
+  position: string | null;
+}) {
+  const queryClient = useQueryClient();
   // Like Daftar Transaksi: today is open on arrival, not a month-long ledger.
   const [day, setDay] = useState<string>(() => financeExpenseDayWib());
   const month = day.slice(0,7);
@@ -36,8 +42,50 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
   const [method, setMethod] = useState('');
   const [category, setCategory] = useState('');
   const [selected, setSelected] = useState<ExpenseRow | null>(null);
+  const [mutation, setMutation] = useState<ExpenseMutation | null>(null);
+  const [mutationSuccess, setMutationSuccess] = useState<ExpenseMutationSuccess | null>(null);
+  const [auditOpen, setAuditOpen] = useState(false);
+  type MutationAudit = {
+    id: string; expense_id: string; expense_number: string;
+    operation: 'EDIT' | 'DELETE'; reason: string; actor_id: string; recorded_at: string;
+    before_snapshot: { amount: number; category: string; note: string };
+    after_snapshot: { amount: number; category: string; note: string } | null;
+  };
+  // Fail closed if LIVE backend has not yet installed migration 0020.
+  const mutationCapability = useQuery({
+    queryKey: ['expense-mutation-capability', position],
+    enabled: !isTraining && ['owner','supervisor','receptionist'].includes(position ?? ''),
+    queryFn: async () => {
+      const { data, error } = await rpc('read_finance_expense_changes', { _expense_id: null });
+      return !error && Array.isArray(data);
+    },
+    staleTime: 60_000,
+    retry: false,
+  });
+  const auditHistory = useQuery({
+    queryKey: ['expense-change-history', auditOpen],
+    enabled: auditOpen && mutationCapability.data === true,
+    queryFn: async () => {
+      const { data, error } = await rpc('read_finance_expense_changes', { _expense_id: null });
+      if (error) throw new Error(error.message);
+      if (!Array.isArray(data)) throw new Error('Riwayat koreksi tidak valid');
+      return data as MutationAudit[];
+    },
+    refetchOnWindowFocus: false,
+  });
+  const actorId = useQuery({
+    queryKey: ['expense-history-actor'],
+    enabled: !isTraining,
+    queryFn: async () => {
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (error) throw error;
+      return user?.id ?? null;
+    },
+    staleTime: 10 * 60_000,
+  });
   const period = useMemo(() => financeExpensePeriodWib(month, day), [month, day]);
   const sessions = useTable('finance_cash_sessions', !isTraining);
+  const deposits = useTable('finance_deposits', !isTraining);
   const employees = useTable('employees', !isTraining);
   const options = useTable('finance_expense_options', !isTraining);
   const aliases = useTable('finance_expense_option_aliases', !isTraining);
@@ -79,6 +127,34 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
   const displayPurpose = (note: string) => resolved('keperluan', splitExpenseNote(note).keperluan);
   const operator = (id: string) => employees.rows.find(e => e.user_id === id)?.name ?? '—';
   const sessionEmployee = (id: string) => expenseCashSessionEmployee(id, sessions.rows, employees.rows);
+  const allowedToMutate = (row: ExpenseRow) => {
+    const session = sessions.rows.find(value => value.id === row.session_id);
+    if (mutationCapability.data !== true || !session || session.status !== 'OPEN' ||
+      session.closed_at || session.closing_snapshot ||
+      deposits.loading || deposits.error ||
+      deposits.rows.some(deposit => deposit.session_id === session.id)) return false;
+    const actor = actorId.data;
+    const privileged = position === 'owner' || position === 'supervisor';
+    return !isTraining && Boolean(actor) && (privileged ||
+      (position === 'receptionist' && actor === row.recorded_by && actor === session.opened_by));
+  };
+  function openMutation(row: ExpenseRow, action: 'EDIT' | 'DELETE') {
+    if (!allowedToMutate(row)) return;
+    setSelected(null);
+    setMutation({ action, expense: row });
+  }
+  function saveMutation(value: ExpenseMutationSuccess) {
+    setMutation(null);
+    setSelected(null);
+    setMutationSuccess(value);
+    // The financial mutation already committed on the server. Refreshing the
+    // read model cannot undo success or safely justify repeating the write.
+    void Promise.allSettled([
+      queryClient.invalidateQueries({ queryKey: ['finance-expense-history-wib'] }),
+      queryClient.invalidateQueries({ queryKey: ['expense-change-history'] }),
+    ]);
+  }
+
   const filtered = useMemo(() => {
     const term = search.trim().toLocaleLowerCase('id-ID');
     return (data?.rows ?? []).filter(row =>
@@ -121,6 +197,10 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
           Arsip pengeluaran per tanggal pencatatan. Semua waktu menggunakan WIB.
         </p></div>
       </div>
+      {mutationCapability.data === true && <Button type="button" size="sm" variant="outline"
+        className="kf-expense-day-button" onClick={() => setAuditOpen(true)}>
+        <History size={15} /> Riwayat Koreksi
+      </Button>}
     </div>
 
     <div className="kf-expense-filters grid gap-3 rounded-xl border border-gold/25 bg-background/35 p-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -191,11 +271,12 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
     {isPending && !isTraining && <p role="status" className="py-5 text-sm text-muted-foreground">Memuat riwayat pengeluaran dari database…</p>}
     {!isPending && !error && !isTraining && <>
       <div className="kf-expense-warm-table overflow-x-auto rounded-xl border border-[#dac49d]">
-        <table className="w-full min-w-[1080px] font-sans text-left text-sm">
+        <table className="w-full min-w-[1200px] font-sans text-left text-sm">
           <thead className="kf-expense-ledger-head uppercase">
             <tr><th scope="col" className="px-3 py-3 text-center">No.</th><th className="px-3 py-3">Waktu</th><th className="px-3 py-3">ID Pengeluaran</th><th className="px-3 py-3">Jenis</th>
               <th className="px-3 py-3">Keperluan</th><th className="px-3 py-3">Catatan</th><th className="px-3 py-3">Sesi Kas</th>
-              <th className="px-3 py-3 text-right">Nominal</th></tr>
+              <th className="px-3 py-3 text-right">Nominal</th>
+              <th className="px-3 py-3 text-center">Aksi</th></tr>
           </thead>
           <tbody>{visible.map((row,index)=><tr key={row.id}>
             <td className="kf-expense-ledger-number whitespace-nowrap px-3 py-3 text-center tabular-nums">{index + 1}</td>
@@ -210,16 +291,75 @@ export function RiwayatPengeluaranKeuangan({ isTraining }: { isTraining: boolean
             <td className="kf-expense-note max-w-[180px] break-words px-3 py-3">{splitExpenseNote(row.note).catatan}</td>
             <td className="kf-expense-ledger-session max-w-[180px] break-words px-3 py-3">{sessionEmployee(row.session_id)}</td>
             <td className="kf-expense-ledger-amount whitespace-nowrap px-3 py-3 text-right tabular-nums">{rupiah(row.amount)}</td>
-          </tr>)}{visible.length===0 && <tr><td colSpan={8} className="p-6 text-center">{totalRows > 0 && hasFilter ? 'Tidak ada pengeluaran yang sesuai filter pada ' : 'Belum ada riwayat pengeluaran pada '}{financeExpenseDayLabel(day)}.</td></tr>}</tbody>
+            <td className="kf-expense-ledger-actions px-2 py-3 text-center">
+              <div className="kf-expense-ledger-actions-inner">
+                <Button type="button" size="sm" variant="outline" disabled={!allowedToMutate(row)}
+                  title={allowedToMutate(row) ? 'Edit pengeluaran' : 'Hanya pengeluaran pada sesi OPEN tanpa riwayat setoran yang dapat dikoreksi'}
+                  aria-label={`Edit pengeluaran ${row.expense_number || 'tanpa nomor'}`}
+                  onClick={() => openMutation(row, 'EDIT')}><Pencil size={14}/>Edit</Button>
+                <Button type="button" size="sm" variant="outline" data-delete="true" disabled={!allowedToMutate(row)}
+                  title={allowedToMutate(row) ? 'Hapus pengeluaran' : 'Sesi ditutup atau sudah memiliki riwayat setoran'}
+                  aria-label={`Hapus pengeluaran ${row.expense_number || 'tanpa nomor'}`}
+                  onClick={() => openMutation(row, 'DELETE')}><Trash2 size={14}/>Hapus</Button>
+              </div>
+            </td>
+          </tr>)}{visible.length===0 && <tr><td colSpan={9} className="p-6 text-center">{totalRows > 0 && hasFilter ? 'Tidak ada pengeluaran yang sesuai filter pada ' : 'Belum ada riwayat pengeluaran pada '}{financeExpenseDayLabel(day)}.</td></tr>}</tbody>
           <tfoot className="kf-expense-ledger-footer">
             <tr>
-              <th scope="row" colSpan={7} className="px-3 py-3 text-right">{hasFilter ? 'Total sesuai filter' : 'Total pengeluaran'}</th>
+              <th scope="row" colSpan={8} className="px-3 py-3 text-right">{hasFilter ? 'Total sesuai filter' : 'Total pengeluaran'}</th>
               <td className="kf-expense-ledger-total px-3 py-3 text-right font-bold tabular-nums">{rupiah(sum)}</td>
             </tr>
           </tfoot>
         </table>
       </div>
     </>}
+
+    {auditOpen && <div className="expense-mutation-overlay" role="presentation">
+      <section className="expense-mutation-dialog w-full max-w-xl" role="dialog" aria-modal="true"
+        aria-labelledby="expense-audit-title">
+        <div className="expense-mutation-heading">
+          <div><p>AUDIT KEUANGAN</p><h2 id="expense-audit-title"><History size={20}/>Riwayat Koreksi Pengeluaran</h2></div>
+          <Button type="button" variant="ghost" size="icon" onClick={() => setAuditOpen(false)} aria-label="Tutup Riwayat Koreksi"><X size={18}/></Button>
+        </div>
+        {auditHistory.isLoading && <p className="py-4 text-sm">Memuat riwayat koreksi…</p>}
+        {auditHistory.error && <p role="alert" className="expense-mutation-error">{auditHistory.error instanceof Error ? auditHistory.error.message : 'Riwayat audit tidak tersedia'}</p>}
+        {auditHistory.data && <div className="mt-3 max-h-[55dvh] space-y-2 overflow-y-auto">
+          {auditHistory.data.map(event => <article key={event.id} className="rounded-xl border border-gold/30 p-3 text-sm">
+            <div className="flex flex-wrap justify-between gap-2 font-bold">
+              <span>{event.expense_number} · {event.operation === 'DELETE' ? 'Dihapus' : 'Diedit'}</span>
+              <time className="text-xs font-normal">{tanggalWib(event.recorded_at)}</time>
+            </div>
+            <p className="mt-1 text-xs">{event.reason}</p>
+            <p className="mt-1 text-xs">Oleh: {operator(event.actor_id)}</p>
+            <p className="mt-1 text-xs">Sebelum: {rupiah(Number(event.before_snapshot.amount))}{event.after_snapshot
+              ? ` · Sesudah: ${rupiah(Number(event.after_snapshot.amount))}`
+              : ' · Pengeluaran dihapus'}</p>
+          </article>)}
+          {auditHistory.data.length === 0 && <p className="py-4 text-center text-sm">Belum ada koreksi pengeluaran.</p>}
+        </div>}
+        <div className="expense-mutation-footer"><Button variant="outline" onClick={() => setAuditOpen(false)}>Selesai</Button></div>
+      </section>
+    </div>}
+
+    {mutation && <ExpenseMutationDialog
+      key={mutation.expense.id + mutation.action}
+      selected={mutation}
+      categoryChoices={optionRows.filter(row => row.kind === 'jenis').map(row => row.name)}
+      purposeChoices={optionRows.filter(row => row.kind === 'keperluan').map(row => row.name)}
+      onCancel={() => setMutation(null)}
+      onSaved={saveMutation}
+    />}
+    {mutationSuccess && <PopupBerhasil
+      title={mutationSuccess.action === 'EDIT' ? 'Edit Pengeluaran Berhasil!' : 'Hapus Pengeluaran Berhasil!'}
+      subtitle={mutationSuccess.action === 'EDIT'
+        ? 'Perubahan pengeluaran sudah disimpan dan dicatat dalam audit.'
+        : 'Pengeluaran dihapus dari sesi kas OPEN dan riwayat penghapusan tetap disimpan.'}
+      number={mutationSuccess.expenseNumber}
+      onClose={() => setMutationSuccess(null)}>
+      <div className="cib-actions cib-actions-single">
+        <Button type="button" className="cib-digital" onClick={() => setMutationSuccess(null)}>Selesai</Button>
+      </div>
+    </PopupBerhasil>}
 
     {selected && <div className="fixed inset-0 z-[90] grid place-items-center bg-black/80 p-4 backdrop-blur-md" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setSelected(null);}}>
       <section role="dialog" aria-modal="true" aria-labelledby="expense-detail-title" className="kf-expense-detail-dialog w-full max-w-lg rounded-2xl border border-gold/50 bg-[#151310] p-5 text-[#fff8e8] shadow-[0_25px_70px_rgba(0,0,0,.5)]">

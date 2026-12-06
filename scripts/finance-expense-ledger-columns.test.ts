@@ -52,7 +52,8 @@ test('Expense history has exact requested table headers and no Method column', (
   expect(tbody).not.toContain('sessionDate(row.session_id)');
   expect(src).not.toContain('Saldo dan transaksi asli tidak diubah.');
   expect(src).not.toContain('detail ini tidak mengubah kas.');
-  expect(src).toContain('colSpan={8}');
+  expect(src).toContain('colSpan={9}'); // 9 columns including Aksi
+  expect(src).toContain('colSpan={8}'); // Footer labels before Nominal
   expect(thead).not.toContain('>Detail</th>');
   expect(tbody).not.toContain('kf-expense-warm-detail');
   expect(tbody).toContain('className="kf-expense-id-button inline-flex items-center justify-center"');
@@ -60,7 +61,7 @@ test('Expense history has exact requested table headers and no Method column', (
   expect(tbody).toContain('onClick={() => setSelected(row)}');
   expect(tbody).toContain('kf-expense-ledger-kind px-3 py-3 font-bold');
   const footer=table.slice(table.indexOf('<tfoot'),table.indexOf('</tfoot>'));
-  expect(footer).toContain('colSpan={7}');
+  expect(footer).toContain('colSpan={8}');
   expect(footer).toContain('kf-expense-ledger-total');
   expect(footer).toContain('rupiah(sum)');
   expect(src).toContain("<FileClock size={22}");
@@ -90,7 +91,7 @@ test('ID Pengeluaran uses the same capsule as Tim & Akses and keeps accessible k
   expect(css).toContain('.kf-expense-warm-table tfoot.kf-expense-ledger-footer');
 });
 
-test('History stays read-only while previous/next use adjacent WIB calendar days', () => {
+test('History stays read-only except auditable server-controlled corrections, with adjacent WIB days', () => {
   const src=readFileSync('src/components/riwayat-pengeluaran-keuangan.tsx','utf8');
   expect(src).toContain('financeExpenseDayWib');
   expect(src).toContain('pilihTanggal(previousDay)');
