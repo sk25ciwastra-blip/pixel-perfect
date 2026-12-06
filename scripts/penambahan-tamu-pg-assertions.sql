@@ -170,4 +170,50 @@ BEGIN
  THEN RAISE EXCEPTION 'FAIL rollback altered guests or money'; END IF;
 END $rollback$;
 
+-- A FINAL (closed) cash session must not accept new paid guest additions.
+INSERT INTO public.finance_cash_sessions(id,opened_by,status)
+VALUES('dddddddd-dddd-4ddd-8ddd-dddddddddd02','11111111-1111-4111-8111-111111111111','FINAL');
+DO $deny$ BEGIN
+ BEGIN
+  PERFORM public.add_extra_guests(
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',4,1,50000,
+    '[{"method":"Cash","amount":50000,"idempotency_key":"cccccccc-1111-4111-8111-111111111120"}]'::jsonb,
+    'dddddddd-dddd-4ddd-8ddd-dddddddddd02','99999999-1111-4111-8111-111111111120');
+  RAISE EXCEPTION 'FAIL FINAL session accepted a payment';
+ EXCEPTION WHEN OTHERS THEN
+  IF SQLERRM NOT LIKE '%Sesi kas tidak aktif%' THEN RAISE; END IF;
+ END;
+END $deny$;
+
+-- Corrupted legacy guest headcount and cumulative extra fee must fail closed.
+DO $deny$
+DECLARE txid uuid := 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1';
+BEGIN
+ UPDATE public.transactions SET extra_guest_charge=0 WHERE id=txid;
+ BEGIN
+  PERFORM public.add_extra_guests(txid,4,1,50000,
+    '[{"method":"Cash","amount":50000,"idempotency_key":"cccccccc-1111-4111-8111-111111111121"}]'::jsonb,
+    'dddddddd-dddd-4ddd-8ddd-dddddddddddd','99999999-1111-4111-8111-111111111121');
+  RAISE EXCEPTION 'FAIL corrupted headcount/charge accepted';
+ EXCEPTION WHEN OTHERS THEN
+  IF SQLERRM NOT LIKE '%tidak konsisten%' THEN RAISE; END IF;
+ END;
+ UPDATE public.transactions SET extra_guest_charge=100000 WHERE id=txid;
+END $deny$;
+
+-- Completed transactions are read-only for extra guests, even with an open session.
+DO $deny$
+DECLARE txid uuid := 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee3';
+BEGIN
+ UPDATE public.transactions SET status='check_out' WHERE id=txid;
+ BEGIN
+  PERFORM public.add_extra_guests(txid,2,1,50000,
+    '[{"method":"Cash","amount":50000,"idempotency_key":"cccccccc-1111-4111-8111-111111111122"}]'::jsonb,
+    'dddddddd-dddd-4ddd-8ddd-dddddddddddd','99999999-1111-4111-8111-111111111122');
+  RAISE EXCEPTION 'FAIL completed transaction accepted additional guests';
+ EXCEPTION WHEN OTHERS THEN
+  IF SQLERRM NOT LIKE '%hanya untuk Booking atau Check-in aktif%' THEN RAISE; END IF;
+ END;
+END $deny$;
+
 ROLLBACK;
