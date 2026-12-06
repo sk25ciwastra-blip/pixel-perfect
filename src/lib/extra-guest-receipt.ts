@@ -3,6 +3,7 @@ import {
   openReceiptPrintPreview,
   openReceiptPrintWindow,
   type ReceiptPrintData,
+  type CompactExtraGuestPrint,
 } from '@/lib/receipt-print';
 
 /**
@@ -42,9 +43,13 @@ export async function issueExtraGuestReceipts(paymentIds: string[]): Promise<voi
 export async function printExtraGuestReceipts(
   paymentIds: string[],
   keys: Map<string, string>,
+  compact: CompactExtraGuestPrint,
 ): Promise<void> {
-  if (!paymentIds.length || paymentIds.length > 2) {
-    throw new Error('Tidak ada pembayaran tambahan untuk dicetak.');
+  if (!paymentIds.length || paymentIds.length > 2 ||
+      extraGuestPaymentIds(paymentIds).length !== paymentIds.length ||
+      compact.paymentCount !== paymentIds.length ||
+      !Number.isSafeInteger(compact.chargeTotal) || compact.chargeTotal <= 0) {
+    throw new Error('Rincian pembayaran Tambah Tamu untuk dicetak belum valid.');
   }
   const popup = openReceiptPrintWindow();
   try {
@@ -63,7 +68,12 @@ export async function printExtraGuestReceipts(
       }
       receipts.push(data);
     }
-    await openReceiptPrintPreview(receipts, popup);
+    const paid = receipts.reduce((sum, receipt) => sum + Number(receipt.receipt_snapshot?.current_payment?.amount ?? 0), 0);
+    if (paid !== compact.chargeTotal ||
+        receipts.some(receipt => receipt.receipt_snapshot?.current_payment?.charge_kind !== 'extra_guest')) {
+      throw new Error('Snapshot struk tidak cocok dengan pembayaran tamu tambahan.');
+    }
+    await openReceiptPrintPreview(receipts, popup, compact);
     const reports = await Promise.all(receipts.map(receipt => rpc('record_receipt_print_result', {
       _print_request_id: receipt.print_request_id,
       _status: 'PRINT_DIALOG_OPENED',
