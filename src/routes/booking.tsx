@@ -1,6 +1,9 @@
 import { rpc } from "@/lib/data-live";
 import { openWhatsApp } from '@/lib/whatsapp';
 import { DetailTransaksi } from '@/components/detail-transaksi';
+import { PindahKamarBerhasil, type RoomTransferSuccess } from '@/components/pindah-kamar-berhasil';
+import '@/components/tambah-tamu-reference.css';
+import '@/components/pindah-kamar-reference.css';
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarPlus, X, Search, CalendarDays, ArrowUpDown, User, Phone, Clock, Circle, ChevronRight, Settings2, ArrowLeftRight } from 'lucide-react';
@@ -120,6 +123,7 @@ function Halaman() {
   const [transferReason, setTransferReason] = useState('');
   const [transferError, setTransferError] = useState('');
   const [transferBusy, setTransferBusy] = useState(false);
+  const [transferSuccess, setTransferSuccess] = useState<RoomTransferSuccess | null>(null);
   const [transferPaymentMethod, setTransferPaymentMethod] = useState<MetodePembayaran>('Cash');
   const [transferSecondMethod, setTransferSecondMethod] = useState<MetodePembayaran | ''>('');
   const [transferSplitAmount, setTransferSplitAmount] = useState('');
@@ -314,6 +318,7 @@ const {
     if (!tx || (tx.status === 'booking'
       && (!tx.scheduled_check_in || !tx.scheduled_check_out || Date.parse(tx.scheduled_check_out) <= Date.now()))
       || (tx.status === 'check_in' && (!tx.ends_at || Date.parse(tx.ends_at) <= Date.now()))) return;
+    setTransferSuccess(null);
     setTransferBookingId(tx.id);
     setTransferTargetRoomId('');
     setTransferConfirmation('');
@@ -385,11 +390,22 @@ const {
         if (error.message.includes('biaya telah berubah')) void packagePrices.refresh();
         return;
       }
+      // The official RPC committed the move. Show the premium success popup
+      // even if an unrelated refetch fails; never retry the transfer/payment.
+      const movedNumber = transferBooking.transaction_number;
       setTransferBookingId('');
+      setTransferSuccess({
+        transactionNumber: movedNumber,
+        sourceRoomNumber: oldRoom,
+        destinationRoomNumber: destination.room_number,
+        charge: fee,
+        mode: transferBooking.status === 'booking' ? 'booking' : 'check_in',
+      });
       const updated = await Promise.allSettled([transactions.refresh(), rooms.refresh(), payments.refresh()]);
-      setAdminResult(updated.every(v => v.status === 'fulfilled')
-        ? `Pindah kamar berhasil: ${oldRoom} → ${destination.room_number}. Tambahan ${rupiah(fee)} tercatat.`
-        : `Pindah kamar berhasil: ${oldRoom} → ${destination.room_number}. Perbarui daftar untuk memeriksa hasilnya.`);
+      if (updated.some(result => result.status === 'rejected')) {
+        setTransferSuccess(current => current?.transactionNumber === movedNumber
+          ? { ...current, refreshFailed: true } : current);
+      }
     } catch (error) {
       setTransferError(error instanceof Error ? error.message : 'Pindah kamar tidak dapat diselesaikan.');
     } finally {
@@ -1018,6 +1034,10 @@ Terima kasih.`;
             </div>
           </div>
         </div>
+      )}
+
+      {transferSuccess && (
+        <PindahKamarBerhasil transfer={transferSuccess} onClose={() => setTransferSuccess(null)} />
       )}
 
       {adminBooking && canManageBooking && (
