@@ -939,9 +939,11 @@ function Ringkasan() {
                   </div>
                 </div>
               ) : (
-                <div className="db-room-status-table mx-4 mb-0 min-h-0 min-w-0 flex-1 overflow-auto rounded-lg tabel-krem shadow-lg" aria-label="Daftar kamar terisi dan booking hari ini">
-                  <table className="pemisah-kolom db-room-status-grid w-full min-w-[768px] table-fixed text-center text-xs font-semibold [&_th]:text-center [&_td]:text-center xl:min-w-0">
-                    <colgroup>
+                <div className="db-room-status-table mx-4 mb-0 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-auto overflow-y-hidden rounded-lg tabel-krem shadow-lg" aria-label="Daftar kamar terisi dan booking hari ini">
+  <div className="db-room-status-table-inner flex min-h-0 w-full flex-1 flex-col">
+    <div className="db-room-table-head shrink-0 overflow-hidden" aria-hidden="true">
+      <table className="pemisah-kolom db-room-status-grid w-full table-fixed text-center text-xs font-semibold [&_th]:text-center [&_td]:text-center">
+        <colgroup>
                       <col className="w-[38px]" />
                       <col className="w-[89px]" />
                       <col className="w-[62px]" />
@@ -953,7 +955,7 @@ function Ringkasan() {
                       <col className="w-[90px]" />
                       <col className="w-[98px]" />
                     </colgroup>
-                    <thead className="sticky top-0 z-10 bg-navy-deep text-[11px] [&_th]:normal-case [&_th]:tracking-normal [&_th]:text-foreground [&_th]:font-bold">
+        <thead className="bg-navy-deep text-[11px] [&_th]:normal-case [&_th]:tracking-normal [&_th]:text-foreground [&_th]:font-bold">
                       <tr className="border-b border-gold/20">
                         <th scope="col" className="px-1 py-2 font-semibold" title="Alarm Visual Status">AVS</th>
                         <th scope="col" className="px-1 py-2 font-semibold">Tipe Kamar</th>
@@ -967,7 +969,37 @@ function Ringkasan() {
                         <th scope="col" className="px-1 py-2 text-center font-semibold">Aksi</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gold/10">
+      </table>
+    </div>
+    <div className="db-room-table-scroll min-h-0 flex-1 overflow-y-auto" role="region" tabIndex={0} aria-label="Daftar kamar terisi dan booking hari ini">
+      <table className="pemisah-kolom db-room-status-grid w-full table-fixed text-center text-xs font-semibold [&_th]:text-center [&_td]:text-center">
+        <colgroup>
+                      <col className="w-[38px]" />
+                      <col className="w-[89px]" />
+                      <col className="w-[62px]" />
+                      <col />
+                      <col className="w-[126px]" />
+                      <col className="w-[66px]" />
+                      <col className="w-[52px]" />
+                      <col className="w-[52px]" />
+                      <col className="w-[90px]" />
+                      <col className="w-[98px]" />
+                    </colgroup>
+        <thead className="sr-only">
+                      <tr className="border-b border-gold/20">
+                        <th scope="col" className="px-1 py-2 font-semibold" title="Alarm Visual Status">AVS</th>
+                        <th scope="col" className="px-1 py-2 font-semibold">Tipe Kamar</th>
+                        <th scope="col" className="px-1 py-2 font-semibold">No. Kamar</th>
+                        <th scope="col" className="px-1 py-2 font-semibold">Nama Tamu</th>
+                        <th scope="col" className="px-1 py-2 font-semibold">ID Transaksi</th>
+                        <th scope="col" className="px-1 py-2 font-semibold">Kode Paket</th>
+                        <th scope="col" className="px-1 py-2 whitespace-nowrap font-semibold">CI</th>
+                        <th scope="col" className="px-1 py-2 whitespace-nowrap font-semibold">CO</th>
+                        <th scope="col" className="px-1 py-2 font-semibold">Timer</th>
+                        <th scope="col" className="px-1 py-2 text-center font-semibold">Aksi</th>
+                      </tr>
+                    </thead>
+<tbody className="divide-y divide-gold/10">
                       {statusKamarBaris.map(({ room, roomType, terisi, booking, bookingBerikutnya }) => {
                         const item = terisi?.transaksi ?? booking;
                         const guest = terisi?.guest ?? guests.rows.find((guestItem) => guestItem.id === booking?.guest_id);
@@ -1132,7 +1164,9 @@ function Ringkasan() {
                       })}
                     </tbody>
                   </table>
-                </div>
+    </div>
+  </div>
+</div>
               )}
               <div className="db-room-operational-note flex h-10 min-w-0 flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 px-3 py-0 max-sm:h-auto max-sm:min-h-10 max-sm:py-1" role="note" aria-label="Informasi Operasional">
                 <span className="db-room-operational-note-icon inline-flex size-5 shrink-0 items-center justify-center" aria-hidden="true">
@@ -1168,10 +1202,12 @@ function Ringkasan() {
                   </div>
                 </div>
               ) : (
-                <div className="db-activity-table mx-4 mb-0 min-h-0 min-w-0 flex-1 overflow-auto rounded-lg tabel-krem shadow-lg" aria-label="Daftar aktivitas terbaru yang dapat digulir">
-                  <table className="db-activity-grid w-full min-w-0 table-fixed text-center text-xs font-semibold pemisah-kolom [&_th]:text-center [&_td]:text-center">
-                    <colgroup><col /><col /><col /><col /><col /></colgroup>
-                    <thead className="sticky top-0 z-10">
+                <div className="db-activity-table mx-4 mb-0 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-auto overflow-y-hidden rounded-lg tabel-krem shadow-lg" aria-label="Daftar aktivitas terbaru yang dapat digulir">
+  <div className="db-activity-table-inner flex min-h-0 w-full flex-1 flex-col">
+    <div className="db-activity-table-head shrink-0 overflow-hidden" aria-hidden="true">
+      <table className="db-activity-grid w-full min-w-0 table-fixed text-center text-xs font-semibold pemisah-kolom [&_th]:text-center [&_td]:text-center">
+        <colgroup><col /><col /><col /><col /><col /></colgroup>
+        <thead>
                       <tr>
                         <th scope="col">Waktu</th>
                         <th scope="col">Detail Transaksi</th>
@@ -1180,7 +1216,21 @@ function Ringkasan() {
                         <th scope="col">Nominal</th>
                       </tr>
                     </thead>
-                    <tbody>
+      </table>
+    </div>
+    <div className="db-activity-table-scroll min-h-0 flex-1 overflow-y-auto" role="region" tabIndex={0} aria-label="Daftar aktivitas terbaru yang dapat digulir">
+      <table className="db-activity-grid w-full min-w-0 table-fixed text-center text-xs font-semibold pemisah-kolom [&_th]:text-center [&_td]:text-center">
+        <colgroup><col /><col /><col /><col /><col /></colgroup>
+        <thead className="sr-only">
+                      <tr>
+                        <th scope="col">Waktu</th>
+                        <th scope="col">Detail Transaksi</th>
+                        <th scope="col">ID Transaksi</th>
+                        <th scope="col">Metode</th>
+                        <th scope="col">Nominal</th>
+                      </tr>
+                    </thead>
+<tbody>
                       {transaksiTerbaru.map((t) => {
                         const metodeDitampilkan = t.metode.map((metode) => {
                           const kode = metode.toLowerCase();
@@ -1249,7 +1299,9 @@ function Ringkasan() {
                       })}
                     </tbody>
                   </table>
-                </div>
+    </div>
+  </div>
+</div>
               )}
               <div className="db-room-operational-note db-activity-operational-note flex h-10 min-w-0 flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 px-3 py-0 max-sm:h-auto max-sm:min-h-10 max-sm:py-1" role="note" aria-label="Informasi Aktivitas">
                 <span className="db-room-operational-note-icon inline-flex size-5 shrink-0 items-center justify-center" aria-hidden="true">

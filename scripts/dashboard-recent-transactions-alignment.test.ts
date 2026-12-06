@@ -32,15 +32,25 @@ test('activity table reuses Status Kamar panel and warm-white table design', () 
   expect(css).toContain('.db-panel-operasional .db-activity-table .db-activity-grid tbody td:not(:last-child)');
   expect(css).toContain('border-right: 1px solid color-mix(in oklab, var(--premium-line) 80%, transparent);');
   expect(css).toContain('.db-activity-identity { text-align: center !important; }');
+  const nameStyles = css.slice(css.indexOf('.db-activity-name {'), css.indexOf('.db-activity-detail-suffix'));
+  const timeStyles = css.slice(css.indexOf('.db-activity-time {'), css.indexOf('.db-activity-time-date {'));
+  for (const rule of ['font-size: 13px;', 'font-weight: 700;', 'line-height: 1.1;', 'color: var(--premium-ink);'])
+    expect(nameStyles.includes(rule) && timeStyles.includes(rule)).toBe(true);
+  expect(css).toContain('.db-activity-detail-suffix { font-weight: inherit; }');
+  expect(css).toContain('.db-activity-subdetail {\n  margin-top: 2px;');
   expect(css).toMatch(/\.db-activity-name \{[^}]*text-transform: uppercase;/);
   expect(css).toContain('margin-inline: auto;');
   expect(css).toContain('padding-inline: 6px;');
-  const headings = [...block.matchAll(/<th scope="col">([^<]+)<\/th>/g)].map((match) => match[1]);
+  const header = block.slice(block.indexOf('db-activity-table-head'), block.indexOf('db-activity-table-scroll'));
+  const headings = [...header.matchAll(/<th scope="col">([^<]+)<\/th>/g)].map((match) => match[1]);
   expect(headings).toEqual(['Waktu', 'Detail Transaksi', 'ID Transaksi', 'Metode', 'Nominal']);
   expect(block).toContain('<colgroup><col /><col /><col /><col /><col /></colgroup>');
   expect(block).not.toContain('db-activity-flow');
   expect(block.indexOf('db-activity-time')).toBeLessThan(block.indexOf('db-activity-identity'));
-  expect(block).toContain('className="sticky top-0 z-10"');
+  expect(block).toContain('db-activity-table-head shrink-0 overflow-hidden');
+  expect(block).toContain('db-activity-table-scroll min-h-0 flex-1 overflow-y-auto');
+  expect(block).not.toContain('className="sticky top-0 z-10"');
+  expect(block).toContain('<thead className="sr-only">');
   expect(block).toContain('Informasi Aktivitas');
   expect(block).toContain('db-room-operational-note-icon');
   expect(block).toContain('db-room-operational-note-heading');
