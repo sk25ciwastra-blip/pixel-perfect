@@ -1267,7 +1267,14 @@ function Ringkasan() {
                                 {t.judul}{t.detailAkhiran && <span className="db-activity-detail-suffix"> · {t.detailAkhiran}</span>}
                               </p>
                               <p className="db-activity-subdetail" title={[t.sub, t.lokasi].filter(Boolean).join(" · ")}>
-                                {t.sub}{t.lokasi && <span> · {t.lokasi}</span>}
+                                {t.sub}{t.lokasi && (
+                                  <span> · {t.lokasi.split(" | ").map((bagian, index) => (
+                                    <span key={`${index}-${bagian}`}>
+                                      {index > 0 && <span className="db-activity-location-divider"> | </span>}
+                                      {bagian}
+                                    </span>
+                                  ))}</span>
+                                )}
                               </p>
                               {t.jenis === "keluar" && catatanAktivitas && (
                                 <span className="sr-only">{catatanAktivitas}</span>
@@ -1310,9 +1317,9 @@ function Ringkasan() {
                 <span className="db-room-operational-note-heading shrink-0">Informasi Aktivitas</span>
                 <span className="db-room-operational-colon shrink-0" aria-hidden="true">:</span>
                 <p className="db-room-operational-note-text db-activity-legend-text min-w-0 text-[11px] italic leading-snug">
-                  Gulir hingga 20 aktivitas
+                  Terbaru ditampilkan di atas
                   <span className="db-room-note-separator" aria-hidden="true"> / </span>
-                  Klik ID untuk rincian.
+                  Klik baris untuk rincian.
                 </p>
               </div>
             </section>

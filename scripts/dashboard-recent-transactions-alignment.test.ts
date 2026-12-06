@@ -58,8 +58,15 @@ test('activity table reuses Status Kamar panel and warm-white table design', () 
   expect(css).not.toContain('flex: 0 0 108px;');
   expect(css).not.toContain('height: 108px;');
   expect(block).not.toContain('Lihat semua');
-  expect(block).toContain('Gulir hingga 20 aktivitas');
-  expect(block).toContain('Klik ID untuk rincian.');
+  expect(block).toContain('Terbaru ditampilkan di atas');
+  expect(block).toContain('Klik baris untuk rincian.');
+  expect(block).not.toContain('Gulir hingga 20 aktivitas');
+  expect(block).toContain('t.lokasi.split(" | ")');
+  expect(block).toContain('db-activity-location-divider');
+  const secondLineCss = css.slice(css.indexOf('.db-activity-subdetail {'), css.indexOf('.db-activity-reference {'));
+  expect(secondLineCss).toContain('font-size: 9.5px;');
+  expect(secondLineCss).toContain('color: var(--gold-dark);');
+  expect(secondLineCss).toContain('font-weight: 850;');
   expect(block).not.toContain('Hijau = pemasukan');
   expect(block).not.toContain('Merah = pengeluaran.');
   expect(block).toContain('db-activity-legend-text');
