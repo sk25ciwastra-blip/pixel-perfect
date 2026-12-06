@@ -5,6 +5,9 @@ on:
       - 'supabase/pending/20261206_add_guests_to_active_transaction_DRAFT.sql'
       - 'scripts/penambahan-tamu-pg-fixture.sql'
       - 'scripts/extra-guest-room-transfer-interoperability.test.sql'
+      - 'scripts/staging-checkout-baseline-20261206.sql'
+      - 'scripts/checkout-embedded-charge-integration.test.sql'
+      - 'supabase/pending/20261206_checkout_embedded_charge_compatibility_DRAFT.sql'
       - '.github/workflows/b25-guest-room-migrations-interoperability.yml'
   workflow_dispatch:
 
@@ -53,6 +56,12 @@ jobs:
           fi
       - name: Prove combined Booking/Check-in, payment, commission, HK and both charge kinds
         run: docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/scripts/extra-guest-room-transfer-interoperability.test.sql
+      - name: Install audited STAGING checkout baseline into synthetic PostgreSQL
+        run: docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/scripts/staging-checkout-baseline-20261206.sql
+      - name: Apply hash-guarded checkout compatibility (draft, not deployed)
+        run: docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/supabase/pending/20261206_checkout_embedded_charge_compatibility_DRAFT.sql
+      - name: Verify checkout never double-charges ExtraGuest/Pindah but adds legacy Extend
+        run: docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/scripts/checkout-embedded-charge-integration.test.sql
       - name: Remove disposable database
         if: always()
         run: docker rm -f b25_cross_feature || true
