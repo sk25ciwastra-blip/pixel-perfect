@@ -21,6 +21,7 @@ import {
   ReceiptText,
   Sparkles,
   ChevronRight,
+  ChevronLeft,
   ChevronDown,
   Receipt,
   BarChart3,
@@ -194,6 +195,16 @@ const statusKamarMap = { ready: "siap", occupied: "terisi", dirty: "perlu", clea
 
 function Ringkasan() {
   const navigate = useNavigate();
+  const roomTableScroll = useRef<HTMLDivElement>(null);
+  const activityTableScroll = useRef<HTMLDivElement>(null);
+  function geserTabel(panel: 'kamar' | 'aktivitas', arah: -1 | 1) {
+    const element = (panel === 'kamar' ? roomTableScroll : activityTableScroll).current;
+    if (!element) return;
+    // The scroll owner is the outer frame, not the nested body. Explicit
+    // mobile content widths guarantee scrollWidth > clientWidth.
+    const distance = Math.max(180, Math.round(element.clientWidth * 0.78));
+    element.scrollBy({ left: arah * distance, behavior: 'smooth' });
+  }
   const { peran, nama, posisi, posisiKode, masuk, training } = usePeran();
 
   const canReadFullActivity = peran === "owner" || posisiKode === "supervisor";
@@ -925,6 +936,15 @@ function Ringkasan() {
                   <span className="text-xs text-muted-foreground">Kamar {overtimePerluTindakan.map(({ room }) => room?.room_number ?? "—").join(", ")} · Klik untuk lihat keterangan</span>
                 </button>
               )}
+              {statusKamarBaris.length > 0 && (
+                <div className="db-mobile-scroll-nav mx-4" role="group" aria-label="Navigasi horizontal tabel Status Kamar">
+                  <span>Geser tabel untuk melihat kolom lainnya</span>
+                  <div className="db-mobile-scroll-nav-buttons">
+                    <Button type="button" variant="outline" size="icon" aria-label="Geser Status Kamar ke kiri" onClick={() => geserTabel('kamar', -1)}><ChevronLeft className="size-4" /></Button>
+                    <Button type="button" variant="outline" size="icon" aria-label="Geser Status Kamar ke kanan" onClick={() => geserTabel('kamar', 1)}><ChevronRight className="size-4" /></Button>
+                  </div>
+                </div>
+              )}
               {statusKamarBaris.length === 0 ? (
                 <div className="db-room-status-empty mx-4 mb-3 flex min-w-0 flex-1 items-center justify-center rounded-xl border border-dashed border-gold/25 bg-navy-deep/50 px-4 py-8 text-center sm:mx-5 sm:px-6">
                   <div className="flex max-w-xl flex-col items-center justify-center">
@@ -940,7 +960,7 @@ function Ringkasan() {
                   </div>
                 </div>
               ) : (
-                <div className="db-room-status-table mx-4 mb-0 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-auto overflow-y-hidden rounded-lg tabel-krem shadow-lg" role="region" tabIndex={0} aria-label="Daftar kamar terisi dan booking hari ini, dapat digeser kiri dan kanan">
+                <div ref={roomTableScroll} className="db-room-status-table mx-4 mb-0 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-auto overflow-y-hidden rounded-lg tabel-krem shadow-lg" role="region" tabIndex={0} aria-label="Daftar kamar terisi dan booking hari ini, dapat digeser kiri dan kanan">
   <div className="db-room-status-table-inner flex min-h-0 w-full flex-1 flex-col">
     <div className="db-room-table-head shrink-0 overflow-hidden" aria-hidden="true">
       <table className="pemisah-kolom db-room-status-grid w-full table-fixed text-center text-xs font-semibold [&_th]:text-center [&_td]:text-center">
@@ -1211,6 +1231,15 @@ function Ringkasan() {
                   </div>
                 </div>
               </div>
+              {transaksiTerbaru.length > 0 && (
+                <div className="db-mobile-scroll-nav mx-4" role="group" aria-label="Navigasi horizontal tabel Aktivitas Terbaru">
+                  <span>Geser tabel untuk melihat kolom lainnya</span>
+                  <div className="db-mobile-scroll-nav-buttons">
+                    <Button type="button" variant="outline" size="icon" aria-label="Geser Aktivitas Terbaru ke kiri" onClick={() => geserTabel('aktivitas', -1)}><ChevronLeft className="size-4" /></Button>
+                    <Button type="button" variant="outline" size="icon" aria-label="Geser Aktivitas Terbaru ke kanan" onClick={() => geserTabel('aktivitas', 1)}><ChevronRight className="size-4" /></Button>
+                  </div>
+                </div>
+              )}
               {transaksiTerbaru.length === 0 ? (
                 <div className="db-activity-empty mx-4 mb-0 flex min-w-0 flex-1 items-center justify-center rounded-xl border border-dashed border-gold/25 bg-navy-deep/50 px-4 py-8 text-center">
                   <div>
@@ -1219,7 +1248,7 @@ function Ringkasan() {
                   </div>
                 </div>
               ) : (
-                <div className="db-activity-table mx-4 mb-0 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-auto overflow-y-hidden rounded-lg tabel-krem shadow-lg" role="region" tabIndex={0} aria-label="Daftar aktivitas terbaru, dapat digeser kiri dan kanan">
+                <div ref={activityTableScroll} className="db-activity-table mx-4 mb-0 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-auto overflow-y-hidden rounded-lg tabel-krem shadow-lg" role="region" tabIndex={0} aria-label="Daftar aktivitas terbaru, dapat digeser kiri dan kanan">
   <div className="db-activity-table-inner flex min-h-0 w-full flex-1 flex-col">
     <div className="db-activity-table-head shrink-0 overflow-hidden" aria-hidden="true">
       <table className="db-activity-grid w-full min-w-0 table-fixed text-center text-xs font-semibold pemisah-kolom [&_th]:text-center [&_td]:text-center">
