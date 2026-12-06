@@ -7,7 +7,7 @@ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
   $$ SELECT nullif(current_setting('test.actor',true),'')::uuid $$;
 
 CREATE FUNCTION public.finance_is_booking_operator(uuid) RETURNS boolean LANGUAGE sql STABLE AS
-  $ SELECT $1 IN ('11111111-1111-4111-8111-111111111111'::uuid,'22222222-2222-4222-8222-222222222222'::uuid,'33333333-3333-4333-8333-333333333333'::uuid) $;
+  $actor_guard$ SELECT $1 IN ('11111111-1111-4111-8111-111111111111'::uuid,'22222222-2222-4222-8222-222222222222'::uuid,'33333333-3333-4333-8333-333333333333'::uuid) $actor_guard$;
 CREATE FUNCTION public.finance_is_owner_or_supervisor(uuid) RETURNS boolean LANGUAGE sql STABLE AS
   $owner$ SELECT $1='33333333-3333-4333-8333-333333333333'::uuid $owner$;
 CREATE FUNCTION public.finance_training_is_restricted(uuid) RETURNS boolean LANGUAGE sql STABLE AS
