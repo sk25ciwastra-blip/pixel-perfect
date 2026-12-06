@@ -58,9 +58,9 @@ assert.ok(guestAction.includes('compactTrigger') &&
   'Compact button retains accessible transaction-specific name');
 assert.ok(guestAction.includes('createPortal(<div') &&
   guestAction.includes('document.body)'), 'Popup remains visible beyond scrollable room table');
-assert.equal((table.match(/w-\\[116px\\]/g) || []).length, 1,
+assert.equal(table.split('w-[116px]').length - 1, 1,
   'Fixed header reserves action width for four buttons');
-assert.equal((bodyTable.match(/w-\\[116px\\]/g) || []).length, 1,
+assert.equal(bodyTable.split('w-[116px]').length - 1, 1,
   'Scrollable body colgroup matches fixed header');
 assert.ok(css.includes('nth-child(4) { width: 13%; }') &&
   css.includes('nth-child(10) { width: 18%; }'),
