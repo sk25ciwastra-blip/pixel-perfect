@@ -38,6 +38,11 @@ assert.ok(db.includes("IF _action='EDIT' THEN") &&
   db.includes('UPDATE public.finance_expenses SET amount=') &&
   db.includes('DELETE FROM public.finance_expenses WHERE id=rec.id;'),
   'Both actions are functional, not decorative buttons');
+assert.ok(db.includes('finance_expense_deleted_key_guard') &&
+  db.includes('BEFORE INSERT ON public.finance_expenses') &&
+  db.includes("a.operation='DELETE'") &&
+  db.includes("a.before_snapshot->>'idempotency_key'=NEW.idempotency_key::text"),
+  'Old finance expense create idempotency key cannot revive a deleted entry');
 assert.ok(db.includes('old_snapshot:=to_jsonb(rec)') &&
   db.includes('after_snapshot') &&
   db.includes('INSERT INTO public.finance_expense_changes') &&
