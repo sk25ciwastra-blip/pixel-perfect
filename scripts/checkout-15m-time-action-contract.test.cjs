@@ -27,6 +27,14 @@ const view=read('src/routes/index.tsx');
 const resolution=read('src/components/checkout-time-resolution.tsx');
 const migration=read('supabase/pending/20261206_checkout_15m_overtime_extend_ATOMIC_DRAFT.sql');
 const popupCss=read('src/components/checkout-premium-popup.css');
+const drizzleMigration=read('drizzle/migrations/0018_checkout_time_grace_resolution.sql');
+const drizzleJournal=JSON.parse(read('drizzle/migrations/meta/_journal.json'));
+assert.ok(drizzleJournal.entries.some(e=>e.idx===18&&e.tag==='0018_checkout_time_grace_resolution'),
+  'Correct native Drizzle migration history entry exists');
+assert.equal(drizzleMigration.trim(),
+  migration.replace(/^BEGIN;\\s*/m,'').replace(/\\s*COMMIT;\\s*$/,'').trim(),
+  'Registered Drizzle migration contains same checksum-guarded SQL as staged source');
+
 assert.ok(!popup.includes('Total Tagihan'), 'Do not confuse paid room price with checkout charge');
 assert.ok(!popup.includes('Total Transaksi'), 'Completed checkout should not look like another bill');
 assert.ok(popup.includes("waktuWib(checkout.endsAt)"),'Official ends_at displayed');
