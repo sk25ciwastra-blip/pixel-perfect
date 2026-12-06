@@ -58,7 +58,8 @@ test('Expense archive displays warm white ordered rows with stable page index',(
  expect(expense).toContain('kf-expense-warm-table');
  expect(expense).toContain('index + 1');
  expect(expense).toContain('colSpan={8}');
- expect(expense).toContain('colSpan={7}');
+ expect(expense).toContain('colSpan={9}'); // Empty state with Aksi
+ expect(expense).toContain('colSpan={8}'); // Footer labels
  expect(expense).toContain('No.');
  expect(css).toContain('.kf-expense-warm-table');
  expect(css).toContain('background:#fffaf0');
