@@ -20,6 +20,7 @@ import { ReceiptTransactionButton, ReceiptPrinterTestButton } from '@/components
 import { Pos58DemoDownload } from '@/components/pos58-demo-download';
 import { featureFlags } from '@/lib/feature-flags';
 import { batasCheckoutTransaksi } from '@/lib/transaction-checkout-deadline';
+import { TambahTamuAction } from '@/components/tambah-tamu-action';
 
 type DetailTransaksiProps = {
   transactionId: string;
@@ -87,6 +88,7 @@ export function DetailTransaksi({
   const viewOnly = mode === 'read-only' || posisiKode === 'inspector';
   const transaction = transactions.rows.find(item => item.id === transactionId);
   const payments = useTable('payments', !restricted, { column: 'transaction_id', value: transactionId });
+  const chargeEvents = useTable('finance_charge_events', !restricted, { column: 'transaction_id', value: transactionId });
   const guests = useTable('guests', !restricted && !!transaction?.guest_id, { column: 'id', value: transaction?.guest_id ?? '' });
   const rooms = useTable('rooms');
   const roomTypes = useTable('room_types');
@@ -161,6 +163,7 @@ export function DetailTransaksi({
     (item) => item.user_id === transaction.created_by,
   );
 
+  const extraGuestPaymentIds = new Set(chargeEvents.rows.filter(c => c.kind === 'extra_guest').map(c => c.id));
   const transactionPayments = payments.rows
     .filter((item) => item.transaction_id === transaction.id)
     .sort((a, b) =>
@@ -194,7 +197,11 @@ export function DetailTransaksi({
   type Peristiwa = { key: string; waktu: string | null; judul: string; ikon: LucideIcon; nada?: 'hijau' | 'abu' | undefined; metode?: string | undefined; jumlah?: number | undefined; oleh?: string | undefined; ket?: string | undefined };
   const peristiwa: Peristiwa[] = ([
     { key: 'buat', waktu: transaction.created_at, judul: viaBooking ? 'RESERVASI' : 'Transaksi dibuat', ikon: CalendarDays, oleh: creator?.name },
-    ...transactionPayments.map((p, index) => ({ key: p.id, waktu: p.created_at, judul: p.kind === 'dp' ? 'DOWN PAYMENT (DP)' : transactionPayments.length > 1 ? `PEMBAYARAN ${index + 1}` : labelJenisPembayaran[p.kind] ?? p.kind, ikon: CreditCard, metode: p.method.toUpperCase(), jumlah: Number(p.amount), oleh: namaPegawai(p.recorded_by) })),
+    ...transactionPayments.map((p, index) => ({ key: p.id, waktu: p.created_at, judul: extraGuestPaymentIds.has(p.charge_event_id ?? '') ? 'EXTRAGUEST' : p.kind === 'dp' ? 'DOWN PAYMENT (DP)' : transactionPayments.length > 1 ? `PEMBAYARAN ${index + 1}` : labelJenisPembayaran[p.kind] ?? p.kind, ikon: CreditCard, metode: p.method.toUpperCase(), jumlah: Number(p.amount), oleh: namaPegawai(p.recorded_by) })),
+    ...logs.rows.filter(entry => entry.action === 'extra_guests_added').map(entry => ({
+      key: entry.id, waktu: entry.created_at, judul: 'TAMU DITAMBAHKAN',
+      ikon: SquarePlus, oleh: namaPegawai(entry.user_id), ket: entry.description,
+    })),
     ...(transaction.started_at ? [{ key: 'in', waktu: transaction.started_at, judul: 'CHECK-IN', ikon: DoorOpen, nada: 'hijau' as const, oleh: viaBooking ? undefined : creator?.name }] : []),
   ] as Peristiwa[]).sort((a, b) => new Date(a.waktu ?? 0).getTime() - new Date(b.waktu ?? 0).getTime());
   if (transaction.status !== 'cancelled') peristiwa.push(transaction.checked_out_at
@@ -233,6 +240,8 @@ export function DetailTransaksi({
                     <Baris label="Kode Paket">{kodePaket(packageItem?.name)}</Baris>
                     <Baris label="Tipe Kamar">{roomType?.name?.toUpperCase() ?? '—'}</Baris>
                     <Baris label="Jenis Transaksi"><span className={`dtx-jenis ${viaBooking ? 'dtx-jenis-booking' : 'dtx-jenis-langsung'}`}>{viaBooking ? 'BOOKING' : 'WALK-IN'}</span></Baris>
+                    <Baris label="Jumlah Tamu">{transaction.guest_count} orang</Baris>
+                    <Baris label="Tamu Tambahan">{transaction.extra_guest_count} orang</Baris>
                     {viaBooking && <Baris label="Jadwal Check-in"><WaktuMenginap value={transaction.scheduled_check_in} /></Baris>}
                     <Baris label="Check-in Aktual"><WaktuMenginap value={transaction.started_at} /></Baris>
                     <Baris label="Batas Sewa"><WaktuMenginap value={batasSewaResmi} /></Baris>
@@ -321,6 +330,19 @@ export function DetailTransaksi({
           <p><strong>Terakhir diubah :</strong> {jejakWib(transaction.updated_at)}</p>
           <div className="dtx-aksi">
             {!viewOnly && <>
+              {!restricted && <TambahTamuAction
+                transactionId={transaction.id}
+                transactionNumber={transaction.transaction_number}
+                guestCount={transaction.guest_count}
+                status={transaction.status}
+                archived={Boolean(transaction.demo_archived_at)}
+                className="dtx-tombol"
+                onSuccess={async () => {
+                  await Promise.allSettled([
+                    transactions.refresh(), payments.refresh(), logs.refresh(), chargeEvents.refresh(),
+                  ]);
+                }}
+              />}
               <div className="dtx-pdf">
                 <button type="button" className="dtx-tombol" aria-expanded={bukaPdf} onClick={() => setBukaPdf(v => !v)}><Download />Bukti Digital<ChevronDown className="dtx-panah" /></button>
                 {bukaPdf && <div className="dtx-pdf-menu"><AksiPdfStruk hook={konfirmasi} transactionId={transaction.id} ringkas /></div>}

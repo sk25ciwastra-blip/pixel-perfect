@@ -50,7 +50,9 @@ export function TambahTamuAction({
     try { return hitungPenambahanTamu(guestCount, Number(added)); } catch { return null; }
   })();
 
-  if (!gate || !permitted) return null;
+  // After the server commits an addition up to 20 guests, preserve the success
+  // dialog even though the add button should disappear for further additions.
+  if (!gate || (!permitted && !open)) return null;
 
   function resetRequest() {
     setRequestKey(crypto.randomUUID());
