@@ -61,6 +61,36 @@ assert.ok(dashboard.includes('db-activity-table mx-4 mb-0') &&
   'Activity table horizontal frame remains keyboard accessible');
 assert.ok(css.includes('.db-room-status-panel,\n  .db-recent-transactions-panel {'),
   'Existing mobile panel height remains fixed');
+
+// Repeat-incident guard: having CSS overflow-x:auto is not sufficient.
+// Explicit overflow width and controls on the *same* scroll frames are required.
+const scrollNavStart=css.indexOf('/* Owner 06 Dec follow-up: mobile column navigation');
+const scrollNavEnd=css.indexOf('/* Status Kamar: keep each row',scrollNavStart);
+assert.ok(scrollNavStart>=0 && scrollNavEnd>scrollNavStart,
+  'Follow-up supplies measurable horizontal overflow and touch controls');
+const scrollCSS=css.slice(scrollNavStart,scrollNavEnd);
+assert.ok(scrollCSS.includes('@media (max-width: 640px)'), 'Phone-only changes');
+assert.match(scrollCSS, /\\.db-panel-operasional \\.db-room-status-table-inner \\{[^}]*width: 840px;[^}]*min-width: 840px;/,
+  'Status Kamar owns a true 840px wide child, not just overflow-auto');
+assert.match(scrollCSS, /\\.db-panel-operasional \\.db-activity-table-inner \\{[^}]*width: 720px;[^}]*min-width: 720px;/,
+  'Aktivitas Terbaru owns a true 720px wide child');
+assert.ok(scrollCSS.includes('.db-panel-operasional .db-mobile-scroll-nav-buttons button'),
+  'Mobile navigation buttons have visible styles and hit targets');
+assert.ok(dashboard.includes('ref={roomTableScroll}') &&
+  dashboard.includes('ref={activityTableScroll}'),
+  'Both scroll commands target actual table frames');
+assert.ok(dashboard.includes("const element = (panel === 'kamar' ? roomTableScroll : activityTableScroll).current;") &&
+  dashboard.includes("element.scrollBy({ left: arah * distance, behavior: 'smooth' });"),
+  'Arrow actions scroll the exact region whose content exceeds the viewport');
+for(const label of [
+  'Geser Status Kamar ke kiri', 'Geser Status Kamar ke kanan',
+  'Geser Aktivitas Terbaru ke kiri', 'Geser Aktivitas Terbaru ke kanan'
+]){
+  assert.ok(dashboard.includes(label),'Accessible arrow present: '+label);
+}
+assert.ok(scrollCSS.includes('overflow-x: auto;') && scrollCSS.includes('touch-action: pan-x pan-y;'),
+  'Native one-finger horizontal pan retained alongside arrow fallback');
+console.log('PASS: both mobile tables have measurable overflow and working arrow-scroll wiring');
 console.log('PASS: mobile touch left/right swipe in both fixed-height dashboard tables');
 
 console.log('PASS dashboard fixed equal-height panels and internal room scroll (14 assertions)');
