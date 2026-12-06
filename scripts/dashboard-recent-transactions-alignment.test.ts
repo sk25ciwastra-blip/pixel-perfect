@@ -87,7 +87,7 @@ test('activity table reuses Status Kamar panel and warm-white table design', () 
   expect(css).toContain('.db-activity-time-date {');
   expect(css).toContain('color: var(--premium-muted, #6b6254);');
   expect(block).toContain('db-room-trx-link db-activity-number');
-  expect(css).toContain('Shared ID capsule: Status Kamar and Aktivitas Terbaru');
+  expect(css).toContain('Shared gold ID color for both Status Kamar and Aktivitas Terbaru');
   expect(css).toContain('transform: translateY(-1px);');
   expect(css).toContain('@media (prefers-reduced-motion: reduce)');
   expect(css).toContain('color: var(--premium-success);');
