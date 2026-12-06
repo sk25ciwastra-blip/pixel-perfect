@@ -9,7 +9,8 @@
 -- Source LIVE checkout hash 2026-12-06: bd8555f5a5760e0bcea36b42136134ab.
 DO $$
 BEGIN
-  IF to_regclass('public.stay_time_actions') IS NOT NULL
+  IF to_regclass('public.stay_checkout_release_guard') IS NOT NULL
+    OR to_regclass('public.stay_time_actions') IS NOT NULL
      OR to_regprocedure('public.resolve_stay_time_action(uuid,text,uuid,numeric,jsonb,uuid,uuid)') IS NOT NULL
   THEN RAISE EXCEPTION 'Time resolution objects already exist; reconcile migration'; END IF;
   IF md5(pg_get_functiondef('public.check_out_transaction(uuid)'::regprocedure))
@@ -22,6 +23,19 @@ BEGIN
     OR to_regclass('public.package_room_type_prices') IS NULL
   THEN RAISE EXCEPTION 'Required finance/room functions or tables unavailable'; END IF;
 END $$;
+
+-- Safe rollout gate: install the backend before the frontend is published.
+-- Only a reviewed post-publish SQL can turn on mandatory Checkout enforcement.
+CREATE TABLE public.stay_checkout_release_guard (
+  only_row boolean PRIMARY KEY DEFAULT true CHECK(only_row),
+  enabled boolean NOT NULL DEFAULT false,
+  activated_at timestamptz,
+  CHECK (enabled = (activated_at IS NOT NULL))
+);
+INSERT INTO public.stay_checkout_release_guard(only_row,enabled,activated_at)
+VALUES(true,false,NULL);
+ALTER TABLE public.stay_checkout_release_guard ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.stay_checkout_release_guard FROM PUBLIC,anon,authenticated;
 
 CREATE TABLE public.stay_time_actions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -61,6 +75,12 @@ DECLARE
   necessary_hours integer;
   settled_hours integer;
 BEGIN
+  -- Backend can be installed while staff still use the previous published UI.
+  -- Turn ON only after confirming the matching frontend is available.
+  IF NOT EXISTS (
+    SELECT 1 FROM public.stay_checkout_release_guard
+      WHERE only_row=true AND enabled
+  ) THEN RETURN; END IF;
   SELECT t.ends_at, t.status INTO deadline,stay_status
   FROM public.transactions t WHERE t.id=_transaction_id;
   IF stay_status <> 'check_in' THEN
