@@ -1,0 +1,27 @@
+name: B25 Checkout Premium Clarity
+on:
+  pull_request:
+    paths:
+      - 'src/components/checkout-premium-popup.tsx'
+      - 'src/components/checkout-premium-popup.css'
+      - 'scripts/checkout-popup-no-retagih-price.test.cjs'
+      - '.github/workflows/b25-checkout-premium-clarity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Checkout confirmation without repeat invoice
+        run: node scripts/checkout-popup-no-retagih-price.test.cjs
+      - name: TypeScript check
+        run: bunx tsc --noEmit
+      - name: Build
+        run: bun run build

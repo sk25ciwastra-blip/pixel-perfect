@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import { BedDouble, CalendarDays, CheckCircle2, Clock3, FileText, LogOut, ShieldCheck, UserRound, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PopupBerhasil } from '@/components/check-in-berhasil';
-import { rupiah } from '@/lib/data-contoh';
 import logoPopup from '@/assets/logo-popup-wordmark.png.asset.json';
 import '@/components/checkout-premium-popup.css';
 
@@ -62,7 +61,7 @@ export function KonfirmasiCheckout({ checkout, processing, error, onClose, onCon
         <div className="cib-row"><BedDouble /><dt>Nomor Kamar</dt><span>:</span><dd>{checkout.roomNumber}</dd></div>
         <div className="cib-row"><CalendarDays /><dt>Check-in</dt><span>:</span><dd>{waktuWib(checkout.startedAt)}</dd></div>
       </dl>
-      <div className="cib-total"><FileText /><span>Total Tagihan</span><strong>{rupiah(checkout.amount)}</strong></div>
+      <p className="co-checkout-clarity"><CheckCircle2 />Check-out hanya menyelesaikan proses menginap. Rincian pembayaran tetap tersedia di Detail Transaksi.</p>
       <p className="co-hk-notice"><ShieldCheck />Setelah Check-out berhasil, kamar masuk ke alur Housekeeping untuk dibersihkan.</p>
       {error && <p className="co-error" role="alert">{error}</p>}
       <div className="co-actions">
@@ -92,7 +91,7 @@ export function CheckoutBerhasil({ checkout, checkedOutAt, onClose }: {
       <div className="cib-row"><CalendarDays /><dt>Check-in</dt><span>:</span><dd>{waktuWib(checkout.startedAt)}</dd></div>
       <div className="cib-row"><Clock3 /><dt>Check-out</dt><span>:</span><dd>{waktuWib(checkedOutAt)}</dd></div>
     </dl>
-    <div className="cib-total"><FileText /><span>Total Transaksi</span><strong>{rupiah(checkout.amount)}</strong></div>
+    <p className="co-checkout-clarity co-checkout-clarity-success"><CheckCircle2 />Transaksi menginap telah selesai. Tidak ada penagihan ulang pada proses Check-out.</p>
     <p className="co-hk-notice co-hk-success"><CheckCircle2 />Kamar telah dialihkan ke proses Housekeeping. Status READY menunggu pekerjaan kebersihan selesai.</p>
     <div className="cib-actions cib-actions-single"><Button type="button" className="cib-digital co-done" onClick={onClose}>Selesai</Button></div>
   </PopupBerhasil>;
