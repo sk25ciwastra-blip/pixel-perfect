@@ -5,6 +5,9 @@ const read=path=>readFileSync(path,'utf8');
 const dashboard=read('src/routes/index.tsx');
 const booking=read('src/routes/booking.tsx');
 const rpc=read('supabase/pending/20261203_booking_room_transfer_same_type.sql');
+const popup=read('src/components/pindah-kamar-berhasil.tsx');
+const style=read('src/components/pindah-kamar-reference.css');
+const guestStyle=read('src/components/tambah-tamu-reference.css');
 
 assert.ok(dashboard.includes('label={bookingTransferReason || "Pindah Kamar Booking"}'));
 assert.ok(dashboard.includes('pindah: booking.id'), 'Dashboard sends Booking UUID to management modal');
@@ -49,4 +52,45 @@ assert.ok(rpc.includes("SET room_id = destination.id"), 'Only transaction.room_i
 assert.ok(!rpc.includes('UPDATE public.payments'), 'Never rewrite historic payments');
 assert.ok(!rpc.includes('UPDATE public.rooms'), 'Never rewrite HK status');
 assert.ok(!rpc.includes('SET price_snapshot'), 'Never reprice Booking');
+// Owner 6 Dec: match Tambah Tamu's form typography/colors without growing dialog.
+const transferStart=booking.indexOf('{transferBooking && canTransferBooking && (');
+const successStart=booking.indexOf('{transferSuccess && (',transferStart);
+assert.ok(transferStart>0 && successStart>transferStart,'Transfer form and success are independent dialogs');
+const transferForm=booking.slice(transferStart,successStart);
+assert.ok(booking.includes("import '@/components/tambah-tamu-reference.css'") &&
+  booking.includes("import '@/components/pindah-kamar-reference.css'"),'Shared official form styles imported');
+for(const token of ['extra-guest-reference transfer-room-reference','extra-guest-heading',
+  'extra-guest-subtitle','extra-guest-close','extra-guest-field-label',
+  'extra-guest-input','extra-guest-summary','extra-guest-payment-title',
+  'extra-guest-footer','extra-guest-cancel','extra-guest-primary']){
+  assert.ok(transferForm.includes(token),'Transfer form follows Tambah Tamu style '+token);
+}
+assert.ok(transferForm.includes('max-w-lg space-y-4 overflow-y-auto rounded-2xl border p-5') &&
+  transferForm.includes("style={{maxHeight:'90dvh'}}"),
+  'Owner-approved current popup width, padding and maximum height are untouched');
+assert.ok(!transferForm.includes('text-[#665c4f]') && !transferForm.includes('border-[#cdbd9f]'),
+  'Transfer form uses common design colors, not old hardcoded text/input colors');
+assert.ok(guestStyle.includes('font-family: var(--font-sans)') &&
+  guestStyle.includes('color: var(--checkin-ink)') &&
+  style.includes('font-family: var(--font-sans)'),
+  'Consistent font family and Check-in color palette');
+assert.ok(popup.includes('import { PopupBerhasil }') &&
+  popup.includes('<PopupBerhasil') &&
+  popup.includes('title="Pindah Kamar Berhasil!"'),
+  'Success directly reuses Check-in Berhasil shell and official logo/checkmark');
+assert.ok(popup.includes('cib-details') && popup.includes('cib-total') &&
+  popup.includes('cib-actions') && popup.includes('Selesai'),
+  'Premium success shows source/destination, fee and close action');
+assert.ok(booking.includes('setTransferSuccess({') && booking.includes('setTransferBookingId(\'\');') &&
+  booking.includes('PindahKamarBerhasil transfer={transferSuccess}'),
+  'Success shown only after committed room transfer, not a separate toast');
+const rpcSuccess=booking.indexOf("if (error) {",booking.indexOf("rpc('transfer_room_with_charge'"));
+const popupSuccess=booking.indexOf("setTransferSuccess({",rpcSuccess);
+assert.ok(rpcSuccess>=0 && popupSuccess>rpcSuccess,
+  'Error response is handled before presenting success');
+assert.ok(booking.includes('Promise.allSettled([transactions.refresh(), rooms.refresh(), payments.refresh()])') &&
+  booking.includes('refreshFailed: true'),
+  'Post-commit readback failure cannot trigger another paid transfer or false failure');
+assert.ok(!popup.includes("rpc('transfer_room_with_charge'") && !popup.includes("rpc('reassign_booking_room'"),
+  'Success popup never writes a second transfer or charge');
 console.log('PASS: legacy free same-type Booking RPC remains guarded; new paid/active-stay UI calls separate atomic RPC');
