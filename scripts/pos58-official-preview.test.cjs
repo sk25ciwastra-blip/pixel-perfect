@@ -471,3 +471,31 @@ test('Windows verifies the separately pinned key and renders official data only 
     for (const name of ['scripts','src/assets','src','.']) fs.rmdirSync(path.join(dir, name));
   }
 });
+
+test('official signed preview includes only validated add-on fields, preserves old payload shape', () => {
+  const data=structuredClone(fixture);
+  Object.assign(data.receipt_snapshot,{
+    total_bill:315000,total_paid:315000,outstanding_balance:0,
+    extra_guest_charge:100000,room_transfer_charge:65000,extend_charge:30000,
+  });
+  data.receipt_snapshot.current_payment.charge_kind='room_transfer';
+  data.receipt_snapshot.payment_history[0].charge_kind='extra_guest';
+  const [,body,sig]=signPos58OfficialPreview(data,terminal,pem,0).split('.');
+  const bytes=Buffer.from(body,'base64'),payload=JSON.parse(bytes);
+  assert(verify('RSA-SHA256',bytes,keys.publicKey,Buffer.from(sig,'base64')));
+  assert.equal(payload.room_transfer_charge,65000);
+  assert.equal(payload.extend_charge,30000);
+  assert.equal(payload.extra_guest_charge,100000);
+  assert.equal(payload.current_payment.charge_kind,'room_transfer');
+  assert.equal(payload.payment_history[0].charge_kind,'extra_guest');
+  assert.ok(!Object.hasOwn(payload,'overtime_charge'),'do not change old payload shape for zero charges');
+  const malicious=structuredClone(data);
+  malicious.receipt_snapshot.room_transfer_charge=-1;
+  assert.throws(()=>signPos58OfficialPreview(malicious,terminal,pem,0));
+  malicious.receipt_snapshot.room_transfer_charge=65000;
+  malicious.receipt_snapshot.current_payment.charge_kind='unknown_charge';
+  assert.throws(()=>signPos58OfficialPreview(malicious,terminal,pem,0));
+  const companion=fs.readFileSync(path.join(__dirname,'pos58-print-companion.ps1'),'utf8');
+  assert.ok(companion.includes("room_transfer_charge','extend_charge','overtime_charge"));
+  assert.ok(companion.includes("'extra_guest','room_transfer','extend','overtime'"));
+});

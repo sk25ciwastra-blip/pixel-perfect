@@ -286,3 +286,26 @@ test('real receipt snapshots never show the self-test disclaimer', () => {
   demo.receipt_snapshot.is_test_print = true;
   assert.match(receiptHtml(demo), /TEST PRINT · DEMO/);
 });
+
+test('ExtraGuest, Pindah Kamar and Extend are separate rows, not hidden in room base', () => {
+  const data=fixture();
+  Object.assign(data.receipt_snapshot, {
+    total_bill:315000,total_paid:315000,outstanding_balance:0,
+    extra_guest_charge:100000,extra_guest_count:2,
+    room_transfer_charge:65000,extend_charge:30000,overtime_charge:0,
+    current_payment:{kind:'FINAL_PAYMENT',charge_kind:'room_transfer',
+      amount:65000,method:'QRIS',created_at:'fixture-current-time'},
+  });
+  const html=receiptHtml(data);
+  for(const name of ['Extra Guest','Pindah Kamar','Extend','PAID IN FULL']) assert.ok(html.includes(name));
+  for(const price of [120000,100000,65000,30000,315000]) assert.ok(html.includes(format(price)));
+  assert.match(html, /Pindah Kamar · QRIS/);
+  assert.equal((html.match(/<tr><td>Room /g)||[]).length,1,'single room/base line');
+});
+test('receipt renderer refuses negative or non-integer base after charge breakdown', () => {
+  const data=fixture();
+  data.receipt_snapshot.room_transfer_charge=90000;
+  assert.throws(()=>receiptHtml(data),/Snapshot rincian tagihan struk tidak konsisten/);
+  data.receipt_snapshot.room_transfer_charge=-1;
+  assert.throws(()=>receiptHtml(data),/Snapshot rincian tagihan struk tidak konsisten/);
+});

@@ -1,0 +1,93 @@
+name: B25 ExtraGuest + Pindah Kamar Migration Interoperability
+on:
+  pull_request:
+    paths:
+      - 'supabase/pending/20261206_add_guests_to_active_transaction_DRAFT.sql'
+      - 'scripts/penambahan-tamu-pg-fixture.sql'
+      - 'scripts/extra-guest-room-transfer-interoperability.test.sql'
+      - 'scripts/staging-checkout-baseline-20261206.sql'
+      - 'scripts/staging-pos58-issuance-baseline-20261206.sql'
+      - 'scripts/pos58-extra-charges-pg-fixture.sql'
+      - 'scripts/pos58-extra-charges-issuance.test.sql'
+      - 'src/lib/receipt-print.ts'
+      - 'src/lib/pos58-official-package.server.ts'
+      - 'scripts/pos58-print-companion.ps1'
+      - 'scripts/receipt-renderer-layout.test.cjs'
+      - 'scripts/pos58-official-preview.test.cjs'
+      - 'supabase/pending/20261206_pos58_extra_charges_issuance_compatibility_DRAFT.sql'
+      - 'scripts/checkout-embedded-charge-integration.test.sql'
+      - 'supabase/pending/20261206_checkout_embedded_charge_compatibility_DRAFT.sql'
+      - '.github/workflows/b25-guest-room-migrations-interoperability.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cross-migration-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        order: ['extra-then-room', 'room-then-extra']
+    steps:
+      - name: Checkout this ExtraGuest PR
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: extra
+      - name: Checkout pinned Pindah Kamar draft (PR 341)
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 'a252bde8daa690cd87c682a57c6d05ab4fbc58cd'
+          path: room
+      - name: Start fresh disposable PostgreSQL 17
+        run: |
+          docker run --rm -d --name b25_cross_feature -e POSTGRES_PASSWORD=isolated-only -e POSTGRES_DB=postgres postgres:17
+          # A transient pg_isready response during initdb/container restart is
+          # not sufficient: verify SQL twice, separated by a short interval.
+          ready=false
+          for i in {1..90}; do
+            if docker exec b25_cross_feature psql -X -U postgres -d postgres -At -c 'SELECT 1' 2>/dev/null | grep -qx 1; then
+              sleep 2
+              if docker exec b25_cross_feature psql -X -U postgres -d postgres -At -c 'SELECT 1' 2>/dev/null | grep -qx 1; then
+                ready=true
+                break
+              fi
+            fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then docker logs b25_cross_feature; exit 1; fi
+      - name: Create synthetic fixture and apply both draft migrations
+        env:
+          ORDER: ${{ matrix.order }}
+        run: |
+          docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/scripts/penambahan-tamu-pg-fixture.sql
+          if [ "$ORDER" = 'extra-then-room' ]; then
+            docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/supabase/pending/20261206_add_guests_to_active_transaction_DRAFT.sql
+            docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < room/supabase/pending/20261206_room_transfer_owner_fee_atomic_DRAFT.sql
+          else
+            docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < room/supabase/pending/20261206_room_transfer_owner_fee_atomic_DRAFT.sql
+            docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/supabase/pending/20261206_add_guests_to_active_transaction_DRAFT.sql
+          fi
+      - name: Prove combined Booking/Check-in, payment, commission, HK and both charge kinds
+        run: docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/scripts/extra-guest-room-transfer-interoperability.test.sql
+      - name: Install audited STAGING checkout baseline into synthetic PostgreSQL
+        run: docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/scripts/staging-checkout-baseline-20261206.sql
+      - name: Apply hash-guarded checkout compatibility (draft, not deployed)
+        run: docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/supabase/pending/20261206_checkout_embedded_charge_compatibility_DRAFT.sql
+      - name: Verify checkout never double-charges ExtraGuest/Pindah but adds legacy Extend
+        run: docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/scripts/checkout-embedded-charge-integration.test.sql
+      - name: Create synthetic immutable POS58 receipt tables and frozen templates
+        run: docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/scripts/pos58-extra-charges-pg-fixture.sql
+      - name: Install actual audited STAGING POS58 issuance baseline
+        run: docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/scripts/staging-pos58-issuance-baseline-20261206.sql
+      - name: Apply strictly hash-guarded POS58 compatibility patch in disposable PostgreSQL
+        run: docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/supabase/pending/20261206_pos58_extra_charges_issuance_compatibility_DRAFT.sql
+      - name: Test official frozen receipt after ExtraGuest + Room Transfer + Extend; reject corruption
+        run: docker exec -i b25_cross_feature psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < extra/scripts/pos58-extra-charges-issuance.test.sql
+      - name: Remove disposable database
+        if: always()
+        run: docker rm -f b25_cross_feature || true

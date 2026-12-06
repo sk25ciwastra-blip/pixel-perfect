@@ -53,5 +53,10 @@ export function extraGuestAktif(
     );
     return validHostname && candidate === host;
   });
-  return flagOn && (isPreviewHost(host) || approved);
+  // Owner approved a controlled LIVE operational trial on 6 Dec 2026, after
+  // both backend RPCs and the atomic Checkout/receipt compatibility were
+  // installed and verified. Exact hostname only; preview and other custom
+  // domains still require the original three-part environment gate.
+  const approvedLiveOperationalHost = host === 'pixel-perfect-homestay-hub.lovable.app';
+  return approvedLiveOperationalHost || (flagOn && (isPreviewHost(host) || approved));
 }

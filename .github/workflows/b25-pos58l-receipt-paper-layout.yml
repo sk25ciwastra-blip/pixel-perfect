@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'src/lib/receipt-print.ts'
+      - 'src/lib/pos58-official-package.server.ts'
+      - 'scripts/pos58-official-preview.test.cjs'
+      - 'scripts/pos58-print-companion.ps1'
       - 'scripts/receipt-renderer-layout.test.cjs'
       - 'DOKUMEN_PROYEK/POS58L_PANDUAN_CETAK_20261203.md'
       - '.github/workflows/b25-pos58l-receipt-paper-layout.yml'
@@ -23,6 +26,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Confirm POS58L 58mm roll, safe 48mm content and print test are read-only
         run: node --test scripts/receipt-renderer-layout.test.cjs
+      - name: Verify signed official preview and isolated companion tests (no physical printer)
+        run: node --test scripts/pos58-official-preview.test.cjs
       - name: Production build
         run: bun run build
       - name: TypeScript typecheck
