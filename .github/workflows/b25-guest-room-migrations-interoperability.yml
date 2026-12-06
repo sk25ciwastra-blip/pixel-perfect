@@ -46,11 +46,20 @@ jobs:
       - name: Start fresh disposable PostgreSQL 17
         run: |
           docker run --rm -d --name b25_cross_feature -e POSTGRES_PASSWORD=isolated-only -e POSTGRES_DB=postgres postgres:17
-          for i in {1..60}; do
-            if docker exec b25_cross_feature pg_isready -U postgres -d postgres >/dev/null 2>&1; then break; fi
+          # A transient pg_isready response during initdb/container restart is
+          # not sufficient: verify SQL twice, separated by a short interval.
+          ready=false
+          for i in {1..90}; do
+            if docker exec b25_cross_feature psql -X -U postgres -d postgres -At -c 'SELECT 1' 2>/dev/null | grep -qx 1; then
+              sleep 2
+              if docker exec b25_cross_feature psql -X -U postgres -d postgres -At -c 'SELECT 1' 2>/dev/null | grep -qx 1; then
+                ready=true
+                break
+              fi
+            fi
             sleep 1
           done
-          docker exec b25_cross_feature pg_isready -U postgres -d postgres
+          if [ "$ready" != true ]; then docker logs b25_cross_feature; exit 1; fi
       - name: Create synthetic fixture and apply both draft migrations
         env:
           ORDER: ${{ matrix.order }}
