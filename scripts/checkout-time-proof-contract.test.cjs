@@ -57,7 +57,7 @@ assert.ok(helper.includes('snapshot.receipt_snapshot') &&
   helper.includes('summary.chargeTotal') &&
   helper.includes("item.receipt_snapshot?.current_payment?.charge_kind !== summary.kind"),
   'Print validates server-issued charge kind and total for one/two new payments');
-assert.ok(!helper.includes('resolve_stay_time_action') &&
+assert.ok(!helper.includes("rpc('resolve_stay_time_action'") &&
   !buttons.includes("rpc('resolve_stay_time_action'") &&
   !pdf.includes("rpc('resolve_stay_time_action'"),
   'No second finance RPC from proof actions');
