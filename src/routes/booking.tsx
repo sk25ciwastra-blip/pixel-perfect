@@ -920,69 +920,100 @@ Terima kasih.`;
 
       {transferBooking && canTransferBooking && (
         <div className="fixed inset-0 z-[75] grid place-items-center bg-navy-deep/80 p-4 backdrop-blur-sm">
-          <div role="dialog" aria-modal="true" aria-label="Pindah Kamar Booking"
+          <div role="dialog" aria-modal="true" aria-label="Pindah Kamar"
             className="w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl border border-gold/40 bg-[#F7F6F3] p-5 text-[#29241c] shadow-2xl"
-            style={{ maxHeight: '90dvh' }}>
+            style={{maxHeight:'90dvh'}}>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg font-bold">Pindah Kamar Booking</h2>
-                <p className="mt-1 text-xs text-[#665c4f]">{transferBooking.transaction_number} · Kamar {transferSourceRoom?.room_number ?? '—'}</p>
+                <h2 className="text-lg font-bold">Pindah Kamar {transferBooking.status === 'booking' ? 'Booking' : 'Saat Menginap'}</h2>
+                <p className="text-xs text-[#665c4f]">{transferBooking.transaction_number} · Kamar {transferSourceRoom?.room_number ?? '—'}</p>
               </div>
-              <Button type="button" variant="outline" size="icon" disabled={transferBusy}
-                aria-label="Tutup pemindahan" onClick={closeRoomTransfer}><X className="size-4" /></Button>
+              <Button type="button" variant="outline" size="icon" onClick={closeRoomTransfer} disabled={transferBusy} aria-label="Tutup pemindahan"><X className="size-4"/></Button>
             </div>
-            <div className="rounded-xl border border-[#dcccae] bg-white p-3 text-sm">
-              <strong>Pindah tanpa mengubah tagihan.</strong>
-              <p className="mt-1 text-[#665c4f]">
-                Hanya kamar dengan tipe yang sama, aktif, berstatus READY, dan tidak berbenturan dengan Booking lain.
-                ID transaksi, harga, pembayaran, paket, dan jadwal tetap.
-              </p>
-            </div>
-            <label className="block text-sm font-semibold">
-              Pilih kamar tujuan
-              <select className="mt-1 h-11 w-full rounded-lg border border-[#cdbd9f] bg-white px-3 text-[#29241c]"
-                value={transferTargetRoomId} disabled={transferBusy || rooms.loading || transactions.loading}
-                onChange={e => { setTransferTargetRoomId(e.target.value); setTransferError(''); }}>
+            <p className="rounded-lg border border-[#d6c49e] bg-white p-3 text-xs text-[#665c4f]">
+              Tujuan wajib READY dan bebas bentrok. Tarif dihitung dari paket dan kategori hari transaksi.
+              Kamar serta pembayaran lama tidak dihapus. {transferBooking.status === 'booking' ? 'Biaya mengikuti aturan sebelum Check-in.' : 'Kamar asal menjadi kotor untuk Housekeeping setelah pindah berhasil.'}
+            </p>
+            <label className="block text-sm font-semibold">Kamar tujuan
+              <select value={transferTargetRoomId} className="mt-1 h-11 w-full rounded-lg border border-[#cdbd9f] bg-white px-3"
+                disabled={transferBusy || rooms.loading || transactions.loading || packagePrices.loading}
+                onChange={e=>{setTransferTargetRoomId(e.target.value);setTransferError('');setTransferSplitAmount('');resetTransferRequest();}}>
                 <option value="">Pilih kamar READY</option>
-                {transferOptions.map(room => (
-                  <option key={room.id} value={room.id}>
-                    Kamar {room.room_number} · {roomTypes.rows.find(type => type.id === room.room_type_id)?.name ?? 'Tipe sama'}
-                  </option>
-                ))}
+                {transferOptions.map(room=><option key={room.id} value={room.id}>
+                  Kamar {room.room_number} · {roomTypes.rows.find(t=>t.id===room.room_type_id)?.name ?? 'Tipe tidak dikenal'}
+                </option>)}
               </select>
             </label>
-            {(rooms.error || transactions.error) && (
-              <p role="alert" className="text-sm font-semibold text-red-700">Data kamar atau Booking gagal diverifikasi. Pemindahan dinonaktifkan.</p>
+            {(rooms.error || transactions.error || packagePrices.error) && (
+              <p role="alert" className="text-xs font-bold text-red-700">Kamar, transaksi, atau katalog harga gagal dimuat. Pemindahan dinonaktifkan.</p>
             )}
-            {!rooms.loading && !transactions.loading && !rooms.error && !transactions.error && transferOptions.length === 0 && (
-              <p role="status" className="rounded-lg border border-amber-400/40 bg-amber-50 p-3 text-sm text-amber-900">
-                Belum ada kamar tipe yang sama dengan status READY dan jadwal yang tersedia. Selesaikan Housekeeping atau periksa Booking lain.
-              </p>
+            {transferTargetRoomId && !transferQuote && <p role="alert" className="text-xs font-bold text-red-700">Tarif resmi tujuan belum dapat diverifikasi.</p>}
+            {!rooms.loading && !transactions.loading && transferOptions.length===0 && <p className="text-xs text-amber-900">Tidak ada kamar READY yang sesuai jadwal.</p>}
+            {transferQuote && (
+              <dl className="rounded-lg border border-[#dcccae] bg-white p-3 text-sm">
+                <div className="flex justify-between gap-2"><dt>Administrasi pindah kamar</dt><dd className="font-bold">{rupiah(transferQuote.administrationFee)}</dd></div>
+                <div className="mt-1 flex justify-between gap-2"><dt>Selisih naik tipe</dt><dd className="font-bold">{rupiah(transferQuote.priceDifference)}</dd></div>
+                <div className="mt-2 flex justify-between gap-2 border-t border-[#dcccae] pt-2 font-bold"><dt>Total Tambahan</dt><dd className="text-green-800">{rupiah(transferQuote.charge)}</dd></div>
+                {transferQuote.direction === 'down' && <p className="mt-2 text-xs text-amber-900">Turun tipe tidak mengurangi tagihan tipe awal dan tidak ada refund.</p>}
+              </dl>
             )}
-            <label className="block text-sm font-semibold">
-              Alasan pemindahan (wajib 10–500 karakter)
-              <textarea rows={3} maxLength={500} className="mt-1 w-full resize-y rounded-lg border border-[#cdbd9f] bg-white p-3 text-[#29241c]"
-                placeholder="Contoh: Kamar awal masih dibersihkan saat tamu tiba"
-                value={transferReason} disabled={transferBusy}
-                onChange={e => { setTransferReason(e.target.value); setTransferError(''); }} />
+            {transferQuote && transferQuote.charge > 0 && (
+              <div className="space-y-3 rounded-lg border border-[#dcccae] bg-white p-3">
+                <p className="text-sm font-bold">Pembayaran biaya pemindahan</p>
+                <p className="text-xs text-[#665c4f]">Biaya wajib dibayar sebelum kamar dipindahkan. Dukung satu atau dua metode.</p>
+                <label className="block text-sm font-semibold">Metode utama
+                  <select className="mt-1 h-10 w-full rounded-lg border px-3" value={transferPaymentMethod}
+                    onChange={e=>{setTransferPaymentMethod(e.target.value as MetodePembayaran);setTransferSecondMethod('');setTransferSplitAmount('');resetTransferRequest();}}>
+                    {(['Cash','QRIS','Transfer'] as const).map(m=><option key={m} value={m}>{m}</option>)}
+                  </select>
+                </label>
+                <label className="block text-sm font-semibold">Metode kedua (opsional)
+                  <select className="mt-1 h-10 w-full rounded-lg border px-3" value={transferSecondMethod}
+                    onChange={e=>{setTransferSecondMethod(e.target.value as MetodePembayaran | '');setTransferSplitAmount('');resetTransferRequest();}}>
+                    <option value="">Satu metode saja</option>
+                    {(['Cash','QRIS','Transfer'] as const).filter(m=>m!==transferPaymentMethod).map(m=><option key={m} value={m}>{m}</option>)}
+                  </select>
+                </label>
+                {transferSecondMethod && <label className="block text-sm font-semibold">Nominal {transferPaymentMethod}
+                  <RupiahInput value={transferSplitAmount} min="1" max={transferQuote.charge - 1}
+                    onChange={value=>{setTransferSplitAmount(value);resetTransferRequest();}}
+                    className="mt-1 h-10 w-full rounded-lg border bg-white px-3"/>
+                  <span className="block pt-1 text-xs font-normal text-[#665c4f]">
+                    Nominal {transferSecondMethod}: {rupiah(Math.max(0,transferQuote.charge-Number(transferSplitAmount||0)))}
+                  </span>
+                </label>}
+                {(!paymentSessionId || paymentSessionLoading || paymentSessionError || needsAssistedContext) && (
+                  <p role="alert" className="text-xs font-bold text-red-700">
+                    {paymentSessionError || 'Sesi kas operator harus aktif sebelum menerima pembayaran.'}
+                  </p>
+                )}
+              </div>
+            )}
+            <label className="block text-sm font-semibold">Alasan pemindahan (10–500 karakter)
+              <textarea rows={3} maxLength={500} value={transferReason} disabled={transferBusy}
+                className="mt-1 w-full rounded-lg border border-[#cdbd9f] bg-white p-3"
+                onChange={e=>{setTransferReason(e.target.value);setTransferError('');resetTransferRequest();}}/>
             </label>
-            <label className="block text-sm font-semibold">
-              Ketik ulang ID Transaksi untuk konfirmasi
-              <input className="mt-1 h-11 w-full rounded-lg border border-[#cdbd9f] bg-white px-3 font-mono text-[#29241c]"
-                autoComplete="off" spellCheck={false} placeholder={transferBooking.transaction_number}
-                value={transferConfirmation} disabled={transferBusy}
-                onChange={e => { setTransferConfirmation(e.target.value); setTransferError(''); }} />
+            <label className="block text-sm font-semibold">Ketik ulang ID Transaksi untuk konfirmasi
+              <input value={transferConfirmation} autoComplete="off" spellCheck={false}
+                placeholder={transferBooking.transaction_number} disabled={transferBusy}
+                className="mt-1 h-11 w-full rounded-lg border border-[#cdbd9f] bg-white px-3 font-mono"
+                onChange={e=>{setTransferConfirmation(e.target.value);setTransferError('');}}/>
             </label>
             {transferError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm font-semibold text-red-700">{transferError}</p>}
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" disabled={transferBusy} onClick={closeRoomTransfer}>Batal</Button>
-              <Button type="button" disabled={transferBusy || rooms.loading || transactions.loading
-                || Boolean(rooms.error) || Boolean(transactions.error)
-                || !transferOptions.some(room => room.id === transferTargetRoomId)
-                || transferConfirmation !== transferBooking.transaction_number
-                || transferReason.trim().length < 10 || transferReason.trim().length > 500}
-                onClick={() => void confirmRoomTransfer()}>
-                {transferBusy ? 'Memproses…' : 'Konfirmasi Pindah Kamar'}
+              <Button type="button" onClick={()=>void confirmRoomTransfer()} disabled={
+                transferBusy || rooms.loading || transactions.loading || packagePrices.loading
+                || Boolean(rooms.error) || Boolean(transactions.error) || Boolean(packagePrices.error)
+                || !transferQuote || !transferOptions.some(r=>r.id===transferTargetRoomId)
+                || transferReason.trim().length<10 || transferReason.trim().length>500
+                || transferConfirmation!==transferBooking.transaction_number
+                || (transferQuote.charge>0 && (!paymentSessionId || paymentSessionLoading || Boolean(paymentSessionError) || needsAssistedContext))
+                || (transferQuote.charge>0 && Boolean(transferSecondMethod) && (transferSecondMethod===transferPaymentMethod
+                  || Number(transferSplitAmount)<=0 || Number(transferSplitAmount)>=transferQuote.charge))
+              }>
+                {transferBusy?'Memproses…':'Konfirmasi Pindah Kamar'}
               </Button>
             </div>
           </div>
@@ -1117,6 +1148,12 @@ Terima kasih.`;
               </div>
             </dl>
 
+            {canTransferBooking && (
+              <Button type="button" variant="outline" className="mt-3 w-full" disabled={busy}
+                onClick={() => { closeCheckIn(); openRoomTransfer(selectedBooking.id); }}>
+                <ArrowLeftRight className="mr-2 size-4" /> Pindah Kamar Sebelum Check-in
+              </Button>
+            )}
             {packages.rows.find(item => item.id === selectedBooking.package_id)?.time_mode === 'duration' && (
               <p className="mt-2 text-xs text-muted-foreground">
                 Batas Check-out dihitung dari waktu Check-in aktual menurut durasi paket. Jadwal Booking tetap tersimpan.
