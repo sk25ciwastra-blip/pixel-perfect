@@ -6,6 +6,8 @@ const detail = read('src/components/detail-transaksi.tsx');
 const success = read('src/components/check-in-berhasil.tsx');
 const rpc = read('supabase/pending/20261206_add_guests_to_active_transaction_DRAFT.sql');
 const type = read('src/lib/dashboard-activity-type.ts');
+const receipt = read('src/lib/extra-guest-receipt.ts');
+const paymentCss = read('src/components/tambah-tamu-reference.css');
 
 assert.ok(modal.includes("extraGuestAktif(window.location.hostname)"), 'Existing Owner/backend/host gate required');
 assert.ok(modal.includes("rpc('add_extra_guests'"), 'All mutations through guarded RPC');
@@ -37,4 +39,27 @@ assert.ok(rpc.includes('payment_request IS DISTINCT FROM'), 'Idempotent payment 
 assert.ok(rpc.includes('INSERT INTO public.activity_logs'), 'Append-only audit');
 assert.ok(rpc.includes('SET search_path TO'), 'Scoped function path');
 assert.ok(!rpc.includes('UPDATE public.payments'), 'Never rewrite historic payments');
+// Owner-approved Check-in-style choices and post-commit receipt actions.
+assert.ok(modal.includes("aria-pressed={selected}") && modal.includes("(['Cash', 'QRIS', 'Transfer'] as const)"),
+  'Payment selection is three accessible buttons, no native dropdown');
+assert.ok(!modal.includes('<select'), 'No payment select dropdowns remain');
+assert.ok(modal.includes('METODE PEMBAYARAN (MAKS. 2)'), 'Maximum two methods displayed');
+assert.ok(modal.includes('Konfirmasi & Terbitkan Struk'), 'Owner-approved primary button text');
+assert.ok(modal.includes('setSuccess(') && modal.includes('setNewPaymentIds(paymentIds)'),
+  'Payment success is committed before receipt issue');
+assert.ok(modal.includes("await issueExtraGuestReceipts(paymentIds)") && modal.includes("setReceiptStatus('failed')"),
+  'Failed receipt issue never marks committed payment as failed');
+assert.ok(modal.includes('await digitalProof.download(transactionId)'),
+  'PDF uses existing role-protected digital proof');
+assert.ok(modal.includes('onClick={() => void printReceipt()}'),
+  'Physical print only from a user click');
+assert.ok(modal.includes('printKeys.current'), 'Print request keys retained for safe retry');
+assert.ok(receipt.includes("rpc('issue_payment_receipt'") && receipt.includes("rpc('request_receipt_print'"),
+  'Only official receipt RPCs used, scoped to new payment IDs');
+assert.ok(receipt.includes("openReceiptPrintWindow()") && receipt.includes("openReceiptPrintPreview(receipts, popup)"),
+  'Shared 58mm renderer reused with popup-blocker safe opening');
+assert.ok(receipt.includes("'PRINT_DIALOG_OPENED'"), 'Print dialog not falsely recorded as physically printed');
+assert.ok(!receipt.includes("rpc('add_extra_guests'"), 'Receipt retry must never re-run add guest');
+assert.ok(paymentCss.includes('.extra-guest-methods') && paymentCss.includes('[aria-pressed="true"]'),
+  'Gold-highlighted Check-in payment buttons use scoped styles');
 console.log('PASS: addon guest action gated, atomic server-based, invoice/finance/audit and reuse guard');
