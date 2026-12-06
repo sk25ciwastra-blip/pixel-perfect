@@ -1,0 +1,153 @@
+import { PDFDocument, rgb } from 'pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
+import { supabase } from '@/integrations/supabase/client';
+import { loadPaymentConfirmation, revalidatePaymentConfirmation } from './payment-confirmation-data';
+import { loadConfirmationPdfAssets } from './payment-confirmation-assets';
+import { extraGuestPaymentIds } from './extra-guest-receipt';
+
+export type ExtraGuestMiniPdfInput = {
+  transactionId: string;
+  transactionNumber: string;
+  paymentIds: string[];
+  addedCount: number;
+  currentGuestCount: number;
+  chargeTotal: number;
+};
+
+const A6_WIDTH = 105 * 72 / 25.4;
+const A6_HEIGHT = 148 * 72 / 25.4;
+const formatRupiah = (amount: number) => new Intl.NumberFormat('id-ID', {
+  style: 'currency', currency: 'IDR', maximumFractionDigits: 0,
+}).format(amount);
+
+/**
+ * One-page A6 supplement for the newly added guests only.
+ * This reuses the EXISTING authorized full-ledger read + role check and
+ * revalidation but downloads a separate compact document. It performs no
+ * receipt issuance, printing, storage writes or financial mutations.
+ */
+export async function downloadExtraGuestMiniPdf(input: ExtraGuestMiniPdfInput): Promise<void> {
+  if (!input.transactionId || !input.transactionNumber ||
+      extraGuestPaymentIds(input.paymentIds).length !== input.paymentIds.length ||
+      !input.paymentIds.length || !Number.isSafeInteger(input.chargeTotal) || input.chargeTotal <= 0 ||
+      !Number.isSafeInteger(input.addedCount) || input.addedCount < 1 ||
+      !Number.isSafeInteger(input.currentGuestCount) || input.currentGuestCount < input.addedCount) {
+    throw new Error('Data Bukti Tambah Tamu belum lengkap.');
+  }
+  // Reject stale/inaccessible ledgers; these are the exact same access checks
+  // as the full-size official Payment Confirmation download.
+  const document = await loadPaymentConfirmation(input.transactionId, supabase);
+  if (document.transactionNumber !== input.transactionNumber ||
+      document.guests.total < input.currentGuestCount) {
+    throw new Error('Transaksi atau jumlah tamu telah berubah; periksa Detail Transaksi.');
+  }
+  const history = input.paymentIds.map(id => {
+    const entry = document.history.find(item => item.id === id && item.type === 'payment');
+    if (!entry || !Number.isSafeInteger(entry.amount) || entry.amount <= 0) {
+      throw new Error('Referensi pembayaran Tambah Tamu tidak ditemukan pada ledger resmi.');
+    }
+    return entry;
+  });
+  const paymentTotal = history.reduce((sum, item) => sum + item.amount, 0);
+  if (paymentTotal !== input.chargeTotal) {
+    throw new Error('Nominal pembayaran tambahan tidak cocok dengan ledger resmi.');
+  }
+
+  const { logoPng, fontBytes } = await loadConfirmationPdfAssets();
+  const pdf = await PDFDocument.create();
+  pdf.setTitle('Bukti Pembayaran Tamu Tambahan');
+  pdf.setAuthor(document.business.name);
+  pdf.setSubject('Bukti pembayaran tambahan; bukan pembayaran seluruh kamar');
+  pdf.registerFontkit(fontkit);
+  const [regular, bold] = await Promise.all([
+    pdf.embedFont(fontBytes.regular, { subset: true }),
+    pdf.embedFont(fontBytes.bold, { subset: true }),
+  ]);
+  const image = await pdf.embedPng(logoPng);
+  const page = pdf.addPage([A6_WIDTH, A6_HEIGHT]);
+  const paper = rgb(0.995, 0.985, 0.96);
+  const ink = rgb(0.14, 0.13, 0.12);
+  const navy = rgb(0.13, 0.17, 0.28);
+  const muted = rgb(0.4, 0.37, 0.34);
+  const gold = rgb(0.68, 0.46, 0.17);
+  const line = rgb(0.84, 0.8, 0.71);
+  const x = 20;
+  const right = A6_WIDTH - 20;
+  const usable = right - x;
+  page.drawRectangle({ x: 0, y: 0, width: A6_WIDTH, height: A6_HEIGHT, color: paper });
+  page.drawRectangle({ x: 0, y: A6_HEIGHT - 6, width: A6_WIDTH, height: 6, color: gold });
+
+  // Preserve the exact official logo used by the existing payment PDF.
+  const logoH = 30;
+  const logoW = Math.min(155, logoH * image.width / image.height);
+  page.drawImage(image, { x: (A6_WIDTH - logoW) / 2, y: 371, width: logoW, height: logoH });
+  const center = (value: string, y: number, size: number, isBold = false, color = ink) => {
+    const font = isBold ? bold : regular;
+    const width = font.widthOfTextAtSize(value, size);
+    if (width > usable) throw new Error('Teks dokumen terlalu panjang untuk format A6.');
+    page.drawText(value, { x: (A6_WIDTH - width) / 2, y, size, font, color });
+  };
+  const fit = (value: string, maxWidth: number, start = 9, isBold = false) => {
+    const font = isBold ? bold : regular;
+    let size = start;
+    while (size > 6.6 && font.widthOfTextAtSize(value, size) > maxWidth) size -= 0.25;
+    if (font.widthOfTextAtSize(value, size) > maxWidth) {
+      throw new Error('Teks dokumen terlalu panjang untuk format A6.');
+    }
+    return size;
+  };
+  const pair = (label: string, value: string, y: number, emphasize = false) => {
+    const size = fit(value, usable * 0.54, emphasize ? 11 : 8.8, emphasize);
+    page.drawText(label, { x, y, size: emphasize ? 9.1 : 8.4, font: emphasize ? bold : regular, color: emphasize ? navy : muted });
+    page.drawText(value, { x: right - (emphasize ? bold : regular).widthOfTextAtSize(value, size),
+      y: y - (emphasize ? 0.6 : 0), size, font: emphasize ? bold : regular, color: emphasize ? navy : ink });
+  };
+  const rule = (y: number) => page.drawLine({ start: { x, y }, end: { x: right, y }, thickness: 0.7, color: line });
+
+  center('BATURADEN 25 HOMESTAY', 361, 9.8, true, navy);
+  center('BUKTI PEMBAYARAN TAMU TAMBAHAN', 342, 9.5, true, navy);
+  rule(334);
+  pair('ID Transaksi', document.transactionNumber, 318);
+  pair('Kamar', document.room.number + ' / ' + document.room.type, 300);
+  const guestName = document.guest.name.replace(/[\r\n\t]+/g, ' ').trim();
+  const nameSize = fit(guestName, usable, 10.5, true);
+  page.drawText('Nama tamu', { x, y: 279, size: 8.2, font: regular, color: muted });
+  page.drawText(guestName, { x, y: 264, size: nameSize, font: bold, color: ink });
+  rule(252);
+
+  pair('Tamu ditambahkan', '+' + input.addedCount + ' orang', 236);
+  pair('Total tamu sekarang', input.currentGuestCount + ' orang', 220);
+  rule(207);
+  page.drawText('RINCIAN PEMBAYARAN', { x, y: 190, size: 9.2, font: bold, color: navy });
+  history.forEach((payment, index) => {
+    const y = 174 - index * 16;
+    pair(payment.method.toUpperCase(), formatRupiah(payment.amount), y);
+  });
+  rule(135);
+  pair('TOTAL DITERIMA', formatRupiah(input.chargeTotal), 116, true);
+
+  center('PEMBAYARAN TAMBAHAN BERHASIL', 93, 8.4, true, navy);
+  center('Hanya biaya tamu yang baru ditambahkan.', 78, 7.8, false, muted);
+  center('Bukan total pembayaran kamar.', 67, 7.8, false, muted);
+  rule(56);
+  const contact = [document.business.address, document.business.city].filter(Boolean).join(', ');
+  if (contact) center(contact, 42, fit(contact, usable, 7.8), false, muted);
+  if (document.business.whatsapp) center('WhatsApp: ' + document.business.whatsapp, 30, 7.6, false, muted);
+  const ref = input.paymentIds.map(id => id.slice(-8).toUpperCase()).join(' / ');
+  center('Ref. Pembayaran ' + ref, 17, fit('Ref. Pembayaran ' + ref, usable, 6.8), false, muted);
+  const bytes = await pdf.save();
+
+  // Final ledger/identity/access verification after rendering, before download.
+  await revalidatePaymentConfirmation(document, supabase);
+  const blob = new Blob([new Uint8Array(bytes).buffer], { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  const anchor = globalThis.document.createElement('a');
+  anchor.href = url;
+  const safeTrx = input.transactionNumber.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 55);
+  anchor.download = 'TAMBAHTAMU-' + safeTrx + '-' + input.paymentIds[0]!.slice(-8) + '.pdf';
+  globalThis.document.body.appendChild(anchor);
+  try { anchor.click(); } finally {
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+}
