@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import '@/components/tambah-tamu-reference.css';
 import { CheckCircle2, CreditCard, FileText, Printer, UserRoundPlus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -21,6 +22,7 @@ type Props = {
   archived?: boolean;
   onSuccess?: () => void | Promise<void>;
   className?: string;
+  compactTrigger?: boolean;
 };
 
 /**
@@ -29,7 +31,7 @@ type Props = {
  * by the atomic add_extra_guests RPC.
  */
 export function TambahTamuAction({
-  transactionId, transactionNumber, guestCount, status, archived = false, onSuccess, className,
+  transactionId, transactionNumber, guestCount, status, archived = false, onSuccess, className, compactTrigger = false,
 }: Props) {
   const { posisiKode } = usePeran();
   const digitalProof = usePaymentConfirmation();
