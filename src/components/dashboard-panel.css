@@ -610,6 +610,86 @@
   }
 }
 
+/* Owner 06 Dec follow-up: mobile column navigation must have measurable
+ * horizontal overflow. The former touch rule alone could not guarantee it.
+ * The outer frame remains the single x/y scroller; each inner table exceeds
+ * a phone viewport and the arrow controls can scroll that exact frame.
+ */
+.db-mobile-scroll-nav { display: none; }
+@media (max-width: 640px) {
+  .db-panel-operasional .db-room-status-table,
+  .db-panel-operasional .db-activity-table {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+    scroll-behavior: smooth;
+  }
+  .db-panel-operasional .db-room-status-table-inner {
+    width: 840px;
+    min-width: 840px;
+    max-width: none;
+    flex-shrink: 0;
+  }
+  .db-panel-operasional .db-activity-table-inner {
+    width: 720px;
+    min-width: 720px;
+    max-width: none;
+    flex-shrink: 0;
+  }
+  .db-panel-operasional .db-room-table-scroll,
+  .db-panel-operasional .db-activity-table-scroll {
+    overflow: visible;
+    max-height: none;
+  }
+  .db-panel-operasional .db-room-table-head,
+  .db-panel-operasional .db-activity-table-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--premium-paper);
+  }
+  .db-panel-operasional .db-mobile-scroll-nav {
+    display: flex;
+    min-height: 34px;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-block: 3px;
+    color: var(--gold-light);
+    font-family: var(--font-sans);
+    font-size: 11px;
+    line-height: 15px;
+    font-weight: 600;
+  }
+  .db-panel-operasional .db-mobile-scroll-nav > span { min-width: 0; }
+  .db-panel-operasional .db-mobile-scroll-nav-buttons {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 6px;
+  }
+  .db-panel-operasional .db-mobile-scroll-nav-buttons button {
+    width: 32px;
+    min-width: 32px;
+    height: 30px;
+    min-height: 30px;
+    padding: 0;
+    color: var(--premium-ink);
+    background: var(--success-metal);
+    border: 1px solid var(--premium-line);
+    border-radius: 9px;
+    box-shadow: var(--premium-panel-shadow);
+  }
+  .db-panel-operasional .db-mobile-scroll-nav-buttons button:focus-visible {
+    outline: 2px solid var(--gold-light);
+    outline-offset: 2px;
+  }
+}
+
 /* Status Kamar: keep each row naturally compact, including short lists.
  * Header and row content are centered, without stretching the table to the
  * dashboard panel's full height. Existing panel height and scrolling remain. */
