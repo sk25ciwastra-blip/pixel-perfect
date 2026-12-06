@@ -88,7 +88,7 @@ test('activity table reuses Status Kamar panel and warm-white table design', () 
   expect(identityStyle).toContain('font-family: var(--font-sans');
   expect(identityStyle).toContain('color: var(--premium-ink);');
   expect(identityStyle).toContain('color: var(--premium-muted, #6b6254);');
-  expect(identityStyle).toContain('font-size: 10px;');
+  expect(identityStyle).toContain('font-size: 9.5px;');
   expect(identityStyle).toContain('letter-spacing: 0;');
   expect(css).toContain('.db-activity-grid :is(.db-activity-name, .db-activity-time)');
   const methodCSS = css.slice(css.indexOf('.db-activity-payment-method {'), css.indexOf('.db-activity-amount {'));
