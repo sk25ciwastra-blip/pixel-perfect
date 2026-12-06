@@ -60,7 +60,7 @@ assert.ok(modal.includes('onClick={() => void printReceipt()}'),
 assert.ok(modal.includes('printKeys.current'), 'Print request keys retained for safe retry');
 assert.ok(receipt.includes("rpc('issue_payment_receipt'") && receipt.includes("rpc('request_receipt_print'"),
   'Only official receipt RPCs used, scoped to new payment IDs');
-assert.ok(receipt.includes("openReceiptPrintWindow()") && receipt.includes("openReceiptPrintPreview(receipts, popup)"),
+assert.ok(receipt.includes("openReceiptPrintWindow()") && receipt.includes("openReceiptPrintPreview(receipts, popup, compact)"),
   'Shared 58mm renderer reused with popup-blocker safe opening');
 assert.ok(receipt.includes("'PRINT_DIALOG_OPENED'"), 'Print dialog not falsely recorded as physically printed');
 assert.ok(!receipt.includes("rpc('add_extra_guests'"), 'Receipt retry must never re-run add guest');
