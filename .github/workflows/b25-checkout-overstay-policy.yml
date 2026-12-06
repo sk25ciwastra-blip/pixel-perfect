@@ -8,6 +8,8 @@ on:
       - 'src/lib/checkout-time-policy.ts'
       - 'src/routes/index.tsx'
       - 'supabase/pending/20261206_checkout_15m_overtime_extend_ATOMIC_DRAFT.sql'
+      - 'drizzle/migrations/0018_checkout_time_grace_resolution.sql'
+      - 'drizzle/migrations/meta/_journal.json'
       - 'scripts/checkout-15m-time-action-contract.test.cjs'
       - '.github/workflows/b25-checkout-overstay-policy.yml'
   workflow_dispatch:
