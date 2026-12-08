@@ -64,6 +64,9 @@ import { formatTimerKamar, tanggalRingkasKamarWib, labelCheckoutKamar, tanggalWa
 import { countNewStaysToday, stayActivityTotals, wibDayBounds } from "@/lib/dashboard-stay-activity";
 import { jenisPembayaranAktivitas } from "@/lib/dashboard-activity-type";
 import { PopupPerluTindakan } from "@/components/popup-perlu-tindakan";
+import { DashboardBookingCheckIn } from "@/components/dashboard-booking-checkin";
+import { usePaymentConfirmation } from "@/lib/use-payment-confirmation";
+import { DialogCheckInBerhasil } from "@/components/konfirmasi-pembayaran";
 import { HeaderDetail, BagianDetail, NilaiDetail, kelasPopupDetail } from "@/components/detail-premium";
 import "@/components/dashboard-panel.css";
 import "@/components/dashboard-stay-kpis.css";
@@ -198,6 +201,7 @@ const statusKamarMap = { ready: "siap", occupied: "terisi", dirty: "perlu", clea
 
 function Ringkasan() {
   const navigate = useNavigate();
+  const bookingCheckInConfirmation = usePaymentConfirmation();
   const roomTableScroll = useRef<HTMLDivElement>(null);
   const activityTableScroll = useRef<HTMLDivElement>(null);
   function geserTabel(panel: 'kamar' | 'aktivitas', arah: -1 | 1) {
@@ -303,6 +307,7 @@ function Ringkasan() {
   });
 
   const [detailTransactionId, setDetailTransactionId] = useState<string | null>(null);
+  const [bookingCheckInId, setBookingCheckInId] = useState<string | null>(null);
   const [detailExpenseId, setDetailExpenseId] = useState<string | null>(null);
   const [checkingOutId, setCheckingOutId] = useState<string | null>(null);
   const [checkoutPending, setCheckoutPending] = useState<CheckoutPresentation | null>(null);
@@ -1230,7 +1235,7 @@ function Ringkasan() {
                                     label={bookingCheckInReason || "Check-in Booking"}
                                     disabled={Boolean(bookingCheckInReason)}
                                     kelas="db-booking-checkin-action text-terisi-foreground"
-                                    onClick={() => void navigate({ to: "/booking", search: { bagian: "semua", checkin: booking.id } })}
+                                    onClick={() => setBookingCheckInId(booking.id)}
                                   ><LogIn className="h-4 w-4" /></IkonAksi>}
                                   {terisi && <IkonAksi
                                     label={!checkoutRoleAllowed || training.is_training || isCheckoutTraining
@@ -1484,6 +1489,22 @@ function Ringkasan() {
           onClose={() => setOvertimeNoticeTrigger(null)}
         />
       )}
+      {/* Booking Check-in and its DP settlement stay on the Dashboard.
+          Fresh RLS reads stop stale completed transactions from being charged. */}
+      {bookingCheckInId && (
+        <DashboardBookingCheckIn
+          key={bookingCheckInId}
+          transactionId={bookingCheckInId}
+          onClose={() => { setBookingCheckInId(null); void refreshSemua(); }}
+          onUpdated={() => { void refreshSemua(); }}
+          onSuccess={(id, number) => {
+            setBookingCheckInId(null);
+            void bookingCheckInConfirmation.captureCheckInSuccess({ transactionId: id, transactionNumber: number });
+            void refreshSemua();
+          }}
+        />
+      )}
+      <DialogCheckInBerhasil hook={bookingCheckInConfirmation} />
       {checkoutPending && !checkoutSuccess && !checkoutTimeMode && !checkoutTimeResult && (
         <KonfirmasiCheckout
           checkout={checkoutPending}
