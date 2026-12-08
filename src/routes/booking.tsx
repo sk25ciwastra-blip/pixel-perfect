@@ -31,6 +31,7 @@ import { choosePaymentMethods, amountAfterPaymentSwitch } from '@/lib/payment-me
 import { usePaymentConfirmation } from '@/lib/use-payment-confirmation';
 import { DialogCheckInBerhasil } from '@/components/konfirmasi-pembayaran';
 import { rincianPembayaranBooking } from '@/lib/booking-payment-breakdown';
+import { OwnerBookingHistoricalCorrection } from '@/components/owner-booking-historical-correction';
 import { ManualWhatsAppReminders } from '@/components/pengingat-whatsapp-manual';
 
 export const Route = createFileRoute('/booking')({
@@ -139,6 +140,7 @@ const [detailBookingId, setDetailBookingId] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [adminBookingId, setAdminBookingId] = useState('');
+  const [historicalBookingId, setHistoricalBookingId] = useState('');
   const [adminAction, setAdminAction] = useState<'cancel' | 'reschedule'>('cancel');
   const [adminConfirmation, setAdminConfirmation] = useState('');
   const [adminReason, setAdminReason] = useState('');
@@ -815,6 +817,14 @@ Terima kasih.`;
                     {canManageBooking && booking.status === 'booking' && (
                       <button type="button" className={tombolOutline} onClick={() => openAdminBooking(booking.id)}><Settings2 className="size-3.5" />Kelola</button>
                     )}
+                    {canManageBooking && booking.status === 'booking' && booking.scheduled_check_out &&
+                      Date.parse(booking.scheduled_check_out) <= sekarang && (
+                      <button type="button" className={tombolOutline}
+                        title="Koreksi historis hanya jika tamu benar-benar sudah Check-out"
+                        onClick={() => setHistoricalBookingId(booking.id)}>
+                        <Settings2 className="size-3.5" />Selesaikan Historis
+                      </button>
+                    )}
                     <button type="button" className={tombolEmas} onClick={() => setDetailBookingId(booking.id)}><ChevronRight className="size-3.5" />Lihat Detail</button>
                   </div>
                 </li>
@@ -1041,6 +1051,15 @@ Terima kasih.`;
         <PindahKamarBerhasil transfer={transferSuccess} onClose={() => setTransferSuccess(null)} />
       )}
 
+      {historicalBookingId && canManageBooking && (
+        <OwnerBookingHistoricalCorrection transactionId={historicalBookingId}
+          onClose={() => setHistoricalBookingId('')}
+          onCompleted={() => {
+            setHistoricalBookingId('');
+            setAdminResult('Rekonsiliasi historis berhasil: status transaksi SELESAI; pembayaran lama tetap utuh.');
+            void Promise.allSettled([transactions.refresh(), rooms.refresh(), payments.refresh()]);
+          }} />
+      )}
       {adminBooking && canManageBooking && (
         <div className="fixed inset-0 z-[70] grid place-items-center bg-navy-deep/80 p-4 backdrop-blur-sm">
           <div role="dialog" aria-modal="true" aria-label="Kelola Booking khusus Owner" className="w-full max-w-lg space-y-4 rounded-2xl border border-gold/25 bg-[#F7F6F3] p-5 text-[oklch(0.22_0.02_75)] shadow-2xl">

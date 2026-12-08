@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { OwnerBookingHistoricalCorrection } from '@/components/owner-booking-historical-correction';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RupiahInput } from '@/components/rupiah-input';
@@ -37,6 +38,7 @@ export function DashboardBookingCheckIn({ transactionId, onClose, onSuccess, onU
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [committedPayment, setCommittedPayment] = useState(false);
+  const [historicalMode, setHistoricalMode] = useState(false);
   const [message, setMessage] = useState('');
   const [methods, setMethods] = useState<Method[]>(['QRIS']);
   const [amounts, setAmounts] = useState<Partial<Record<Method, string>>>({ QRIS: '' });
@@ -201,6 +203,12 @@ export function DashboardBookingCheckIn({ transactionId, onClose, onSuccess, onU
     } finally { setBusy(false); }
   }
 
+  if (historicalMode && tx?.status === 'booking' && posisiKode === 'owner') return (
+    <OwnerBookingHistoricalCorrection transactionId={tx.id}
+      onClose={() => setHistoricalMode(false)}
+      onCompleted={() => { onUpdated(); onClose(); }} />
+  );
+
   return <div className="fixed inset-0 z-[90] grid place-items-center overflow-y-auto bg-navy-deep/80 p-4 backdrop-blur-sm">
     <section role="dialog" aria-modal="true" aria-label="Check-in Booking di Dashboard"
       className="my-auto w-full max-w-md max-h-[92dvh] space-y-4 overflow-y-auto rounded-2xl border border-gold/30 bg-background p-5 shadow-2xl">
@@ -237,6 +245,12 @@ export function DashboardBookingCheckIn({ transactionId, onClose, onSuccess, onU
         </div> : <p role="status" className="rounded-xl border border-green-500/30 bg-green-500/10 p-3 text-sm font-semibold">
           LUNAS · Saldo pembayaran tercatat. Check-in masih memerlukan konfirmasi operator.
         </p>}
+        {posisiKode === 'owner' && expired && (
+          <Button type="button" variant="outline" className="w-full"
+            onClick={() => setHistoricalMode(true)} disabled={busy}>
+            Selesaikan Historis (Khusus Owner)
+          </Button>
+        )}
         {bill.sisa > 0 && actionable && <>
           <div className="grid grid-cols-3 gap-2" role="group" aria-label="Metode pembayaran">
             {(['Cash', 'QRIS', 'Transfer'] as const).map(method =>

@@ -1,0 +1,38 @@
+name: B25 Owner Historical Booking Completion
+on:
+  pull_request:
+    paths:
+      - src/components/owner-booking-historical-correction.tsx
+      - src/components/dashboard-booking-checkin.tsx
+      - src/routes/index.tsx
+      - src/routes/booking.tsx
+      - src/components/detail-transaksi.tsx
+      - src/lib/owner-booking-historical-time.ts
+      - drizzle/migrations/0021_owner_booking_historical_completion.sql
+      - drizzle/migrations/meta/_journal.json
+      - scripts/owner-booking-historical-completion.test.cjs
+      - .github/workflows/b25-owner-historical-booking.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  owner-booking-completion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Owner historical completion security and WIB tests
+        run: node --test scripts/owner-booking-historical-completion.test.cjs
+      - name: Booking and Dashboard regression
+        run: node --test scripts/dashboard-booking-24h-window.test.cjs scripts/dashboard-booking-checkin-dp.test.cjs
+      - name: Typecheck
+        run: bunx tsc --noEmit
+      - name: Production build without deployment
+        run: bun run build
