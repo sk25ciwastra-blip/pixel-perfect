@@ -198,6 +198,10 @@ export function DetailTransaksi({
   const peristiwa: Peristiwa[] = ([
     { key: 'buat', waktu: transaction.created_at, judul: viaBooking ? 'RESERVASI' : 'Transaksi dibuat', ikon: CalendarDays, oleh: creator?.name },
     ...transactionPayments.map((p, index) => ({ key: p.id, waktu: p.created_at, judul: extraGuestPaymentIds.has(p.charge_event_id ?? '') ? 'EXTRAGUEST' : p.kind === 'dp' ? 'DOWN PAYMENT (DP)' : transactionPayments.length > 1 ? `PEMBAYARAN ${index + 1}` : labelJenisPembayaran[p.kind] ?? p.kind, ikon: CreditCard, metode: p.method.toUpperCase(), jumlah: Number(p.amount), oleh: namaPegawai(p.recorded_by) })),
+    ...logs.rows.filter(entry => entry.action === 'owner_booking_completed_historically').map(entry => ({
+      key: entry.id, waktu: entry.created_at, judul: 'REKONSILIASI HISTORIS OWNER',
+      ikon: History, oleh: namaPegawai(entry.user_id), ket: 'Check-in/Check-out aktual diverifikasi Owner; arsip dan catatan kas dipertahankan.',
+    })),
     ...logs.rows.filter(entry => entry.action === 'extra_guests_added').map(entry => ({
       key: entry.id, waktu: entry.created_at, judul: 'TAMU DITAMBAHKAN',
       ikon: SquarePlus, oleh: namaPegawai(entry.user_id), ket: entry.description,
