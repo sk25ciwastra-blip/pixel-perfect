@@ -745,6 +745,52 @@ export type Database = {
           },
         ]
       }
+      finance_expense_changes: {
+        Row: {
+          actor_id: string
+          after_snapshot: Json | null
+          before_snapshot: NonNullable<Json>
+          expense_id: string
+          expense_number: string
+          id: string
+          operation: string
+          reason: string
+          recorded_at: string
+          request_key: string
+          request_payload: NonNullable<Json>
+          session_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          after_snapshot?: Json | null
+          before_snapshot: NonNullable<Json>
+          expense_id: string
+          expense_number: string
+          id?: string
+          operation: string
+          reason: string
+          recorded_at?: string
+          request_key: string
+          request_payload: NonNullable<Json>
+          session_id: string
+        }
+        Update: {
+          actor_id?: string
+          after_snapshot?: Json | null
+          before_snapshot?: NonNullable<Json>
+          expense_id?: string
+          expense_number?: string
+          id?: string
+          operation?: string
+          reason?: string
+          recorded_at?: string
+          request_key?: string
+          request_payload?: NonNullable<Json>
+          session_id?: string
+        }
+        Relationships: []
+      }
       finance_expense_option_aliases: {
         Row: {
           created_at: string
@@ -1930,6 +1976,78 @@ export type Database = {
           updated_by?: string | null
         }
         Relationships: []
+      }
+      owner_booking_completion_audit: {
+        Row: {
+          actor_id: string
+          actual_check_in: string
+          actual_check_out: string
+          after_snapshot: NonNullable<Json>
+          base_due: number
+          before_snapshot: NonNullable<Json>
+          charge_due: number
+          evidence_reference: string
+          gross_paid: number
+          id: string
+          reason: string
+          recorded_at: string
+          refunded: number
+          request_key: string
+          request_payload: NonNullable<Json>
+          room_id: string
+          transaction_id: string
+          transaction_number: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          actual_check_in: string
+          actual_check_out: string
+          after_snapshot: NonNullable<Json>
+          base_due: number
+          before_snapshot: NonNullable<Json>
+          charge_due: number
+          evidence_reference: string
+          gross_paid: number
+          id?: string
+          reason: string
+          recorded_at?: string
+          refunded: number
+          request_key: string
+          request_payload: NonNullable<Json>
+          room_id: string
+          transaction_id: string
+          transaction_number: string
+        }
+        Update: {
+          actor_id?: string
+          actual_check_in?: string
+          actual_check_out?: string
+          after_snapshot?: NonNullable<Json>
+          base_due?: number
+          before_snapshot?: NonNullable<Json>
+          charge_due?: number
+          evidence_reference?: string
+          gross_paid?: number
+          id?: string
+          reason?: string
+          recorded_at?: string
+          refunded?: number
+          request_key?: string
+          request_payload?: NonNullable<Json>
+          room_id?: string
+          transaction_id?: string
+          transaction_number?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "owner_booking_completion_audit_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: true
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       package_price_history: {
         Row: {
@@ -3591,6 +3709,17 @@ export type Database = {
       }
       is_receptionist: { Args: { _user_id: string }; Returns: boolean }
       issue_payment_receipt: { Args: { _payment_id: string }; Returns: string }
+      manage_finance_expense: {
+        Args: {
+          _action: string
+          _changes: Json
+          _expected: Json
+          _expense_id: string
+          _reason: string
+          _request_key: string
+        }
+        Returns: Json
+      }
       next_expense_number: { Args: Record<PropertyKey, never>; Returns: string }
       next_housekeeping_number: {
         Args: Record<PropertyKey, never>
@@ -3656,12 +3785,20 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      read_finance_expense_changes: {
+        Args: { _expense_id?: string }
+        Returns: Json
+      }
       read_finance_retro_commission: {
         Args: { _session_id: string }
         Returns: Json
       }
       read_finance_session_continuation: {
         Args: { _session_id: string }
+        Returns: Json
+      }
+      read_owner_booking_completion_audit: {
+        Args: { _transaction_id: string }
         Returns: Json
       }
       read_payment_confirmation_refunds: {
@@ -3698,6 +3835,18 @@ export type Database = {
           _transaction_id: string
         }
         Returns: string
+      }
+      reconcile_finished_booking_owner: {
+        Args: {
+          _actual_check_in: string
+          _actual_check_out: string
+          _confirmation: string
+          _evidence: string
+          _reason: string
+          _request_key: string
+          _transaction_id: string
+        }
+        Returns: Json
       }
       record_finance_expense: {
         Args: {
