@@ -1,0 +1,34 @@
+name: B25 Dashboard Booking Local Check-in and DP
+on:
+  pull_request:
+    paths:
+      - src/components/dashboard-booking-checkin.tsx
+      - src/lib/booking-payment-breakdown.ts
+      - src/routes/index.tsx
+      - src/routes/booking.tsx
+      - scripts/dashboard-booking-checkin-dp.test.cjs
+      - .github/workflows/b25-dashboard-booking-checkin-dp.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dashboard-booking:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: DP settlement and Dashboard modal safety tests
+        run: node --test scripts/dashboard-booking-checkin-dp.test.cjs
+      - name: Existing dashboard Booking regression
+        run: node --test scripts/dashboard-booking-24h-window.test.cjs
+      - name: TypeScript typecheck
+        run: bunx tsc --noEmit
+      - name: Production build
+        run: bun run build
