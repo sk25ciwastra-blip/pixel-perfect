@@ -1,0 +1,42 @@
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const ts = require('typescript');
+const root = path.join(__dirname,'..');
+const source = fs.readFileSync(path.join(root,'src/lib/booking-payment-breakdown.ts'),'utf8');
+const context = {exports:{},require};
+vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,context);
+const summary = context.exports.rincianPembayaranBooking;
+test('DP and partial/final payments are separated without inventing settled amounts',()=>{
+  const part = summary(180000,[{kind:'dp',amount:90000}]);
+  assert.deepEqual({...part},{totalTagihan:180000,dp:90000,pelunasan:0,sudahDibayar:90000,sisa:90000,kelebihan:0});
+  const fully = summary(180000,[{kind:'dp',amount:90000},{kind:'payment',amount:90000}]);
+  assert.equal(fully.sisa,0);
+  assert.equal(fully.dp,90000);
+  assert.equal(fully.pelunasan,90000);
+  assert.equal(summary(180000,[{kind:'dp',amount:180000}]).sisa,0);
+  assert.throws(()=>summary(180000,[{kind:'dp',amount:-1}]),/tidak valid/);
+});
+test('Dashboard Check-in action is a local modal, not navigation to Booking',()=>{
+  const page=fs.readFileSync(path.join(root,'src/routes/index.tsx'),'utf8');
+  assert.match(page,/setBookingCheckInId\(booking.id\)/);
+  assert.match(page,/<DashboardBookingCheckIn/);
+  assert.match(page,/<DialogCheckInBerhasil hook=\{bookingCheckInConfirmation\}/);
+  assert.doesNotMatch(page,/navigate\(\{ to: "\/booking", search: \{ bagian: "semua", checkin: booking.id \} \}\)/);
+});
+test('Dashboard modal verifies fresh status and full ledger before any financial RPC',()=>{
+  const code=fs.readFileSync(path.join(root,'src/components/dashboard-booking-checkin.tsx'),'utf8');
+  assert.match(code,/from\('transactions'\).*select\('\*'\)/);
+  assert.match(code,/from\('payments'\)/);
+  assert.match(code,/count !== payments.length/);
+  assert.match(code,/transaction.status !== 'booking'/);
+  assert.match(code,/transaction.status === 'check_out'/);
+  assert.match(code,/rincianPembayaranBooking/);
+  assert.match(code,/sisa > 0/);
+  assert.match(code,/check_in_booking/);
+  assert.match(code,/record_transaction_payment/);
+  assert.match(code,/DP diterima/);
+  assert.match(code,/Sisa wajib dilunasi/);
+});
