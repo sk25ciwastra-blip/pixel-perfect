@@ -124,6 +124,7 @@ BEGIN
     OR rec.scheduled_check_out <= rec.scheduled_check_in
     OR rec.scheduled_check_out > now()
     OR _actual_check_in < rec.created_at
+    OR _actual_check_in >= rec.scheduled_check_out
   THEN RAISE EXCEPTION 'Jadwal historis tidak valid atau belum lewat'; END IF;
 
   -- No unauthorized overtime waiver. Owner must resolve any real overtime
