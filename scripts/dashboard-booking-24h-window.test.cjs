@@ -23,17 +23,18 @@ test('Booking appears at exactly 24h before scheduled check-in, not earlier', ()
   assert.equal(eligible(ci, co, at('2026-12-05T16:30:00Z')), true);
 });
 
-test('Existing arrival-day late/expired presentation is retained in WIB', () => {
+test('Unresolved Booking stays visible beyond checkout and across WIB dates', () => {
   assert.equal(eligible(ci, co, at('2026-12-05T17:00:00Z')), true);
-  assert.equal(eligible(ci, co, at('2026-12-06T05:30:00Z')), true); // Arrival day 6 Dec
-  assert.equal(eligible(ci, co, at('2026-12-06T17:00:00Z')), false); // Next WIB day
+  assert.equal(eligible(ci, co, at('2026-12-06T05:30:00Z')), true);
+  assert.equal(eligible(ci, co, at('2026-12-06T17:00:00Z')), true); // Next WIB day
+  assert.equal(eligible(ci, co, at('2027-01-08T10:00:00Z')), true); // Never auto-hidden
 });
 
-test('Invalid booking times and invalid now fail closed', () => {
-  assert.equal(eligible(null, co, at('2026-12-05T16:30:00Z')), false);
-  assert.equal(eligible(ci, null, at('2026-12-05T16:30:00Z')), false);
-  assert.equal(eligible(ci, '2026-12-05T16:59:59Z', at('2026-12-05T16:30:00Z')), false);
-  assert.equal(eligible('bad', co, Date.now()), false);
+test('Invalid Booking schedules stay visible for verification; invalid clock is rejected', () => {
+  assert.equal(eligible(null, co, at('2026-12-05T16:30:00Z')), true);
+  assert.equal(eligible(ci, null, at('2026-12-05T16:30:00Z')), true);
+  assert.equal(eligible(ci, '2026-12-05T16:59:59Z', at('2026-12-05T16:30:00Z')), true);
+  assert.equal(eligible('bad', co, Date.now()), true);
   assert.equal(eligible(ci, co, NaN), false);
 });
 
@@ -72,4 +73,18 @@ test('Dashboard renders each transaction by unique key and guards Check-in until
   assert.match(page,/key=\{\`\$\{room\.id\}:\$\{item\?\.id/);
   assert.match(page,/room\.status !== "ready" \? "Kamar belum READY/);
   assert.match(page,/!terisi && booking && <IkonAksi/);
+});
+
+test('Physically READY room warns about unresolved Booking before walk-in', () => {
+  const page = fs.readFileSync(path.join(__dirname, '../src/routes/kamar.tsx'), 'utf8');
+  assert.match(page, /const bookingTerpantau = useMemo/);
+  assert.match(page, /bookingDalamPantauanStatusKamar\(booking\.scheduled_check_in, booking\.scheduled_check_out, waktuSekarang\)/);
+  assert.match(page, /booking\.status !== "booking"/);
+  assert.match(page, /bookingBelumDitangani\(room\.id\)/);
+  assert.match(page, /data-pending-booking=\{bookingBelumCheckIn/);
+  assert.match(page, /BOOKING BELUM DITANGANI/);
+  assert.match(page, /Buka Daftar Booking/);
+  assert.match(page, /Check-in Langsung ditahan sementara/);
+  // No direct update/cancel/settlement from the presentation layer.
+  assert.doesNotMatch(page, /\.update\(\{\s*status:\s*['"]cancelled/);
 });
