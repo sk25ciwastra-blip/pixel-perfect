@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { rpc } from '@/lib/data-live';
 import { usePeran } from '@/lib/peran';
+import { parseOwnerActualWib } from '@/lib/owner-booking-historical-time';
 
 type BookingReview = {
   id: string;
@@ -19,18 +20,6 @@ function timeWib(value: string | null) {
   return new Intl.DateTimeFormat('id-ID', {
     timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short',
   }).format(new Date(value)) + ' WIB';
-}
-
-/** datetime-local is explicitly WIB, never the browser's timezone. */
-export function parseOwnerActualWib(value: string) {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
-  const d = new Date(value + ':00+07:00');
-  if (!Number.isFinite(d.getTime())) return null;
-  const parsed = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).format(d).replace(' ', 'T');
-  return parsed === value ? d.toISOString() : null;
 }
 
 /** No auto-filled times: historical checkout requires actual documentary evidence. */
