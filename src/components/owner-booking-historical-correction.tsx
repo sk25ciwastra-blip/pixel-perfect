@@ -48,13 +48,20 @@ export function OwnerBookingHistoricalCorrection({ transactionId, onClose, onCom
     setError('');
     if (!owner) { setLoading(false); setError('Hanya Owner yang dapat menyelesaikan Booking historis.'); return; }
     setLoading(true);
-    void supabase.from('transactions')
-      .select('id,transaction_number,status,created_at,scheduled_check_in,scheduled_check_out')
-      .eq('id', transactionId).single().then(({ data, error: failure }) => {
+    void (async () => {
+      try {
+        const { data, error: failure } = await supabase.from('transactions')
+          .select('id,transaction_number,status,created_at,scheduled_check_in,scheduled_check_out')
+          .eq('id', transactionId).single();
         if (!live) return;
         if (failure || !data) setError(failure?.message ?? 'Transaksi tidak ditemukan.');
         else setReview(data);
-      }).finally(() => { if (live) setLoading(false); });
+      } catch (failure) {
+        if (live) setError(failure instanceof Error ? failure.message : 'Data Booking gagal dibaca.');
+      } finally {
+        if (live) setLoading(false);
+      }
+    })();
     return () => { live = false; };
   }, [owner, transactionId]);
 
