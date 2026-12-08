@@ -45,6 +45,7 @@ export function OwnerBookingHistoricalCorrection({ transactionId, onClose, onCom
 
   useEffect(() => {
     let live = true;
+    setError('');
     if (!owner) { setLoading(false); setError('Hanya Owner yang dapat menyelesaikan Booking historis.'); return; }
     setLoading(true);
     void supabase.from('transactions')
