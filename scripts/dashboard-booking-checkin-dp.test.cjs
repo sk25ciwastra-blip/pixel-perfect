@@ -30,9 +30,9 @@ test('Dashboard modal verifies fresh status and full ledger before any financial
   const code=fs.readFileSync(path.join(root,'src/components/dashboard-booking-checkin.tsx'),'utf8');
   assert.match(code,/from\('transactions'\).*select\('\*'\)/);
   assert.match(code,/from\('payments'\)/);
-  assert.match(code,/count !== payments.length/);
+  assert.match(code,/ledger.count !== ledger.data.length/);
   assert.match(code,/transaction.status !== 'booking'/);
-  assert.match(code,/transaction.status === 'check_out'/);
+  assert.match(code,/tx.status === 'check_out'/);
   assert.match(code,/rincianPembayaranBooking/);
   assert.match(code,/sisa > 0/);
   assert.match(code,/check_in_booking/);
