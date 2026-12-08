@@ -30,6 +30,7 @@ import { eligibleTransferRooms, roomTransferQuote, type RoomPricingGroup } from 
 import { choosePaymentMethods, amountAfterPaymentSwitch } from '@/lib/payment-method-choice';
 import { usePaymentConfirmation } from '@/lib/use-payment-confirmation';
 import { DialogCheckInBerhasil } from '@/components/konfirmasi-pembayaran';
+import { rincianPembayaranBooking } from '@/lib/booking-payment-breakdown';
 import { ManualWhatsAppReminders } from '@/components/pengingat-whatsapp-manual';
 
 export const Route = createFileRoute('/booking')({
@@ -196,13 +197,13 @@ const {
     (item) => item.id === selectedBookingId,
   );
 
-  const selectedPaid = useMemo(() => {
-    if (!selectedBookingId) return 0;
-
+  const selectedLedger = useMemo(() => {
     return payments.rows
-      .filter((payment) => payment.transaction_id === selectedBookingId)
-      .reduce((total, payment) => total + Number(payment.amount), 0);
+      .filter((payment) => payment.transaction_id === selectedBookingId);
   }, [payments.rows, selectedBookingId]);
+  const selectedSummary = rincianPembayaranBooking(Number(selectedBooking?.price_snapshot ?? 0), selectedLedger);
+  const selectedPaid = selectedSummary.sudahDibayar;
+  const selectedArrival = selectedBooking ? bookingArrival(selectedBooking, sekarang) : null;
 
   const adminBooking = transactions.rows.find((item) => item.id === adminBookingId && item.status === 'booking');
   const adminBookingIsFuture = Boolean(adminBooking?.scheduled_check_in &&
@@ -298,8 +299,8 @@ const {
     }
   }
 
-  const selectedTotal = Number(selectedBooking?.price_snapshot ?? 0);
-  const selectedRemaining = Math.max(selectedTotal - selectedPaid, 0);
+  const selectedTotal = selectedSummary.totalTagihan;
+  const selectedRemaining = selectedSummary.sisa;
 
   function totalPaid(transactionId: string) {
     return payments.rows
@@ -1111,7 +1112,7 @@ Terima kasih.`;
         />
       )}
 
-      {selectedBooking && !readOnly && (
+      {selectedBooking && selectedBooking.status === 'booking' && !readOnly && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-navy-deep/75 backdrop-blur-sm p-4">
           <div
             role="dialog"
@@ -1121,11 +1122,7 @@ Terima kasih.`;
           >
             <div className="mb-5 flex items-center justify-between gap-3">
               <div>
-  <h2 className="text-lg font-bold">
-    {selectedRemaining > 0
-      ? 'Pembayaran'
-      : 'Pembayaran Berhasil'}
-  </h2>
+  <h2 className="text-lg font-bold">Pelunasan & Check-in Booking</h2>
   <p className="text-sm text-muted-foreground">
     {selectedBooking.transaction_number}
   </p>
@@ -1152,19 +1149,20 @@ Terima kasih.`;
               </div>
 
               <div className="flex justify-between px-4 py-3">
-                <dt className="text-muted-foreground">
-                  Sudah dibayar
-                </dt>
-                <dd className="font-semibold">
-                  {rupiah(selectedPaid)}
-                </dd>
+                <dt className="text-muted-foreground">DP diterima</dt>
+                <dd className="font-semibold">{rupiah(selectedSummary.dp)}</dd>
               </div>
-
               <div className="flex justify-between px-4 py-3">
-                <dt className="text-muted-foreground">Sisa</dt>
-                <dd className="font-semibold text-primary">
-                  {rupiah(selectedRemaining)}
-                </dd>
+                <dt className="text-muted-foreground">Pelunasan lainnya</dt>
+                <dd className="font-semibold">{rupiah(selectedSummary.pelunasan)}</dd>
+              </div>
+              <div className="flex justify-between px-4 py-3">
+                <dt className="text-muted-foreground">Total dibayar</dt>
+                <dd className="font-semibold">{rupiah(selectedPaid)}</dd>
+              </div>
+              <div className="flex justify-between bg-primary-soft px-4 py-3 font-bold">
+                <dt>Sisa wajib dilunasi</dt>
+                <dd className="font-bold text-primary">{rupiah(selectedRemaining)}</dd>
               </div>
             </dl>
 
@@ -1188,8 +1186,16 @@ Terima kasih.`;
                   : 'Belum ada sesi kas aktif. Buka sesi sebelum mencatat pembayaran.'}
             </p>
 
-            {selectedRemaining > 0 ? (
+            {selectedArrival?.kind === 'action' || selectedArrival?.kind === 'verify' ? (
+              <p role="alert" className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm font-semibold text-red-600">
+                PERLU TINDAKAN · Jadwal Booking telah berakhir atau tidak lengkap.
+                Pelunasan dan Check-in tidak boleh dilanjutkan tanpa penanganan resmi Owner.
+              </p>
+            ) : selectedRemaining > 0 ? (
               <div className="mt-5 space-y-4">
+                <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
+                  DP diterima {rupiah(selectedSummary.dp)}. <strong>Sisa wajib dilunasi {rupiah(selectedRemaining)}</strong> sebelum Check-in.
+                </p>
                 {paymentMethods.map((method) => (
                   <label key={method} className="block text-sm">
                     Nominal {method}
@@ -1246,7 +1252,7 @@ Terima kasih.`;
     </h3>
 
     <p className="mt-1 text-sm text-muted-foreground">
-      Pembayaran telah berhasil dicatat.
+      Total pembayaran sudah tercatat lunas.
     </p>
 
     <p className="mt-3 text-sm font-semibold">
@@ -1265,7 +1271,11 @@ Terima kasih.`;
 )}
 
             <div className="mt-6">
-  {selectedRemaining > 0 ? (
+  {selectedArrival?.kind === 'action' || selectedArrival?.kind === 'verify' ? (
+    <Button type="button" variant="outline" className="h-12 w-full" disabled={busy} onClick={closeCheckIn}>
+      Kembali ke Daftar Booking
+    </Button>
+  ) : selectedRemaining > 0 ? (
     <div className="flex gap-3">
       <Button
         type="button"
@@ -1283,7 +1293,7 @@ Terima kasih.`;
         disabled={busy}
         onClick={() => void recordPayment()}
       >
-        {busy ? 'Memproses…' : 'Bayar'}
+        {busy ? 'Memproses…' : 'Catat Pembayaran Sisa'}
       </Button>
     </div>
   ) : (
