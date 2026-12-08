@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Info,
+  History,
   CreditCard,
   ArrowUpRight,
   ArrowLeftRight,
@@ -1237,6 +1238,11 @@ function Ringkasan() {
                                     kelas="db-booking-checkin-action text-terisi-foreground"
                                     onClick={() => setBookingCheckInId(booking.id)}
                                   ><LogIn className="h-4 w-4" /></IkonAksi>}
+                                  {!terisi && booking && posisiKode === "owner" && sisa?.status === "expired" && <IkonAksi
+                                    label="Owner: Koreksi Booking yang sudah benar-benar Check-out"
+                                    kelas="text-gold-krem"
+                                    onClick={() => setBookingCheckInId(booking.id)}
+                                  ><History className="h-4 w-4" /></IkonAksi>}
                                   {terisi && <IkonAksi
                                     label={!checkoutRoleAllowed || training.is_training || isCheckoutTraining
                                       ? "Role ini tidak memiliki akses Pindah Kamar" : "Pindah Kamar saat menginap"}
