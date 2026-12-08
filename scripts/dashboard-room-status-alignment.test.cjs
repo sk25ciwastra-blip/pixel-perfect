@@ -45,7 +45,7 @@ test('state labels are dark and as small as CI/CO dates, while timer keeps AVS c
   assert.match(timerCell, /labelTimerStatus/);
   const labels = {
     occupied: 'Terisi', booking: 'Booking', grace: 'Toleransi',
-    overtime: 'Overtime', late: 'Terlambat', expired: 'Kedaluwarsa',
+    overtime: 'Overtime', late: 'Terlambat', expired: 'Perlu Tindakan',
   };
   for (const [state, label] of Object.entries(labels))
     assert.match(table, new RegExp(state + ': "' + label + '"'));
