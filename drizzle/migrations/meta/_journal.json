@@ -148,6 +148,13 @@
       "when": 1796565600000,
       "tag": "0020_finance_expense_edit_delete_audited",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796688000000,
+      "tag": "0021_owner_booking_historical_completion",
+      "breakpoints": true
     }
   ]
 }
