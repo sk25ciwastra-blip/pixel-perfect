@@ -1,4 +1,5 @@
 import { overtimeRoomIds } from '@/lib/room-overtime';
+import { bookingDalamPantauanStatusKamar } from '@/lib/dashboard-booking-window';
 import { checklistForReadyJob } from '@/lib/checklist-for-ready-job';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -118,6 +119,32 @@ function HalamanKamar() {
     () => overtimeRoomIds(rooms.rows, transactions.rows, waktuSekarang),
     [rooms.rows, transactions.rows, waktuSekarang],
   );
+  // A physically READY room may still carry an unresolved Booking. Surface it
+  // without mutating the room table or silently cancelling the transaction.
+  const bookingTerpantau = useMemo(() => {
+    const byRoom = new Map<string, (typeof transactions.rows)[number]>();
+    for (const booking of transactions.rows) {
+      if (booking.status !== "booking" ||
+          !bookingDalamPantauanStatusKamar(booking.scheduled_check_in, booking.scheduled_check_out, waktuSekarang)) continue;
+      const previous = byRoom.get(booking.room_id);
+      const key = (value: string | null) => {
+        const parsed = Date.parse(value ?? "");
+        return Number.isFinite(parsed) ? parsed : Number.NEGATIVE_INFINITY;
+      };
+      if (!previous || key(booking.scheduled_check_in) < key(previous.scheduled_check_in)) {
+        byRoom.set(booking.room_id, booking);
+      }
+    }
+    return byRoom;
+  }, [transactions.rows, waktuSekarang]);
+  const bookingBelumDitangani = (roomId: string) => {
+    const booking = bookingTerpantau.get(roomId);
+    if (!booking) return false;
+    const scheduled = Date.parse(booking.scheduled_check_in ?? "");
+    return !Number.isFinite(scheduled) || scheduled <= waktuSekarang;
+  };
+  const bookingInformasi = informationRoom ? bookingTerpantau.get(informationRoom.id) : undefined;
+  const bookingInformasiTerlambat = informationRoom ? bookingBelumDitangani(informationRoom.id) : false;
   const overtimeView = bagian === "overtime";
   const overtimePending = overtimeView && (rooms.loading || transactions.loading);
   const overtimeError = overtimeView && (rooms.error || transactions.error);
@@ -149,6 +176,12 @@ function HalamanKamar() {
       return;
     }
     if (action === 'check_in') {
+      // Do not open walk-in on a READY room with unresolved arrival Booking,
+      // nor when Booking records have not loaded. Staff must review first.
+      if (transactions.loading || transactions.error || bookingBelumDitangani(room.id)) {
+        setInformationRoom(room);
+        return;
+      }
       setSelectedRoomId(room.id);
       setCheckInOpen(true);
       return;
@@ -202,6 +235,8 @@ function HalamanKamar() {
                 {group.rooms.map((room) => {
                   const status = statusMap[room.status];
                   const roomType = types.rows.find((type) => type.id === room.room_type_id);
+                  const bookingTerjadwal = bookingTerpantau.get(room.id);
+                  const bookingBelumCheckIn = bookingBelumDitangani(room.id);
                   const transaction =
                     status === "terisi"
                       ? transactions.rows
@@ -222,8 +257,9 @@ function HalamanKamar() {
                       key={room.id}
                       className={`kamar-kartu ${overtime ? "ring-2 ring-destructive" : ""}`}
                       data-overtime={overtime ? "true" : undefined}
+                      data-pending-booking={bookingBelumCheckIn ? "true" : undefined}
                       role="button" tabIndex={0}
-                      aria-label={`Kamar ${room.room_number} · ${room.active ? labelStatusKamar[status] : 'Tidak aktif'}`}
+                      aria-label={`Kamar ${room.room_number} · ${room.active ? labelStatusKamar[status] : 'Tidak aktif'}${bookingTerjadwal ? ' · Booking ' + bookingTerjadwal.transaction_number + (bookingBelumCheckIn ? ' perlu tindakan' : ' terjadwal') : ''}`}
                       onClick={() => openRoom(room)}
                       onKeyDown={event => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openRoom(room); } }}
                     >
@@ -246,6 +282,13 @@ function HalamanKamar() {
                         {roomType?.name ?? "Tipe kamar belum tersedia"}
                       </p>
                       <div className="kamar-info">
+                      {bookingTerjadwal && (
+                        <button type="button" className="kamar-pending-booking"
+                          title={`Booking ${bookingTerjadwal.transaction_number} belum Check-in`}
+                          onClick={event => { event.stopPropagation(); setInformationRoom(room); }}>
+                          {bookingBelumCheckIn ? "PERLU TINDAKAN" : "BOOKING"} · {bookingTerjadwal.transaction_number}
+                        </button>
+                      )}
                       {overtime && (
                         <button
                           type="button"
@@ -368,6 +411,25 @@ function HalamanKamar() {
             <div className="space-y-3 p-5">
               <NilaiDetail label="Kamar" icon={BedDouble}>{informationRoom.room_number} · {types.rows.find(type => type.id === informationRoom.room_type_id)?.name ?? 'Tipe belum tersedia'}</NilaiDetail>
               <NilaiDetail label="Status" icon={BedDouble}>{informationRoom.active ? labelStatusKamar[statusMap[informationRoom.status]] : 'Tidak aktif'}</NilaiDetail>
+              {(transactions.loading || transactions.error) && informationRoom.status === 'ready' && (
+                <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-50 p-3 text-sm text-amber-950">
+                  Data Booking belum dapat diverifikasi. Check-in Langsung ditahan sementara.
+                </p>
+              )}
+              {bookingInformasi && (
+                <div role="alert" className="rounded-lg border border-amber-500/40 bg-amber-50 p-3 text-sm text-amber-950">
+                  <p className="font-bold">{bookingInformasiTerlambat ? 'BOOKING BELUM DITANGANI' : 'BOOKING TERJADWAL'}</p>
+                  <p className="mt-1">
+                    {bookingInformasi.transaction_number} masih berstatus Booking, belum Check-in.
+                    Status fisik kamar READY tidak menghapus Booking atau pembayaran.
+                    {bookingInformasiTerlambat ? ' Tindak lanjuti Booking ini sebelum Check-in Langsung.' : ' Periksa waktu Booking sebelum menerima tamu lain.'}
+                  </p>
+                  <Link to="/booking" search={{ bagian: "semua" }} onClick={() => setInformationRoom(null)}
+                    className="mt-2 inline-flex font-semibold text-amber-950 underline underline-offset-4">
+                    Buka Daftar Booking
+                  </Link>
+                </div>
+              )}
               {informationRoom.notes && <p className="whitespace-pre-wrap text-sm">{informationRoom.notes}</p>}
               {!informationRoom.active && <p className="text-sm text-muted-foreground">Kamar tidak aktif. Check-in tidak tersedia.</p>}
               {informationRoom.active && informationRoom.status !== 'ready' && <p role="alert" className="text-sm text-muted-foreground">Kamar belum tersedia untuk Check-in Langsung. {informationRoom.status === 'occupied' ? 'Kamar masih terisi; Check-in ganda tidak diizinkan.' : 'Kamar harus berstatus tersedia terlebih dahulu.'}</p>}

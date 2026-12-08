@@ -74,6 +74,12 @@
 }
 @media (prefers-reduced-motion: reduce) { .halaman-kamar * { transition: none; } }
 .kamar-kartu[role="button"] { cursor: pointer; }
+.kamar-kartu[data-pending-booking="true"] { border-color: var(--v0-warning, #b78328); }
+.kamar-info button.kamar-pending-booking {
+  display: block; width: fit-content; max-width: 100%; color: #94530d;
+  font-size: 10px; font-weight: 800; line-height: 15px; overflow-wrap: anywhere;
+  text-align: left; text-decoration: underline; text-underline-offset: 2px;
+}
 
 .kamar-terisi-overlay { position: fixed; inset: 0; z-index: 50; background: color-mix(in oklab, var(--navy-deep) 70%, transparent); backdrop-filter: blur(5px); }
 .kamar-terisi-popup { --kamar-indikator: var(--kamar-popup-red); }

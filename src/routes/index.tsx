@@ -139,11 +139,11 @@ function formatSisaWaktu(endsAt: string | null, sekarang: number) {
 function formatStatusBooking(scheduledCheckIn = "", scheduledCheckOut = "", sekarang = 0) {
   const mulai = new Date(scheduledCheckIn).getTime();
   const akhir = new Date(scheduledCheckOut).getTime();
-  if (!Number.isFinite(mulai) || !Number.isFinite(akhir)) {
-    return { status: "unknown" as const, waktu: "—", label: "BOOKING", kelas: "text-muted-foreground" };
+  if (!Number.isFinite(mulai) || !Number.isFinite(akhir) || akhir <= mulai) {
+    return { status: "unknown" as const, waktu: "—", label: "PERLU VERIFIKASI", kelas: "text-bahaya-foreground" };
   }
   if (sekarang >= akhir) {
-    return { status: "expired" as const, waktu: "00:00:00", label: "KEDALUWARSA", kelas: "text-bahaya-foreground" };
+    return { status: "expired" as const, waktu: "00:00:00", label: "PERLU TINDAKAN", kelas: "text-bahaya-foreground" };
   }
   if (sekarang > mulai) {
     return { status: "late" as const, waktu: formatDurasi(akhir - sekarang), label: "TERLAMBAT", kelas: "text-v0-warning" };
@@ -351,9 +351,8 @@ function Ringkasan() {
     (item) => item.status === "booking",
   );
 
-  // Pantau semua Booking mulai tepat 24 jam sebelum CI, termasuk Booking
-  // besok dini hari; pertahankan Booking yang sudah lewat CI pada hari
-  // kedatangannya agar pengingat keterlambatan tetap berfungsi.
+  // Pantau Booking sejak 24 jam sebelum CI, lalu TERUS tampilkan lintas hari
+  // sampai Check-in/pembatalan resmi. Jadwal CO berlalu bukan pembatalan.
   const bookingDipantau = useMemo(() => bookingAktif.filter((item) =>
     bookingDalamPantauanStatusKamar(item.scheduled_check_in, item.scheduled_check_out, sekarang)
   ), [bookingAktif, sekarang]);
@@ -584,7 +583,10 @@ function Ringkasan() {
       booking: bookingDipantau.length,
       persiapan: kamarAktif.filter((room) => room.status === "dirty" || room.status === "cleaning").length,
       toleransi: kamarTerisi.filter(({ transaksi }) => roomAvsPresentation(true, transaksi.ends_at, sekarang) === "grace").length,
-      terlambat: bookingDipantau.filter((item) => formatStatusBooking(item.scheduled_check_in ?? "", item.scheduled_check_out ?? "", sekarang)?.status === "late").length,
+      terlambat: bookingDipantau.filter((item) => {
+        const status = formatStatusBooking(item.scheduled_check_in ?? "", item.scheduled_check_out ?? "", sekarang).status;
+        return status === "late" || status === "expired";
+      }).length,
       perluTindakan: housekeepingChecklists.error ? null : kamarAktif.filter((room) => checklistTerbaru.get(room.id)?.result === "needs_action").length,
       overtime: overtimePerluTindakan.length,
     };
@@ -594,7 +596,7 @@ function Ringkasan() {
   const indikatorStatus = [
     { label: "Terisi", warna: "var(--v0-success)", nilai: indikator.terisi, judul: "Kamar yang sedang terisi" },
     { label: "Booking", warna: "var(--v0-info)", nilai: indikator.booking, judul: "Booking sejak 24 jam sebelum jadwal Check-in yang belum Check-in" },
-    { label: "Terlambat", warna: "var(--v0-ungu)", nilai: indikator.terlambat, judul: "Booking yang waktu Check-in-nya sudah lewat" },
+    { label: "Terlambat", warna: "var(--v0-ungu)", nilai: indikator.terlambat, judul: "Booking belum Check-in, termasuk yang sudah melewati jadwal Check-out" },
     { label: "Toleransi", warna: "var(--v0-warning)", nilai: indikator.toleransi, judul: "Kamar dalam masa toleransi 15 menit setelah batas Check-out" },
     { label: "Overtime", warna: "var(--v0-danger)", nilai: indikator.overtime, judul: "Kamar terisi yang lewat waktu Check-out" },
   ];
@@ -1000,7 +1002,7 @@ function Ringkasan() {
                   <div className="flex max-w-xl flex-col items-center justify-center">
                     <BedDouble className="size-8 shrink-0 text-gold/60" strokeWidth={1.4} aria-hidden="true" />
                     <h3 className="mt-3 font-serif text-lg font-semibold leading-snug">
-                      {adaKondisiKamarLain ? "Tidak ada kamar terisi atau Booking dalam 24 jam mendatang" : "Belum ada kamar yang perlu dipantau saat ini"}
+                      {adaKondisiKamarLain ? "Tidak ada kamar terisi atau Booking yang perlu dipantau" : "Belum ada kamar yang perlu dipantau saat ini"}
                     </h3>
                     <p className="mt-2 max-w-lg text-xs leading-relaxed text-muted-foreground sm:text-sm">
                       {adaKondisiKamarLain
@@ -1084,7 +1086,7 @@ function Ringkasan() {
                           overtime: "Overtime",
                           booking: "Booking",
                           late: "Terlambat Datang",
-                          expired: "Booking kedaluwarsa",
+                          expired: "Booking belum ditangani",
                           unknown: "Status belum tersedia",
                         }[avsState];
                         const labelTimerStatus = {
@@ -1093,7 +1095,7 @@ function Ringkasan() {
                           overtime: "Overtime",
                           booking: "Booking",
                           late: "Terlambat",
-                          expired: "Kedaluwarsa",
+                          expired: "Perlu Tindakan",
                           unknown: "Status",
                         }[avsState];
                         const batasTimer = terisi ? item?.ends_at : sisa?.status === "booking" ? item?.scheduled_check_in : item?.scheduled_check_out;
@@ -1262,7 +1264,7 @@ function Ringkasan() {
                 <span className="db-room-operational-note-heading shrink-0">Informasi Operasional</span>
                 <span className="db-room-operational-colon shrink-0" aria-hidden="true">:</span>
                 <p className="db-room-operational-note-text min-w-0 text-[11px] italic leading-snug">
-                  Booking ditampilkan mulai 24 jam sebelum jadwal check-in
+                  Booking ditampilkan mulai 24 jam sebelum jadwal check-in dan tetap dipantau sampai ditangani
                   <span className="db-room-note-separator" aria-hidden="true"> / </span>
                   Masa toleransi check-out berlaku selama 15 menit.
                 </p>
