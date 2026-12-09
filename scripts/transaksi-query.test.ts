@@ -5,7 +5,7 @@ vi.mock('../src/integrations/supabase/client', () => ({ supabase: {
   from: (table: string) => {
     calls.push(['from', table]);
     const chain: Record<string, (...args: unknown[]) => unknown> = {};
-    for (const method of ['select', 'gte', 'lt', 'ilike', 'or', 'order']) chain[method] = (...args) => { calls.push([method, ...args]); return chain; };
+    for (const method of ['select', 'is', 'gte', 'lt', 'ilike', 'or', 'order']) chain[method] = (...args) => { calls.push([method, ...args]); return chain; };
     chain['range'] = (...args) => { calls.push(['range', ...args]); return Promise.resolve(hasil); };
     return chain;
   },
