@@ -8,6 +8,8 @@ import { rupiah } from '@/lib/data-contoh';
 import { financeExpensePeriodWib, financeExpenseDayWib, financeExpenseDayLabel, financeShiftMonth, financeShiftExpenseDay, financeExpenseDayForMonth } from '@/lib/finance-expense-period';
 import { splitExpenseNote, expenseCashSessionEmployee, displayExpenseOptionName, type ExpenseOptionAlias } from '@/lib/finance-expense-display';
 import { ExpenseMutationDialog, type ExpenseMutation, type ExpenseMutationSuccess } from '@/components/finance-expense-mutation';
+import { FinanceExpenseChangeDaily } from '@/components/finance-expense-change-daily';
+import { parseFinanceExpenseChanges } from '@/lib/finance-expense-change-history';
 import { PopupBerhasil } from '@/components/check-in-berhasil';
 
 type ExpenseRow = {
@@ -45,12 +47,6 @@ export function RiwayatPengeluaranKeuangan({ isTraining, position }: {
   const [mutation, setMutation] = useState<ExpenseMutation | null>(null);
   const [mutationSuccess, setMutationSuccess] = useState<ExpenseMutationSuccess | null>(null);
   const [auditOpen, setAuditOpen] = useState(false);
-  type MutationAudit = {
-    id: string; expense_id: string; expense_number: string;
-    operation: 'EDIT' | 'DELETE'; reason: string; actor_id: string; recorded_at: string;
-    before_snapshot: { amount: number; category: string; note: string };
-    after_snapshot: { amount: number; category: string; note: string } | null;
-  };
   // Fail closed if LIVE backend has not yet installed migration 0020.
   const mutationCapability = useQuery({
     queryKey: ['expense-mutation-capability', position],
@@ -62,16 +58,22 @@ export function RiwayatPengeluaranKeuangan({ isTraining, position }: {
     staleTime: 60_000,
     retry: false,
   });
+  // Same append-only RPC powers the existing all-history popup and the new
+  // day-specific table below the expense ledger. Never query the private audit
+  // table directly; the RPC enforces Owner/Supervisor/Receptionist permissions.
   const auditHistory = useQuery({
-    queryKey: ['expense-change-history', auditOpen],
-    enabled: auditOpen && mutationCapability.data === true,
+    queryKey: ['expense-change-history'],
+    enabled: !isTraining && mutationCapability.data === true,
     queryFn: async () => {
       const { data, error } = await rpc('read_finance_expense_changes', { _expense_id: null });
       if (error) throw new Error(error.message);
-      if (!Array.isArray(data)) throw new Error('Riwayat koreksi tidak valid');
-      return data as MutationAudit[];
+      return parseFinanceExpenseChanges(data);
     },
-    refetchOnWindowFocus: false,
+    staleTime: 20_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+    retry: false,
   });
   const actorId = useQuery({
     queryKey: ['expense-history-actor'],
@@ -125,7 +127,7 @@ export function RiwayatPengeluaranKeuangan({ isTraining, position }: {
   const resolved = (kind: 'jenis' | 'keperluan', original: string) => displayExpenseOptionName(kind, original, optionRows, aliasesRead);
   const displayCategory = (category: string) => resolved('jenis', category);
   const displayPurpose = (note: string) => resolved('keperluan', splitExpenseNote(note).keperluan);
-  const operator = (id: string) => employees.rows.find(e => e.user_id === id)?.name ?? '—';
+  const operator = (id: string) => employees.rows.find(e => e.user_id === id)?.name ?? (id ? id.slice(0, 8) : 'Tidak diketahui');
   const sessionEmployee = (id: string) => expenseCashSessionEmployee(id, sessions.rows, employees.rows);
   const allowedToMutate = (row: ExpenseRow) => {
     const session = sessions.rows.find(value => value.id === row.session_id);
@@ -313,6 +315,17 @@ export function RiwayatPengeluaranKeuangan({ isTraining, position }: {
         </table>
       </div>
     </>}
+
+    {!isTraining && <FinanceExpenseChangeDaily
+      day={day}
+      changes={auditHistory.data}
+      loading={mutationCapability.isFetching || (mutationCapability.data === true && auditHistory.isPending)}
+      unavailable={mutationCapability.data !== true && !mutationCapability.isFetching}
+      error={auditHistory.error instanceof Error ? auditHistory.error.message : auditHistory.isError ? 'Server audit belum dapat diakses.' : null}
+      employeeName={operator}
+      categoryName={displayCategory}
+      purposeName={displayPurpose}
+    />}
 
     {auditOpen && <div className="expense-mutation-overlay" role="presentation">
       <section className="expense-mutation-dialog w-full max-w-xl" role="dialog" aria-modal="true"

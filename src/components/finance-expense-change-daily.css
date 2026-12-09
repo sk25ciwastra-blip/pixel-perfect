@@ -1,0 +1,98 @@
+/* Read-only daily expense correction ledger: warm-white / Tim & Akses visual language. */
+.kf-expense-change-daily {
+  color-scheme: light;
+  background: linear-gradient(153deg,#fffdf9,#faf4e9);
+  border: 1px solid #dbc8a9;
+  border-radius: 15px;
+  padding: clamp(12px,1.5vw,19px);
+  color: #30281e;
+  box-shadow: inset 0 1px #fff, 0 5px 14px rgba(72,48,22,.09);
+}
+.kf-expense-change-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 11px;
+  padding-bottom: 12px;
+  margin-bottom: 13px;
+  border-bottom: 1px solid #e5d5b9;
+}
+.kf-expense-change-heading > div { flex: 1; }
+.kf-expense-change-icon {
+  flex: none; width: 40px; height: 40px; border-radius: 10px;
+  display: grid; place-items: center;
+  background: #f5ead4; border: 1px solid #dcc89f; color: #825716;
+}
+.kf-expense-change-heading h3 { font-size: 17px; line-height: 1.35; font-weight: 800; color: #29231b; }
+.kf-expense-change-heading p { margin-top: 4px; font-size: 12px; line-height: 1.5; color: #74634c; }
+.kf-expense-change-count {
+  border: 1px solid #cfb887; background: #f8edda; color: #65461a;
+  border-radius: 99px; padding: 6px 10px; font-size: 11px; font-weight: 800; white-space: nowrap;
+}
+.kf-expense-change-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #e1cfaf; border-radius: 11px;
+  background: #fffdf8;
+}
+.kf-expense-change-table-wrap table {
+  width: 100%; min-width: 980px; border-collapse: separate; border-spacing: 0;
+  font-family: var(--font-sans,"Plus Jakarta Sans",sans-serif); text-align: left;
+}
+.kf-expense-change-table-wrap th {
+  padding: 11px 10px; font-size: 11px; font-weight: 800;
+  color: #392b1a; background: linear-gradient(#faf1e3,#f1e1c7);
+  border-bottom: 1px solid #cab088; white-space: nowrap;
+}
+.kf-expense-change-table-wrap td {
+  padding: 11px 10px; font-size: 12px; vertical-align: top;
+  color: #352b20; border-bottom: 1px solid #e6dac5;
+}
+.kf-expense-change-table-wrap tbody tr:nth-child(even) { background: #fcf6ec; }
+.kf-expense-change-table-wrap tbody tr:last-child td { border-bottom: 0; }
+.kf-expense-change-index { text-align: center; font-weight: 800; }
+.kf-expense-change-time { white-space: nowrap; font-weight: 700; }
+.kf-expense-change-id {
+  display: inline-block; white-space: nowrap; border-radius: 99px;
+  border: 1px solid #e0cead; padding: 5px 8px; background: #fbf3e5;
+  font-size: 10px; font-weight: 800; color: #76521b;
+}
+.kf-expense-change-badge {
+  display: inline-flex; justify-content: center;
+  min-width: 50px; border-radius: 7px; padding: 5px 7px;
+  border: 1px solid #b6d5b9; background: #ebf6eb; color: #23643a;
+  font-size: 10px; font-weight: 900;
+}
+.kf-expense-change-badge[data-operation="DELETE"] {
+  background: #faece6; color: #8d3729; border-color: #e8bcb1;
+}
+.kf-expense-change-snapshot { display: grid; gap: 4px; min-width: 144px; }
+.kf-expense-change-snapshot strong { font-size: 13px; font-weight: 850; color: #2c2418; white-space: nowrap; }
+.kf-expense-change-snapshot span { font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; color: #6a5945; }
+.kf-expense-change-snapshot .kf-expense-change-different { color: #955310; font-weight: 800; }
+.kf-expense-change-deleted { color: #9c3825; font-size: 12px; }
+.kf-expense-change-person { font-weight: 700; overflow-wrap: anywhere; }
+.kf-expense-change-reason { max-width: 200px; overflow-wrap: anywhere; }
+.kf-expense-change-empty { padding: 22px!important; text-align: center; color: #6d604e; }
+.kf-expense-change-status,.kf-expense-change-limited {
+  padding: 13px; font-size: 12px; line-height: 1.6; color: #785522;
+  background: #fbf3e5; border: 1px solid #ead6b8; border-radius: 9px;
+}
+.kf-expense-change-limited { margin-top: 11px; }
+@media (max-width: 760px) {
+  .kf-expense-change-table-wrap { overflow-x: visible; border: 0; background: none; }
+  .kf-expense-change-table-wrap table,.kf-expense-change-table-wrap tbody { display: block; min-width: 0; }
+  .kf-expense-change-table-wrap thead { display: none; }
+  .kf-expense-change-table-wrap tr {
+    display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 9px;
+    padding: 12px; margin-bottom: 10px; border: 1px solid #e1cfaf;
+    border-radius: 10px; background: #fffbf4;
+  }
+  .kf-expense-change-table-wrap td { display: block; min-width: 0; padding: 0; border: 0; }
+  .kf-expense-change-table-wrap td::before {
+    content: attr(data-label); display: block; font-size: 10px; font-weight: 800;
+    color: #7b664a; margin-bottom: 3px;
+  }
+  .kf-expense-change-table-wrap td.kf-expense-change-empty { grid-column: 1/-1; }
+  .kf-expense-change-table-wrap td.kf-expense-change-empty::before { display: none; }
+  .kf-expense-change-index { text-align: left; }
+}

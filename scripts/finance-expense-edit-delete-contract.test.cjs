@@ -89,8 +89,30 @@ assert.ok(dialogs.includes('onSaved({ action, expenseNumber:') &&
   table.includes('<PopupBerhasil'),
   'Premium success popups are shown only after server confirms actual mutation');
 assert.ok(table.includes('Riwayat Koreksi Pengeluaran') &&
-  table.includes("queryKey: ['expense-change-history', auditOpen]"),
-  'Deleted originals remain reviewable from the finance dashboard');
+  table.includes("queryKey: ['expense-change-history']") &&
+  table.includes('enabled: !isTraining && mutationCapability.data === true'),
+  'Existing all-history popup and automatic daily table share the same role-protected audit RPC');
+const dailyTable=read('src/components/finance-expense-change-daily.tsx');
+const dayHelper=read('src/lib/finance-expense-change-history.ts');
+assert.ok(table.includes('<FinanceExpenseChangeDaily') &&
+  table.includes('day={day}') &&
+  table.includes('changes={auditHistory.data}') &&
+  table.includes("invalidateQueries({ queryKey: ['expense-change-history'] })"),
+  'Daily audit table follows the selected expense day and updates immediately after a successful edit/delete');
+assert.ok(dailyTable.includes('data-expense-change-daily') &&
+  dailyTable.includes('Riwayat Perubahan Pengeluaran') &&
+  dailyTable.includes('event.before_snapshot') &&
+  dailyTable.includes('event.after_snapshot') &&
+  dailyTable.includes("event.operation === 'EDIT' ? 'EDIT' : 'HAPUS'") &&
+  dailyTable.includes('event.reason') && dailyTable.includes('event.actor_id'),
+  'Daily table shows actor, reason, action and before/after values even for hard-deleted expenses');
+assert.ok(dayHelper.includes('financeExpenseDayWib(event.recorded_at)') &&
+  dayHelper.includes('FINANCE_EXPENSE_AUDIT_RPC_LIMIT = 100') &&
+  dailyTable.includes('Riwayat tanggal terpilih mungkin belum lengkap'),
+  'WIB action date is authoritative and backend RPC limit is surfaced instead of silently hiding old audits');
+require('node:child_process').execFileSync('bun',
+  ['test','scripts/finance-expense-change-history.test.ts'], {stdio:'inherit'});
+
 assert.ok(route.includes('<RiwayatPengeluaranKeuangan isTraining={isTraining} position={posisiKode} />'),
   'Authorization role is passed from existing finance context');
 assert.ok(css.includes('.kf-expense-ledger-actions-inner') &&
