@@ -1,6 +1,7 @@
 import { test, expect } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { calculateClosingAllocation } from '../src/lib/finance-closing-allocation';
+import { canRequestLegacyRemittance, legacyRemittanceErrorMessage } from '../src/lib/finance-legacy-remittance-ui';
 
 const obligation=1232500;
 test('Setor first: owner request 900k, next shift carries 332.5k without creating revenue',()=>{
@@ -82,4 +83,40 @@ test('New Closing requires full Wajib Setor and legacy carried cash has audited 
  expect(migration).not.toContain("INSERT INTO public.transactions");
  expect(review).toContain("isLegacyAllCarried");
  expect(review).toContain("successor.opening_cash");
+});
+
+test('Only operational Receptionist and Supervisor may request Closing deposits; Owner only reviews',()=>{
+  for(const role of ['receptionist','supervisor'] as const) {
+    expect(canRequestLegacyRemittance(role,false)).toBe(true);
+    expect(canRequestLegacyRemittance(role,true)).toBe(false);
+  }
+  for(const role of ['owner','housekeeping','inspector','investor',null] as const) {
+    expect(canRequestLegacyRemittance(role,false)).toBe(false);
+    expect(canRequestLegacyRemittance(role,true)).toBe(false);
+  }
+});
+
+test('Missing LIVE RPC and unauthorized sessions never report a successful remittance',()=>{
+  const missing=legacyRemittanceErrorMessage({
+    code:'PGRST202',
+    message:'Could not find the function public.request_finance_carried_deposit(_idempotency_key, _method, _session_id) in the schema cache',
+  });
+  expect(missing).toContain('belum aktif di server');
+  expect(missing).toContain('belum tercatat');
+  expect(missing).not.toContain('schema cache');
+  expect(legacyRemittanceErrorMessage({code:'42501'})).toContain('petugas pembuka sesi');
+  expect(legacyRemittanceErrorMessage(new Error('Network lost'))).toContain('belum dapat dipastikan');
+});
+
+test('Owner review is separate from Receptionist remittance; historical full carry does not create a false audit alert',()=>{
+  const route=readFileSync('src/routes/keuangan.tsx','utf8');
+  expect(route).toContain('const canRequestClosingDeposit = canRequestLegacyRemittance(posisiKode, isTraining)');
+  expect(route).toContain('successor && canRequestClosingDeposit');
+  expect(route).toContain('!split && canRequestClosingDeposit');
+  expect(route).toContain('if (!canRequestClosingDeposit || busy || autoDepositInFlight.current');
+  expect(route).not.toContain('successor && isOwner && (');
+  expect(route).toContain("const plannedCash = legacyAllCarried ? requiredCash");
+  expect(route).toContain("legacyRemittanceErrorMessage(err)");
+  expect(route).toContain("submitted = true;");
+  expect(route).toContain("selected={isOwner ? deposits.rows.find");
 });
