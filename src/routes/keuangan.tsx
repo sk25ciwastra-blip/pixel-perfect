@@ -24,6 +24,7 @@ import { canRefundTransactionStatus, canSourceRefundFromSession } from '@/lib/fi
 import { parseClosingAutoPreview } from '@/lib/finance-auto-closing';
 import { closingCommissionFigures, useFinalClosingCommission } from '@/lib/finance-closing-commission-history';
 import { calculateClosingAllocation, type ClosingAllocationPriority, type ClosingRemittanceMethod } from '@/lib/finance-closing-allocation';
+import { canRequestLegacyRemittance, legacyRemittanceErrorMessage } from '@/lib/finance-legacy-remittance-ui';
 import '@/components/keuangan.css';
 import '@/components/keuangan-tim-akses.css';
 import '@/components/keuangan-sesi-setoran-layout.css';
@@ -115,6 +116,7 @@ function HalamanKeuangan() {
   const { posisiKode, training } = usePeran();
   const isTraining = training.is_training;
   const isOwner = posisiKode === 'owner' && !isTraining;
+  const canRequestClosingDeposit = canRequestLegacyRemittance(posisiKode, isTraining);
   const canCloseOthers = !isTraining && (isOwner || posisiKode === 'supervisor');
   const { activeSession: selectedSession, ownSession, needsAssistedContext, selectAssistedSession, refreshSessions, pastMidnight } = useSesiKasKonteks();
   const activeSession = isTraining ? selectedSession : ownSession;
@@ -400,7 +402,8 @@ function HalamanKeuangan() {
   // Legacy FINAL allocation stays immutable. A request is NOT cash received:
   // Owner approval atomically removes that money from the OPEN successor.
   async function submitLegacyCarriedDeposit(sessionId: string, method: ClosingRemittanceMethod) {
-    if (!isOwner || isTraining || busy || autoDepositInFlight.current || deposits.loading || deposits.error) return;
+    if (!canRequestClosingDeposit || busy || autoDepositInFlight.current ||
+        sessions.loading || sessions.error || deposits.loading || deposits.error) return;
     const session = sessions.rows.find(row => row.id === sessionId && row.status === 'FINAL');
     const snapshot = session?.closing_snapshot;
     if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return;
@@ -425,18 +428,23 @@ function HalamanKeuangan() {
       legacyDepositAttempt.current = { signature, key: crypto.randomUUID() };
     autoDepositInFlight.current = true;
     setBusy(true);
+    setMessage('');
+    let submitted = false;
     try {
       const { error } = await rpc('request_finance_carried_deposit', {
         _session_id: sessionId, _method: method, _idempotency_key: legacyDepositAttempt.current.key,
       });
-      if (error) throw Error(error.message);
+      if (error) throw error;
+      submitted = true;
       setDepositPopup({
         title: 'Wajib Setor Berhasil Diajukan',
         body: `Sesi ${session.operational_date}: ${rupiah(owed)} diajukan sebagai Setor ${method === 'CASH' ? 'Cash' : 'Transfer'} dan menunggu Owner. Saldo sesi ${successor.operational_date} belum berubah sebelum uang diterima dan disetujui Owner.`,
       });
       await refreshFinance();
     } catch (err) {
-      setMessage('Pengajuan belum berhasil: ' + (err instanceof Error ? err.message : 'Gangguan tidak diketahui'));
+      setMessage(submitted
+        ? 'Pengajuan sudah terkirim, tetapi daftar belum dimuat ulang. Periksa Riwayat Setoran sebelum melakukan tindakan lain.'
+        : legacyRemittanceErrorMessage(err));
     } finally {
       autoDepositInFlight.current = false;
       setBusy(false);
@@ -444,7 +452,7 @@ function HalamanKeuangan() {
   }
 
   async function submitAutoDeposit(sessionId: string) {
-    if (isTraining || busy || autoDepositInFlight.current || deposits.loading || deposits.error) return;
+    if (!canRequestClosingDeposit || busy || autoDepositInFlight.current || deposits.loading || deposits.error) return;
     const session = sessions.rows.find(s => s.id === sessionId && s.status === 'FINAL');
     const snapshot = session?.closing_snapshot;
     if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot) ||
@@ -774,7 +782,12 @@ function HalamanKeuangan() {
     const snapshot = session.closing_snapshot && typeof session.closing_snapshot === 'object' &&
       !Array.isArray(session.closing_snapshot) ? session.closing_snapshot as Record<string, unknown> : null;
     if (!snapshot) return [];
-    const plannedCash = Number(snapshot['allocation_mode'] === 'SETOR_DIBAWA'
+    const requiredCash = Number(snapshot['wajib_setor_cash']);
+    const legacyAllCarried = snapshot['settlement_mode'] === 'SYSTEM_CALCULATED' &&
+      snapshot['allocation_mode'] === 'SETOR_DIBAWA' &&
+      Number.isSafeInteger(requiredCash) && requiredCash > 0 &&
+      Number(snapshot['setoran_terencana']) === 0 && Number(snapshot['dibawa']) === requiredCash;
+    const plannedCash = legacyAllCarried ? requiredCash : Number(snapshot['allocation_mode'] === 'SETOR_DIBAWA'
       ? snapshot['setoran_terencana'] : snapshot['setor_cash']);
     if (!Number.isFinite(plannedCash) || pending.amount <= plannedCash) return [];
     return [{ sessionId, day: session.operational_date, ...pending, plannedCash }];
@@ -1055,7 +1068,7 @@ function HalamanKeuangan() {
                       <span className="kf-setoran-allocation-badge" data-status={status}>
                         {accepted ? 'Diterima Owner' : pending ? 'Menunggu keputusan' : allCarried && !successor ? 'Perlu rekonsiliasi' : 'Wajib setor · Belum diajukan'}
                       </span>
-                      {allCarried && !accepted && !pending && successor && isOwner && (
+                      {allCarried && !accepted && !pending && successor && canRequestClosingDeposit && !sessions.loading && !sessions.error && !deposits.loading && !deposits.error && (
                         <div className="mt-2 flex flex-wrap gap-2" aria-label="Ajukan Wajib Setor Closing lama">
                           <Button type="button" disabled={busy || deposits.loading || Boolean(deposits.error)}
                             onClick={() => void submitLegacyCarriedDeposit(session.id, 'CASH')}>Setor Cash</Button>
@@ -1064,7 +1077,7 @@ function HalamanKeuangan() {
                         </div>
                       )}
                       {allCarried && !accepted && !pending && !successor && <small className="block text-xs">Saldo sudah diteruskan ke sesi lain. Tidak dapat diajukan tanpa rekonsiliasi.</small>}
-                      {!split && !accepted && !pending && validAmount && amount > 0 && <Button type="button"
+                      {!split && canRequestClosingDeposit && !accepted && !pending && validAmount && amount > 0 && <Button type="button"
                         disabled={busy || autoDepositInFlight.current || deposits.loading || Boolean(deposits.error)}
                         onClick={() => void submitAutoDeposit(session.id)}>Ajukan Setoran Wajib</Button>}
                     </div>
