@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'src/components/detail-transaksi.tsx'
+      - 'src/components/detail-transaksi.css'
+      - 'src/lib/detail-transaksi-finance.ts'
+      - 'scripts/detail-transaksi-ledger-contract.test.ts'
       - 'src/lib/transaction-checkout-deadline.ts'
       - 'src/lib/payment-confirmation.ts'
       - 'src/lib/payment-confirmation-pdf.ts'
@@ -28,3 +31,8 @@ jobs:
         run: |
           bun install --frozen-lockfile
           bun test scripts/payment-confirmation.test.ts
+          bun test scripts/detail-transaksi-ledger-contract.test.ts
+      - name: Typecheck
+        run: bunx tsc --noEmit
+      - name: Production build
+        run: bun run build

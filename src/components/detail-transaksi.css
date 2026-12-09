@@ -225,3 +225,40 @@
   .dtx-tombol, .dtx-cetak button { white-space: nowrap; font-size: 12px; }
   .dtx-tombol svg, .dtx-cetak button svg { width: 15px; height: 15px; }
 }
+
+
+/* Transaction detail: real charge ledger and explicit verification states. */
+.dtx .dtx-ekstra .dtx-baris,
+.dtx .dtx-dua > div:last-child .dtx-baris {
+  grid-template-columns: minmax(85px,1fr) 8px minmax(0,1.3fr);
+  align-items: start;
+  gap: 2px;
+}
+.dtx .dtx-ekstra .dtx-baris > span:first-child,
+.dtx .dtx-ekstra .dtx-baris > span:last-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dtx .dtx-ekstra .dtx-baris > span:last-child strong { color: #815a18; }
+.dtx .dtx-kotak-kosong { font-size: 12px; line-height: 1.5; padding: 7px 10px 9px; color: #61584c; }
+.dtx .dtx-pemeriksaan { font-size: 12px; line-height: 1.5; color: #795826; padding: 8px 10px; overflow-wrap: anywhere; }
+.dtx .dtx-billing-warning {
+  display: flex; align-items: flex-start; gap: 9px; margin-top: 10px;
+  border: 1px solid #c9954c; border-radius: 9px; padding: 10px;
+  background: #fff2d9; color: #4e3515; font-size: 12px; line-height: 1.45;
+}
+.dtx .dtx-billing-warning > svg { flex: none; margin-top: 2px; color: #98691e; }
+.dtx .dtx-billing-warning strong { font-weight: 800; }
+.dtx .dtx-billing-warning p { margin-top: 2px; }
+.dtx .dtx-refresh {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 8px;
+  padding: 5px 10px; border: 1px solid #b28a4c; border-radius: 7px;
+  background: #fffaf0; color: #583a15; font-size: 12px; font-weight: 800;
+}
+.dtx .dtx-refresh:hover { background: #fff; }
+.dtx .dtx-refresh:focus-visible { outline: 2px solid #ae843d; outline-offset: 2px; }
+.dtx .dtx-tabel td { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .dtx .dtx-ekstra .dtx-baris,
+  .dtx .dtx-dua > div:last-child .dtx-baris { grid-template-columns: 108px 8px minmax(0,1fr); }
+}
