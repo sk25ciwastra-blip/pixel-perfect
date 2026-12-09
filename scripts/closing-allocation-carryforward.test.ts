@@ -59,7 +59,7 @@ test('Read-only ledger records previous Cash balance as opening, not new gross',
 test('Never show a second auto-deposit action after split FINAL, regardless of Transfer vs Cash',()=>{
  const s=readFileSync('src/routes/keuangan.tsx','utf8');
  expect(s).toContain("const split = snapshot['allocation_mode'] === 'SETOR_DIBAWA'");
- expect(s).toContain("!split && !accepted && !pending");
+ expect(s).toContain("!split && canRequestClosingDeposit && !accepted && !pending");
  expect(s).toContain("d.session_id === session.id && d.status === 'DITERIMA'");
  expect(s).toContain("d.session_id === session.id && d.status === 'MENUNGGU_KONFIRMASI_OWNER'");
  expect(s).toContain("Dibawa saat Closing:");
