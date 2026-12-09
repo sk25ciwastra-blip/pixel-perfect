@@ -19,7 +19,9 @@ test('Booking uses transaction-table style with grouped views',()=>{
   assert.equal((table.match(/<th scope="col">/g)||[]).length,11);
   assert.match(table,/<tbody>\{group\.bookings\.map/);
   assert.doesNotMatch(table,/<ul className="divide-y/);
-  for(const label of ['Akan Datang / Menunggu Check-in','Perlu Tindakan','Riwayat']) assert.ok(groups.includes(label),label);
+  for(const label of ['Akan Datang / Menunggu Check-in','Perlu Tindakan']) assert.ok(groups.includes(label),label);
+  assert.doesNotMatch(groups, /JudulJumlah label="Riwayat"/);
+  assert.doesNotMatch(groups, /baris\(riwayat\)/);
   assert.match(groups,/bookingArrival\(b, sekarang\)/);
 });
 
@@ -75,4 +77,18 @@ test('Tim & Akses and Transactions visual tokens, plus mobile scrolling',()=>{
   assert.match(bookCss,/@media\(prefers-reduced-motion:reduce\)/);
   assert.match(bookCss,/\.bk-table-page \.bk-table \.tx-trx-link:is\(:hover,:focus-visible\)/);
   assert.match(txCss,/\.tx-payments-summary-grid/);
+});
+
+test('Booking listing strictly excludes CHECK-IN, SELESAI and DIBATALKAN without touching records',()=>{
+  assert.match(booking,/const bookingTerfilter = transactions\.rows\.filter\(\(b\) => b\.status === 'booking' && cocokJadwal\(b\) && cocokFilter\(b\)\)/);
+  assert.match(table,/const sorted = isi\.filter\(\(booking\) => booking\.status === 'booking'\)\.sort\(/);
+  assert.match(groups,/const tampilBookingIds = \[\.\.\.akanDatang, \.\.\.perluTindakan\]\.map\(\(booking\) => booking\.id\)/);
+  assert.doesNotMatch(groups,/const riwayat = transactions\.rows\.filter/);
+  assert.doesNotMatch(groups,/baris\(riwayat\)/);
+  assert.match(groups,/kind === 'late' \|\| kind === 'action' \|\| kind === 'verify'/);
+  // Actions for a still-booked and overdue room remain present for Owner.
+  assert.match(table,/setHistoricalBookingId\(booking\.id\)/);
+  assert.match(table,/openAdminBooking\(booking\.id\)/);
+  assert.match(table,/openCheckIn\(booking\.id\)/);
+  assert.doesNotMatch(booking,/\.update\(|\.insert\(|\.delete\(/);
 });

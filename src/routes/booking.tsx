@@ -675,7 +675,8 @@ function judulTanggal(value: string) {
   return lengkap;
 }
   function baris(isi: typeof transactions.rows) {
-  const sorted = [...isi].sort((a, b) => {
+  // Booking page must never display already checked-in, finished or cancelled stays.
+  const sorted = isi.filter((booking) => booking.status === 'booking').sort((a, b) => {
     const waktuA = new Date(
       a.scheduled_check_in ?? a.created_at,
     ).getTime();
@@ -816,10 +817,10 @@ Terima kasih.`;
     const kind = bookingArrival(b, sekarang).kind;
     return kind === 'late' || kind === 'action' || kind === 'verify';
   });
-  const riwayat = transactions.rows.filter((b) => b.status !== 'booking' && cocokJadwal(b) && cocokFilter(b));
-
-  // Read-only payments belonging to visible bookings; not a session cash report.
-  const tampilBookingIds = [...akanDatang, ...perluTindakan, ...riwayat].map((booking) => booking.id);
+  // Once Check-in, Check-out or Cancelled, the transaction belongs in Daftar Transaksi,
+  // never in the Booking list. Expired still-booked transactions remain Perlu Tindakan.
+  // Read-only payments belonging to currently displayed Bookings, not all history.
+  const tampilBookingIds = [...akanDatang, ...perluTindakan].map((booking) => booking.id);
   let ringkasanMetodeBooking: ReturnType<typeof summarizeTransactionPayments> | null = null;
   let totalPembayaranBooking: ReturnType<typeof totalVisibleTransactionPayments> | null = null;
   // useTable uses the default PostgREST page (1,000 rows); never show partial money as totals.
@@ -919,11 +920,6 @@ Terima kasih.`;
         <JudulJumlah label="Perlu Tindakan" jumlah={perluTindakan.length} />
       </div>
       {baris(perluTindakan)}
-
-      <div className="mt-8">
-        <JudulJumlah label="Riwayat" jumlah={riwayat.length} />
-      </div>
-      {baris(riwayat)}
 
       {tampilBookingIds.length > 0 && <section className="tx-payments-summary tx-panel bk-payment-summary mt-4" aria-labelledby="bk-payment-summary-title">
         <div className="tx-payments-summary-header"><div>
