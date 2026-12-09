@@ -445,6 +445,52 @@ function HalamanKeuangan() {
     }
   }
 
+  // Legacy FINAL allocation stays immutable. A request is NOT cash received:
+  // Owner approval atomically removes that money from the OPEN successor.
+  async function submitLegacyCarriedDeposit(sessionId: string, method: ClosingRemittanceMethod) {
+    if (!isOwner || isTraining || busy || autoDepositInFlight.current || deposits.loading || deposits.error) return;
+    const session = sessions.rows.find(row => row.id === sessionId && row.status === 'FINAL');
+    const snapshot = session?.closing_snapshot;
+    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return;
+    const j = snapshot as Record<string, unknown>;
+    const owed = Number(j['wajib_setor_cash']);
+    const allCarried = j['settlement_mode'] === 'SYSTEM_CALCULATED' &&
+      j['allocation_mode'] === 'SETOR_DIBAWA' && Number(j['setoran_terencana']) === 0 &&
+      Number(j['dibawa']) === owed && Number.isSafeInteger(owed) && owed > 0;
+    const successor = sessions.rows.find(row => row.opening_source_session_id === sessionId &&
+      row.status === 'OPEN' && Number(row.opening_cash) >= owed);
+    if (!allCarried || !successor) {
+      setMessage('Saldo dibawa sudah diproses dalam sesi berikutnya yang tidak OPEN atau nominal tidak mencukupi. Perlu pemeriksaan Owner.');
+      return;
+    }
+    if (deposits.rows.some(d => d.session_id === sessionId &&
+      ['DITERIMA','MENUNGGU_KONFIRMASI_OWNER'].includes(d.status))) {
+      setMessage('Setoran sudah menunggu atau diterima Owner. Periksa riwayat sebelum mengajukan lagi.');
+      return;
+    }
+    const signature = sessionId + ':' + method;
+    if (legacyDepositAttempt.current.signature !== signature)
+      legacyDepositAttempt.current = { signature, key: crypto.randomUUID() };
+    autoDepositInFlight.current = true;
+    setBusy(true);
+    try {
+      const { error } = await rpc('request_finance_carried_deposit', {
+        _session_id: sessionId, _method: method, _idempotency_key: legacyDepositAttempt.current.key,
+      });
+      if (error) throw Error(error.message);
+      setDepositPopup({
+        title: 'Wajib Setor Berhasil Diajukan',
+        body: `Sesi ${session.operational_date}: ${rupiah(owed)} diajukan sebagai Setor ${method === 'CASH' ? 'Cash' : 'Transfer'} dan menunggu Owner. Saldo sesi ${successor.operational_date} belum berubah sebelum uang diterima dan disetujui Owner.`,
+      });
+      await refreshFinance();
+    } catch (err) {
+      setMessage('Pengajuan belum berhasil: ' + (err instanceof Error ? err.message : 'Gangguan tidak diketahui'));
+    } finally {
+      autoDepositInFlight.current = false;
+      setBusy(false);
+    }
+  }
+
   async function submitDeposit() {
     if (!selectedSession || busy || depositInFlight.current || deposits.loading || deposits.error) return;
     if (pendingDepositForSession) {
