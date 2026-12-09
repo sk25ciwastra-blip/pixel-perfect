@@ -1060,28 +1060,61 @@ function HalamanKeuangan() {
               </p>}
               {!isTraining && autoClosing.isSuccess && (
                 <div className="kf-auto-closing mt-4" data-closing-auto-readonly>
-                  <div className="rounded-xl border border-gold/25 bg-gold/5 p-4">
-                    <h3 className="mb-3 text-sm font-semibold text-gold-light">Rincian Closing · {tanggalPanjang}</h3>
-                    <dl className="space-y-0 text-sm">
-                      <div className="kf-auto-closing-row"><dt>Total Pendapatan</dt><dd>{rupiah(autoClosing.data.total_gross)}<small>{autoClosing.data.payment_counts.total} pembayaran</small></dd></div>
-                      <div className="kf-auto-closing-row"><dt>Komisi 7% (sesuai aturan pembulatan sesi)</dt><dd>− {rupiah(autoClosing.data.commission_due)}</dd></div>
-                      {autoClosing.data.refunds_total > 0 && <div className="kf-auto-closing-row"><dt>Refund Tamu (semua metode)</dt><dd>− {rupiah(autoClosing.data.refunds_total)}</dd></div>}
-                      <div className="kf-auto-closing-row kf-auto-closing-subtotal"><dt>Pendapatan Bersih Owner</dt><dd>{rupiah(autoClosing.data.owner_net)}</dd></div>
-                      <div className="kf-auto-closing-row"><dt>Transfer</dt><dd>{rupiah(autoClosing.data.transfer)}<small>{autoClosing.data.payment_counts.transfer} pembayaran</small></dd></div>
-                      <div className="kf-auto-closing-row"><dt>QRIS</dt><dd>{rupiah(autoClosing.data.qris)}<small>{autoClosing.data.payment_counts.qris} pembayaran</small></dd></div>
-                      <div className="kf-auto-closing-row"><dt>Cash (penerimaan tunai)</dt><dd>{rupiah(autoClosing.data.cash)}<small>{autoClosing.data.payment_counts.cash} pembayaran</small></dd></div>
-                      <div className="kf-auto-closing-row"><dt>Cash setelah potongan komisi</dt><dd>{rupiah(autoClosing.data.cash - autoClosing.data.commission_due)}</dd></div>
-                      <div className="kf-auto-closing-row"><dt>Pengeluaran Cash (di luar komisi)</dt><dd>− {rupiah(autoClosing.data.expenses_cash_noncommission)}<small>{autoClosing.data.expense_cash_count} catatan pengeluaran Cash (termasuk komisi bila sudah dibayar)</small></dd></div>
-                      {autoClosing.data.refunds_cash > 0 && <div className="kf-auto-closing-row"><dt>Refund dari Kas Cash</dt><dd>− {rupiah(autoClosing.data.refunds_cash)}</dd></div>}
-                      {autoClosing.data.opening_cash > 0 && <div className="kf-auto-closing-row"><dt>Saldo Dibawa dari sesi sebelumnya {selectedSession.opening_source_session_id ? '(' + (sessions.rows.find(x=>x.id===selectedSession.opening_source_session_id)?.operational_date ?? 'sesi sebelumnya') + ')' : ''}</dt><dd>+ {rupiah(autoClosing.data.opening_cash)}<small>Saldo awal, bukan penerimaan atau omzet baru</small></dd></div>}
-                      <div className="kf-auto-closing-row kf-auto-closing-total"><dt>WAJIB SETOR CASH</dt><dd>{rupiah(autoClosing.data.wajib_setor_cash)}</dd></div>
+                  <div className="kf-auto-closing-sheet">
+                    <header className="kf-auto-closing-title">
+                      <span className="kf-auto-closing-title-icon"><CalendarDays size={21} aria-hidden="true"/></span>
+                      <h3>Rincian Closing · {tanggalPanjang}</h3>
+                    </header>
+                    <div className="kf-auto-closing-ledger">
+                      <section className="kf-auto-closing-group" aria-labelledby="closing-group-summary">
+                        <div className="kf-auto-closing-group-label">
+                          <span className="kf-auto-closing-group-icon"><ChartNoAxesCombined size={22} aria-hidden="true"/></span>
+                          <div><h4 id="closing-group-summary">Ringkasan</h4><p>Pendapatan, komisi, dan hasil bersih sesi.</p></div>
+                        </div>
+                        <dl className="kf-auto-closing-group-values">
+                          <div className="kf-auto-closing-row"><dt>Total Pendapatan</dt><dd>{rupiah(autoClosing.data.total_gross)}<small>{autoClosing.data.payment_counts.total} pembayaran</small></dd></div>
+                          <div className="kf-auto-closing-row kf-auto-closing-negative"><dt>Komisi 7% (sesuai aturan pembulatan sesi)</dt><dd>− {rupiah(autoClosing.data.commission_due)}</dd></div>
+                          {autoClosing.data.refunds_total > 0 && <div className="kf-auto-closing-row kf-auto-closing-negative"><dt>Refund Tamu (semua metode)</dt><dd>− {rupiah(autoClosing.data.refunds_total)}</dd></div>}
+                          <div className="kf-auto-closing-row kf-auto-closing-subtotal"><dt>Pendapatan Bersih Owner</dt><dd>{rupiah(autoClosing.data.owner_net)}</dd></div>
+                        </dl>
+                      </section>
+                      <section className="kf-auto-closing-group" aria-labelledby="closing-group-methods">
+                        <div className="kf-auto-closing-group-label">
+                          <span className="kf-auto-closing-group-icon"><Wallet size={22} aria-hidden="true"/></span>
+                          <div><h4 id="closing-group-methods">Metode Pembayaran</h4><p>Penerimaan yang tercatat menurut metode.</p></div>
+                        </div>
+                        <dl className="kf-auto-closing-group-values">
+                          <div className="kf-auto-closing-row"><dt>Transfer</dt><dd>{rupiah(autoClosing.data.transfer)}<small>{autoClosing.data.payment_counts.transfer} pembayaran</small></dd></div>
+                          <div className="kf-auto-closing-row"><dt>QRIS</dt><dd>{rupiah(autoClosing.data.qris)}<small>{autoClosing.data.payment_counts.qris} pembayaran</small></dd></div>
+                          <div className="kf-auto-closing-row"><dt>Cash (penerimaan tunai)</dt><dd>{rupiah(autoClosing.data.cash)}<small>{autoClosing.data.payment_counts.cash} pembayaran</small></dd></div>
+                          <div className="kf-auto-closing-row kf-auto-closing-subtotal"><dt>Cash setelah potongan komisi</dt><dd>{rupiah(autoClosing.data.cash - autoClosing.data.commission_due)}</dd></div>
+                        </dl>
+                      </section>
+                      <section className="kf-auto-closing-group" aria-labelledby="closing-group-adjustments">
+                        <div className="kf-auto-closing-group-label">
+                          <span className="kf-auto-closing-group-icon"><ArrowUpRight size={22} aria-hidden="true"/></span>
+                          <div><h4 id="closing-group-adjustments">Penyesuaian Cash</h4><p>Pengeluaran dan saldo awal yang dibawa.</p></div>
+                        </div>
+                        <dl className="kf-auto-closing-group-values">
+                          <div className="kf-auto-closing-row kf-auto-closing-negative"><dt>Pengeluaran Cash (di luar komisi)<small>{autoClosing.data.expense_cash_count} catatan pengeluaran Cash (termasuk komisi bila sudah dibayar)</small></dt><dd>− {rupiah(autoClosing.data.expenses_cash_noncommission)}</dd></div>
+                          {autoClosing.data.refunds_cash > 0 && <div className="kf-auto-closing-row kf-auto-closing-negative"><dt>Refund dari Kas Cash</dt><dd>− {rupiah(autoClosing.data.refunds_cash)}</dd></div>}
+                          {autoClosing.data.opening_cash > 0 && <div className="kf-auto-closing-row kf-auto-closing-positive"><dt>Saldo Dibawa dari sesi sebelumnya {selectedSession.opening_source_session_id ? '(' + (sessions.rows.find(x=>x.id===selectedSession.opening_source_session_id)?.operational_date ?? 'sesi sebelumnya') + ')' : ''}<small>Saldo awal, bukan penerimaan atau omzet baru</small></dt><dd>+ {rupiah(autoClosing.data.opening_cash)}</dd></div>}
+                        </dl>
+                      </section>
+                    </div>
+                    <dl className="kf-auto-closing-row kf-auto-closing-total">
+                      <span className="kf-auto-closing-total-icon"><Coins size={31} aria-hidden="true"/></span>
+                      <dt>Wajib Setor Cash</dt>
+                      <dd>{rupiah(autoClosing.data.wajib_setor_cash)}</dd>
                     </dl>
+                    {autoClosing.data.deficit > 0 && <p role="alert" className="kf-auto-closing-deficit">Sesi mengalami defisit tercatat {rupiah(autoClosing.data.deficit)}. Wajib setor Cash Rp0; jangan gunakan talangan pribadi. Selisih harus ditindaklanjuti Owner.</p>}
+                    <div className="kf-auto-closing-notes" aria-label="Penjelasan perhitungan Closing">
+                      <div><Info size={19} aria-hidden="true"/><p>Total Pendapatan adalah jumlah uang yang benar-benar dicatat sebagai pembayaran, termasuk tambahan tamu, overtime, atau extend bila sudah dibayarkan; tidak dihitung dua kali. Pembayaran Transfer dan QRIS tidak termasuk Cash yang dibawa karyawan.</p></div>
+                      {autoClosing.data.commission_reserved > 0 && <div><Coins size={19} aria-hidden="true"/><p><strong>Komisi yang disisihkan tetapi belum tercatat dibayarkan: {rupiah(autoClosing.data.commission_reserved)}.</strong> Angka tersebut bukan Setoran Owner dan bukan bukti pembayaran komisi.</p></div>}
+                      {autoClosing.data.commission_paid_cash > 0 && <div><BadgeCheck size={19} aria-hidden="true"/><p>Komisi yang sudah tercatat dibayarkan tunai: {rupiah(autoClosing.data.commission_paid_cash)}. Sudah termasuk pemotongan komisi, tidak dikurangi dua kali.</p></div>}
+                      <div><ShieldCheck size={19} aria-hidden="true"/><p>Nominal <strong>Wajib Setor Cash</strong> dihitung otomatis dan tidak dapat diedit. Sesudah konfirmasi, pilih pembagian Setor dan Dibawa pada popup berikutnya. Permintaan Setor baru dinyatakan diterima setelah Owner menyetujuinya.</p></div>
+                    </div>
                   </div>
-                  {autoClosing.data.deficit > 0 && <p role="alert" className="mt-3 text-sm text-red-300">Sesi mengalami defisit tercatat {rupiah(autoClosing.data.deficit)}. Wajib setor Cash Rp0; jangan gunakan talangan pribadi. Selisih harus ditindaklanjuti Owner.</p>}
-                  <p className="mt-3 text-xs text-muted-foreground">Total Pendapatan adalah jumlah uang yang benar-benar dicatat sebagai pembayaran, termasuk tambahan tamu, overtime, atau extend bila sudah dibayarkan; tidak dihitung dua kali. Pembayaran Transfer dan QRIS tidak termasuk Cash yang dibawa karyawan.</p>
-                  {autoClosing.data.commission_reserved > 0 && <p className="mt-2 text-xs text-gold-light">Komisi yang disisihkan tetapi belum tercatat dibayarkan: {rupiah(autoClosing.data.commission_reserved)}. Angka tersebut bukan Setoran Owner dan bukan bukti pembayaran komisi.</p>}
-                  {autoClosing.data.commission_paid_cash > 0 && <p className="mt-2 text-xs text-muted-foreground">Komisi yang sudah tercatat dibayarkan tunai: {rupiah(autoClosing.data.commission_paid_cash)}. Sudah termasuk pemotongan komisi, tidak dikurangi dua kali.</p>}
-                  <p className="mt-4 rounded-lg border border-gold/20 bg-background/40 p-3 text-xs">Nominal <strong>Wajib Setor Cash</strong> dihitung otomatis dan tidak dapat diedit. Sesudah konfirmasi, pilih pembagian Setor dan Dibawa pada popup berikutnya. Permintaan Setor baru dinyatakan diterima setelah Owner menyetujuinya.</p>
                 </div>
               )}
               {closingInlineError && <p id="closing-inline-error" role="alert" aria-live="assertive" className="mt-3 rounded-lg border border-red-500/50 bg-red-950/60 px-3 py-2.5 text-sm font-semibold text-red-100">{closingInlineError}</p>}
@@ -1200,35 +1233,45 @@ function HalamanKeuangan() {
                 </table>
               </div>
               <AlertDialog open={Boolean(closingDetailSession)} onOpenChange={open=>{if(!open)setClosingDetailSessionId(null);}}>
-                <AlertDialogContent className="kf-closing-history-dialog w-[calc(100vw-2rem)] max-w-[620px] max-h-[88dvh] overflow-y-auto">
-                  <AlertDialogTitle>Rincian Closing · {closingDetailSession?.operational_date??'—'}</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Arsip FINAL berdasarkan snapshot sesi dan catatan pembayaran. Hanya untuk pemeriksaan.
-                  </AlertDialogDescription>
+                <AlertDialogContent className="kf-closing-history-dialog w-[calc(100vw-2rem)] max-w-[790px] max-h-[90dvh] overflow-y-auto">
+                  <div className="kf-closing-history-heading">
+                    <span className="kf-closing-history-heading-icon"><Layers size={25} aria-hidden="true"/></span>
+                    <div>
+                      <AlertDialogTitle>Rincian Closing · {closingDetailSession?.operational_date??'—'}</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        Arsip FINAL berdasarkan snapshot sesi dan catatan pembayaran. Hanya untuk pemeriksaan.
+                      </AlertDialogDescription>
+                    </div>
+                  </div>
                   {closingDetailSession && <div className="kf-closing-history-detail">
                     <div className="kf-closing-history-detail-status">
-                      <span className="kf-closing-history-final">{closingDetailAutomatic?'FINAL · SISTEM':'FINAL'}</span>
-                      <strong>{closingDetailSession.closed_at
+                      <span className="kf-closing-history-final"><BadgeCheck size={17} aria-hidden="true"/>{closingDetailAutomatic?'FINAL · SISTEM':'FINAL'}</span>
+                      <strong><CalendarDays size={17} aria-hidden="true"/>{closingDetailSession.closed_at
                         ? new Date(closingDetailSession.closed_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'medium',timeStyle:'short'})+' WIB'
                         : 'Waktu FINAL tidak tersedia'}</strong>
                     </div>
-                    <dl>
+                    <dl className="kf-closing-history-ledger">
                       {([
-                        ['Cash Diharapkan',closingDetailAmount('expected_cash')],
-                        ['Komisi Resmi',closingDetailCommission?.official===null||!closingDetailCommission?'Belum terverifikasi':rupiah(closingDetailCommission.official)],
-                        ['Komisi Dibayar Cash (Tercatat)',closingDetailCommission?.cashPaid===null||!closingDetailCommission?'Belum terverifikasi':rupiah(closingDetailCommission.cashPaid)],
-                        ['Sisa Komisi',closingDetailCommission?.remaining===null||!closingDetailCommission?'Belum terverifikasi':rupiah(closingDetailCommission.remaining)],
-                        [closingDetailAutomatic?'Wajib Setor Cash Sistem':'Cash Fisik',closingDetailAmount(closingDetailAutomatic?'wajib_setor_cash':'physical_cash_count')],
-                        ['Alokasi Setoran Cash/Transfer',closingDetailAmount(closingDetailAutomatic&&closingDetailSnapshot?.['allocation_mode']==='SETOR_DIBAWA'?'setoran_terencana':'setor_cash')],
-                        ['Setoran Diterima Owner',closingDetailAccepted===null?'Belum terverifikasi':rupiah(closingDetailAccepted)],
-                        ['Selisih Cash',closingDetailAutomatic?'Tidak dihitung dalam Closing otomatis':closingDetailAmount('cash_difference')],
-                      ] as const).map(([label,value])=><div key={label}><dt>{label}</dt><dd className="tabular-nums">{value}</dd></div>)}
+                        ['Cash Diharapkan',closingDetailAmount('expected_cash'),Coins],
+                        ['Komisi Resmi',closingDetailCommission?.official===null||!closingDetailCommission?'Belum terverifikasi':rupiah(closingDetailCommission.official),Percent],
+                        ['Komisi Dibayar Cash (Tercatat)',closingDetailCommission?.cashPaid===null||!closingDetailCommission?'Belum terverifikasi':rupiah(closingDetailCommission.cashPaid),Wallet],
+                        ['Sisa Komisi',closingDetailCommission?.remaining===null||!closingDetailCommission?'Belum terverifikasi':rupiah(closingDetailCommission.remaining),Coins],
+                        [closingDetailAutomatic?'Wajib Setor Cash Sistem':'Cash Fisik',closingDetailAmount(closingDetailAutomatic?'wajib_setor_cash':'physical_cash_count'),Upload],
+                        ['Alokasi Setoran Cash/Transfer',closingDetailAmount(closingDetailAutomatic&&closingDetailSnapshot?.['allocation_mode']==='SETOR_DIBAWA'?'setoran_terencana':'setor_cash'),ArrowUpRight],
+                        ['Setoran Diterima Owner',closingDetailAccepted===null?'Belum terverifikasi':rupiah(closingDetailAccepted),Landmark],
+                        ['Selisih Cash',closingDetailAutomatic?'Tidak dihitung dalam Closing otomatis':closingDetailAmount('cash_difference'),ClipboardCheck],
+                      ] as const).map(([label,value,RowIcon],index)=><div key={label} className={'kf-closing-history-ledger-row'+(index===4?' kf-closing-history-highlight':'')}>
+                        <span className="kf-closing-history-row-icon"><RowIcon size={19} aria-hidden="true"/></span>
+                        <dt>{label}</dt><dd className="tabular-nums">{value}</dd>
+                      </div>)}
                     </dl>
-                    {closingDetailCommission && <p className="kf-closing-history-detail-note">Status Komisi: {closingDetailCommission.status}. Sisa komisi bukan penerimaan atau pengeluaran baru.</p>}
-                    {closingDetailAutomatic && <p className="kf-closing-history-detail-note">Alokasi Closing adalah kewajiban setor; nominal diterima Owner berasal dari pengajuan Setoran berstatus DITERIMA.</p>}
-                    {commissionHistory.data?.[closingDetailSession.id]?.error && <p role="alert" className="kf-closing-history-detail-note">Rekonsiliasi komisi belum dapat dibaca.</p>}
+                    <div className="kf-closing-history-notes">
+                      {closingDetailCommission && <p className="kf-closing-history-detail-note"><Info size={18} aria-hidden="true"/><span><strong>Status Komisi:</strong> {closingDetailCommission.status}. Sisa komisi bukan penerimaan atau pengeluaran baru.</span></p>}
+                      {closingDetailAutomatic && <p className="kf-closing-history-detail-note"><Info size={18} aria-hidden="true"/><span><strong>Alokasi Closing</strong> adalah kewajiban setor; nominal diterima Owner berasal dari pengajuan Setoran berstatus DITERIMA.</span></p>}
+                      {commissionHistory.data?.[closingDetailSession.id]?.error && <p role="alert" className="kf-closing-history-detail-note"><Info size={18} aria-hidden="true"/><span>Rekonsiliasi komisi belum dapat dibaca.</span></p>}
+                    </div>
                   </div>}
-                  <AlertDialogFooter>
+                  <AlertDialogFooter className="kf-closing-history-footer">
                     <Button type="button" variant="outline" onClick={()=>setClosingDetailSessionId(null)}>Tutup</Button>
                   </AlertDialogFooter>
                 </AlertDialogContent>
