@@ -67,7 +67,8 @@ test('All operational actions and daily navigation remain accessible',()=>{
 
 test('Transaction ID remains an accessible capsule without hover underline',()=>{
   assert.match(page,/className="tx-trx-link"/);
-  const linkStyles=css.slice(css.indexOf('\/\* Keep the clickable gold capsule'));
+  const linkStart=css.indexOf('\/\* Keep the clickable gold capsule');
+  const linkStyles=css.slice(linkStart,css.indexOf('.tx-table-page .tx-time {',linkStart));
   assert.match(linkStyles,/\.tx-table-page \.tx-trx-link:hover/);
   assert.match(linkStyles,/\.tx-table-page \.tx-trx-link:focus-visible/);
   assert.match(linkStyles,/text-decoration: none;/);
