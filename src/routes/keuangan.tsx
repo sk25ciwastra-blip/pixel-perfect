@@ -767,6 +767,37 @@ function HalamanKeuangan() {
             onClick={() => pilihTab(label)}><Icon size={17} aria-hidden="true" />{label}</Button>)}
       </nav>
       {needsAssistedContext && <p role="alert" className="mb-4 rounded-md bg-secondary px-3 py-2 text-sm">Pilih sesi kas OPEN melalui Bantu Sesi Aktif. Sesi tidak dialihkan otomatis.</p>}
+      {isOwner && (tab === 'Sesi Kas' || tab === 'Closing') && !deposits.loading && !deposits.error &&
+        deposits.rows.some(row => row.status === 'MENUNGGU_KONFIRMASI_OWNER') && (
+        <section className="kf-owner-pending-banner" aria-labelledby="kf-owner-pending-banner-title" data-owner-pending-deposit-shortcut>
+          <div className="kf-owner-pending-banner-header">
+            <ClipboardCheck size={22} aria-hidden="true"/>
+            <div>
+              <h3 id="kf-owner-pending-banner-title">Setoran Menunggu Persetujuan Owner</h3>
+              <p>Closing sudah FINAL. Persetujuan dilakukan pada <strong>Setoran</strong>, setelah uang atau bukti Transfer benar-benar diterima.</p>
+            </div>
+          </div>
+          <div className="kf-owner-pending-banner-list">
+            {deposits.rows.filter(row => row.status === 'MENUNGGU_KONFIRMASI_OWNER')
+              .sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime())
+              .map(deposit => {
+                const session = sessions.rows.find(row => row.id === deposit.session_id);
+                return <div key={deposit.id} className="kf-owner-pending-banner-row">
+                  <div className="kf-owner-pending-banner-session">
+                    <strong>Sesi {session?.operational_date ?? 'Belum terverifikasi'}</strong>
+                    <span>Setoran {deposit.method.toUpperCase()} · Menunggu keputusan</span>
+                  </div>
+                  <strong className="kf-owner-pending-banner-amount tabular-nums">{rupiah(Number(deposit.amount))}</strong>
+                  <Button type="button" className="kf-owner-pending-banner-action" disabled={busy || ownerDecisionInFlight.current}
+                    aria-label={'Periksa Setoran sesi ' + (session?.operational_date ?? 'tidak diketahui')}
+                    onClick={() => setOwnerDepositReviewId(deposit.id)}>
+                    <ClipboardCheck size={16} aria-hidden="true"/> Periksa Setoran
+                  </Button>
+                </div>;
+              })}
+          </div>
+        </section>
+      )}
       {isOwner && tab === 'Ringkasan' && depositAuditAlerts.length > 0 && (
         <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/60 bg-amber-950/25 p-4 text-sm text-amber-100">
           <div><strong>Setoran perlu diaudit sebelum konfirmasi</strong><p className="mt-1 text-xs">Ada pengajuan setoran pada sesi FINAL yang totalnya melebihi alokasi Cash Closing. Jangan langsung menyetujui permintaan berulang.</p></div>
@@ -1206,6 +1237,9 @@ function HalamanKeuangan() {
                       };
                       const allocated = automatic && snapshot?.['allocation_mode'] === 'SETOR_DIBAWA'
                         ? amount('setoran_terencana') : amount('setor_cash');
+                      const pendingDeposit = !deposits.loading && !deposits.error
+                        ? deposits.rows.find(d => d.session_id === session.id && d.status === 'MENUNGGU_KONFIRMASI_OWNER')
+                        : undefined;
                       const received = deposits.error || deposits.loading ? null : deposits.rows
                         .filter(d => d.session_id === session.id && d.status === 'DITERIMA'
                           && (d.method === 'CASH' || d.method === 'Transfer'))
@@ -1222,11 +1256,22 @@ function HalamanKeuangan() {
                         <td className="text-right tabular-nums font-bold">{commission.official === null ? 'Belum terverifikasi' : rupiah(commission.official)}</td>
                         <td className="text-right tabular-nums">{allocated}</td>
                         <td className="text-right tabular-nums">{received===null?'Belum terverifikasi':rupiah(received)}</td>
-                        <td><span className="kf-closing-history-final">{automatic?'FINAL · SISTEM':'FINAL'}</span></td>
+                        <td>
+                          <span className="kf-closing-history-final">{automatic?'FINAL · SISTEM':'FINAL'}</span>
+                          {pendingDeposit && <small className="kf-closing-pending-label">Setoran menunggu Owner</small>}
+                        </td>
                         <td className="text-center">
-                          <Button type="button" variant="outline" size="sm"
-                            aria-label={`Lihat rincian Closing sesi ${session.operational_date}`}
-                            onClick={()=>setClosingDetailSessionId(session.id)}>Lihat</Button>
+                          <div className="kf-closing-history-actions">
+                            <Button type="button" variant="outline" size="sm"
+                              aria-label={`Lihat rincian Closing sesi ${session.operational_date}`}
+                              onClick={()=>setClosingDetailSessionId(session.id)}>Lihat</Button>
+                            {isOwner && pendingDeposit && <Button type="button" size="sm"
+                              className="kf-closing-pending-review" disabled={busy}
+                              aria-label={`Periksa Setoran sesi ${session.operational_date}`}
+                              onClick={() => setOwnerDepositReviewId(pendingDeposit.id)}>
+                              <ClipboardCheck size={15} aria-hidden="true"/> Periksa Setoran
+                            </Button>}
+                          </div>
                         </td>
                       </tr>;
                     })}</tbody>
@@ -1268,6 +1313,19 @@ function HalamanKeuangan() {
                     <div className="kf-closing-history-notes">
                       {closingDetailCommission && <p className="kf-closing-history-detail-note"><Info size={18} aria-hidden="true"/><span><strong>Status Komisi:</strong> {closingDetailCommission.status}. Sisa komisi bukan penerimaan atau pengeluaran baru.</span></p>}
                       {closingDetailAutomatic && <p className="kf-closing-history-detail-note"><Info size={18} aria-hidden="true"/><span><strong>Alokasi Closing</strong> adalah kewajiban setor; nominal diterima Owner berasal dari pengajuan Setoran berstatus DITERIMA.</span></p>}
+                      {isOwner && !deposits.loading && !deposits.error &&
+                        deposits.rows.some(row => row.session_id === closingDetailSession.id && row.status === 'MENUNGGU_KONFIRMASI_OWNER') && (
+                        <div className="kf-closing-detail-pending">
+                          <p>Setoran dari sesi ini masih menunggu keputusan Owner. Closing FINAL tidak memerlukan persetujuan ulang.</p>
+                          <Button type="button" className="kf-closing-pending-review"
+                            onClick={() => {
+                              const pending = deposits.rows.find(row => row.session_id === closingDetailSession.id && row.status === 'MENUNGGU_KONFIRMASI_OWNER');
+                              if (!pending) return;
+                              setClosingDetailSessionId(null);
+                              setOwnerDepositReviewId(pending.id);
+                            }}><ClipboardCheck size={16} aria-hidden="true"/> Periksa Setoran</Button>
+                        </div>
+                      )}
                       {commissionHistory.data?.[closingDetailSession.id]?.error && <p role="alert" className="kf-closing-history-detail-note"><Info size={18} aria-hidden="true"/><span>Rekonsiliasi komisi belum dapat dibaca.</span></p>}
                     </div>
                   </div>}
