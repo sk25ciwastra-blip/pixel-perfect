@@ -1,0 +1,34 @@
+name: B25 Booking Transactions Table UI
+on:
+  pull_request:
+    paths:
+      - src/routes/booking.tsx
+      - src/components/booking-transaksi-table.css
+      - src/components/transaksi-warm.css
+      - src/lib/transaksi-payment-summary.ts
+      - scripts/booking-transactions-table-template.test.cjs
+      - .github/workflows/b25-booking-transaction-table.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  booking-table:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Booking layout and safe actions
+        run: node --test scripts/booking-transactions-table-template.test.cjs scripts/booking-room-transfer-contract.test.cjs scripts/owner-booking-historical-completion.test.cjs
+      - name: Live payment aggregation tests (pure function)
+        run: bunx vitest run scripts/transaksi-payment-summary.test.ts
+      - name: TypeScript
+        run: bunx tsc --noEmit
+      - name: Production build
+        run: bun run build
