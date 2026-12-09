@@ -162,6 +162,13 @@
       "when": 1796707694176,
       "tag": "0022_activate_pending_expense_and_booking_audits",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796797800000,
+      "tag": "0023_closing_mandatory_setor_legacy_carry_owner",
+      "breakpoints": true
     }
   ]
 }
