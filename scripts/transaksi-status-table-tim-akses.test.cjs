@@ -63,3 +63,41 @@ test('All operational actions and daily navigation remain accessible',()=>{
   assert.match(page,/paginasi\(true\)/);
   assert.match(page,/search: prev =>/);
 });
+
+
+test('Transaction ID remains an accessible capsule without hover underline',()=>{
+  assert.match(page,/className="tx-trx-link"/);
+  const linkStyles=css.slice(css.indexOf('\/\* Keep the clickable gold capsule'));
+  assert.match(linkStyles,/\.tx-table-page \.tx-trx-link:hover/);
+  assert.match(linkStyles,/\.tx-table-page \.tx-trx-link:focus-visible/);
+  assert.match(linkStyles,/text-decoration: none;/);
+  assert.doesNotMatch(linkStyles,/text-decoration: underline/);
+  assert.match(css,/\.tx-table-page \.tx-trx-link:focus-visible \{ outline: 2px solid var\(--gold-krem\);/);
+});
+
+test('Action buttons have explicit roles and four distinct accessible palettes',()=>{
+  assert.match(page,/className="tx-action-detail" title="Lihat detail transaksi"/);
+  assert.match(page,/className="tx-action-whatsapp" title="Hubungi tamu via WhatsApp"/);
+  for (const selector of [
+    'button.tx-action-detail', 'button.tx-action-whatsapp',
+    'button[data-owner-delete]', 'button[title="Arsip DEMO"]'
+  ]) {
+    assert.ok(css.includes(selector), 'Missing distinct action colors: '+selector);
+  }
+  const palette=css.slice(css.indexOf('\/\* Transaction action palette'));
+  assert.doesNotMatch(palette,/nth-child/);
+  assert.match(palette,/button:disabled/);
+  assert.match(palette,/button\.tx-action-detail:focus-visible/);
+  assert.match(palette,/button\.tx-action-whatsapp:focus-visible/);
+  assert.match(palette,/button\[data-owner-delete\]:focus-visible/);
+  assert.match(palette,/button\[title="Arsip DEMO"\]:focus-visible/);
+  assert.match(page,/TombolHapusDemo kind="transaction"/);
+  assert.match(page,/TombolHapusDemo kind="archive"/);
+});
+
+test('Booking status becomes SELESAI only when backend status is check_out',()=>{
+  assert.match(page,/const labels = \{ booking: 'BOOKING', check_in: 'CHECK-IN', check_out: 'SELESAI', cancelled: 'DIBATALKAN' \}/);
+  assert.match(page,/className="tx-status-pill" data-status=\{tr\.status\}/);
+  assert.match(page,/labels\[tr\.status\]/);
+  assert.doesNotMatch(page,/status:\s*['"]check_out['"]/);
+});

@@ -253,9 +253,9 @@ function Halaman() {
                 <td><span className="tx-status-pill" data-status={tr.status}><i aria-hidden="true"/>{labels[tr.status]}</span></td>
                 <td>
                   <div className="tx-actions" role="group" aria-label={'Aksi transaksi ' + tr.transaction_number}>
-                    <Button variant="outline" size="icon" title="Lihat detail transaksi" aria-label={'Lihat detail ' + tr.transaction_number}
+                    <Button variant="outline" size="icon" className="tx-action-detail" title="Lihat detail transaksi" aria-label={'Lihat detail ' + tr.transaction_number}
                       onClick={() => setDetail(tr.id)}><Eye className="size-4" aria-hidden="true"/></Button>
-                    <Button variant="outline" size="icon" title="Hubungi tamu via WhatsApp" aria-label={'WhatsApp tamu ' + tr.transaction_number}
+                    <Button variant="outline" size="icon" className="tx-action-whatsapp" title="Hubungi tamu via WhatsApp" aria-label={'WhatsApp tamu ' + tr.transaction_number}
                       disabled={!bolehHubungiTamu(posisiKode, tr.guests?.phone)} onClick={() => {
                         if (!bolehHubungiTamu(posisiKode, tr.guests?.phone) || !tr.guests?.phone) return;
                         openWhatsApp(tr.guests.phone);
