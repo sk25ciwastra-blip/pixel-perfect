@@ -1102,11 +1102,11 @@ function HalamanKeuangan() {
                         </dl>
                       </section>
                     </div>
-                    <div className="kf-auto-closing-row kf-auto-closing-total">
+                    <dl className="kf-auto-closing-row kf-auto-closing-total">
                       <span className="kf-auto-closing-total-icon"><Coins size={31} aria-hidden="true"/></span>
                       <dt>Wajib Setor Cash</dt>
                       <dd>{rupiah(autoClosing.data.wajib_setor_cash)}</dd>
-                    </div>
+                    </dl>
                     {autoClosing.data.deficit > 0 && <p role="alert" className="kf-auto-closing-deficit">Sesi mengalami defisit tercatat {rupiah(autoClosing.data.deficit)}. Wajib setor Cash Rp0; jangan gunakan talangan pribadi. Selisih harus ditindaklanjuti Owner.</p>}
                     <div className="kf-auto-closing-notes" aria-label="Penjelasan perhitungan Closing">
                       <div><Info size={19} aria-hidden="true"/><p>Total Pendapatan adalah jumlah uang yang benar-benar dicatat sebagai pembayaran, termasuk tambahan tamu, overtime, atau extend bila sudah dibayarkan; tidak dihitung dua kali. Pembayaran Transfer dan QRIS tidak termasuk Cash yang dibawa karyawan.</p></div>
