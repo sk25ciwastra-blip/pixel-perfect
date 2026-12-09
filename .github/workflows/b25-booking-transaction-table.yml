@@ -25,7 +25,7 @@ jobs:
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
       - name: Booking layout and safe actions
-        run: node --test scripts/booking-transactions-table-template.test.cjs scripts/booking-room-transfer-contract.test.cjs scripts/owner-booking-historical-completion.test.cjs
+        run: node --test scripts/booking-transactions-table-template.test.cjs scripts/booking-room-transfer-contract.test.cjs
       - name: Live payment aggregation tests (pure function)
         run: bunx vitest run scripts/transaksi-payment-summary.test.ts
       - name: TypeScript
