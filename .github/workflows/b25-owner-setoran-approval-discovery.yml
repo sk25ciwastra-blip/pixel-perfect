@@ -25,7 +25,9 @@ jobs:
       - name: Read-only source contracts and existing finance closing
         run: node --test scripts/finance-owner-pending-setoran-shortcuts.test.cjs scripts/finance-sesi-setoran-clarity-contract.test.cjs scripts/finance-closing-premium-readability.test.cjs
       - name: Owner acceptance safeguards and ledger tests
-        run: bunx vitest run scripts/owner-deposit-approval-dialog.test.ts scripts/setoran-efektif-archive.test.ts
+        run: |
+          bun test scripts/owner-deposit-approval-dialog.test.ts
+          bun scripts/setoran-efektif-archive.test.ts
       - name: TypeScript
         run: bunx tsc --noEmit
       - name: Production build
