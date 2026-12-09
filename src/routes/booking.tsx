@@ -727,8 +727,7 @@ function judulTanggal(value: string) {
         <section key={group.dateKey} className="bk-date-section tx-panel tx-day">
           <p className="bk-date-heading mb-2 flex items-center gap-2 text-sm font-bold capitalize">
             <CalendarDays className="size-3.5 text-foreground/80" />
-            {judulTanggal(group.dateValue)} · {group.bookings.length}{' '}
-            'kamar'
+            {judulTanggal(group.dateValue)} · {group.bookings.length} kamar
           </p>
 
           <div className="tx-table-scroll bk-table-scroll" role="region" tabIndex={0} aria-label={'Tabel Booking ' + group.dateKey + ', geser horizontal untuk melihat kolom'}>
@@ -1344,10 +1343,10 @@ Terima kasih.`;
 
 function JudulJumlah({ label, jumlah }: { label: string; jumlah: number }) {
   return (
-    <div className="mb-2.5 flex items-center gap-2.5">
-      <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">{label}</h2>
-      <span className="grid h-5 min-w-5 place-items-center rounded-full bg-gold px-1.5 text-[11px] font-bold text-navy-deep">{jumlah}</span>
-      <span className="h-px flex-1 bg-gradient-to-r from-gold/40 to-transparent" aria-hidden="true" />
+    <div className="bk-section-header">
+      <h2>{label}</h2>
+      <span className="bk-section-count">{jumlah}</span>
+      <span className="bk-section-divider" aria-hidden="true" />
     </div>
   );
 }
