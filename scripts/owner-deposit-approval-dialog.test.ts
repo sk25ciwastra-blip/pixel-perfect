@@ -88,3 +88,23 @@ test('The Owner has a premium detailed modal, no inline accept/reject mutators',
   expect(css).toContain('.kf-owner-review-choice');
   expect(css).toContain('@media(max-width:450px)');
 });
+
+test('Historic entire-carry cash only becomes approvable while successor OPEN still holds the amount',()=>{
+  const original={...session,id:'legacy-dec8',operational_date:'2026-12-08',closing_snapshot:{
+    ...(session.closing_snapshot as Record<string,unknown>),wajib_setor_cash:105000,
+    setoran_terencana:0,setor_cash:0,setor_transfer:0,dibawa:105000,
+  }};
+  const successor={...session,id:'successor-dec9',operational_date:'2026-12-09',
+    status:'OPEN',closed_at:null,closed_by:null,closing_snapshot:null,
+    opening_cash:105000,opening_source_session_id:'legacy-dec8'};
+  const request={...one,id:'legacy-request',session_id:'legacy-dec8',amount:105000};
+  const safe=reviewOwnerDeposit(request,original,[request],[original,successor]);
+  expect(safe.isLegacyAllCarried).toBe(true);
+  expect(safe.canAccept).toBe(true);
+  expect(safe.allocated).toBe(105000);
+  expect(safe.successorDate).toBe('2026-12-09');
+  const late=reviewOwnerDeposit(request,original,[request],[original,{...successor,status:'FINAL'}]);
+  expect(late.canAccept).toBe(false);
+  const deficit=reviewOwnerDeposit(request,original,[request],[original,{...successor,opening_cash:104999}]);
+  expect(deficit.canAccept).toBe(false);
+});
