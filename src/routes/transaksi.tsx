@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { CalendarDays, ChevronLeft, ChevronRight, ReceiptText, Search } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Eye, Search } from 'lucide-react';
 import { DetailTransaksi } from '@/components/detail-transaksi';
 import { TombolHapusDemo } from '@/components/hapus-data-demo';
 import { IkonWhatsApp } from '@/components/ikon-whatsapp';
@@ -10,7 +10,6 @@ import { openWhatsApp } from '@/lib/whatsapp';
 import { Kerangka } from '@/components/kerangka';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Lencana } from '@/components/status-kamar';
 import { rupiah } from '@/lib/data-contoh';
 import { supabase } from '@/integrations/supabase/client';
 import { meta } from '@/lib/meta';
@@ -64,9 +63,13 @@ function normalisasi(s: { bulan?: number | undefined; tahun?: number | undefined
   };
 }
 const labels = { booking: 'BOOKING', check_in: 'CHECK-IN', check_out: 'SELESAI', cancelled: 'DIBATALKAN' };
-const labelClasses = { booking: 'bg-primary-soft text-primary', check_in: 'bg-terisi text-terisi-foreground', check_out: 'bg-siap text-siap-foreground', cancelled: 'bg-bahaya text-bahaya-foreground' };
 function jam(value: string | null) {
   return value ? new Date(value).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' }).replace(':', '.') : '—';
+}
+function tanggalSingkatWib(value: string | null) {
+  return value ? new Date(value).toLocaleDateString('id-ID', {
+    timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short',
+  }) : '';
 }
 function Halaman() {
   const search = Route.useSearch();
@@ -154,7 +157,7 @@ function Halaman() {
     <Button size="icon" variant="outline" className="size-8 rounded-md" aria-label="Halaman berikutnya" disabled={data.halaman >= pages} onClick={() => ubah({ halaman: data.halaman + 1 })}><ChevronRight /></Button>
   </div>;
   return <Kerangka judul="Daftar Transaksi" keterangan="Pemantauan dan penelusuran transaksi">
-    <div className="tx-warm tx-luxury-3d">
+    <div className="tx-warm tx-table-page">
     <div className="tx-filter tx-panel grid grid-cols-2 items-end gap-3 rounded-lg border border-gold/25 bg-card/70 p-3 sm:p-4 lg:grid-cols-[minmax(140px,.7fr)_minmax(130px,.6fr)_minmax(240px,1.5fr)]">
       <div className="space-y-2"><label className="text-xs text-muted-foreground" htmlFor="bulan-transaksi">Bulan</label><Select value={String(filter.bulan)} onValueChange={v => ubah({ bulan: Number(v), tanggal: '', halaman: 1 })}><SelectTrigger id="bulan-transaksi" className="h-11 bg-background/70 [&>span]:flex [&>span]:items-center"><span className="flex items-center gap-2"><CalendarDays className="size-4 text-gold" /><SelectValue /></span></SelectTrigger><SelectContent><SelectItem value="0">Semua Bulan</SelectItem>{NAMA_BULAN.map((b, i) => <SelectItem key={b} value={String(i + 1)}>{b}</SelectItem>)}</SelectContent></Select></div>
       <div className="space-y-2"><label className="text-xs text-muted-foreground" htmlFor="tahun-transaksi">Tahun</label><Select value={String(filter.tahun)} onValueChange={v => ubah({ tahun: Number(v), tanggal: '', halaman: 1 })}><SelectTrigger id="tahun-transaksi" className="h-11 bg-background/70 [&>span]:flex [&>span]:items-center"><span className="flex items-center gap-2"><CalendarDays className="size-4 text-gold" /><SelectValue /></span></SelectTrigger><SelectContent>{tahun.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}</SelectContent></Select></div>
@@ -165,7 +168,7 @@ function Halaman() {
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-gold/25 bg-gold/10" aria-hidden="true"><CalendarDays className="size-5 text-gold" /></span>
           <div className="min-w-0">
-            <h2 className="font-serif text-lg font-semibold leading-tight text-foreground">
+            <h2 className="tx-nav-title text-lg font-bold leading-tight text-foreground">
               {filter.cari ? 'Hasil Pencarian Transaksi' : tampilTanggal(tanggalTampil)}
             </h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
@@ -211,30 +214,66 @@ function Halaman() {
       </>}
     </section>
     {showDetails && !data.rows.length && <div className="tx-empty tx-panel rounded-lg border border-border py-12 text-center text-sm text-muted-foreground">{filter.cari ? 'Nomor transaksi tidak ditemukan.' : `Tidak ada transaksi pada ${tampilTanggal(tanggalTampil)}. Gunakan Sebelumnya untuk melihat transaksi terdahulu.`}</div>}
-    {showDetails && <div className="mt-4 space-y-4">{[...groups].map(([date, rows]) => <section key={date} className="tx-day tx-panel rounded-lg border border-gold/20 bg-card/40 p-3 sm:p-4" aria-label={`Transaksi ${date}`}>
+    {showDetails && <div className="mt-4 space-y-4">{[...groups].map(([date, rows]) => <section key={date} className="tx-day tx-panel rounded-lg border border-gold/20 bg-card/40 p-3 sm:p-4" aria-label={'Transaksi ' + date}>
       {filter.cari && <div className="mb-3 flex items-center gap-3"><h3 className="text-sm font-bold">{new Date(date + 'T12:00:00+07:00').toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', year: 'numeric' })}</h3><span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">{rows.length} transaksi</span></div>}
-      <ul className="space-y-2">{rows.map(tr => {
-        const phone = tr.guests?.phone?.replace(/\D/g, '').slice(-4) || '—';
-        return <li key={tr.id} className="tx-item grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-lg border border-gold/25 bg-background/70 p-2.5 transition-colors hover:border-gold/50 sm:grid-cols-[74px_minmax(0,1fr)_minmax(175px,.85fr)_110px_120px_auto] sm:gap-x-4 sm:p-3">
-          <div className="tx-room row-span-2 flex min-h-16 flex-col items-center justify-center rounded-md border border-gold/50 bg-primary-soft/40 px-1 text-center sm:row-span-1"><span className="w-full truncate text-[11px] text-gold-light" title={tr.rooms?.room_types?.name}>{tr.rooms?.room_types?.name ?? 'Kamar'}</span><strong className="mt-1 font-serif text-2xl leading-none text-foreground">{tr.rooms?.room_number ?? '—'}</strong></div>
-          <div className="min-w-0"><p className="truncate text-sm font-bold" title={tr.guests?.full_name}>{tr.guests?.full_name?.toUpperCase() ?? 'TAMU'} · {phone}</p><Button variant="link" className="mt-0.5 h-auto max-w-full justify-start truncate p-0 font-mono text-xs text-gold" onClick={() => setDetail(tr.id)}>{tr.transaction_number}</Button></div>
-          <div className="col-start-2 row-start-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground sm:col-start-auto sm:row-start-auto sm:text-xs"><span>Check-in <strong className="ml-1 font-mono text-foreground">{jam(tr.started_at)}</strong></span><span className="border-l border-gold/20 pl-3">Check-out <strong className="ml-1 font-mono text-foreground">{jam(tr.checked_out_at)}</strong></span><span className="tx-payment-method inline-flex min-w-0 items-center gap-1 rounded-md border border-gold/20 bg-gold/5 px-2 py-1"><span className="text-gold-light">Bayar:</span><strong className="min-w-0 break-words font-semibold text-foreground">{metode(tr.id)}</strong></span></div>
-          <div className="tx-status col-start-3 row-start-1 justify-self-end sm:col-start-auto sm:row-start-auto sm:justify-self-center"><Lencana kelas={labelClasses[tr.status]}>{labels[tr.status]}</Lencana></div>
-          <strong className="tx-amount col-start-3 row-start-2 whitespace-nowrap text-right text-sm sm:col-start-auto sm:row-start-auto">{tr.price_snapshot === null ? '—' : rupiah(Number(tr.price_snapshot))}</strong>
-          <div className="tx-actions col-start-2 row-start-3 flex sm:col-start-auto sm:row-start-auto">
-            <Button variant="ghost" size="icon" className="size-8 border-l border-gold/20 text-siap-foreground" aria-label="Hubungi tamu via WhatsApp" title="Hubungi tamu via WhatsApp" disabled={!bolehHubungiTamu(posisiKode, tr.guests?.phone)} onClick={() => {
-              if (!bolehHubungiTamu(posisiKode, tr.guests?.phone) || !tr.guests?.phone) return;
-              openWhatsApp(tr.guests.phone);
-            }}><IkonWhatsApp /></Button>
-            <TombolHapusDemo kind="transaction" id={tr.id} code={tr.transaction_number}
-              name={tr.guests?.full_name ?? 'Tamu'} amount={tr.price_snapshot === null ? 'Nominal belum tercatat' : rupiah(tr.price_snapshot)}
-              onDeleted={() => refreshSetelahHapus(tr.id)} />
-            <TombolHapusDemo kind="archive" id={tr.id} code={tr.transaction_number}
-              name={tr.guests?.full_name ?? 'Tamu'} amount={tr.price_snapshot === null ? 'Nominal belum tercatat' : rupiah(tr.price_snapshot)}
-              onDeleted={() => refreshSetelahHapus(tr.id)} />
-          </div>
-        </li>;
-      })}</ul>
+      <div className="tx-table-scroll" role="region" tabIndex={0} aria-label={'Tabel transaksi ' + date + ', geser mendatar untuk melihat semua kolom'}>
+        <table className="tx-table">
+          <colgroup><col className="tx-col-type"/><col className="tx-col-number"/><col className="tx-col-guest"/><col className="tx-col-trx"/><col className="tx-col-ci"/><col className="tx-col-co"/><col className="tx-col-payment"/><col className="tx-col-amount"/><col className="tx-col-status"/><col className="tx-col-actions"/></colgroup>
+          <thead><tr>
+            <th scope="col">Tipe Kamar</th>
+            <th scope="col">No. Kamar</th>
+            <th scope="col">Nama Tamu</th>
+            <th scope="col">ID Transaksi</th>
+            <th scope="col">Check-in</th>
+            <th scope="col">Check-out</th>
+            <th scope="col">Pembayaran</th>
+            <th scope="col">Nominal</th>
+            <th scope="col">Status</th>
+            <th scope="col">Aksi</th>
+          </tr></thead>
+          <tbody>
+            {rows.map(tr => {
+              const phone = tr.guests?.phone?.replace(/\D/g, '').slice(-4) || '—';
+              const waktuMasuk = tr.started_at ?? tr.scheduled_check_in;
+              const waktuKeluar = tr.checked_out_at ?? tr.scheduled_check_out;
+              return <tr key={tr.id} className="tx-table-row" data-status={tr.status}>
+                <td><span className="tx-type" title={tr.rooms?.room_types?.name ?? 'Tipe belum tercatat'}>{tr.rooms?.room_types?.name ?? '—'}</span></td>
+                <td><strong className="tx-room-number">{tr.rooms?.room_number ?? '—'}</strong></td>
+                <td><div className="tx-guest"><strong title={tr.guests?.full_name ?? 'Nama tamu belum tercatat'}>{tr.guests?.full_name ?? 'Tamu'}</strong><small>WA · {phone}</small></div></td>
+                <td>
+                  <button type="button" className="tx-trx-link" title={'Lihat detail transaksi ' + tr.transaction_number}
+                    aria-label={'Detail transaksi ' + tr.transaction_number} onClick={() => setDetail(tr.id)}>
+                    {tr.transaction_number}
+                  </button>
+                </td>
+                <td><time className="tx-time" dateTime={waktuMasuk ?? undefined} title={waktuMasuk ?? 'Belum ada waktu Check-in'}><strong>{jam(waktuMasuk)}</strong><small>{tanggalSingkatWib(waktuMasuk)}{!tr.started_at && waktuMasuk ? ' · Jadwal' : ''}</small></time></td>
+                <td><time className="tx-time" dateTime={waktuKeluar ?? undefined} title={waktuKeluar ?? 'Belum ada waktu Check-out'}><strong>{jam(waktuKeluar)}</strong><small>{tanggalSingkatWib(waktuKeluar)}{!tr.checked_out_at && waktuKeluar ? ' · Jadwal' : ''}</small></time></td>
+                <td><span className="tx-payment-method" title={metode(tr.id)}>{metode(tr.id)}</span></td>
+                <td><strong className="tx-amount tabular-nums">{tr.price_snapshot === null ? '—' : rupiah(Number(tr.price_snapshot))}</strong></td>
+                <td><span className="tx-status-pill" data-status={tr.status}><i aria-hidden="true"/>{labels[tr.status]}</span></td>
+                <td>
+                  <div className="tx-actions" role="group" aria-label={'Aksi transaksi ' + tr.transaction_number}>
+                    <Button variant="outline" size="icon" title="Lihat detail transaksi" aria-label={'Lihat detail ' + tr.transaction_number}
+                      onClick={() => setDetail(tr.id)}><Eye className="size-4" aria-hidden="true"/></Button>
+                    <Button variant="outline" size="icon" title="Hubungi tamu via WhatsApp" aria-label={'WhatsApp tamu ' + tr.transaction_number}
+                      disabled={!bolehHubungiTamu(posisiKode, tr.guests?.phone)} onClick={() => {
+                        if (!bolehHubungiTamu(posisiKode, tr.guests?.phone) || !tr.guests?.phone) return;
+                        openWhatsApp(tr.guests.phone);
+                      }}><IkonWhatsApp /></Button>
+                    <TombolHapusDemo kind="transaction" id={tr.id} code={tr.transaction_number}
+                      name={tr.guests?.full_name ?? 'Tamu'} amount={tr.price_snapshot === null ? 'Nominal belum tercatat' : rupiah(tr.price_snapshot)}
+                      onDeleted={() => refreshSetelahHapus(tr.id)} />
+                    <TombolHapusDemo kind="archive" id={tr.id} code={tr.transaction_number}
+                      name={tr.guests?.full_name ?? 'Tamu'} amount={tr.price_snapshot === null ? 'Nominal belum tercatat' : rupiah(tr.price_snapshot)}
+                      onDeleted={() => refreshSetelahHapus(tr.id)} />
+                  </div>
+                </td>
+              </tr>;
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="tx-table-hint">Geser tabel ke kiri atau kanan untuk melihat semua kolom. Klik ID Transaksi atau ikon detail untuk membuka rincian.</p>
     </section>)}</div>}
     {pages > 1 && <footer className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground"><span>{data.total ? `${(data.halaman - 1) * 20 + 1}–${Math.min(data.halaman * 20, data.total)} dari ${data.total} transaksi` : '0 transaksi'} · 20 per halaman</span>{paginasi(true)}</footer>}
     {detail && <DetailTransaksi transactionId={detail} onClose={() => setDetail(null)} onDeleted={() => refreshSetelahHapus(detail)} />}
