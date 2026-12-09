@@ -1,0 +1,32 @@
+name: B25 Closing Premium Readability
+on:
+  pull_request:
+    paths:
+      - src/routes/keuangan.tsx
+      - src/components/keuangan-sesi-setoran-layout.css
+      - scripts/finance-closing-premium-readability.test.cjs
+      - .github/workflows/b25-closing-premium-readability.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  closing-readability:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Closing presentation contract, preserved business rules
+        run: node --test scripts/finance-closing-premium-readability.test.cjs scripts/finance-sesi-setoran-clarity-contract.test.cjs scripts/no6-closing-labels-source.test.cjs
+      - name: Closing ledger and visible validation
+        run: bun test scripts/finance-auto-closing-system.test.ts scripts/closing-session-ledger-counts.test.ts
+      - name: TypeScript
+        run: bunx tsc --noEmit
+      - name: Production build
+        run: bun run build
