@@ -5,6 +5,8 @@ on:
       - src/routes/transaksi.tsx
       - src/components/transaksi-warm.css
       - scripts/transaksi-status-table-tim-akses.test.cjs
+      - scripts/transaksi-payment-summary.test.ts
+      - src/lib/transaksi-payment-summary.ts
       - .github/workflows/b25-transactions-tim-status-table.yml
   workflow_dispatch:
 permissions:
@@ -26,7 +28,7 @@ jobs:
         run: node --test scripts/transaksi-status-table-tim-akses.test.cjs
       - name: Transaction period and daily navigation regressions
         run: |
-          bunx vitest run scripts/transaksi-filter.test.ts scripts/transaksi-query.test.ts
+          bunx vitest run scripts/transaksi-filter.test.ts scripts/transaksi-query.test.ts scripts/transaksi-payment-summary.test.ts
           bun test scripts/transaksi-hari-manual.test.ts
       - name: TypeScript typecheck
         run: bunx tsc --noEmit
