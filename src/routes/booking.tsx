@@ -4,9 +4,11 @@ import { DetailTransaksi } from '@/components/detail-transaksi';
 import { PindahKamarBerhasil, type RoomTransferSuccess } from '@/components/pindah-kamar-berhasil';
 import '@/components/tambah-tamu-reference.css';
 import '@/components/pindah-kamar-reference.css';
+import '@/components/transaksi-warm.css';
+import '@/components/booking-transaksi-table.css';
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarPlus, X, Search, CalendarDays, ArrowUpDown, User, Phone, Clock, Circle, ChevronRight, Settings2, ArrowLeftRight } from 'lucide-react';
+import { CalendarPlus, X, Search, CalendarDays, ArrowUpDown, Phone, Circle, Settings2, ArrowLeftRight, Eye, History } from 'lucide-react';
 import { Kerangka } from '@/components/kerangka';
 import { RupiahInput } from '@/components/rupiah-input';
 import { FormulirPemesanan } from '@/components/formulir-pemesanan';
@@ -31,6 +33,7 @@ import { choosePaymentMethods, amountAfterPaymentSwitch } from '@/lib/payment-me
 import { usePaymentConfirmation } from '@/lib/use-payment-confirmation';
 import { DialogCheckInBerhasil } from '@/components/konfirmasi-pembayaran';
 import { rincianPembayaranBooking } from '@/lib/booking-payment-breakdown';
+import { summarizeTransactionPayments, totalVisibleTransactionPayments } from '@/lib/transaksi-payment-summary';
 import { OwnerBookingHistoricalCorrection } from '@/components/owner-booking-historical-correction';
 import { ManualWhatsAppReminders } from '@/components/pengingat-whatsapp-manual';
 
@@ -715,40 +718,36 @@ function judulTanggal(value: string) {
   }, []);
 
   if (groups.length === 0) {
-    return <p className="rounded-xl border border-gold/15 px-4 py-6 text-center text-sm text-muted-foreground">Tidak ada data.</p>;
+    return <p className="bk-empty tx-panel rounded-lg border border-gold/15 px-4 py-6 text-center text-sm text-muted-foreground">Tidak ada data.</p>;
   }
 
   return (
     <div className="space-y-5">
       {groups.map((group) => (
-        <section key={group.dateKey}>
-          <p className="mb-2 flex items-center gap-2 text-sm font-bold capitalize">
+        <section key={group.dateKey} className="bk-date-section tx-panel tx-day">
+          <p className="bk-date-heading mb-2 flex items-center gap-2 text-sm font-bold capitalize">
             <CalendarDays className="size-3.5 text-foreground/80" />
-            {judulTanggal(group.dateValue)} · {group.bookings.length}{' '}
-            {group.bookings.length === 1 ? 'Room' : 'Rooms'}
+            {judulTanggal(group.dateValue)} · {group.bookings.length} kamar
           </p>
 
-          <ul className="divide-y divide-gold/25 overflow-hidden rounded-xl border border-gold/30 bg-[#F7F6F3] text-foreground shadow-[0_10px_30px_-18px_var(--gold)] [--foreground:oklch(0.22_0.02_75)] [--muted-foreground:oklch(0.4_0.02_75)] [--primary:oklch(0.55_0.11_70)] [--gold:oklch(0.6_0.1_78)] [--gold-light:oklch(0.5_0.1_78)]">
-            {group.bookings.map((booking) => {
-              const guest = guests.rows.find((item) => item.id === booking.guest_id);
-              const room = rooms.rows.find((item) => item.id === booking.room_id);
-              const roomType = roomTypes.rows.find((item) => item.id === room?.room_type_id);
-              const packageItem = packages.rows.find((item) => item.id === booking.package_id);
-              const phoneLast4 = guest?.phone ? guest.phone.replace(/\D/g, '').slice(-4) : '';
-              const tgl = (v?: string | null) => v ? new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(v)) : '—';
-              const jam = (v?: string | null) => v ? new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(v)).replace('.', ':') : '—';
-              const arrival = bookingArrival(booking, sekarang);
-              const statusLabel = booking.status === 'booking' ? arrival.label : booking.status === 'check_in' ? 'CHECK-IN' : booking.status === 'check_out' ? 'SELESAI' : 'DIBATALKAN';
-              const statusKelas = booking.status === 'booking'
-                ? arrival.kind === 'upcoming'
-                  ? 'bg-[oklch(0.86_0.06_240)] text-[oklch(0.35_0.1_250)]'
-                  : arrival.kind === 'waiting'
-                    ? 'bg-[oklch(0.86_0.1_150)] text-[oklch(0.33_0.1_150)]'
-                    : 'bg-[oklch(0.9_0.08_40)] text-[oklch(0.42_0.13_35)]'
-                : booking.status === 'check_out' || booking.status === 'check_in'
-                  ? 'bg-[oklch(0.85_0.1_150)] text-[oklch(0.33_0.1_150)]'
-                  : 'bg-[oklch(0.86_0.07_25)] text-[oklch(0.4_0.13_25)]';
-
+          <div className="tx-table-scroll bk-table-scroll" role="region" tabIndex={0} aria-label={'Tabel Booking ' + group.dateKey + ', geser horizontal untuk melihat kolom'}>
+            <table className="tx-table bk-table">
+              <colgroup><col className="bk-col-type"/><col className="bk-col-number"/><col className="bk-col-guest"/><col className="bk-col-trx"/><col className="bk-col-package"/><col className="bk-col-ci"/><col className="bk-col-co"/><col className="bk-col-payment"/><col className="bk-col-amount"/><col className="bk-col-status"/><col className="bk-col-actions"/></colgroup>
+              <thead><tr><th scope="col">Tipe Kamar</th><th scope="col">No. Kamar</th><th scope="col">Nama Tamu</th><th scope="col">ID Transaksi</th><th scope="col">Paket</th><th scope="col">Check-in</th><th scope="col">Check-out</th><th scope="col">Pembayaran</th><th scope="col">Nominal</th><th scope="col">Status</th><th scope="col">Aksi</th></tr></thead>
+              <tbody>{group.bookings.map((booking) => {
+                const guest = guests.rows.find((item) => item.id === booking.guest_id);
+                const room = rooms.rows.find((item) => item.id === booking.room_id);
+                const roomType = roomTypes.rows.find((item) => item.id === room?.room_type_id);
+                const packageItem = packages.rows.find((item) => item.id === booking.package_id);
+                const phoneLast4 = guest?.phone ? guest.phone.replace(/\D/g, '').slice(-4) : '';
+                const tgl = (v?: string | null) => v ? new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short'}).format(new Date(v)) : '—';
+                const jam = (v?: string | null) => v ? new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(v)).replace('.',':') : '—';
+                const arrival = bookingArrival(booking, sekarang);
+                const statusLabel = booking.status === 'booking' ? arrival.label : booking.status === 'check_in' ? 'CHECK-IN' : booking.status === 'check_out' ? 'SELESAI' : 'DIBATALKAN';
+                const statusMode = booking.status === 'booking' ? arrival.kind : booking.status;
+                const paymentInfo = ringkasanMetodeBooking?.[booking.id];
+                const dibayar = paymentInfo?.total ?? 0;
+                const sisa = Math.max(0,Number(booking.price_snapshot ?? 0)-dibayar);
               const hubungi = () => {
                 if (!guest?.phone) return;
                 const formatJadwal = (value: string | null) => {
@@ -767,70 +766,33 @@ Terima kasih.`;
                 openWhatsApp(guest.phone, pesan);
               };
 
-              const tombolOutline = 'inline-flex h-8 items-center gap-1.5 rounded-lg border border-foreground/20 bg-white px-3 text-xs font-semibold text-foreground shadow-sm transition hover:border-gold';
-              const tombolEmas = 'inline-flex h-8 items-center gap-1 rounded-lg bg-gradient-to-b from-[oklch(0.72_0.11_75)] to-[oklch(0.58_0.11_70)] px-3 text-xs font-semibold text-[oklch(0.98_0.01_80)] shadow transition hover:brightness-105';
 
-              return (
-                <li key={booking.id} className="grid grid-cols-1 items-center gap-3 px-3 py-2.5 lg:grid-cols-[minmax(0,1fr)_136px_136px_124px_134px] lg:gap-0">
-                  <div className="flex min-w-0 items-center gap-3 lg:pr-3">
-                    <div className="flex h-12 w-[72px] shrink-0 flex-col items-center justify-center rounded-lg border border-[oklch(0.5_0.09_75)] bg-[oklch(0.17_0.012_60)] text-center shadow-[0_8px_18px_-12px_var(--gold)]">
-                      <p className="text-[9px] font-semibold uppercase tracking-wide text-[oklch(0.78_0.1_80)]">{roomType?.name ?? 'ROOM'}</p>
-                      <p className="font-serif text-lg font-semibold leading-tight text-[oklch(0.98_0.01_80)]">{room?.room_number ?? '-'}</p>
-                    </div>
-                    <div className="flex min-w-0 flex-col justify-center gap-0.5">
-                      <p className="truncate text-[15px] font-semibold">{guest?.full_name ?? 'Tamu'}{phoneLast4 ? ` - ${phoneLast4}` : ''}</p>
-                      <button type="button" onClick={() => setDetailBookingId(booking.id)} className="block max-w-full truncate text-left text-[13px] font-medium text-gold-krem hover:underline">
-                        {booking.transaction_number}
-                      </button>
-                    </div>
-                  </div>
-
-                  {[['Check-in', booking.status === 'booking' ? booking.scheduled_check_in : booking.started_at],
-                     ['Check-out', booking.status === 'booking' ? booking.scheduled_check_out : booking.status === 'check_out' ? booking.checked_out_at : booking.ends_at]].map(([label, v]) => (
-                    <div key={label} className="flex flex-col justify-center gap-1 border-gold/30 lg:border-l lg:px-4">
-                      <p className="flex h-4 items-center text-[12px] font-medium leading-none text-muted-foreground">{label}</p>
-                      <p className="flex h-[18px] items-center gap-1.5 text-[13px] font-semibold"><CalendarDays className="size-3.5 shrink-0" />{tgl(v)}</p>
-                      <p className="flex h-[18px] items-center gap-1.5 text-[13px] font-semibold"><Clock className="size-3.5 shrink-0" />{jam(v)}</p>
-                    </div>
-                  ))}
-
-                  <div className="flex flex-col justify-center gap-1 border-gold/30 lg:self-stretch lg:border-l lg:px-4">
-                    <span className={`flex h-[18px] w-fit items-center rounded-full px-2.5 text-[10px] font-semibold uppercase ${statusKelas}`}>{statusLabel}</span>
-                    <p className="flex h-[18px] items-center gap-1.5 text-xs"><User className="size-3" />{kodePaket(packageItem?.name)}{packageItem?.duration_minutes ? ` · ${Math.round(packageItem.duration_minutes / 60)} Jam` : ''}</p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-end gap-1.5 border-gold/30 lg:border-l lg:pl-3">
-                    {booking.status === 'booking' && !readOnly && (
-                      <>
-                        <button type="button" className={tombolOutline} onClick={hubungi}><Phone className="size-3.5" />Hubungi</button>
-                        <button type="button" className={tombolOutline}
-                          disabled={!canTransferBooking || rooms.loading || Boolean(rooms.error) || arrival.kind === 'action' || arrival.kind === 'verify'}
-                          title={canTransferBooking ? 'Pindahkan Booking ke kamar READY bertipe sama' : 'Akses pindah kamar tidak tersedia'}
-                          onClick={() => openRoomTransfer(booking.id)}>
-                          <ArrowLeftRight className="size-3.5" />Pindah Kamar
-                        </button>
-                        {arrival.kind !== 'action' && arrival.kind !== 'verify' && (
-                          <button type="button" className={tombolOutline} disabled={payments.loading || Boolean(payments.error)} title={payments.error ? 'Pembayaran belum dapat diverifikasi' : payments.loading ? 'Memverifikasi pembayaran' : 'Check-in Booking'} onClick={() => openCheckIn(booking.id)}><Circle className="size-3.5" />Check-in</button>
-                        )}
-                      </>
-                    )}
-                    {canManageBooking && booking.status === 'booking' && (
-                      <button type="button" className={tombolOutline} onClick={() => openAdminBooking(booking.id)}><Settings2 className="size-3.5" />Kelola</button>
-                    )}
-                    {canManageBooking && booking.status === 'booking' && booking.scheduled_check_out &&
-                      Date.parse(booking.scheduled_check_out) <= sekarang && (
-                      <button type="button" className={tombolOutline}
-                        title="Koreksi historis hanya jika tamu benar-benar sudah Check-out"
-                        onClick={() => setHistoricalBookingId(booking.id)}>
-                        <Settings2 className="size-3.5" />Selesaikan Historis
-                      </button>
-                    )}
-                    <button type="button" className={tombolEmas} onClick={() => setDetailBookingId(booking.id)}><ChevronRight className="size-3.5" />Lihat Detail</button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                return <tr key={booking.id} className="bk-table-row" data-status={booking.status}>
+                  <td><span className="tx-type" title={roomType?.name ?? 'Tipe tidak tercatat'}>{roomType?.name ?? '—'}</span></td>
+                  <td><strong className="tx-room-number">{room?.room_number ?? '—'}</strong></td>
+                  <td><div className="tx-guest"><strong title={guest?.full_name ?? 'Nama tidak tersedia'}>{guest?.full_name ?? 'Tamu'}</strong><small>WA · {phoneLast4 || '—'}</small></div></td>
+                  <td><button type="button" className="tx-trx-link" title={'Lihat detail ' + booking.transaction_number} onClick={() => setDetailBookingId(booking.id)}>{booking.transaction_number}</button></td>
+                  <td><div className="bk-package"><strong>{kodePaket(packageItem?.name)}</strong><small>{packageItem?.duration_minutes ? Math.round(packageItem.duration_minutes / 60) + ' jam' : '—'}</small></div></td>
+                  <td><time className="tx-time" dateTime={(booking.status === 'booking' ? booking.scheduled_check_in : booking.started_at) ?? undefined}><strong>{jam(booking.status === 'booking' ? booking.scheduled_check_in : booking.started_at)}</strong><small>{tgl(booking.status === 'booking' ? booking.scheduled_check_in : booking.started_at)}{booking.status === 'booking' ? ' · Jadwal' : ''}</small></time></td>
+                  <td><time className="tx-time" dateTime={(booking.status === 'booking' ? booking.scheduled_check_out : booking.status === 'check_out' ? booking.checked_out_at : booking.ends_at) ?? undefined}><strong>{jam(booking.status === 'booking' ? booking.scheduled_check_out : booking.status === 'check_out' ? booking.checked_out_at : booking.ends_at)}</strong><small>{tgl(booking.status === 'booking' ? booking.scheduled_check_out : booking.status === 'check_out' ? booking.checked_out_at : booking.ends_at)}{booking.status === 'booking' ? ' · Jadwal' : ''}</small></time></td>
+                  <td>{payments.error ? <span className="bk-payment-unavailable">Tidak tersedia</span> : payments.loading ? <span className="bk-payment-unavailable">Memuat…</span>
+                    : !ringkasanMetodeBooking ? <span className="bk-payment-unavailable">Belum terverifikasi</span> : <div className="bk-payment"><strong className="tx-payment-method">{paymentInfo?.label ?? 'BELUM BAYAR'}</strong><small>{rupiah(dibayar)} diterima</small>{booking.status === 'booking' && sisa > 0 && <small className="bk-payment-due">Sisa {rupiah(sisa)}</small>}</div>}</td>
+                  <td><strong className="tx-amount">{booking.price_snapshot === null ? '—' : rupiah(Number(booking.price_snapshot))}</strong></td>
+                  <td><span className="bk-status-pill" data-mode={statusMode} data-status={booking.status}><i aria-hidden="true"/>{statusLabel}</span></td>
+                  <td><div className="tx-actions bk-actions" role="group" aria-label={'Aksi Booking ' + booking.transaction_number}>
+                    {booking.status === 'booking' && !readOnly && <>
+                      <button type="button" className="bk-action bk-action-whatsapp" title="Hubungi melalui WhatsApp" aria-label={'Hubungi ' + booking.transaction_number} disabled={!guest?.phone} onClick={hubungi}><Phone className="size-4" aria-hidden="true"/></button>
+                      <button type="button" className="bk-action bk-action-transfer" disabled={!canTransferBooking || rooms.loading || Boolean(rooms.error) || arrival.kind === 'action' || arrival.kind === 'verify'} title={canTransferBooking ? 'Pindahkan Booking ke kamar READY bertipe sama' : 'Akses pindah kamar tidak tersedia'} onClick={() => openRoomTransfer(booking.id)}><ArrowLeftRight className="size-4" aria-hidden="true"/>Pindah Kamar</button>
+                      {arrival.kind !== 'action' && arrival.kind !== 'verify' && <button type="button" className="bk-action bk-action-checkin" disabled={payments.loading || Boolean(payments.error)} title={payments.error ? 'Pembayaran belum dapat diverifikasi' : payments.loading ? 'Memverifikasi pembayaran' : 'Check-in Booking'} onClick={() => openCheckIn(booking.id)}><Circle className="size-3" aria-hidden="true"/>Check-in</button>}
+                    </>}
+                    {canManageBooking && booking.status === 'booking' && <button type="button" className="bk-action bk-action-manage" title="Kelola Booking" aria-label={'Kelola Booking ' + booking.transaction_number} onClick={() => openAdminBooking(booking.id)}><Settings2 className="size-4" aria-hidden="true"/></button>}
+                    {canManageBooking && booking.status === 'booking' && booking.scheduled_check_out && Date.parse(booking.scheduled_check_out) <= sekarang && <button type="button" className="bk-action bk-action-historical" title="Koreksi historis hanya jika tamu benar-benar sudah Check-out" onClick={() => setHistoricalBookingId(booking.id)}><History className="size-4" aria-hidden="true"/>Selesaikan Historis</button>}
+                    <button type="button" className="bk-action bk-action-detail" title="Lihat Detail" aria-label={'Lihat detail Booking ' + booking.transaction_number} onClick={() => setDetailBookingId(booking.id)}><Eye className="size-4" aria-hidden="true"/></button>
+                  </div></td>
+                </tr>;
+              })}</tbody>
+            </table>
+          </div>
         </section>
       ))}
     </div>
@@ -855,6 +817,24 @@ Terima kasih.`;
     return kind === 'late' || kind === 'action' || kind === 'verify';
   });
   const riwayat = transactions.rows.filter((b) => b.status !== 'booking' && cocokJadwal(b) && cocokFilter(b));
+
+  // Read-only payments belonging to visible bookings; not a session cash report.
+  const tampilBookingIds = [...akanDatang, ...perluTindakan, ...riwayat].map((booking) => booking.id);
+  let ringkasanMetodeBooking: ReturnType<typeof summarizeTransactionPayments> | null = null;
+  let totalPembayaranBooking: ReturnType<typeof totalVisibleTransactionPayments> | null = null;
+  // useTable uses the default PostgREST page (1,000 rows); never show partial money as totals.
+  const dataLedgerBelumLengkap = payments.rows.length >= 1000 || transactions.rows.length >= 1000;
+  if (!payments.loading && !payments.error && !dataLedgerBelumLengkap) {
+    try {
+      const ids = new Set(tampilBookingIds);
+      ringkasanMetodeBooking = summarizeTransactionPayments(payments.rows.filter((p) => ids.has(p.transaction_id)));
+      totalPembayaranBooking = totalVisibleTransactionPayments(tampilBookingIds, ringkasanMetodeBooking);
+    } catch {
+      // Never silently display an incorrect financial amount.
+      ringkasanMetodeBooking = null;
+      totalPembayaranBooking = null;
+    }
+  }
 
   return (
   <>
@@ -881,6 +861,7 @@ Terima kasih.`;
         )
       }
     >
+      <div className="tx-warm tx-table-page bk-table-page">
       {adminResult && <p role="status" className="mb-3 rounded-xl border border-gold/30 bg-[#F7F6F3] px-4 py-3 text-sm text-foreground">{adminResult}</p>}
       <ManualWhatsAppReminders
         transactions={transactions.rows}
@@ -897,8 +878,8 @@ Terima kasih.`;
         <p role="alert">{payments.error}</p>
       )}
 
-      <div className="mb-4 grid gap-2.5 md:grid-cols-[minmax(0,1fr)_200px_220px]">
-        <label className="flex h-10 items-center gap-2.5 rounded-lg border border-gold/25 bg-navy-deep/60 px-3">
+      <div className="bk-filter tx-panel tx-filter mb-4 grid gap-2.5 md:grid-cols-[minmax(0,1fr)_200px_220px]">
+        <label className="bk-filter-field flex h-10 items-center gap-2.5 rounded-lg border border-gold/25 px-3">
           <Search className="size-3.5 shrink-0 text-gold" />
           <input
             value={cari}
@@ -907,23 +888,23 @@ Terima kasih.`;
             className="h-full w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
         </label>
-        <label className="flex h-10 items-center gap-2.5 rounded-lg border border-gold/25 bg-navy-deep/60 px-3">
+        <label className="bk-filter-field flex h-10 items-center gap-2.5 rounded-lg border border-gold/25 px-3">
           <CalendarDays className="size-3.5 shrink-0 text-gold" />
           <input
             type="date"
             aria-label="Pilih Tanggal"
             value={tanggalPilih}
             onChange={(e) => setTanggalPilih(e.target.value)}
-            className="h-full w-full bg-transparent text-sm outline-none [color-scheme:dark]"
+            className="h-full w-full bg-transparent text-sm outline-none [color-scheme:light]"
           />
         </label>
-        <label className="flex h-10 items-center gap-2.5 rounded-lg border border-gold/25 bg-navy-deep/60 px-3">
+        <label className="bk-filter-field flex h-10 items-center gap-2.5 rounded-lg border border-gold/25 px-3">
           <ArrowUpDown className="size-3.5 shrink-0 text-gold" />
           <select
             aria-label="Urutkan"
             value={urut}
             onChange={(e) => setUrut(e.target.value as 'dekat' | 'jauh')}
-            className="h-full w-full bg-transparent text-sm outline-none [&>option]:bg-navy-deep"
+            className="h-full w-full bg-transparent text-sm outline-none [&>option]:bg-white"
           >
             <option value="dekat">Urutkan: Tanggal (Terdekat)</option>
             <option value="jauh">Urutkan: Tanggal (Terjauh)</option>
@@ -944,6 +925,23 @@ Terima kasih.`;
       </div>
       {baris(riwayat)}
 
+      {tampilBookingIds.length > 0 && <section className="tx-payments-summary tx-panel bk-payment-summary mt-4" aria-labelledby="bk-payment-summary-title">
+        <div className="tx-payments-summary-header"><div>
+          <h3 id="bk-payment-summary-title">Total Pembayaran Booking</h3>
+          <p>Untuk {tampilBookingIds.length} transaksi Booking yang ditampilkan</p>
+        </div></div>
+        {payments.error || (!payments.loading && !totalPembayaranBooking)
+          ? <p role="alert" className="tx-payments-summary-message">Ringkasan pembayaran belum dapat diverifikasi lengkap. Gunakan rincian Keuangan untuk rekonsiliasi.</p>
+          : !totalPembayaranBooking ? <p role="status" className="tx-payments-summary-message">Memuat total pembayaran…</p>
+          : <div className="tx-payments-summary-grid">
+            <div className="tx-payments-summary-metric tx-payments-cash"><span>CASH</span><strong>{rupiah(totalPembayaranBooking.cash)}</strong></div>
+            <div className="tx-payments-summary-metric tx-payments-qris"><span>QRIS</span><strong>{rupiah(totalPembayaranBooking.qris)}</strong></div>
+            {totalPembayaranBooking.transfer > 0 && <div className="tx-payments-summary-metric tx-payments-transfer"><span>TRANSFER</span><strong>{rupiah(totalPembayaranBooking.transfer)}</strong></div>}
+            <div className="tx-payments-summary-metric tx-payments-grand"><span>TOTAL</span><strong>{rupiah(totalPembayaranBooking.total)}</strong></div>
+          </div>}
+        <p className="tx-payments-summary-note">Hanya pembayaran (DP dan pelunasan) milik transaksi Booking yang terlihat sesuai filter. Bukan penerimaan sesi kas atau omzet harian.</p>
+      </section>}
+      </div>
 
       {transferBooking && canTransferBooking && (
         <div className="fixed inset-0 z-[75] grid place-items-center bg-navy-deep/80 p-4 backdrop-blur-sm">
@@ -1348,10 +1346,10 @@ Terima kasih.`;
 
 function JudulJumlah({ label, jumlah }: { label: string; jumlah: number }) {
   return (
-    <div className="mb-2.5 flex items-center gap-2.5">
-      <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">{label}</h2>
-      <span className="grid h-5 min-w-5 place-items-center rounded-full bg-gold px-1.5 text-[11px] font-bold text-navy-deep">{jumlah}</span>
-      <span className="h-px flex-1 bg-gradient-to-r from-gold/40 to-transparent" aria-hidden="true" />
+    <div className="bk-section-header">
+      <h2>{label}</h2>
+      <span className="bk-section-count">{jumlah}</span>
+      <span className="bk-section-divider" aria-hidden="true" />
     </div>
   );
 }
