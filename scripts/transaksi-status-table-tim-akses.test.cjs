@@ -36,9 +36,9 @@ test('Tim & Akses typography/colors match Dashboard table and mobile remains rea
 });
 
 test('Payment, Booking and historical statuses are preserved rather than modified',()=>{
-  assert.match(page,/select\('transaction_id,method'\)/);
-  assert.match(page,/new Set<string>\(\)/);
-  assert.match(page,/\[\.\.\.values\]\.join\(' \+ '\)/);
+  assert.match(page,/select\('transaction_id,method,amount'\)/);
+  assert.match(page,/summarizeTransactionPayments\(payments\)/);
+  assert.match(page,/totalVisibleTransactionPayments\(pageIds, metodePembayaran.data\)/);
   assert.match(list,/\{metode\(tr\.id\)\}/);
   assert.match(list,/data-status=\{tr\.status\}/);
   for(const status of ['booking','check_in','check_out','cancelled'])assert.match(page,new RegExp(status));
@@ -67,7 +67,8 @@ test('All operational actions and daily navigation remain accessible',()=>{
 
 test('Transaction ID remains an accessible capsule without hover underline',()=>{
   assert.match(page,/className="tx-trx-link"/);
-  const linkStyles=css.slice(css.indexOf('\/\* Keep the clickable gold capsule'));
+  const linkStart=css.indexOf('\/\* Keep the clickable gold capsule');
+  const linkStyles=css.slice(linkStart,css.indexOf('.tx-table-page .tx-time {',linkStart));
   assert.match(linkStyles,/\.tx-table-page \.tx-trx-link:hover/);
   assert.match(linkStyles,/\.tx-table-page \.tx-trx-link:focus-visible/);
   assert.match(linkStyles,/text-decoration: none;/);
@@ -100,4 +101,18 @@ test('Booking status becomes SELESAI only when backend status is check_out',()=>
   assert.match(page,/className="tx-status-pill" data-status=\{tr\.status\}/);
   assert.match(page,/labels\[tr\.status\]/);
   assert.doesNotMatch(page,/status:\s*['"]check_out['"]/);
+});
+
+test('Method labels and total footer are payment-ledger based and page-scoped',()=>{
+  assert.match(page,/metodePembayaran\.data\[id\]\?\.label/);
+  assert.match(page,/className="tx-payment-method"/);
+  assert.match(css,/\.tx-table-page \.tx-payment-method \{[\s\S]*?font-weight: 800;[\s\S]*?text-transform: uppercase;/);
+  assert.match(page,/tx-payments-summary tx-panel mt-3/);
+  assert.match(page,/Untuk \{data.rows.length\} transaksi yang ditampilkan/);
+  for(const key of ['cash','qris','transfer','total'])
+    assert.match(page,new RegExp('rupiah\\(totalPembayaranTampil\\.'+key+'\\)'));
+  assert.match(page,/totalPembayaranTampil.transfer > 0/);
+  assert.match(page,/Bukan total kas berdasarkan tanggal atau sesi pembayaran/);
+  assert.match(page,/metodePembayaran.isError/);
+  assert.match(page,/void metodePembayaran.refetch\(\)/);
 });

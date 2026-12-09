@@ -696,3 +696,125 @@
   opacity: .52;
   cursor: not-allowed;
 }
+
+
+/* Transaction payment labels + read-only footer: user-approved Dec 9, 2026.
+ * Summary is sourced from payment events for visible rows, never room prices.
+ * Scopes match Tim & Akses / Dashboard Status Kamar table palette. */
+.tx-table-page .tx-payment-method {
+  font-family: var(--font-sans, "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .015em;
+  color: var(--premium-ink);
+}
+.tx-table-page .tx-payments-summary {
+  padding: 15px 17px;
+  border: 1px solid var(--premium-line);
+  border-radius: 9px;
+  background: var(--finance-paper-satin);
+  color: var(--premium-ink);
+  box-shadow: var(--finance-paper-relief);
+}
+.tx-table-page .tx-payments-summary-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.tx-table-page .tx-payments-summary-header h3 {
+  color: var(--premium-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+.tx-table-page .tx-payments-summary-header p,
+.tx-table-page .tx-payments-summary-note {
+  margin-top: 3px;
+  color: var(--premium-muted);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 1.55;
+}
+.tx-table-page .tx-payments-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.tx-table-page .tx-payments-summary-grid:has(.tx-payments-transfer) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.tx-table-page .tx-payments-summary-metric {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 12px 15px;
+  border: 1px solid var(--premium-line);
+  border-radius: 9px;
+  background: var(--premium-paper);
+  box-shadow: inset 0 1px 0 var(--premium-surface), var(--premium-panel-shadow);
+}
+.tx-table-page .tx-payments-summary-metric span {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .045em;
+}
+.tx-table-page .tx-payments-summary-metric strong {
+  color: var(--premium-ink);
+  font-size: clamp(15px,1.6vw,20px);
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tx-table-page .tx-payments-cash { background: #f8f0df; border-color: #dac49f; }
+.tx-table-page .tx-payments-cash span { color: #855d1c; }
+.tx-table-page .tx-payments-qris { background: #edf7f0; border-color: #acd2bc; }
+.tx-table-page .tx-payments-qris span { color: #246543; }
+.tx-table-page .tx-payments-transfer { background: #edf5fc; border-color: #a9c6df; }
+.tx-table-page .tx-payments-transfer span { color: #27608b; }
+.tx-table-page .tx-payments-grand {
+  background: linear-gradient(125deg,#fff6e4,#f2dfb8);
+  border-color: #c9a563;
+}
+.tx-table-page .tx-payments-grand span { color: #714d15; }
+.tx-table-page .tx-payments-grand strong { color: #32200b; }
+.tx-table-page .tx-payments-summary-message {
+  padding: 15px 10px;
+  color: var(--premium-muted);
+  font-size: 12px;
+}
+.tx-table-page .tx-payments-summary-message[role="alert"] { color: var(--premium-danger); }
+.tx-table-page .tx-payments-summary-message button {
+  color: var(--gold-krem);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tx-table-page .tx-payments-summary-note { margin-top: 10px; }
+@media(max-width:920px) {
+  .tx-table-page .tx-payments-summary-grid,
+  .tx-table-page .tx-payments-summary-grid:has(.tx-payments-transfer) {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+@media(max-width:440px) {
+  .tx-table-page .tx-payments-summary { padding: 12px; }
+  .tx-table-page .tx-payments-summary-grid,
+  .tx-table-page .tx-payments-summary-grid:has(.tx-payments-transfer) {
+    grid-template-columns: minmax(0,1fr);
+    gap: 7px;
+  }
+  .tx-table-page .tx-payments-summary-metric {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 12px;
+  }
+  .tx-table-page .tx-payments-summary-metric strong { font-size: 16px; }
+}
