@@ -435,7 +435,7 @@ export function DetailTransaksi({
               name={guest?.full_name ?? 'Tamu'} amount={financeVerified && total !== null ? rupiah(total) : 'Nominal belum terverifikasi'}
               onDeleted={onDeleted} />}
             {!viewOnly && onDeleted && !transaction.demo_archived_at && <TombolHapusDemo kind="archive" id={transaction.id} code={transaction.transaction_number}
-              name={guest?.full_name ?? 'Tamu'} amount={transaction.price_snapshot === null ? 'Nominal belum tercatat' : rupiah(total)}
+              name={guest?.full_name ?? 'Tamu'} amount={financeVerified && total !== null ? rupiah(total) : 'Nominal belum terverifikasi'}
               onDeleted={onDeleted} />}
             <button type="button" className="dtx-tutup" onClick={onClose}>Tutup</button>
           </div>
