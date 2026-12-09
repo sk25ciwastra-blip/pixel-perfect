@@ -48,8 +48,9 @@ test('Read-only ledger records previous Cash balance as opening, not new gross',
   expect(route).toContain("rpc('close_finance_cash_session_allocated'");
   expect(route).not.toContain("rpc('close_finance_cash_session_auto'");
   expect(route).toContain('setAllocationDialog({');
-  expect(route).toContain('Setor dahulu');
-  expect(route).toContain('Dibawa dahulu');
+  expect(route).not.toContain('Setor dahulu');
+  expect(route).not.toContain('Dibawa dahulu');
+  expect(route).toContain("{method==='CASH'?'Setor Cash':'Setor Transfer'}");
   expect(route).toContain('Finalkan & Kirim Permintaan Setor');
   expect(route).toContain('Finalkan & Simpan Saldo Dibawa');
   expect(route).not.toContain("window.confirm(");

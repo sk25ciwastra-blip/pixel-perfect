@@ -317,7 +317,7 @@ function HalamanKeuangan() {
         operationalDate: details.operationalDate,
         fingerprint: details.fingerprint,
         requiredCash: details.wajibSetorCash,
-        priority: details.wajibSetorCash > 0 ? 'SETOR' : 'DIBAWA',
+        priority: 'SETOR',
         firstAmount: String(details.wajibSetorCash),
         method: 'CASH',
         idempotencyKey: crypto.randomUUID(),
@@ -1143,7 +1143,7 @@ function HalamanKeuangan() {
                       <div><Info size={19} aria-hidden="true"/><p>Total Pendapatan adalah jumlah uang yang benar-benar dicatat sebagai pembayaran, termasuk tambahan tamu, overtime, atau extend bila sudah dibayarkan; tidak dihitung dua kali. Pembayaran Transfer dan QRIS tidak termasuk Cash yang dibawa karyawan.</p></div>
                       {autoClosing.data.commission_reserved > 0 && <div><Coins size={19} aria-hidden="true"/><p><strong>Komisi yang disisihkan tetapi belum tercatat dibayarkan: {rupiah(autoClosing.data.commission_reserved)}.</strong> Angka tersebut bukan Setoran Owner dan bukan bukti pembayaran komisi.</p></div>}
                       {autoClosing.data.commission_paid_cash > 0 && <div><BadgeCheck size={19} aria-hidden="true"/><p>Komisi yang sudah tercatat dibayarkan tunai: {rupiah(autoClosing.data.commission_paid_cash)}. Sudah termasuk pemotongan komisi, tidak dikurangi dua kali.</p></div>}
-                      <div><ShieldCheck size={19} aria-hidden="true"/><p>Nominal <strong>Wajib Setor Cash</strong> dihitung otomatis dan tidak dapat diedit. Sesudah konfirmasi, pilih pembagian Setor dan Dibawa pada popup berikutnya. Permintaan Setor baru dinyatakan diterima setelah Owner menyetujuinya.</p></div>
+                      <div><ShieldCheck size={19} aria-hidden="true"/><p>Nominal <strong>Wajib Setor Cash</strong> dihitung otomatis dan tidak dapat diedit. Sesudah konfirmasi, pilih Setor Cash atau Setor Transfer pada popup berikutnya. Saldo yang belum disetor dihitung sebagai Dibawa. Permintaan Setor baru dinyatakan diterima setelah Owner menyetujuinya.</p></div>
                     </div>
                   </div>
                 </div>
@@ -1407,11 +1407,11 @@ function HalamanKeuangan() {
               <span className="kf-closing-confirm-seal flex size-12 shrink-0 items-center justify-center rounded-2xl"><Landmark size={24} aria-hidden="true" /></span>
               <div>
                 <span className="kf-closing-confirm-eyebrow block text-[10px] font-bold uppercase tracking-[.19em]">Baturaden 25 Homestay · Langkah terakhir</span>
-                <AlertDialogTitle className="mt-1 font-serif text-[25px] font-semibold leading-tight">Pembagian Setor & Dibawa</AlertDialogTitle>
+                <AlertDialogTitle className="mt-1 font-serif text-[25px] font-semibold leading-tight">Metode Setoran</AlertDialogTitle>
               </div>
             </div>
             <AlertDialogDescription className="mt-3 text-[13px] leading-relaxed">
-              Pilih uang yang disetor dan uang yang dibawa. Jumlah keduanya wajib sama dengan Wajib Setor Cash dari sistem.
+              Pilih Setor Cash atau Setor Transfer, kemudian masukkan nominal yang disetor. Sisa uang tercatat otomatis sebagai saldo dibawa.
             </AlertDialogDescription>
             <p className="kf-closing-confirm-session mt-3 text-xs">Sesi {allocationDialog?.operationalDate}</p>
           </div>
@@ -1424,22 +1424,8 @@ function HalamanKeuangan() {
                 <p className="text-xs font-semibold uppercase tracking-[.13em]">Total Cash yang harus dipertanggungjawabkan</p>
                 <strong className="mt-1 block text-[clamp(25px,6vw,36px)] font-black tabular-nums">{rupiah(allocationDialog.requiredCash)}</strong>
               </div>
-              <div role="group" aria-label="Pilih prioritas pembagian" className="mt-4 grid grid-cols-2 gap-2">
-                {(['SETOR','DIBAWA'] as const).map(choice => (
-                  <button key={choice} type="button" disabled={busy}
-                    aria-pressed={allocationDialog.priority===choice}
-                    className={`kf-allocation-choice rounded-xl px-3 py-3 text-sm font-bold ${allocationDialog.priority===choice ? 'kf-allocation-selected' : ''}`}
-                    onClick={() => {
-                      setAllocationDialog(prev => prev ? {...prev,priority:choice,
-                        firstAmount:String(choice==='SETOR'?breakdown?.setor ?? 0:breakdown?.dibawa ?? 0)} : null);
-                      setAllocationError('');
-                    }}>
-                    {choice==='SETOR'?'Setor dahulu':'Dibawa dahulu'}
-                  </button>
-                ))}
-              </div>
               <label className="mt-4 block text-sm">
-                <span className="mb-2 block font-semibold">{allocationDialog.priority==='SETOR'?'Nominal yang disetor':'Nominal yang dibawa karyawan'}</span>
+                <span className="mb-2 block font-semibold">Nominal yang disetor</span>
                 <span className="kf-allocation-input flex items-center gap-2 rounded-xl border border-[#b49053]/40 bg-black/30 px-4 py-3">
                   <span className="text-sm text-[#dbbd83]">Rp</span>
                   <RupiahInput aria-label="Nominal pembagian" value={allocationDialog.firstAmount} min="0"
@@ -1447,22 +1433,20 @@ function HalamanKeuangan() {
                     className="w-full min-w-0 bg-transparent text-lg font-bold tabular-nums text-[#fff1ce] outline-none" />
                 </span>
               </label>
-              {breakdown && breakdown.setor > 0 && (
-                <fieldset className="mt-4">
-                  <legend className="mb-2 text-sm font-semibold">Cara menyetorkan uang</legend>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(['CASH','TRANSFER'] as const).map(method => (
-                      <button type="button" key={method} disabled={busy}
-                        aria-pressed={allocationDialog.method===method}
-                        className={`kf-allocation-choice rounded-xl px-3 py-3 text-sm font-semibold ${allocationDialog.method===method ? 'kf-allocation-selected' : ''}`}
-                        onClick={() => setAllocationDialog(prev => prev ? {...prev,method}:null)}>
-                        {method==='CASH'?'Setor Cash':'Setor Transfer'}
-                      </button>
-                    ))}
-                  </div>
-                  {allocationDialog.method==='TRANSFER' && <p className="mt-2 text-xs text-[#e4c99d]">Setor Transfer adalah penyetoran uang tunai karyawan melalui bank, bukan pembayaran Transfer dari tamu. Status menunggu verifikasi Owner.</p>}
-                </fieldset>
-              )}
+              <fieldset className="mt-4">
+                <legend className="mb-2 text-sm font-semibold">Pilih metode setoran</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {(['CASH','TRANSFER'] as const).map(method => (
+                    <button type="button" key={method} disabled={busy}
+                      aria-pressed={allocationDialog.method===method}
+                      className={`kf-allocation-choice rounded-xl px-3 py-3 text-sm font-semibold ${allocationDialog.method===method ? 'kf-allocation-selected' : ''}`}
+                      onClick={() => setAllocationDialog(prev => prev ? {...prev,method}:null)}>
+                      {method==='CASH'?'Setor Cash':'Setor Transfer'}
+                    </button>
+                  ))}
+                </div>
+                {allocationDialog.method==='TRANSFER' && <p className="mt-2 text-xs text-[#e4c99d]">Setor Transfer adalah penyetoran uang tunai karyawan melalui bank, bukan pembayaran Transfer dari tamu. Status menunggu verifikasi Owner.</p>}
+              </fieldset>
               <div className="kf-allocation-breakdown mt-4 rounded-xl border border-[#bd985a]/30 p-4 text-sm">
                 <div className="flex justify-between gap-3"><span>Setor ke Owner {breakdown?.setor ? '('+(allocationDialog.method==='CASH'?'Cash':'Transfer')+')':''}</span><strong className="tabular-nums">{breakdown ? rupiah(breakdown.setor) : 'Periksa nominal'}</strong></div>
                 <div className="mt-3 flex justify-between gap-3"><span>Dibawa ke sesi berikutnya</span><strong className="tabular-nums">{breakdown ? rupiah(breakdown.dibawa) : '—'}</strong></div>
