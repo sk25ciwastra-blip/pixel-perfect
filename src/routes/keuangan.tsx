@@ -147,6 +147,7 @@ function HalamanKeuangan() {
   const depositInFlight = useRef(false);
   const autoDepositInFlight = useRef(false);
   const autoDepositAttempt = useRef({ sessionId: '', key: '' });
+  const legacyDepositAttempt = useRef({ signature: '', key: '' });
   const depositAttempt = useRef({ fingerprint: '', key: '' });
   const [depositPopup, setDepositPopup] = useState<{ title: string; body: string } | null>(null);
   const [ownerDepositReviewId, setOwnerDepositReviewId] = useState<string | null>(null);
@@ -344,6 +345,8 @@ function HalamanKeuangan() {
     try {
       allocation = calculateClosingAllocation(
         details.requiredCash, details.priority, details.firstAmount, details.method);
+      if (allocation.setor !== details.requiredCash || allocation.dibawa !== 0)
+        throw Error('Seluruh Wajib Setor harus diajukan melalui Cash atau Transfer.');
     } catch(err) {
       setAllocationError(err instanceof Error ? err.message : 'Pembagian uang tidak valid');
       return;
@@ -1143,7 +1146,7 @@ function HalamanKeuangan() {
                       <div><Info size={19} aria-hidden="true"/><p>Total Pendapatan adalah jumlah uang yang benar-benar dicatat sebagai pembayaran, termasuk tambahan tamu, overtime, atau extend bila sudah dibayarkan; tidak dihitung dua kali. Pembayaran Transfer dan QRIS tidak termasuk Cash yang dibawa karyawan.</p></div>
                       {autoClosing.data.commission_reserved > 0 && <div><Coins size={19} aria-hidden="true"/><p><strong>Komisi yang disisihkan tetapi belum tercatat dibayarkan: {rupiah(autoClosing.data.commission_reserved)}.</strong> Angka tersebut bukan Setoran Owner dan bukan bukti pembayaran komisi.</p></div>}
                       {autoClosing.data.commission_paid_cash > 0 && <div><BadgeCheck size={19} aria-hidden="true"/><p>Komisi yang sudah tercatat dibayarkan tunai: {rupiah(autoClosing.data.commission_paid_cash)}. Sudah termasuk pemotongan komisi, tidak dikurangi dua kali.</p></div>}
-                      <div><ShieldCheck size={19} aria-hidden="true"/><p>Nominal <strong>Wajib Setor Cash</strong> dihitung otomatis dan tidak dapat diedit. Sesudah konfirmasi, pilih Setor Cash atau Setor Transfer pada popup berikutnya. Saldo yang belum disetor dihitung sebagai Dibawa. Permintaan Setor baru dinyatakan diterima setelah Owner menyetujuinya.</p></div>
+                      <div><ShieldCheck size={19} aria-hidden="true"/><p>Nominal <strong>Wajib Setor Cash</strong> dihitung otomatis dan wajib diajukan seluruhnya. Pilih Setor Cash atau Setor Transfer. Setoran baru diterima setelah Owner memastikan uang atau bukti transfer benar-benar diterima.</p></div>
                     </div>
                   </div>
                 </div>
@@ -1411,7 +1414,7 @@ function HalamanKeuangan() {
               </div>
             </div>
             <AlertDialogDescription className="mt-3 text-[13px] leading-relaxed">
-              Pilih Setor Cash atau Setor Transfer, kemudian masukkan nominal yang disetor. Sisa uang tercatat otomatis sebagai saldo dibawa.
+              Pilih Setor Cash atau Setor Transfer. Nominal Wajib Setor ditentukan oleh sistem dan tidak dapat diubah.
             </AlertDialogDescription>
             <p className="kf-closing-confirm-session mt-3 text-xs">Sesi {allocationDialog?.operationalDate}</p>
           </div>
@@ -1424,15 +1427,10 @@ function HalamanKeuangan() {
                 <p className="text-xs font-semibold uppercase tracking-[.13em]">Total Cash yang harus dipertanggungjawabkan</p>
                 <strong className="mt-1 block text-[clamp(25px,6vw,36px)] font-black tabular-nums">{rupiah(allocationDialog.requiredCash)}</strong>
               </div>
-              <label className="mt-4 block text-sm">
-                <span className="mb-2 block font-semibold">Nominal yang disetor</span>
-                <span className="kf-allocation-input flex items-center gap-2 rounded-xl border border-[#b49053]/40 bg-black/30 px-4 py-3">
-                  <span className="text-sm text-[#dbbd83]">Rp</span>
-                  <RupiahInput aria-label="Nominal pembagian" value={allocationDialog.firstAmount} min="0"
-                    onChange={amount => { setAllocationDialog(prev => prev ? {...prev,firstAmount:amount}:null);setAllocationError(''); }}
-                    className="w-full min-w-0 bg-transparent text-lg font-bold tabular-nums text-[#fff1ce] outline-none" />
-                </span>
-              </label>
+              <div className="mt-4 rounded-xl border border-[#b49053]/40 bg-black/30 px-4 py-3 text-sm">
+                <span className="block font-semibold">Wajib Setor (ditentukan sistem)</span>
+                <strong className="mt-2 block text-xl font-bold tabular-nums text-[#fff1ce]">{rupiah(allocationDialog.requiredCash)}</strong>
+              </div>
               <fieldset className="mt-4">
                 <legend className="mb-2 text-sm font-semibold">Pilih metode setoran</legend>
                 <div className="grid grid-cols-2 gap-2">
@@ -1452,7 +1450,7 @@ function HalamanKeuangan() {
                 <div className="mt-3 flex justify-between gap-3"><span>Dibawa ke sesi berikutnya</span><strong className="tabular-nums">{breakdown ? rupiah(breakdown.dibawa) : '—'}</strong></div>
                 <div className="mt-3 flex justify-between gap-3 border-t border-[#c7a365]/30 pt-3 font-bold text-[#ffe0a1]"><span>Total dialokasikan</span><strong className="tabular-nums">{breakdown ? rupiah(breakdown.setor+breakdown.dibawa):'—'}</strong></div>
               </div>
-              <p className="mt-3 text-xs leading-relaxed text-[#d9c7a7]">Saldo Dibawa otomatis menjadi saldo awal sesi kas berikutnya tanpa menambah pendapatan atau omzet. Permintaan Setor dicatat <strong>menunggu persetujuan Owner</strong>, bukan langsung diterima.</p>
+              <p className="mt-3 text-xs leading-relaxed text-[#d9c7a7]">Wajib Setor diajukan kepada Owner dan tetap <strong>menunggu persetujuan</strong> sampai uang tunai atau bukti transfer benar-benar diterima.</p>
               {allocationError && <p role="alert" aria-live="assertive" className="mt-3 rounded-lg border border-red-400/50 bg-red-950/50 p-3 text-xs text-red-100">{allocationError}</p>}
               <AlertDialogFooter className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:space-x-0">
                 <Button type="button" variant="outline" className="kf-closing-confirm-cancel min-h-11 sm:min-w-[125px]" disabled={busy} onClick={() => {setAllocationDialog(null);setAllocationError('');}}>Batal</Button>
