@@ -50,7 +50,7 @@ export function OwnerDepositApprovalDialog({
   }, [selected?.id]);
 
   const session = sessions.find(row => row.id === selected?.session_id);
-  const review = selected ? reviewOwnerDeposit(selected,session,deposits) : null;
+  const review = selected ? reviewOwnerDeposit(selected,session,deposits,sessions) : null;
   const employee = employees.find(row => row.user_id === selected?.submitted_by);
   const bank = banks.find(row => row.id === selected?.bank_account_id);
   const canSubmit = Boolean(selected && choice && !busy && !pending &&
@@ -134,6 +134,14 @@ export function OwnerDepositApprovalDialog({
           <p><strong>Menekan Terima berarti Owner menyatakan setoran benar-benar sudah diterima.</strong> Pengajuan bukan bukti penerimaan. Nominal tidak dapat diedit dari popup ini.</p>
         </div>
 
+        {review.isLegacyAllCarried && (
+          <p role="alert" className="kf-owner-review-warning mt-4 rounded-xl p-3 text-xs leading-relaxed">
+            <strong>Rekonsiliasi Wajib Setor dari saldo dibawa.</strong> Closing lama tetap FINAL.
+            Jika Owner benar-benar menerima uang ini, saldo awal sesi penerus {review.successorDate ?? 'yang belum terverifikasi'}
+            akan dikurangi sebesar {money(review.amount)} secara atomik agar tidak dihitung dua kali.
+            Jangan menyetujui sebelum uang tunai atau bukti transfer benar-benar diterima.
+          </p>
+        )}
         <h3 className="mt-5 text-sm font-bold text-[#f5d99b]">Keputusan Owner</h3>
         <div role="group" aria-label="Pilih keputusan Setoran" className="mt-2 grid grid-cols-3 gap-2">
           {([

@@ -61,5 +61,25 @@ test('Never show a second auto-deposit action after split FINAL, regardless of T
  expect(s).toContain("!split && !accepted && !pending");
  expect(s).toContain("d.session_id === session.id && d.status === 'DITERIMA'");
  expect(s).toContain("d.session_id === session.id && d.status === 'MENUNGGU_KONFIRMASI_OWNER'");
- expect(s).toContain("Saldo Dibawa:");
+ expect(s).toContain("Dibawa saat Closing:");
+});
+
+
+test('New Closing requires full Wajib Setor and legacy carried cash has audited Owner approval',()=>{
+ const route=readFileSync('src/routes/keuangan.tsx','utf8');
+ const migration=readFileSync('drizzle/migrations/0023_closing_mandatory_setor_legacy_carry_owner.sql','utf8');
+ const review=readFileSync('src/lib/finance-deposit-approval-review.ts','utf8');
+ expect(route).toContain("allocation.setor !== details.requiredCash || allocation.dibawa !== 0");
+ expect(route).toContain("Setor Cash</Button>");
+ expect(route).toContain("Setor Transfer</Button>");
+ expect(route).toContain("request_finance_carried_deposit");
+ expect(route).not.toContain('Seluruhnya dibawa');
+ expect(migration).toContain("_setor_amount IS DISTINCT FROM required_amount OR _dibawa_amount <> 0");
+ expect(migration).toContain("CREATE TABLE IF NOT EXISTS public.finance_carry_remittance_offsets");
+ expect(migration).toContain("next_session.opening_cash-deposit_row.amount");
+ expect(migration).toContain("SET status=_status, confirmed_by=actor");
+ expect(migration).not.toContain("INSERT INTO public.payments");
+ expect(migration).not.toContain("INSERT INTO public.transactions");
+ expect(review).toContain("isLegacyAllCarried");
+ expect(review).toContain("successor.opening_cash");
 });

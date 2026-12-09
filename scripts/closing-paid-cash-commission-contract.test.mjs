@@ -19,7 +19,7 @@ assert.ok(closing.includes('_expected_fingerprint: details.fingerprint'), 'Serve
 assert.ok(!closing.includes('physical_cash_count:'), 'Never fake a physically counted amount');
 assert.ok(!route.includes('Konfirmasi Pembayaran Komisi Cash'), 'Closing is now read-only');
 assert.ok(!route.includes('onChange={setPhysicalCashCount}'), 'No user-entered physical amount');
-assert.ok(route.includes('Permintaan Setor baru dinyatakan diterima setelah Owner menyetujuinya.'), 'Receiving money remains separate from system calculation');
+assert.ok(route.includes('Setoran baru diterima setelah Owner memastikan uang atau bukti transfer benar-benar diterima.'), 'Receiving money remains separate from system calculation');
 assert.ok(report.includes('Komisi Karyawan Dibayarkan (Cash)'), 'Actual paid commission still visible as real expense');
 assert.ok(report.includes('biaya - opex - prive - komisiCashDibayar'), 'Paid commission not double counted in report categories');
 console.log('PASS Closing automatic cash settlement and real-vs-reserved commission safeguards');

@@ -33,7 +33,7 @@ assert.ok(modal.includes('AlertDialogTitle') && modal.includes('AlertDialogDescr
 assert.ok(modal.includes('disabled={busy}'), 'Closing modal action cannot be clicked while busy');
 assert.ok(modal.includes('Batal') && modal.includes('setClosingConfirm(null)'), 'Cancel only dismisses');
 assert.ok(!confirmModal.includes('<RupiahInput') && !confirmModal.includes('<RpInput'), 'Step one remains read-only');
-assert.ok(allocationModal.includes('<RupiahInput'), 'Step two allows only the approved Setor/Dibawa split');
+assert.ok(!allocationModal.includes('<RupiahInput') && allocationModal.includes('Wajib Setor (ditentukan sistem)'), 'Step two cannot reduce or edit mandatory cash remittance');
 assert.ok(modal.includes('bukan bukti uang fisik telah diterima Owner'), 'No implied owner receipt');
 assert.ok(css.includes('.kf-closing-confirm-dialog') && css.includes('.kf-closing-confirm-hero') &&
   css.includes('.kf-closing-confirm-action') && teamSkin.includes('.kf-closing-confirm-dialog'), 'Premium dialogs retain depth with Tim & Akses palette');

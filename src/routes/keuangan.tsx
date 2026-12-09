@@ -147,6 +147,7 @@ function HalamanKeuangan() {
   const depositInFlight = useRef(false);
   const autoDepositInFlight = useRef(false);
   const autoDepositAttempt = useRef({ sessionId: '', key: '' });
+  const legacyDepositAttempt = useRef({ signature: '', key: '' });
   const depositAttempt = useRef({ fingerprint: '', key: '' });
   const [depositPopup, setDepositPopup] = useState<{ title: string; body: string } | null>(null);
   const [ownerDepositReviewId, setOwnerDepositReviewId] = useState<string | null>(null);
@@ -344,6 +345,8 @@ function HalamanKeuangan() {
     try {
       allocation = calculateClosingAllocation(
         details.requiredCash, details.priority, details.firstAmount, details.method);
+      if (allocation.setor !== details.requiredCash || allocation.dibawa !== 0)
+        throw Error('Seluruh Wajib Setor harus diajukan melalui Cash atau Transfer.');
     } catch(err) {
       setAllocationError(err instanceof Error ? err.message : 'Pembagian uang tidak valid');
       return;
@@ -394,6 +397,52 @@ function HalamanKeuangan() {
   /** System-mode FINAL Setoran: neither amount nor method is supplied by the
    * operator; the Cloud RPC reads the immutable Closing snapshot and inserts
    * exactly one authorized pending Cash request with server-side amount. */
+  // Legacy FINAL allocation stays immutable. A request is NOT cash received:
+  // Owner approval atomically removes that money from the OPEN successor.
+  async function submitLegacyCarriedDeposit(sessionId: string, method: ClosingRemittanceMethod) {
+    if (!isOwner || isTraining || busy || autoDepositInFlight.current || deposits.loading || deposits.error) return;
+    const session = sessions.rows.find(row => row.id === sessionId && row.status === 'FINAL');
+    const snapshot = session?.closing_snapshot;
+    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return;
+    const j = snapshot as Record<string, unknown>;
+    const owed = Number(j['wajib_setor_cash']);
+    const allCarried = j['settlement_mode'] === 'SYSTEM_CALCULATED' &&
+      j['allocation_mode'] === 'SETOR_DIBAWA' && Number(j['setoran_terencana']) === 0 &&
+      Number(j['dibawa']) === owed && Number.isSafeInteger(owed) && owed > 0;
+    const successor = sessions.rows.find(row => row.opening_source_session_id === sessionId &&
+      row.status === 'OPEN' && Number(row.opening_cash) >= owed);
+    if (!allCarried || !successor) {
+      setMessage('Saldo dibawa sudah diproses dalam sesi berikutnya yang tidak OPEN atau nominal tidak mencukupi. Perlu pemeriksaan Owner.');
+      return;
+    }
+    if (deposits.rows.some(d => d.session_id === sessionId &&
+      ['DITERIMA','MENUNGGU_KONFIRMASI_OWNER'].includes(d.status))) {
+      setMessage('Setoran sudah menunggu atau diterima Owner. Periksa riwayat sebelum mengajukan lagi.');
+      return;
+    }
+    const signature = sessionId + ':' + method;
+    if (legacyDepositAttempt.current.signature !== signature)
+      legacyDepositAttempt.current = { signature, key: crypto.randomUUID() };
+    autoDepositInFlight.current = true;
+    setBusy(true);
+    try {
+      const { error } = await rpc('request_finance_carried_deposit', {
+        _session_id: sessionId, _method: method, _idempotency_key: legacyDepositAttempt.current.key,
+      });
+      if (error) throw Error(error.message);
+      setDepositPopup({
+        title: 'Wajib Setor Berhasil Diajukan',
+        body: `Sesi ${session.operational_date}: ${rupiah(owed)} diajukan sebagai Setor ${method === 'CASH' ? 'Cash' : 'Transfer'} dan menunggu Owner. Saldo sesi ${successor.operational_date} belum berubah sebelum uang diterima dan disetujui Owner.`,
+      });
+      await refreshFinance();
+    } catch (err) {
+      setMessage('Pengajuan belum berhasil: ' + (err instanceof Error ? err.message : 'Gangguan tidak diketahui'));
+    } finally {
+      autoDepositInFlight.current = false;
+      setBusy(false);
+    }
+  }
+
   async function submitAutoDeposit(sessionId: string) {
     if (isTraining || busy || autoDepositInFlight.current || deposits.loading || deposits.error) return;
     const session = sessions.rows.find(s => s.id === sessionId && s.status === 'FINAL');
@@ -983,21 +1032,38 @@ function HalamanKeuangan() {
                   const accepted = deposits.rows.find(d => d.session_id === session.id && d.status === 'DITERIMA');
                   const pending = deposits.rows.find(d => d.session_id === session.id && d.status === 'MENUNGGU_KONFIRMASI_OWNER');
                   const validAmount = Number.isSafeInteger(amount) && amount >= 0;
-                  const status = accepted ? 'DITERIMA' : pending ? 'MENUNGGU' : split && amount === 0 ? 'DIBAWA' : 'BELUM_DIAJUKAN';
+                  const allCarried = split && validAmount && amount === 0 &&
+                    Number.isSafeInteger(carryAmount) && carryAmount > 0 &&
+                    Number(snapshot['wajib_setor_cash']) === carryAmount;
+                  const successor = allCarried ? sessions.rows.find(row =>
+                    row.opening_source_session_id === session.id && row.status === 'OPEN' &&
+                    Number(row.opening_cash) >= carryAmount) : undefined;
+                  const due = allCarried ? carryAmount : amount;
+                  const status = accepted ? 'DITERIMA' : pending ? 'MENUNGGU' :
+                    allCarried && !successor ? 'PERLU_REKONSILIASI' : 'BELUM_DIAJUKAN';
                   return <div key={session.id} className="kf-setoran-allocation" data-status={status}>
                     <div className="kf-setoran-allocation-session">
                       <strong>Sesi {session.operational_date}</strong>
                       <span>FINAL · {split ? 'Alokasi Setor dan Dibawa' : 'Wajib Setor Cash'}</span>
-                      {split && Number.isSafeInteger(carryAmount) && <small>Saldo Dibawa: {rupiah(carryAmount)}</small>}
+                      {split && Number.isSafeInteger(carryAmount) && carryAmount > 0 && <small>Dibawa saat Closing: {rupiah(carryAmount)}</small>}
                     </div>
                     <div className="kf-setoran-allocation-money">
-                      <span>{split ? 'Alokasi Setoran' : 'Wajib Setor Cash'}</span>
-                      <strong className="tabular-nums">{validAmount ? rupiah(amount) : 'Belum terverifikasi'}</strong>
+                      <span>{allCarried ? 'Wajib Setor Cash' : split ? 'Alokasi Setoran' : 'Wajib Setor Cash'}</span>
+                      <strong className="tabular-nums">{validAmount ? rupiah(due) : 'Belum terverifikasi'}</strong>
                     </div>
                     <div className="kf-setoran-allocation-decision">
                       <span className="kf-setoran-allocation-badge" data-status={status}>
-                        {accepted ? 'Diterima Owner' : pending ? 'Menunggu keputusan' : split && amount === 0 ? 'Seluruhnya dibawa' : 'Belum diajukan'}
+                        {accepted ? 'Diterima Owner' : pending ? 'Menunggu keputusan' : allCarried && !successor ? 'Perlu rekonsiliasi' : 'Wajib setor · Belum diajukan'}
                       </span>
+                      {allCarried && !accepted && !pending && successor && isOwner && (
+                        <div className="mt-2 flex flex-wrap gap-2" aria-label="Ajukan Wajib Setor Closing lama">
+                          <Button type="button" disabled={busy || deposits.loading || Boolean(deposits.error)}
+                            onClick={() => void submitLegacyCarriedDeposit(session.id, 'CASH')}>Setor Cash</Button>
+                          <Button type="button" disabled={busy || deposits.loading || Boolean(deposits.error)}
+                            onClick={() => void submitLegacyCarriedDeposit(session.id, 'TRANSFER')}>Setor Transfer</Button>
+                        </div>
+                      )}
+                      {allCarried && !accepted && !pending && !successor && <small className="block text-xs">Saldo sudah diteruskan ke sesi lain. Tidak dapat diajukan tanpa rekonsiliasi.</small>}
                       {!split && !accepted && !pending && validAmount && amount > 0 && <Button type="button"
                         disabled={busy || autoDepositInFlight.current || deposits.loading || Boolean(deposits.error)}
                         onClick={() => void submitAutoDeposit(session.id)}>Ajukan Setoran Wajib</Button>}
@@ -1143,7 +1209,7 @@ function HalamanKeuangan() {
                       <div><Info size={19} aria-hidden="true"/><p>Total Pendapatan adalah jumlah uang yang benar-benar dicatat sebagai pembayaran, termasuk tambahan tamu, overtime, atau extend bila sudah dibayarkan; tidak dihitung dua kali. Pembayaran Transfer dan QRIS tidak termasuk Cash yang dibawa karyawan.</p></div>
                       {autoClosing.data.commission_reserved > 0 && <div><Coins size={19} aria-hidden="true"/><p><strong>Komisi yang disisihkan tetapi belum tercatat dibayarkan: {rupiah(autoClosing.data.commission_reserved)}.</strong> Angka tersebut bukan Setoran Owner dan bukan bukti pembayaran komisi.</p></div>}
                       {autoClosing.data.commission_paid_cash > 0 && <div><BadgeCheck size={19} aria-hidden="true"/><p>Komisi yang sudah tercatat dibayarkan tunai: {rupiah(autoClosing.data.commission_paid_cash)}. Sudah termasuk pemotongan komisi, tidak dikurangi dua kali.</p></div>}
-                      <div><ShieldCheck size={19} aria-hidden="true"/><p>Nominal <strong>Wajib Setor Cash</strong> dihitung otomatis dan tidak dapat diedit. Sesudah konfirmasi, pilih Setor Cash atau Setor Transfer pada popup berikutnya. Saldo yang belum disetor dihitung sebagai Dibawa. Permintaan Setor baru dinyatakan diterima setelah Owner menyetujuinya.</p></div>
+                      <div><ShieldCheck size={19} aria-hidden="true"/><p>Nominal <strong>Wajib Setor Cash</strong> dihitung otomatis dan wajib diajukan seluruhnya. Pilih Setor Cash atau Setor Transfer. Setoran baru diterima setelah Owner memastikan uang atau bukti transfer benar-benar diterima.</p></div>
                     </div>
                   </div>
                 </div>
@@ -1411,7 +1477,7 @@ function HalamanKeuangan() {
               </div>
             </div>
             <AlertDialogDescription className="mt-3 text-[13px] leading-relaxed">
-              Pilih Setor Cash atau Setor Transfer, kemudian masukkan nominal yang disetor. Sisa uang tercatat otomatis sebagai saldo dibawa.
+              Pilih Setor Cash atau Setor Transfer. Nominal Wajib Setor ditentukan oleh sistem dan tidak dapat diubah.
             </AlertDialogDescription>
             <p className="kf-closing-confirm-session mt-3 text-xs">Sesi {allocationDialog?.operationalDate}</p>
           </div>
@@ -1424,15 +1490,10 @@ function HalamanKeuangan() {
                 <p className="text-xs font-semibold uppercase tracking-[.13em]">Total Cash yang harus dipertanggungjawabkan</p>
                 <strong className="mt-1 block text-[clamp(25px,6vw,36px)] font-black tabular-nums">{rupiah(allocationDialog.requiredCash)}</strong>
               </div>
-              <label className="mt-4 block text-sm">
-                <span className="mb-2 block font-semibold">Nominal yang disetor</span>
-                <span className="kf-allocation-input flex items-center gap-2 rounded-xl border border-[#b49053]/40 bg-black/30 px-4 py-3">
-                  <span className="text-sm text-[#dbbd83]">Rp</span>
-                  <RupiahInput aria-label="Nominal pembagian" value={allocationDialog.firstAmount} min="0"
-                    onChange={amount => { setAllocationDialog(prev => prev ? {...prev,firstAmount:amount}:null);setAllocationError(''); }}
-                    className="w-full min-w-0 bg-transparent text-lg font-bold tabular-nums text-[#fff1ce] outline-none" />
-                </span>
-              </label>
+              <div className="mt-4 rounded-xl border border-[#b49053]/40 bg-black/30 px-4 py-3 text-sm">
+                <span className="block font-semibold">Wajib Setor (ditentukan sistem)</span>
+                <strong className="mt-2 block text-xl font-bold tabular-nums text-[#fff1ce]">{rupiah(allocationDialog.requiredCash)}</strong>
+              </div>
               <fieldset className="mt-4">
                 <legend className="mb-2 text-sm font-semibold">Pilih metode setoran</legend>
                 <div className="grid grid-cols-2 gap-2">
@@ -1452,7 +1513,7 @@ function HalamanKeuangan() {
                 <div className="mt-3 flex justify-between gap-3"><span>Dibawa ke sesi berikutnya</span><strong className="tabular-nums">{breakdown ? rupiah(breakdown.dibawa) : '—'}</strong></div>
                 <div className="mt-3 flex justify-between gap-3 border-t border-[#c7a365]/30 pt-3 font-bold text-[#ffe0a1]"><span>Total dialokasikan</span><strong className="tabular-nums">{breakdown ? rupiah(breakdown.setor+breakdown.dibawa):'—'}</strong></div>
               </div>
-              <p className="mt-3 text-xs leading-relaxed text-[#d9c7a7]">Saldo Dibawa otomatis menjadi saldo awal sesi kas berikutnya tanpa menambah pendapatan atau omzet. Permintaan Setor dicatat <strong>menunggu persetujuan Owner</strong>, bukan langsung diterima.</p>
+              <p className="mt-3 text-xs leading-relaxed text-[#d9c7a7]">Wajib Setor diajukan kepada Owner dan tetap <strong>menunggu persetujuan</strong> sampai uang tunai atau bukti transfer benar-benar diterima.</p>
               {allocationError && <p role="alert" aria-live="assertive" className="mt-3 rounded-lg border border-red-400/50 bg-red-950/50 p-3 text-xs text-red-100">{allocationError}</p>}
               <AlertDialogFooter className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:space-x-0">
                 <Button type="button" variant="outline" className="kf-closing-confirm-cancel min-h-11 sm:min-w-[125px]" disabled={busy} onClick={() => {setAllocationDialog(null);setAllocationError('');}}>Batal</Button>

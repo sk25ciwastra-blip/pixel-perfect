@@ -18,7 +18,7 @@ test('Closing preview retains every original server-backed figure and conditiona
     assert.ok(main.includes('autoClosing.data.'+field), 'Missing finance figure: '+field);
   }
   assert.match(main,/autoClosing\.data\.cash - autoClosing\.data\.commission_due/);
-  assert.match(main,/Nominal <strong>Wajib Setor Cash<\/strong> dihitung otomatis dan tidak dapat diedit/);
+  assert.match(main,/Nominal <strong>Wajib Setor Cash<\/strong> dihitung otomatis dan wajib diajukan seluruhnya/);
   assert.match(page,/onClick=\{\(\) => void closeSession\(\)\}/);
   assert.match(page,/Finalkan Closing Otomatis/);
   assert.match(page,/void confirmCloseSession\(\)/);
@@ -32,7 +32,7 @@ test('User-approved hierarchy has grouped summaries and prominent final cash',()
   assert.match(main,/className="kf-auto-closing-row kf-auto-closing-total"/);
   assert.match(main,/kf-auto-closing-notes/);
   assert.match(main,/Saldo awal, bukan penerimaan atau omzet baru/);
-  assert.match(main,/Permintaan Setor baru dinyatakan diterima setelah Owner menyetujuinya/);
+  assert.match(main,/Setoran baru diterima setelah Owner memastikan uang atau bukti transfer benar-benar diterima/);
 });
 
 test('FINAL archive remains snapshot-only and commissioned/accepted deposit data unchanged',()=>{
