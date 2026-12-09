@@ -38,8 +38,9 @@ test('Batal is a no-op for backend finance; confirmation rechecks freshness and 
   expect(actions).toContain('current.fingerprint !== details.fingerprint');
   expect(actions).toContain("rpc('close_finance_cash_session_allocated'");
   expect(allocation).toContain('data-closing-allocation-dialog');
-  expect(allocation).toContain('Dibawa dahulu');
-  expect(allocation).toContain('Setor dahulu');
+  expect(allocation).not.toContain('Dibawa dahulu');
+  expect(allocation).not.toContain('Setor dahulu');
+  expect(allocation).toContain("{method==='CASH'?'Setor Cash':'Setor Transfer'}");
   expect(actions).toContain('_expected_fingerprint: details.fingerprint');
   expect(actions).toContain('closingConfirmInFlight.current = false;');
   expect(modal).toContain('disabled={busy}');
