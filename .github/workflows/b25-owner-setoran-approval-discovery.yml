@@ -1,0 +1,34 @@
+name: B25 Owner Setoran Approval Discovery
+on:
+  pull_request:
+    paths:
+      - src/routes/keuangan.tsx
+      - src/components/keuangan-sesi-setoran-layout.css
+      - scripts/finance-owner-pending-setoran-shortcuts.test.cjs
+      - .github/workflows/b25-owner-setoran-approval-discovery.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  owner-setoran-approval:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Read-only source contracts and existing finance closing
+        run: node --test scripts/finance-owner-pending-setoran-shortcuts.test.cjs scripts/finance-sesi-setoran-clarity-contract.test.cjs scripts/finance-closing-premium-readability.test.cjs
+      - name: Owner acceptance safeguards and ledger tests
+        run: |
+          bun test scripts/owner-deposit-approval-dialog.test.ts
+          bun scripts/setoran-efektif-archive.test.ts
+      - name: TypeScript
+        run: bunx tsc --noEmit
+      - name: Production build
+        run: bun run build
