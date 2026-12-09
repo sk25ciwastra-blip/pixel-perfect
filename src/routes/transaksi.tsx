@@ -18,6 +18,7 @@ import '@/components/transaksi-warm.css';
 import { NAMA_BULAN, periodeWib, tanggalTransaksi, TRANSAKSI_PER_HALAMAN } from '@/lib/transaksi-filter';
 import { transaksiQuery, transaksiTanggalQuery, transaksiHariTetanggaQuery, tahunTransaksiQuery } from '@/lib/transaksi-query';
 import { pilihHariAwalTransaksi, tanggalHariIniWib } from '@/lib/transaksi-hari';
+import { summarizeTransactionPayments, totalVisibleTransactionPayments } from '@/lib/transaksi-payment-summary';
 
 export const Route = createFileRoute('/transaksi')({
   ssr: false,
@@ -89,21 +90,19 @@ function Halaman() {
     queryKey: ['metode-transaksi-daftar', pageIds.join('|')],
     enabled: showDetails && pageIds.length > 0,
     queryFn: async () => {
-      const methods = new Map<string, Set<string>>();
+      const payments: { transaction_id: string; method: string; amount: number }[] = [];
       for (let offset = 0; ; offset += 500) {
         const { data: rows, error } = await supabase.from('payments')
-          .select('transaction_id,method')
+          .select('transaction_id,method,amount')
           .in('transaction_id', pageIds)
-          .order('created_at', { ascending: true }).range(offset, offset + 499);
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(offset, offset + 499);
         if (error) throw error;
-        for (const payment of rows ?? []) {
-          const list = methods.get(payment.transaction_id) ?? new Set<string>();
-          list.add(payment.method);
-          methods.set(payment.transaction_id, list);
-        }
+        payments.push(...(rows ?? []));
         if ((rows?.length ?? 0) < 500) break;
       }
-      return Object.fromEntries([...methods].map(([id, values]) => [id, [...values].join(' + ')]));
+      return summarizeTransactionPayments(payments);
     },
     staleTime: 15_000,
   });
@@ -127,6 +126,8 @@ function Halaman() {
       void queryClient.invalidateQueries({ queryKey: ['tahun-transaksi'] });
       void queryClient.invalidateQueries({ queryKey: ['tanggal-daftar-transaksi'] });
       void queryClient.invalidateQueries({ queryKey: ['metode-transaksi-daftar'] });
+    }).on('postgres_changes', { event: '*', schema: 'public', table: 'payments' }, () => {
+      void queryClient.invalidateQueries({ queryKey: ['metode-transaksi-daftar'] });
     }).subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [queryClient]);
@@ -148,8 +149,11 @@ function Halaman() {
   const tanggalSebelumnya = navigasiHari.data?.sebelumnya;
   const tanggalBerikutnya = navigasiHari.data?.berikutnya;
   const metode = (id: string) => metodePembayaran.isSuccess
-    ? metodePembayaran.data[id] ?? 'Belum tercatat'
+    ? metodePembayaran.data[id]?.label ?? 'Belum tercatat'
     : metodePembayaran.isError ? 'Belum tersedia' : 'Memuat…';
+  const totalPembayaranTampil = metodePembayaran.isSuccess
+    ? totalVisibleTransactionPayments(pageIds, metodePembayaran.data)
+    : null;
   const paginasi = (ringkas = false) => <div className="flex shrink-0 items-center gap-2">
     {!ringkas && <span className="mr-1 text-xs text-muted-foreground">Halaman {data.halaman} dari {pages}</span>}
     <Button size="icon" variant="outline" className="size-8 rounded-md" aria-label="Halaman sebelumnya" disabled={data.halaman <= 1} onClick={() => ubah({ halaman: data.halaman - 1 })}><ChevronLeft /></Button>
@@ -275,6 +279,25 @@ function Halaman() {
       </div>
       <p className="tx-table-hint">Geser tabel ke kiri atau kanan untuk melihat semua kolom. Klik ID Transaksi atau ikon detail untuk membuka rincian.</p>
     </section>)}</div>}
+    {showDetails && data.rows.length > 0 && <section className="tx-payments-summary tx-panel mt-3" aria-labelledby="tx-payments-total-heading">
+      <div className="tx-payments-summary-header">
+        <div>
+          <h3 id="tx-payments-total-heading">Total Pembayaran</h3>
+          <p>Untuk {data.rows.length} transaksi yang ditampilkan · Halaman {data.halaman} dari {pages}</p>
+        </div>
+      </div>
+      {metodePembayaran.isError
+        ? <div role="alert" className="tx-payments-summary-message">Ringkasan pembayaran belum dapat dimuat. <button type="button" onClick={() => void metodePembayaran.refetch()}>Coba lagi</button></div>
+        : !totalPembayaranTampil
+          ? <p role="status" className="tx-payments-summary-message">Memuat total pembayaran…</p>
+          : <div className="tx-payments-summary-grid">
+            <div className="tx-payments-summary-metric tx-payments-cash"><span>CASH</span><strong>{rupiah(totalPembayaranTampil.cash)}</strong></div>
+            <div className="tx-payments-summary-metric tx-payments-qris"><span>QRIS</span><strong>{rupiah(totalPembayaranTampil.qris)}</strong></div>
+            {totalPembayaranTampil.transfer > 0 && <div className="tx-payments-summary-metric tx-payments-transfer"><span>TRANSFER</span><strong>{rupiah(totalPembayaranTampil.transfer)}</strong></div>}
+            <div className="tx-payments-summary-metric tx-payments-grand"><span>TOTAL</span><strong>{rupiah(totalPembayaranTampil.total)}</strong></div>
+          </div>}
+      <p className="tx-payments-summary-note">Berdasarkan pembayaran tercatat (termasuk DP dan pelunasan) untuk transaksi pada halaman ini. Bukan total kas berdasarkan tanggal atau sesi pembayaran.</p>
+    </section>}
     {pages > 1 && <footer className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground"><span>{data.total ? `${(data.halaman - 1) * 20 + 1}–${Math.min(data.halaman * 20, data.total)} dari ${data.total} transaksi` : '0 transaksi'} · 20 per halaman</span>{paginasi(true)}</footer>}
     {detail && <DetailTransaksi transactionId={detail} onClose={() => setDetail(null)} onDeleted={() => refreshSetelahHapus(detail)} />}
     </div>
