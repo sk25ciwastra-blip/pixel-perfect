@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   UserRound, NotebookPen, BedDouble, DoorOpen, CalendarDays, ReceiptText,
-  CircleDollarSign, History, CreditCard, Flag, Download, ChevronDown, Printer, X, Clock, SquarePlus, type LucideIcon,
+  CircleDollarSign, History, CreditCard, Flag, Download, ChevronDown, Printer, X, Clock, SquarePlus, AlertTriangle, RefreshCw, type LucideIcon,
 } from 'lucide-react';
 import { HeaderDetail, BagianDetail, NilaiDetail, kelasPopupDetail } from '@/components/detail-premium';
 import { TombolHapusDemo } from '@/components/hapus-data-demo';
@@ -21,6 +21,7 @@ import { Pos58DemoDownload } from '@/components/pos58-demo-download';
 import { featureFlags } from '@/lib/feature-flags';
 import { batasCheckoutTransaksi } from '@/lib/transaction-checkout-deadline';
 import { TambahTamuAction } from '@/components/tambah-tamu-action';
+import { hitungRincianTransaksi, detailChargeLabel, durasiLewatBatas, type DetailChargeKind } from '@/lib/detail-transaksi-finance';
 
 type DetailTransaksiProps = {
   transactionId: string;
@@ -163,28 +164,36 @@ export function DetailTransaksi({
     (item) => item.user_id === transaction.created_by,
   );
 
-  const extraGuestPaymentIds = new Set(chargeEvents.rows.filter(c => c.kind === 'extra_guest').map(c => c.id));
+  const chargeById = new Map(chargeEvents.rows.map(event => [event.id, event]));
+  const transactionCharges = chargeEvents.rows
+    .filter(event => event.transaction_id === transaction.id)
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id));
   const transactionPayments = payments.rows
-    .filter((item) => item.transaction_id === transaction.id)
-    .sort((a, b) =>
-      new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-      || a.id.localeCompare(b.id),
-    );
+    .filter(item => item.transaction_id === transaction.id)
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id));
   const jumlahMetodePembayaran = new Set(transactionPayments.map(item => item.method)).size;
-
-  const totalPaid = transactionPayments.reduce(
-    (total, item) => total + Number(item.amount),
-    0,
-  );
-
   const uangMuka = transactionPayments
-    .filter((item) => item.kind === 'dp')
-    .reduce((total, item) => total + Number(item.amount), 0);
-
-  const total = Number(transaction.price_snapshot ?? 0);
-  const remaining = Math.max(total - totalPaid, 0);
-
-
+    .filter(item => item.kind === 'dp')
+    .reduce((sum, item) => sum + Number(item.amount), 0);
+  const rincian = hitungRincianTransaksi({
+    priceSnapshot: transaction.price_snapshot,
+    extraGuestCharge: transaction.extra_guest_charge,
+    chargeEvents: transactionCharges,
+    payments: transactionPayments,
+  });
+  const financeLoading = payments.loading || chargeEvents.loading;
+  const financeError = payments.error || chargeEvents.error;
+  const financeVerified = !financeLoading && !financeError && rincian.valid;
+  const uangTerlihat = (amount: number | null) =>
+    financeVerified && amount !== null ? rupiah(amount) : financeLoading ? 'Memuat…' : 'Belum terverifikasi';
+  const extendEvents = transactionCharges.filter(event => event.kind === 'extend');
+  const overtimeEvents = transactionCharges.filter(event => event.kind === 'overtime');
+  const lastExtend = extendEvents.at(-1);
+  const lastOvertime = overtimeEvents.at(-1);
+  const waktuMelewatiBatas = durasiLewatBatas(
+    batasCheckoutTransaksi(transaction, packages.rows.find(item => item.id === transaction.package_id)?.time_mode),
+    transaction.checked_out_at,
+  );
   const catatan = [...notes.rows].sort((a, b) => new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime());
   const bolehHubungi = !viewOnly && bolehHubungiTamu(posisiKode, guest?.phone);
   const namaPegawai = (uid: string | null | undefined) => employees.rows.find(item => item.user_id === uid)?.name;
@@ -197,7 +206,23 @@ export function DetailTransaksi({
   type Peristiwa = { key: string; waktu: string | null; judul: string; ikon: LucideIcon; nada?: 'hijau' | 'abu' | undefined; metode?: string | undefined; jumlah?: number | undefined; oleh?: string | undefined; ket?: string | undefined };
   const peristiwa: Peristiwa[] = ([
     { key: 'buat', waktu: transaction.created_at, judul: viaBooking ? 'RESERVASI' : 'Transaksi dibuat', ikon: CalendarDays, oleh: creator?.name },
-    ...transactionPayments.map((p, index) => ({ key: p.id, waktu: p.created_at, judul: extraGuestPaymentIds.has(p.charge_event_id ?? '') ? 'EXTRAGUEST' : p.kind === 'dp' ? 'DOWN PAYMENT (DP)' : transactionPayments.length > 1 ? `PEMBAYARAN ${index + 1}` : labelJenisPembayaran[p.kind] ?? p.kind, ikon: CreditCard, metode: p.method.toUpperCase(), jumlah: Number(p.amount), oleh: namaPegawai(p.recorded_by) })),
+    ...transactionCharges.map(event => ({
+      key: `charge-${event.id}`, waktu: event.created_at,
+      judul: `TAGIHAN ${detailChargeLabel[event.kind as DetailChargeKind] ?? 'BIAYA TAMBAHAN'}`,
+      ikon: event.kind === 'overtime' ? Clock : SquarePlus,
+      oleh: namaPegawai(event.processed_by),
+      ket: `Biaya resmi ${rupiah(Number(event.amount))} · bukan pembayaran kedua`,
+    })),
+    ...transactionPayments.map((p, index) => {
+      const chargeKind = p.charge_event_id ? chargeById.get(p.charge_event_id)?.kind : undefined;
+      return {
+        key: p.id, waktu: p.created_at,
+        judul: chargeKind ? `PEMBAYARAN ${detailChargeLabel[chargeKind as DetailChargeKind] ?? 'BIAYA TAMBAHAN'}` :
+          p.kind === 'dp' ? 'DOWN PAYMENT (DP)' :
+          transactionPayments.length > 1 ? `PEMBAYARAN ${index + 1}` : labelJenisPembayaran[p.kind] ?? p.kind,
+        ikon: CreditCard, metode: p.method.toUpperCase(), jumlah: Number(p.amount), oleh: namaPegawai(p.recorded_by),
+      };
+    }),
     ...logs.rows.filter(entry => entry.action === 'owner_booking_completed_historically').map(entry => ({
       key: entry.id, waktu: entry.created_at, judul: 'REKONSILIASI HISTORIS OWNER',
       ikon: History, oleh: namaPegawai(entry.user_id), ket: 'Check-in/Check-out aktual diverifikasi Owner; arsip dan catatan kas dipertahankan.',
@@ -213,7 +238,8 @@ export function DetailTransaksi({
     : { key: 'out', waktu: null, judul: 'CHECK-OUT', ikon: Flag, nada: 'abu', ket: 'Belum dilakukan' });
 
   const status = transaction.status === 'booking' ? 'Menunggu Check-in' : labelStatusTransaksi[transaction.status] ?? transaction.status;
-  const hargaDasar = transaction.base_price_snapshot ?? total - Number(transaction.extra_guest_charge ?? 0);
+  const hargaDasar = rincian.base;
+  const total = rincian.billed;
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-navy-deep/75 backdrop-blur-sm p-3 sm:p-4">
@@ -254,24 +280,54 @@ export function DetailTransaksi({
                       : <span className="text-muted-foreground">Belum dilakukan</span>}</Baris>
                 </div>
                 <div className="dtx-dua dtx-ekstra">
-                  <div className="dtx-kotak"><h4><SquarePlus />EXTEND</h4><Baris label="Kode Paket">—</Baris><Baris label="Batas Check-out">—</Baris><Baris label="Dibuat Oleh">—</Baris></div>
-                  <div className="dtx-kotak"><h4><Clock />OVERTIME</h4><Baris label="Batas Check-out">—</Baris><Baris label="Kelebihan Waktu">—</Baris><Baris label="Dibuat Oleh">—</Baris></div>
+                  <div className="dtx-kotak">
+                    <h4><SquarePlus />EXTEND</h4>
+                    {!financeVerified
+                      ? <p className="dtx-kotak-kosong">{financeLoading ? 'Memuat Extend…' : 'Belum dapat diverifikasi'}</p>
+                      : extendEvents.length === 0
+                        ? <p className="dtx-kotak-kosong">Tidak ada Extend tercatat.</p>
+                        : <>
+                            <Baris label="Jumlah Extend">{extendEvents.length} tindakan</Baris>
+                            <Baris label="Biaya Extend"><strong>{rupiah(rincian.amounts.extend)}</strong></Baris>
+                            <Baris label="Batas akhir"><span>{batasSewaResmi ? waktuWib(batasSewaResmi) : 'Tidak tersedia'}</span></Baris>
+                            <Baris label="Terakhir oleh">{namaPegawai(lastExtend?.processed_by) ?? 'Petugas tidak tercatat'}</Baris>
+                          </>}
+                  </div>
+                  <div className="dtx-kotak">
+                    <h4><Clock />OVERTIME</h4>
+                    {!financeVerified
+                      ? <p className="dtx-kotak-kosong">{financeLoading ? 'Memuat Overtime…' : 'Belum dapat diverifikasi'}</p>
+                      : overtimeEvents.length === 0
+                        ? <p className="dtx-kotak-kosong">Tidak ada Overtime tercatat.</p>
+                        : <>
+                            <Baris label="Jumlah">{overtimeEvents.length} tindakan</Baris>
+                            <Baris label="Biaya Overtime"><strong>{rupiah(rincian.amounts.overtime)}</strong></Baris>
+                            <Baris label="Lewat batas">{waktuMelewatiBatas ?? 'Check-out belum tercatat'}</Baris>
+                            <Baris label="Terakhir oleh">{namaPegawai(lastOvertime?.processed_by) ?? 'Petugas tidak tercatat'}</Baris>
+                          </>}
+                  </div>
                 </div>
               </Panel>
 
               <Panel judul="Rincian Transaksi" ikon={ReceiptText}>
-                <div className="dtx-tabel"><table><thead><tr><th>No.</th><th>Tipe Kamar</th><th>No. Kamar</th><th>Paket</th><th>Jumlah</th></tr></thead><tbody>
-                  <tr><td>1</td><td>{roomType?.name?.toUpperCase() ?? '—'}</td><td>{room?.room_number ?? '—'}</td><td>{kodePaket(packageItem?.name)}</td><td>{rupiah(hargaDasar)}</td></tr>
-                  {Number(transaction.extra_guest_charge) > 0 && <tr><td>2</td><td colSpan={3}>Tamu Tambahan × {transaction.extra_guest_count}</td><td>{rupiah(transaction.extra_guest_charge)}</td></tr>}
+                <div className="dtx-tabel"><table><thead><tr><th>No.</th><th>Tipe Kamar</th><th>No. Kamar</th><th>Paket / Biaya</th><th>Jumlah</th></tr></thead><tbody>
+                  {financeVerified ? <>
+                    <tr><td>1</td><td>{roomType?.name?.toUpperCase() ?? '—'}</td><td>{room?.room_number ?? '—'}</td><td>{kodePaket(packageItem?.name)}</td><td>{rupiah(hargaDasar ?? 0)}</td></tr>
+                    {Number(rincian.extraGuests) > 0 && <tr><td>2</td><td colSpan={3}>Tamu Tambahan ({transaction.extra_guest_count} orang)</td><td>{rupiah(rincian.extraGuests ?? 0)}</td></tr>}
+                    {transactionCharges.filter(event => event.kind === 'room_transfer').map((event, idx) =>
+                      <tr key={event.id}><td>{2 + idx + (Number(rincian.extraGuests) > 0 ? 1 : 0)}</td><td colSpan={3}>Pindah Kamar · {tanggalHariWib(event.created_at)}</td><td>{rupiah(Number(event.amount))}</td></tr>)}
+                    {transactionCharges.filter(event => event.kind === 'extend' || event.kind === 'overtime').map((event, idx) =>
+                      <tr key={event.id}><td>{2 + idx + (Number(rincian.extraGuests) > 0 ? 1 : 0) + transactionCharges.filter(item => item.kind === 'room_transfer').length}</td><td colSpan={3}>{detailChargeLabel[event.kind as DetailChargeKind]} · {tanggalHariWib(event.created_at)}</td><td>{rupiah(Number(event.amount))}</td></tr>)}
+                  </> : <tr><td colSpan={5} className="dtx-pemeriksaan">{financeLoading ? 'Memuat rincian biaya resmi…' : 'Rincian biaya belum dapat diverifikasi.'}</td></tr>}
                 </tbody></table></div>
-                <div className="dtx-total dtx-total-besar"><span>Total Transaksi</span><strong>{rupiah(total)}</strong></div>
+                <div className="dtx-total dtx-total-besar"><span>Total Transaksi</span><strong>{uangTerlihat(total)}</strong></div>
               </Panel>
             </div>
 
             <div className="dtx-kolom">
               <Panel judul="Pembayaran" ikon={CircleDollarSign}>
-                <div className="dtx-bayar"><span>Total Tagihan</span><span>{rupiah(total)}</span></div>
-                <div className="dtx-bayar"><span>DP</span><span>{rupiah(uangMuka)}</span></div>
+                <div className="dtx-bayar"><span>Total Tagihan</span><strong>{uangTerlihat(total)}</strong></div>
+                <div className="dtx-bayar"><span>DP</span><span>{uangTerlihat(uangMuka)}</span></div>
                 <div className="dtx-riwayat-bayar" aria-label="Riwayat pembayaran tercatat">
                   <div className="dtx-riwayat-bayar-judul">
                     <strong>Riwayat Pembayaran</strong>
@@ -287,7 +343,9 @@ export function DetailTransaksi({
                             <strong className="dtx-riwayat-bayar-nominal">{rupiah(Number(payment.amount))}</strong>
                           </div>
                           <div className="dtx-riwayat-bayar-meta">
-                            <span>{payment.kind === 'dp' ? 'DP' : 'Pembayaran'}</span>
+                            <span>{payment.kind === 'dp' ? 'DP' : payment.charge_event_id && chargeById.has(payment.charge_event_id)
+                              ? `Pembayaran ${detailChargeLabel[chargeById.get(payment.charge_event_id)?.kind as DetailChargeKind] ?? 'biaya tambahan'}`
+                              : 'Pembayaran'}</span>
                             <span aria-hidden="true">·</span>
                             <span>{tanggalHariWib(payment.created_at)} · {jamWib(payment.created_at)} WIB</span>
                             {namaPegawai(payment.recorded_by) && <span>· Oleh {namaPegawai(payment.recorded_by)}</span>}
@@ -295,8 +353,21 @@ export function DetailTransaksi({
                         </li>)}
                       </ol>}
                 </div>
-                <div className="dtx-bayar dtx-dibayar"><span>Total Dibayar</span><strong>{rupiah(totalPaid)}</strong></div>
-                <div className="dtx-total"><span>Sisa Tagihan</span><strong>{rupiah(remaining)}</strong></div>
+                <div className="dtx-bayar dtx-dibayar"><span>Total Dibayar</span><strong>{uangTerlihat(rincian.paid)}</strong></div>
+                <div className="dtx-total"><span>Sisa Tagihan</span><strong>{uangTerlihat(rincian.outstanding)}</strong></div>
+                {financeVerified && (rincian.overpaid ?? 0) > 0 &&
+                  <p className="dtx-pemeriksaan" role="status">Kelebihan pembayaran terdeteksi: {rupiah(rincian.overpaid ?? 0)}. Perlu pemeriksaan, bukan otomatis menjadi pendapatan tambahan.</p>}
+                {!financeVerified && <div className="dtx-billing-warning" role="alert">
+                  <AlertTriangle size={16} aria-hidden="true"/>
+                  <div><strong>Rincian keuangan belum terverifikasi</strong>
+                    <p>{financeLoading ? 'Sedang memuat pembayaran dan biaya resmi.' :
+                      financeError ? 'Pembayaran atau biaya tambahan gagal dimuat. Jangan gunakan angka sementara untuk closing.' :
+                      rincian.issues.join(' ')}</p>
+                    {!financeLoading && <button type="button" className="dtx-refresh" onClick={() => {
+                      void Promise.allSettled([payments.refresh(), chargeEvents.refresh(), transactions.refresh()]);
+                    }}><RefreshCw size={13}/> Muat ulang rincian</button>}
+                  </div>
+                </div>}
               </Panel>
 
               <Panel judul="Riwayat Transaksi & Penanganan" ikon={History}>
@@ -361,7 +432,7 @@ export function DetailTransaksi({
             </>}
             {transaction.demo_archived_at && <span className="text-xs font-semibold">Arsip DEMO</span>}
             {!viewOnly && onDeleted && !transaction.demo_archived_at && <TombolHapusDemo kind="transaction" id={transaction.id} code={transaction.transaction_number}
-              name={guest?.full_name ?? 'Tamu'} amount={transaction.price_snapshot === null ? 'Nominal belum tercatat' : rupiah(total)}
+              name={guest?.full_name ?? 'Tamu'} amount={financeVerified && total !== null ? rupiah(total) : 'Nominal belum terverifikasi'}
               onDeleted={onDeleted} />}
             {!viewOnly && onDeleted && !transaction.demo_archived_at && <TombolHapusDemo kind="archive" id={transaction.id} code={transaction.transaction_number}
               name={guest?.full_name ?? 'Tamu'} amount={transaction.price_snapshot === null ? 'Nominal belum tercatat' : rupiah(total)}
