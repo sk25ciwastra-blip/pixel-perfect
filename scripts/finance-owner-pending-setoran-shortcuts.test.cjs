@@ -36,7 +36,7 @@ test('Only explicit Owner review dialog can decide; no automatic acceptance or m
   assert.match(page,/const isOwner = posisiKode === 'owner' && !isTraining/);
   assert.match(page,/selected=\{isOwner \? deposits\.rows\.find\(d=>d\.id===ownerDepositReviewId && d\.status==='MENUNGGU_KONFIRMASI_OWNER'\) \?\? null : null\}/);
   assert.match(page,/onDecision=\{decideDeposit\}/);
-  assert.match(dialog,/reviewOwnerDeposit\(selected,session,deposits\)/);
+  assert.match(dialog,/reviewOwnerDeposit\(selected,session,deposits,sessions\)/);
   assert.match(dialog,/confirmedReceipt/);
   assert.match(dialog,/review\?\.canAccept && confirmedReceipt/);
   assert.match(dialog,/Menekan Terima berarti Owner menyatakan setoran benar-benar sudah diterima/);
