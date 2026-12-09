@@ -4,9 +4,11 @@ import { DetailTransaksi } from '@/components/detail-transaksi';
 import { PindahKamarBerhasil, type RoomTransferSuccess } from '@/components/pindah-kamar-berhasil';
 import '@/components/tambah-tamu-reference.css';
 import '@/components/pindah-kamar-reference.css';
+import '@/components/transaksi-warm.css';
+import '@/components/booking-transaksi-table.css';
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarPlus, X, Search, CalendarDays, ArrowUpDown, User, Phone, Clock, Circle, ChevronRight, Settings2, ArrowLeftRight } from 'lucide-react';
+import { CalendarPlus, X, Search, CalendarDays, ArrowUpDown, Phone, Circle, Settings2, ArrowLeftRight, Eye, History } from 'lucide-react';
 import { Kerangka } from '@/components/kerangka';
 import { RupiahInput } from '@/components/rupiah-input';
 import { FormulirPemesanan } from '@/components/formulir-pemesanan';
@@ -31,6 +33,7 @@ import { choosePaymentMethods, amountAfterPaymentSwitch } from '@/lib/payment-me
 import { usePaymentConfirmation } from '@/lib/use-payment-confirmation';
 import { DialogCheckInBerhasil } from '@/components/konfirmasi-pembayaran';
 import { rincianPembayaranBooking } from '@/lib/booking-payment-breakdown';
+import { summarizeTransactionPayments, totalVisibleTransactionPayments } from '@/lib/transaksi-payment-summary';
 import { OwnerBookingHistoricalCorrection } from '@/components/owner-booking-historical-correction';
 import { ManualWhatsAppReminders } from '@/components/pengingat-whatsapp-manual';
 
@@ -715,17 +718,17 @@ function judulTanggal(value: string) {
   }, []);
 
   if (groups.length === 0) {
-    return <p className="rounded-xl border border-gold/15 px-4 py-6 text-center text-sm text-muted-foreground">Tidak ada data.</p>;
+    return <p className="bk-empty tx-panel rounded-lg border border-gold/15 px-4 py-6 text-center text-sm text-muted-foreground">Tidak ada data.</p>;
   }
 
   return (
     <div className="space-y-5">
       {groups.map((group) => (
-        <section key={group.dateKey}>
-          <p className="mb-2 flex items-center gap-2 text-sm font-bold capitalize">
+        <section key={group.dateKey} className="bk-date-section tx-panel tx-day">
+          <p className="bk-date-heading mb-2 flex items-center gap-2 text-sm font-bold capitalize">
             <CalendarDays className="size-3.5 text-foreground/80" />
             {judulTanggal(group.dateValue)} · {group.bookings.length}{' '}
-            {group.bookings.length === 1 ? 'Room' : 'Rooms'}
+            'kamar'
           </p>
 
           <div className="tx-table-scroll bk-table-scroll" role="region" tabIndex={0} aria-label={'Tabel Booking ' + group.dateKey + ', geser horizontal untuk melihat kolom'}>
@@ -815,6 +818,22 @@ Terima kasih.`;
   });
   const riwayat = transactions.rows.filter((b) => b.status !== 'booking' && cocokJadwal(b) && cocokFilter(b));
 
+  // Read-only payments belonging to visible bookings; not a session cash report.
+  const tampilBookingIds = [...akanDatang, ...perluTindakan, ...riwayat].map((booking) => booking.id);
+  let ringkasanMetodeBooking: ReturnType<typeof summarizeTransactionPayments> | null = null;
+  let totalPembayaranBooking: ReturnType<typeof totalVisibleTransactionPayments> | null = null;
+  if (!payments.loading && !payments.error) {
+    try {
+      const ids = new Set(tampilBookingIds);
+      ringkasanMetodeBooking = summarizeTransactionPayments(payments.rows.filter((p) => ids.has(p.transaction_id)));
+      totalPembayaranBooking = totalVisibleTransactionPayments(tampilBookingIds, ringkasanMetodeBooking);
+    } catch {
+      // Never silently display an incorrect financial amount.
+      ringkasanMetodeBooking = null;
+      totalPembayaranBooking = null;
+    }
+  }
+
   return (
   <>
     <DialogCheckInBerhasil hook={paymentConfirmation} />
@@ -840,6 +859,7 @@ Terima kasih.`;
         )
       }
     >
+      <div className="tx-warm tx-table-page bk-table-page">
       {adminResult && <p role="status" className="mb-3 rounded-xl border border-gold/30 bg-[#F7F6F3] px-4 py-3 text-sm text-foreground">{adminResult}</p>}
       <ManualWhatsAppReminders
         transactions={transactions.rows}
@@ -856,8 +876,8 @@ Terima kasih.`;
         <p role="alert">{payments.error}</p>
       )}
 
-      <div className="mb-4 grid gap-2.5 md:grid-cols-[minmax(0,1fr)_200px_220px]">
-        <label className="flex h-10 items-center gap-2.5 rounded-lg border border-gold/25 bg-navy-deep/60 px-3">
+      <div className="bk-filter tx-panel tx-filter mb-4 grid gap-2.5 md:grid-cols-[minmax(0,1fr)_200px_220px]">
+        <label className="bk-filter-field flex h-10 items-center gap-2.5 rounded-lg border border-gold/25 px-3">
           <Search className="size-3.5 shrink-0 text-gold" />
           <input
             value={cari}
@@ -866,23 +886,23 @@ Terima kasih.`;
             className="h-full w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
         </label>
-        <label className="flex h-10 items-center gap-2.5 rounded-lg border border-gold/25 bg-navy-deep/60 px-3">
+        <label className="bk-filter-field flex h-10 items-center gap-2.5 rounded-lg border border-gold/25 px-3">
           <CalendarDays className="size-3.5 shrink-0 text-gold" />
           <input
             type="date"
             aria-label="Pilih Tanggal"
             value={tanggalPilih}
             onChange={(e) => setTanggalPilih(e.target.value)}
-            className="h-full w-full bg-transparent text-sm outline-none [color-scheme:dark]"
+            className="h-full w-full bg-transparent text-sm outline-none [color-scheme:light]"
           />
         </label>
-        <label className="flex h-10 items-center gap-2.5 rounded-lg border border-gold/25 bg-navy-deep/60 px-3">
+        <label className="bk-filter-field flex h-10 items-center gap-2.5 rounded-lg border border-gold/25 px-3">
           <ArrowUpDown className="size-3.5 shrink-0 text-gold" />
           <select
             aria-label="Urutkan"
             value={urut}
             onChange={(e) => setUrut(e.target.value as 'dekat' | 'jauh')}
-            className="h-full w-full bg-transparent text-sm outline-none [&>option]:bg-navy-deep"
+            className="h-full w-full bg-transparent text-sm outline-none [&>option]:bg-white"
           >
             <option value="dekat">Urutkan: Tanggal (Terdekat)</option>
             <option value="jauh">Urutkan: Tanggal (Terjauh)</option>
@@ -903,6 +923,23 @@ Terima kasih.`;
       </div>
       {baris(riwayat)}
 
+      {tampilBookingIds.length > 0 && <section className="tx-payments-summary tx-panel bk-payment-summary mt-4" aria-labelledby="bk-payment-summary-title">
+        <div className="tx-payments-summary-header"><div>
+          <h3 id="bk-payment-summary-title">Total Pembayaran Booking</h3>
+          <p>Untuk {tampilBookingIds.length} transaksi Booking yang ditampilkan</p>
+        </div></div>
+        {payments.error || (!payments.loading && !totalPembayaranBooking)
+          ? <p role="alert" className="tx-payments-summary-message">Ringkasan pembayaran belum dapat diverifikasi.</p>
+          : !totalPembayaranBooking ? <p role="status" className="tx-payments-summary-message">Memuat total pembayaran…</p>
+          : <div className="tx-payments-summary-grid">
+            <div className="tx-payments-summary-metric tx-payments-cash"><span>CASH</span><strong>{rupiah(totalPembayaranBooking.cash)}</strong></div>
+            <div className="tx-payments-summary-metric tx-payments-qris"><span>QRIS</span><strong>{rupiah(totalPembayaranBooking.qris)}</strong></div>
+            {totalPembayaranBooking.transfer > 0 && <div className="tx-payments-summary-metric tx-payments-transfer"><span>TRANSFER</span><strong>{rupiah(totalPembayaranBooking.transfer)}</strong></div>}
+            <div className="tx-payments-summary-metric tx-payments-grand"><span>TOTAL</span><strong>{rupiah(totalPembayaranBooking.total)}</strong></div>
+          </div>}
+        <p className="tx-payments-summary-note">Hanya pembayaran (DP dan pelunasan) milik transaksi Booking yang terlihat sesuai filter. Bukan penerimaan sesi kas atau omzet harian.</p>
+      </section>}
+      </div>
 
       {transferBooking && canTransferBooking && (
         <div className="fixed inset-0 z-[75] grid place-items-center bg-navy-deep/80 p-4 backdrop-blur-sm">
