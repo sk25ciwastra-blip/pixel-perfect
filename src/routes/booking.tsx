@@ -731,24 +731,23 @@ function judulTanggal(value: string) {
             {judulTanggal(group.dateValue)} · {group.bookings.length} kamar
           </p>
 
-          <div className="tx-table-scroll bk-table-scroll" role="region" tabIndex={0} aria-label={'Tabel Booking ' + group.dateKey + ', geser horizontal untuk melihat kolom'}>
-            <table className="tx-table bk-table">
-              <colgroup><col className="bk-col-type"/><col className="bk-col-number"/><col className="bk-col-guest"/><col className="bk-col-trx"/><col className="bk-col-package"/><col className="bk-col-ci"/><col className="bk-col-co"/><col className="bk-col-payment"/><col className="bk-col-amount"/><col className="bk-col-status"/><col className="bk-col-actions"/></colgroup>
-              <thead><tr><th scope="col">Tipe Kamar</th><th scope="col">No. Kamar</th><th scope="col">Nama Tamu</th><th scope="col">ID Transaksi</th><th scope="col">Paket</th><th scope="col">Check-in</th><th scope="col">Check-out</th><th scope="col">Pembayaran</th><th scope="col">Nominal</th><th scope="col">Status</th><th scope="col">Aksi</th></tr></thead>
-              <tbody>{group.bookings.map((booking) => {
-                const guest = guests.rows.find((item) => item.id === booking.guest_id);
-                const room = rooms.rows.find((item) => item.id === booking.room_id);
-                const roomType = roomTypes.rows.find((item) => item.id === room?.room_type_id);
-                const packageItem = packages.rows.find((item) => item.id === booking.package_id);
-                const phoneLast4 = guest?.phone ? guest.phone.replace(/\D/g, '').slice(-4) : '';
-                const tgl = (v?: string | null) => v ? new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short'}).format(new Date(v)) : '—';
-                const jam = (v?: string | null) => v ? new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(v)).replace('.',':') : '—';
-                const arrival = bookingArrival(booking, sekarang);
-                const statusLabel = booking.status === 'booking' ? arrival.label : booking.status === 'check_in' ? 'CHECK-IN' : booking.status === 'check_out' ? 'SELESAI' : 'DIBATALKAN';
-                const statusMode = booking.status === 'booking' ? arrival.kind : booking.status;
-                const paymentInfo = ringkasanMetodeBooking?.[booking.id];
-                const dibayar = paymentInfo?.total ?? 0;
-                const sisa = Math.max(0,Number(booking.price_snapshot ?? 0)-dibayar);
+          <div className="bk-card-list" role="list" aria-label={'Daftar Booking ' + group.dateKey}>
+            {group.bookings.map((booking) => {
+              const guest = guests.rows.find((item) => item.id === booking.guest_id);
+              const room = rooms.rows.find((item) => item.id === booking.room_id);
+              const roomType = roomTypes.rows.find((item) => item.id === room?.room_type_id);
+              const packageItem = packages.rows.find((item) => item.id === booking.package_id);
+              const phoneLast4 = guest?.phone ? guest.phone.replace(/\D/g, '').slice(-4) : '';
+              const tgl = (v?: string | null) => v ? new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short',year:'numeric'}).format(new Date(v)) : '—';
+              const jam = (v?: string | null) => v ? new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(v)).replace('.',':') : '—';
+              const arrival = bookingArrival(booking, sekarang);
+              const statusLabel = booking.status === 'booking' ? arrival.label : booking.status === 'check_in' ? 'CHECK-IN' : booking.status === 'check_out' ? 'SELESAI' : 'DIBATALKAN';
+              const statusMode = booking.status === 'booking' ? arrival.kind : booking.status;
+              const checkInTime = booking.status === 'booking' ? booking.scheduled_check_in : booking.started_at;
+              const checkOutTime = booking.status === 'booking' ? booking.scheduled_check_out : booking.status === 'check_out' ? booking.checked_out_at : booking.ends_at;
+              const paymentInfo = ringkasanMetodeBooking?.[booking.id];
+              const dibayar = paymentInfo?.total ?? 0;
+              const sisa = booking.price_snapshot === null ? null : Math.max(0,Number(booking.price_snapshot)-dibayar);
               const hubungi = () => {
                 if (!guest?.phone) return;
                 const formatJadwal = (value: string | null) => {
@@ -768,31 +767,72 @@ Terima kasih.`;
               };
 
 
-                return <tr key={booking.id} className="bk-table-row" data-status={booking.status}>
-                  <td><span className="tx-type" title={roomType?.name ?? 'Tipe tidak tercatat'}>{roomType?.name ?? '—'}</span></td>
-                  <td><strong className="tx-room-number">{room?.room_number ?? '—'}</strong></td>
-                  <td><div className="tx-guest"><strong title={guest?.full_name ?? 'Nama tidak tersedia'}>{guest?.full_name ?? 'Tamu'}</strong><small>WA · {phoneLast4 || '—'}</small></div></td>
-                  <td><button type="button" className="tx-trx-link" title={'Lihat detail ' + booking.transaction_number} onClick={() => setDetailBookingId(booking.id)}>{booking.transaction_number}</button></td>
-                  <td><div className="bk-package"><strong>{kodePaket(packageItem?.name)}</strong><small>{packageItem?.duration_minutes ? Math.round(packageItem.duration_minutes / 60) + ' jam' : '—'}</small></div></td>
-                  <td><time className="tx-time" dateTime={(booking.status === 'booking' ? booking.scheduled_check_in : booking.started_at) ?? undefined}><strong>{jam(booking.status === 'booking' ? booking.scheduled_check_in : booking.started_at)}</strong><small>{tgl(booking.status === 'booking' ? booking.scheduled_check_in : booking.started_at)}{booking.status === 'booking' ? ' · Jadwal' : ''}</small></time></td>
-                  <td><time className="tx-time" dateTime={(booking.status === 'booking' ? booking.scheduled_check_out : booking.status === 'check_out' ? booking.checked_out_at : booking.ends_at) ?? undefined}><strong>{jam(booking.status === 'booking' ? booking.scheduled_check_out : booking.status === 'check_out' ? booking.checked_out_at : booking.ends_at)}</strong><small>{tgl(booking.status === 'booking' ? booking.scheduled_check_out : booking.status === 'check_out' ? booking.checked_out_at : booking.ends_at)}{booking.status === 'booking' ? ' · Jadwal' : ''}</small></time></td>
-                  <td>{payments.error ? <span className="bk-payment-unavailable">Tidak tersedia</span> : payments.loading ? <span className="bk-payment-unavailable">Memuat…</span>
-                    : !ringkasanMetodeBooking ? <span className="bk-payment-unavailable">Belum terverifikasi</span> : <div className="bk-payment"><strong className="tx-payment-method">{paymentInfo?.label ?? 'BELUM BAYAR'}</strong><small>{rupiah(dibayar)} diterima</small>{booking.status === 'booking' && sisa > 0 && <small className="bk-payment-due">Sisa {rupiah(sisa)}</small>}</div>}</td>
-                  <td><strong className="tx-amount">{booking.price_snapshot === null ? '—' : rupiah(Number(booking.price_snapshot))}</strong></td>
-                  <td><span className="bk-status-pill" data-mode={statusMode} data-status={booking.status}><i aria-hidden="true"/>{statusLabel}</span></td>
-                  <td><div className="tx-actions bk-actions" role="group" aria-label={'Aksi Booking ' + booking.transaction_number}>
-                    {booking.status === 'booking' && !readOnly && <>
-                      <button type="button" className="bk-action bk-action-whatsapp" title="Hubungi melalui WhatsApp" aria-label={'Hubungi ' + booking.transaction_number} disabled={!guest?.phone} onClick={hubungi}><Phone className="size-4" aria-hidden="true"/></button>
-                      <button type="button" className="bk-action bk-action-transfer" disabled={!canTransferBooking || rooms.loading || Boolean(rooms.error) || arrival.kind === 'action' || arrival.kind === 'verify'} title={canTransferBooking ? 'Pindahkan Booking ke kamar READY bertipe sama' : 'Akses pindah kamar tidak tersedia'} onClick={() => openRoomTransfer(booking.id)}><ArrowLeftRight className="size-4" aria-hidden="true"/>Pindah Kamar</button>
-                      {arrival.kind !== 'action' && arrival.kind !== 'verify' && <button type="button" className="bk-action bk-action-checkin" disabled={payments.loading || Boolean(payments.error)} title={payments.error ? 'Pembayaran belum dapat diverifikasi' : payments.loading ? 'Memverifikasi pembayaran' : 'Check-in Booking'} onClick={() => openCheckIn(booking.id)}><Circle className="size-3" aria-hidden="true"/>Check-in</button>}
+
+              return <article key={booking.id} role="listitem" className="bk-booking-card" data-mode={statusMode} data-status={booking.status}>
+                <div className="bk-card-top">
+                  <div className="bk-card-room">
+                    <span className="bk-card-room-number" aria-label={'Kamar ' + (room?.room_number ?? 'belum tercatat')}>{room?.room_number ?? '—'}</span>
+                    <div className="bk-card-room-description"><span className="bk-card-label">TIPE KAMAR</span><strong>{roomType?.name ?? 'Tipe belum tercatat'}</strong></div>
+                  </div>
+                  <div className="bk-card-top-right">
+                    <div className="bk-card-package"><span className="bk-card-label">PAKET</span><strong>{kodePaket(packageItem?.name)}</strong><small>{packageItem?.name ?? '—'}</small></div>
+                    <span className="bk-status-pill" data-mode={statusMode} data-status={booking.status}><i aria-hidden="true"/>{statusLabel}</span>
+                  </div>
+                </div>
+                <div className="bk-card-guest-line">
+                  <div className="bk-card-guest"><span className="bk-card-label">NAMA TAMU</span><strong>{guest?.full_name ?? 'Tamu'}</strong><small>WhatsApp · {phoneLast4 || '—'}</small></div>
+                  <div className="bk-card-number"><span className="bk-card-label">ID TRANSAKSI</span>
+                    <button type="button" className="tx-trx-link" title={'Lihat detail ' + booking.transaction_number}
+                      aria-label={'Lihat detail transaksi ' + booking.transaction_number}
+                      onClick={() => setDetailBookingId(booking.id)}>{booking.transaction_number}</button>
+                  </div>
+                </div>
+                <div className="bk-card-schedule" aria-label="Jadwal Booking dalam WIB">
+                  <div className="bk-card-schedule-cell"><span className="bk-card-label">CHECK-IN · WIB</span><div className="bk-card-time"><strong>{jam(checkInTime)}</strong><span>{tgl(checkInTime)}</span></div><small>Jadwal kedatangan</small></div>
+                  <div className="bk-card-schedule-cell"><span className="bk-card-label">CHECK-OUT · WIB</span><div className="bk-card-time"><strong>{jam(checkOutTime)}</strong><span>{tgl(checkOutTime)}</span></div><small>Jadwal kepulangan</small></div>
+                </div>
+                <div className="bk-card-money">
+                  <div className="bk-card-money-title"><strong>Rincian Pembayaran</strong><span>DP dan pelunasan yang sudah tercatat</span></div>
+                  <div className="bk-card-money-grid">
+                    <div className="bk-card-money-item"><span className="bk-card-label">TOTAL TAGIHAN</span><strong>{booking.price_snapshot === null ? '—' : rupiah(Number(booking.price_snapshot))}</strong></div>
+                    {payments.error ? <p className="bk-card-payment-message" role="alert">Data pembayaran tidak tersedia.</p>
+                    : payments.loading ? <p className="bk-card-payment-message" role="status">Memuat pembayaran…</p>
+                    : !ringkasanMetodeBooking ? <p className="bk-card-payment-message" role="alert">Pembayaran belum dapat diverifikasi.</p>
+                    : <>
+                      <div className="bk-card-money-item"><span className="bk-card-label">METODE</span><strong className="tx-payment-method">{paymentInfo?.label ?? 'BELUM BAYAR'}</strong></div>
+                      <div className="bk-card-money-item"><span className="bk-card-label">SUDAH DITERIMA</span><strong>{rupiah(dibayar)}</strong></div>
+                      <div className="bk-card-money-item bk-card-money-due" data-paid={sisa === 0}><span className="bk-card-label">SISA TAGIHAN</span><strong>{sisa === null ? '—' : rupiah(sisa)}</strong></div>
                     </>}
-                    {canManageBooking && booking.status === 'booking' && <button type="button" className="bk-action bk-action-manage" title="Kelola Booking" aria-label={'Kelola Booking ' + booking.transaction_number} onClick={() => openAdminBooking(booking.id)}><Settings2 className="size-4" aria-hidden="true"/></button>}
-                    {canManageBooking && booking.status === 'booking' && booking.scheduled_check_out && Date.parse(booking.scheduled_check_out) <= sekarang && <button type="button" className="bk-action bk-action-historical" title="Koreksi historis hanya jika tamu benar-benar sudah Check-out" onClick={() => setHistoricalBookingId(booking.id)}><History className="size-4" aria-hidden="true"/>Selesaikan Historis</button>}
-                    <button type="button" className="bk-action bk-action-detail" title="Lihat Detail" aria-label={'Lihat detail Booking ' + booking.transaction_number} onClick={() => setDetailBookingId(booking.id)}><Eye className="size-4" aria-hidden="true"/></button>
-                  </div></td>
-                </tr>;
-              })}</tbody>
-            </table>
+                  </div>
+                </div>
+                <div className="bk-card-footer">
+                  <span className="bk-card-actions-label">AKSI BOOKING</span>
+                  <div className="bk-actions" role="group" aria-label={'Aksi Booking ' + booking.transaction_number}>
+                    {booking.status === 'booking' && !readOnly && <>
+                      <button type="button" className="bk-action bk-action-whatsapp" title="Hubungi melalui WhatsApp"
+                        aria-label={'Hubungi ' + booking.transaction_number} disabled={!guest?.phone} onClick={hubungi}><Phone className="size-4" aria-hidden="true"/>WhatsApp</button>
+                      <button type="button" className="bk-action bk-action-transfer"
+                        disabled={!canTransferBooking || rooms.loading || Boolean(rooms.error) || arrival.kind === 'action' || arrival.kind === 'verify'}
+                        title={canTransferBooking ? 'Pindahkan Booking ke kamar READY bertipe sama' : 'Akses pindah kamar tidak tersedia'}
+                        onClick={() => openRoomTransfer(booking.id)}><ArrowLeftRight className="size-4" aria-hidden="true"/>Pindah Kamar</button>
+                      {arrival.kind !== 'action' && arrival.kind !== 'verify' && <button type="button" className="bk-action bk-action-checkin"
+                        disabled={payments.loading || Boolean(payments.error)}
+                        title={payments.error ? 'Pembayaran belum dapat diverifikasi' : payments.loading ? 'Memverifikasi pembayaran' : 'Check-in Booking'}
+                        onClick={() => openCheckIn(booking.id)}><Circle className="size-3" aria-hidden="true"/>Check-in</button>}
+                    </>}
+                    {canManageBooking && booking.status === 'booking' && <button type="button" className="bk-action bk-action-manage" title="Kelola Booking"
+                      aria-label={'Kelola Booking ' + booking.transaction_number}
+                      onClick={() => openAdminBooking(booking.id)}><Settings2 className="size-4" aria-hidden="true"/>Kelola</button>}
+                    {canManageBooking && booking.status === 'booking' && booking.scheduled_check_out && Date.parse(booking.scheduled_check_out) <= sekarang && <button type="button" className="bk-action bk-action-historical"
+                      title="Koreksi historis hanya jika tamu benar-benar sudah Check-out"
+                      onClick={() => setHistoricalBookingId(booking.id)}><History className="size-4" aria-hidden="true"/>Selesaikan Historis</button>}
+                    <button type="button" className="bk-action bk-action-detail" title="Lihat Detail"
+                      aria-label={'Lihat detail Booking ' + booking.transaction_number}
+                      onClick={() => setDetailBookingId(booking.id)}><Eye className="size-4" aria-hidden="true"/>Detail</button>
+                  </div>
+                </div>
+              </article>;
+            })}
           </div>
         </section>
       ))}
