@@ -217,7 +217,7 @@ export function DetailTransaksi({
       const chargeKind = p.charge_event_id ? chargeById.get(p.charge_event_id)?.kind : undefined;
       return {
         key: p.id, waktu: p.created_at,
-        judul: chargeKind ? `PEMBAYARAN ${detailChargeLabel[chargeKind as DetailChargeKind] ?? 'BIAYA TAMBAHAN'}` :
+        judul: chargeKind ? `PEMBAYARAN ${chargeKind === 'extra_guest' ? 'EXTRAGUEST' : detailChargeLabel[chargeKind as DetailChargeKind] ?? 'BIAYA TAMBAHAN'}` :
           p.kind === 'dp' ? 'DOWN PAYMENT (DP)' :
           transactionPayments.length > 1 ? `PEMBAYARAN ${index + 1}` : labelJenisPembayaran[p.kind] ?? p.kind,
         ikon: CreditCard, metode: p.method.toUpperCase(), jumlah: Number(p.amount), oleh: namaPegawai(p.recorded_by),
