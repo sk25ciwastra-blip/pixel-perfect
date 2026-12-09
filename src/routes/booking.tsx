@@ -775,7 +775,8 @@ Terima kasih.`;
                   <td><div className="bk-package"><strong>{kodePaket(packageItem?.name)}</strong><small>{packageItem?.duration_minutes ? Math.round(packageItem.duration_minutes / 60) + ' jam' : '—'}</small></div></td>
                   <td><time className="tx-time" dateTime={(booking.status === 'booking' ? booking.scheduled_check_in : booking.started_at) ?? undefined}><strong>{jam(booking.status === 'booking' ? booking.scheduled_check_in : booking.started_at)}</strong><small>{tgl(booking.status === 'booking' ? booking.scheduled_check_in : booking.started_at)}{booking.status === 'booking' ? ' · Jadwal' : ''}</small></time></td>
                   <td><time className="tx-time" dateTime={(booking.status === 'booking' ? booking.scheduled_check_out : booking.status === 'check_out' ? booking.checked_out_at : booking.ends_at) ?? undefined}><strong>{jam(booking.status === 'booking' ? booking.scheduled_check_out : booking.status === 'check_out' ? booking.checked_out_at : booking.ends_at)}</strong><small>{tgl(booking.status === 'booking' ? booking.scheduled_check_out : booking.status === 'check_out' ? booking.checked_out_at : booking.ends_at)}{booking.status === 'booking' ? ' · Jadwal' : ''}</small></time></td>
-                  <td>{payments.error ? <span className="bk-payment-unavailable">Tidak tersedia</span> : payments.loading || !ringkasanMetodeBooking ? <span className="bk-payment-unavailable">Memuat…</span> : <div className="bk-payment"><strong className="tx-payment-method">{paymentInfo?.label ?? 'BELUM BAYAR'}</strong><small>{rupiah(dibayar)} diterima</small>{booking.status === 'booking' && sisa > 0 && <small className="bk-payment-due">Sisa {rupiah(sisa)}</small>}</div>}</td>
+                  <td>{payments.error ? <span className="bk-payment-unavailable">Tidak tersedia</span> : payments.loading ? <span className="bk-payment-unavailable">Memuat…</span>
+                    : !ringkasanMetodeBooking ? <span className="bk-payment-unavailable">Belum terverifikasi</span> : <div className="bk-payment"><strong className="tx-payment-method">{paymentInfo?.label ?? 'BELUM BAYAR'}</strong><small>{rupiah(dibayar)} diterima</small>{booking.status === 'booking' && sisa > 0 && <small className="bk-payment-due">Sisa {rupiah(sisa)}</small>}</div>}</td>
                   <td><strong className="tx-amount">{booking.price_snapshot === null ? '—' : rupiah(Number(booking.price_snapshot))}</strong></td>
                   <td><span className="bk-status-pill" data-mode={statusMode} data-status={booking.status}><i aria-hidden="true"/>{statusLabel}</span></td>
                   <td><div className="tx-actions bk-actions" role="group" aria-label={'Aksi Booking ' + booking.transaction_number}>
@@ -821,7 +822,9 @@ Terima kasih.`;
   const tampilBookingIds = [...akanDatang, ...perluTindakan, ...riwayat].map((booking) => booking.id);
   let ringkasanMetodeBooking: ReturnType<typeof summarizeTransactionPayments> | null = null;
   let totalPembayaranBooking: ReturnType<typeof totalVisibleTransactionPayments> | null = null;
-  if (!payments.loading && !payments.error) {
+  // useTable uses the default PostgREST page (1,000 rows); never show partial money as totals.
+  const dataLedgerBelumLengkap = payments.rows.length >= 1000 || transactions.rows.length >= 1000;
+  if (!payments.loading && !payments.error && !dataLedgerBelumLengkap) {
     try {
       const ids = new Set(tampilBookingIds);
       ringkasanMetodeBooking = summarizeTransactionPayments(payments.rows.filter((p) => ids.has(p.transaction_id)));
@@ -928,7 +931,7 @@ Terima kasih.`;
           <p>Untuk {tampilBookingIds.length} transaksi Booking yang ditampilkan</p>
         </div></div>
         {payments.error || (!payments.loading && !totalPembayaranBooking)
-          ? <p role="alert" className="tx-payments-summary-message">Ringkasan pembayaran belum dapat diverifikasi.</p>
+          ? <p role="alert" className="tx-payments-summary-message">Ringkasan pembayaran belum dapat diverifikasi lengkap. Gunakan rincian Keuangan untuk rekonsiliasi.</p>
           : !totalPembayaranBooking ? <p role="status" className="tx-payments-summary-message">Memuat total pembayaran…</p>
           : <div className="tx-payments-summary-grid">
             <div className="tx-payments-summary-metric tx-payments-cash"><span>CASH</span><strong>{rupiah(totalPembayaranBooking.cash)}</strong></div>
