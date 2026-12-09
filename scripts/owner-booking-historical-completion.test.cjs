@@ -43,9 +43,14 @@ test('SQL is Owner-only and requires valid historical evidence and exact financi
   assert.doesNotMatch(sql,/\bUPDATE public\.rooms\b/i);
   assert.doesNotMatch(sql,/\b(INSERT INTO|UPDATE|DELETE FROM) public\.(payments|finance_refunds|finance_cash_sessions|finance_deposits)\b/i);
   const journal=JSON.parse(load('drizzle/migrations/meta/_journal.json'));
-  const entry=journal.entries[journal.entries.length-1];
-  assert.equal(entry.tag,'0021_owner_booking_historical_completion');
-  assert.equal(entry.idx,21);
+  // The historical migration must remain registered at its original index,
+  // even when newer migrations are appended to the journal.
+  const matches=journal.entries.filter((entry)=>entry.tag==='0021_owner_booking_historical_completion');
+  assert.equal(matches.length,1);
+  assert.equal(matches[0].idx,21);
+  assert.equal(journal.entries[21].tag,'0021_owner_booking_historical_completion');
+  // A later release must not silently shift or duplicate migration indices.
+  journal.entries.forEach((entry,index)=>assert.equal(entry.idx,index));
 });
 
 test('Dashboard and Booking expose distinct audited Owner correction actions',()=>{
