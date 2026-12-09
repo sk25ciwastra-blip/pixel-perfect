@@ -1143,7 +1143,7 @@ function HalamanKeuangan() {
                       <div><Info size={19} aria-hidden="true"/><p>Total Pendapatan adalah jumlah uang yang benar-benar dicatat sebagai pembayaran, termasuk tambahan tamu, overtime, atau extend bila sudah dibayarkan; tidak dihitung dua kali. Pembayaran Transfer dan QRIS tidak termasuk Cash yang dibawa karyawan.</p></div>
                       {autoClosing.data.commission_reserved > 0 && <div><Coins size={19} aria-hidden="true"/><p><strong>Komisi yang disisihkan tetapi belum tercatat dibayarkan: {rupiah(autoClosing.data.commission_reserved)}.</strong> Angka tersebut bukan Setoran Owner dan bukan bukti pembayaran komisi.</p></div>}
                       {autoClosing.data.commission_paid_cash > 0 && <div><BadgeCheck size={19} aria-hidden="true"/><p>Komisi yang sudah tercatat dibayarkan tunai: {rupiah(autoClosing.data.commission_paid_cash)}. Sudah termasuk pemotongan komisi, tidak dikurangi dua kali.</p></div>}
-                      <div><ShieldCheck size={19} aria-hidden="true"/><p>Nominal <strong>Wajib Setor Cash</strong> dihitung otomatis dan tidak dapat diedit. Sesudah konfirmasi, pilih pembagian Setor dan Dibawa pada popup berikutnya. Permintaan Setor baru dinyatakan diterima setelah Owner menyetujuinya.</p></div>
+                      <div><ShieldCheck size={19} aria-hidden="true"/><p>Nominal <strong>Wajib Setor Cash</strong> dihitung otomatis dan tidak dapat diedit. Sesudah konfirmasi, pilih Setor Cash atau Setor Transfer pada popup berikutnya. Saldo yang belum disetor dihitung sebagai Dibawa. Permintaan Setor baru dinyatakan diterima setelah Owner menyetujuinya.</p></div>
                     </div>
                   </div>
                 </div>
