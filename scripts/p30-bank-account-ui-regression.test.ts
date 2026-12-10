@@ -52,11 +52,11 @@ test('add / cancel labels match action and edit retains guarded RPC',()=>{
 test('AlloBank and Mandiri both use identical 3D square logo frames',()=>{
   expect(page).toContain('owner-account-mark--allo');
   expect(page).toContain('owner-account-mark--mandiri');
-  expect(page).toContain('owner-account-allo-emblem');
-  expect(page).toContain('owner-account-mandiri-wave');
+  expect(page).toContain('/assets/banks/allobank-official-96.webp');
+  expect(page).toContain('/assets/banks/mandiri-official-mark-96.webp');
   expect(page).toContain('<span className="owner-account-brand">{displayName}</span>');
   expect(page).not.toContain('owner-account-allo-logo');
-  expect(styles).toContain('.owner-account-allo-emblem');
+  expect(styles).toContain('.owner-account-mark--allo');
   expect(styles).toContain('.owner-account-mark--mandiri');
   expect(styles).toContain('--provider-from:#0e2b5c');
   expect(styles).toContain('border-bottom:2px solid #ffcd18');
