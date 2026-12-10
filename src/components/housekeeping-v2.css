@@ -392,3 +392,18 @@ button.hk-v3-maintenance-row:focus-visible, .hk-v3-maintenance-field :focus-visi
   .hk-v2 .hk-v2-room-card, .hk-v2 .hk-v2-priority-row { transition: none; }
   .hk-v2 .hk-v2-room-card:active,.hk-v2 .hk-v2-priority-row:active { transform: none; }
 }
+
+
+.hk-v3-history-topfilter { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 14px; }
+.hk-v3-history-topfilter button {
+  min-height: 42px; padding: 9px 15px; border: 1px solid var(--premium-line);
+  border-radius: 10px; background: var(--premium-surface); color: var(--premium-ink);
+  font-size: 13px; font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 3px 8px -7px rgba(35,20,8,.3);
+}
+.hk-v3-history-topfilter button[aria-pressed="true"] {
+  background: linear-gradient(160deg,rgba(255,255,255,.55),transparent 48%),var(--success-metal);
+  border-color: var(--gold-krem); box-shadow: var(--finance-metal-relief);
+  font-weight: 750;
+}
+.hk-v3-history-topfilter button:focus-visible { outline: 2px solid var(--gold-krem); outline-offset: 2px; }
