@@ -100,7 +100,7 @@ export function closingCarryLineage(
     successorStatus: verifiedSuccessor?.status ?? null,
     includedInNextSetoran,
     successorSetoran: includedInNextSetoran ? successorDue : null,
-    depositStatus: includedInNextSetoran && verifiedSuccessor
+    depositStatus: includedInNextSetoran && verifiedSuccessor && successorDue !== null
       ? depositStatus(verifiedSuccessor.id, successorDue, deposits, depositsReady)
       : 'BELUM_TERVERIFIKASI' as DepositStatus,
   };
