@@ -2074,10 +2074,10 @@ function FormulirPengeluaran({ sessionId, namaSesi, isTraining, onClose, onSaved
     await onSaved();
   }
 
-  const kelasInput = "h-11 w-full rounded-xl border border-input bg-background px-3 text-foreground outline-none focus:border-primary";
+  const kelasInput = "h-11 w-full rounded-xl border border-input bg-background px-3 text-[15px] font-semibold text-foreground outline-none focus:border-primary shadow-[inset_0_2px_4px_rgba(46,32,14,.1)]";
   const kelasKunci = `mt-1 ${kelasInput} flex items-center bg-secondary/60`;
-  const kelasLabel = "block text-sm";
-  const judulLabel = "text-xs font-semibold uppercase tracking-wide text-muted-foreground";
+  const kelasLabel = "block text-[14px]";
+  const judulLabel = "text-[14px] font-extrabold uppercase tracking-normal text-[#2b241b]";
   const pesanBelum = "Daftar belum tersedia: pembaruan database untuk pilihan ini menunggu persetujuan Owner.";
   if (nomor !== null) return <PopupBerhasil title="Pengeluaran Berhasil!" subtitle="Pengeluaran berhasil disimpan." number={nomor} onClose={onClose}>
     <dl className="cib-details">

@@ -318,3 +318,161 @@
   .checkin-reference.ci-uppercase .ci-footer-actions {width:100%;}
   .checkin-reference.ci-uppercase .ci-footer-actions button {flex:1;min-width:0;}
 }
+
+
+/* P33: shared legibility standard for Check-in, Reservasi and Expense.
+ * Retains premium 3D relief and uppercase visual labels; no guest data rewritten. */
+.checkin-reference,
+.expense-reference {
+  font-family:"Plus Jakarta Sans",var(--font-sans),system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+}
+.checkin-reference.ci-uppercase .ci-pane label > span:first-child,
+.expense-reference .ci-pane label > span:first-child,
+.checkin-reference.ci-uppercase .ci-method-label {
+  font-family:"Plus Jakarta Sans",var(--font-sans),sans-serif;
+  font-size:13.5px;line-height:1.35;letter-spacing:.005em;
+  font-weight:800;color:#2b241a;text-shadow:0 1px 0 #fff;
+}
+.checkin-reference.ci-uppercase .ci-pane input,
+.checkin-reference.ci-uppercase .ci-pane select,
+.expense-reference .ci-pane input,
+.expense-reference .ci-pane select,
+.expense-reference .ci-pane textarea {
+  font-family:inherit;font-size:14.5px;line-height:1.4;font-weight:650;
+  min-height:40px;height:40px;
+  color:#29231b;border-radius:9px;
+  box-shadow:inset 0 2px 4px #32200f18,0 1px 0 #fff;
+}
+.checkin-reference.ci-uppercase .ci-pane input::placeholder,
+.expense-reference .ci-pane input::placeholder {
+  opacity:1;color:#807666;font-weight:550;font-size:13.5px;
+}
+.checkin-reference.ci-uppercase .ci-pane label > div[aria-readonly],
+.expense-reference .ci-pane label > div[aria-readonly] {
+  min-height:40px;height:auto;align-content:center;
+  font-family:inherit;font-size:14.5px;font-weight:700;
+  color:#332719;background:linear-gradient(160deg,#fff0d8,#f7e4c3);
+  box-shadow:inset 0 2px 5px #5b3c1b19,0 1px 0 #fff;
+}
+.checkin-reference.ci-uppercase .ci-pane h3,
+.expense-reference .ci-pane h3 {
+  font-family:"Plus Jakarta Sans",var(--font-sans),sans-serif;
+  font-size:clamp(20px,2.2vw,23px);font-weight:850;
+  letter-spacing:-.015em;line-height:1.25;color:#152655;
+  text-shadow:0 1px 0 #fff,0 2px 3px #13254b18;
+}
+.checkin-reference.ci-uppercase .ci-header h2,
+.expense-reference .ci-header h2 {
+  font-family:"Plus Jakarta Sans",var(--font-sans),sans-serif;
+  font-size:clamp(24px,2.6vw,29px);letter-spacing:-.015em;
+  font-weight:850;text-shadow:0 2px 3px #0008;
+}
+.checkin-reference .ci-summary > div,
+.expense-reference .ci-summary > div {
+  font-family:inherit;font-size:14.5px;font-weight:650;
+}
+.checkin-reference.ci-uppercase .ci-summary .ci-total,
+.checkin-reference.ci-uppercase .ci-summary .ci-balance,
+.expense-reference .ci-summary .ci-total {
+  font-size:17px;font-weight:850;
+  box-shadow:inset 0 1px 0 #fff,0 3px 7px #75512630;
+}
+.checkin-reference.ci-uppercase .ci-reminder,
+.expense-reference .ci-reminder {
+  font-family:inherit;font-size:13px;font-weight:700;line-height:1.45;
+}
+.checkin-reference.ci-uppercase .ci-footer-actions button,
+.expense-reference .ci-footer-actions button {
+  font-family:inherit;font-size:14.5px;font-weight:850;
+}
+.ci-header-season {
+  position:absolute;top:20px;right:56px;z-index:2;
+  min-width:81px;min-height:32px;padding:7px 11px;
+  border:1px solid #f3cc79;border-radius:999px;
+  background:linear-gradient(155deg,#fff0c4,#d6a451 85%);
+  color:#34240f;font-family:"Plus Jakarta Sans",var(--font-sans),sans-serif;
+  font-size:11px;font-weight:850;letter-spacing:.025em;text-align:center;
+  box-shadow:inset 0 1px 0 #fff9d7,0 2px 0 #99733c,0 5px 10px #0007;
+  text-shadow:0 1px 0 #fff9db;
+}
+.checkin-reference.ci-uppercase .ci-header {padding-right:168px;}
+.checkin-reference .ci-pane label > .ci-extra-guest-input {
+  position:relative;display:block;min-height:40px;
+}
+.checkin-reference.ci-uppercase .ci-pane .ci-extra-guest-input input {
+  width:100%;padding-right:169px;appearance:textfield;
+  font-weight:800;font-variant-numeric:tabular-nums;
+}
+.ci-extra-guest-input input::-webkit-inner-spin-button,
+.ci-extra-guest-input input::-webkit-outer-spin-button {appearance:none;margin:0;}
+.ci-extra-guest-unit {
+  position:absolute;z-index:2;right:11px;top:50%;transform:translateY(-50%);
+  pointer-events:none;white-space:nowrap;padding:5px 8px;
+  color:#60421d;background:linear-gradient(150deg,#ffefd0,#f2d9a7);
+  border:1px solid #ddbb7a;border-radius:7px;
+  box-shadow:inset 0 1px 0 #fff9e5;font-size:11px;line-height:1.2;
+  font-weight:850;letter-spacing:0;
+}
+.ci-kelurahan-options {top:44px;max-height:224px;}
+.ci-kelurahan-options button {
+  font-family:"Plus Jakarta Sans",var(--font-sans),sans-serif;
+  font-size:13px;font-weight:700;line-height:1.35;
+  min-height:41px;
+}
+.ci-kelurahan-options button:hover,
+.ci-kelurahan-option-active {
+  background:linear-gradient(145deg,#ffedc5,#e8c78a);
+  box-shadow:inset 0 1px 0 #fff9e1;
+}
+/* The first information panel is intentionally gone; retain the bottom note.
+   Keep the complete reservasi form on a normal desktop viewport without scroll. */
+.checkin-reference.ci-offer .ci-header {
+  padding-top:10px;padding-bottom:12px;min-height:76px;
+}
+.checkin-reference.ci-offer .ci-form {padding:12px 15px;}
+.checkin-reference.ci-offer .ci-grid {gap:12px;}
+.checkin-reference.ci-offer .ci-pane {
+  padding:10px 14px 12px;border-radius:13px;
+}
+.checkin-reference.ci-offer .ci-pane h3 {
+  min-height:40px;margin-bottom:8px;padding-bottom:9px;
+}
+.checkin-reference.ci-offer .ci-fields {gap:8px;}
+.checkin-reference.ci-offer .ci-reservation-summary {
+  margin-top:10px;padding:10px 14px 12px;
+}
+.checkin-reference.ci-offer .ci-reservation-summary h3 {margin-bottom:8px;}
+.checkin-reference.ci-offer .ci-reservation-values {gap:10px;}
+.checkin-reference.ci-offer .ci-reservation-value {gap:5px;}
+.checkin-reference.ci-offer .ci-reservation-amount {
+  min-height:39px;padding:8px 10px;font-size:17px;
+}
+.checkin-reference.ci-offer .ci-reservation-note {
+  margin-top:8px;padding-top:8px;font-size:12px;line-height:1.35;
+}
+.checkin-reference.ci-offer .ci-footer {
+  margin-top:10px;padding-top:10px;gap:12px;
+}
+.checkin-reference.ci-offer .ci-footer-actions button {height:41px;}
+@media(max-width:700px) {
+  .checkin-reference.ci-uppercase .ci-header {padding-right:158px;}
+  .checkin-reference.ci-uppercase .ci-pane label > span:first-child,
+  .expense-reference .ci-pane label > span:first-child {font-size:13px;}
+  .checkin-reference.ci-uppercase .ci-pane h3,
+  .expense-reference .ci-pane h3 {font-size:20px;}
+  .checkin-reference.ci-offer .ci-form {padding:11px;}
+  .checkin-reference.ci-offer .ci-pane {padding:10px 11px 12px;}
+}
+@media(max-width:420px) {
+  .ci-header-season {top:12px;right:50px;padding:6px 8px;font-size:10px;min-height:28px;}
+  .checkin-reference.ci-uppercase .ci-header {padding-right:138px;}
+  .checkin-reference .ci-pane label > .ci-extra-guest-input {min-width:0;}
+  .ci-extra-guest-unit {right:6px;font-size:10px;padding:4px 6px;}
+  .checkin-reference.ci-uppercase .ci-pane .ci-extra-guest-input input {padding-right:142px;}
+  .checkin-reference.ci-offer .ci-footer {flex-wrap:wrap;}
+}
+@media(prefers-reduced-motion:reduce) {
+  .ci-header-season,.ci-extra-guest-unit {transition:none;}
+}

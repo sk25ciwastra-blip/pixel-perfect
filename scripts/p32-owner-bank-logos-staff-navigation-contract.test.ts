@@ -35,8 +35,8 @@ test('staff account view is read-only, Owner editing remains protected',()=>{
 
 test('all three Owner-provided logos are bundled and framed with bank names',()=>{
   for(const [key,source] of [
-    ['isBca','bca-owner-96.webp'],
-    ['isMandiri','mandiri-owner-96.webp'],
+    ['isBca','bca-hd-vector.svg'],
+    ['isMandiri','mandiri-hd-vector.svg'],
     ['isDanamon','danamon-owner-96.webp'],
   ] as const){
     expect(accounts).toContain(key);
@@ -45,8 +45,13 @@ test('all three Owner-provided logos are bundled and framed with bank names',()=
     const bytes=readFileSync(path);
     expect(statSync(path).size).toBeGreaterThan(300);
     expect(statSync(path).size).toBeLessThan(5000);
-    expect(bytes.toString('ascii',0,4)).toBe('RIFF');
-    expect(bytes.toString('ascii',8,12)).toBe('WEBP');
+    if(source.endsWith('.svg')) {
+      expect(bytes.toString('utf8')).toContain('<svg');
+      expect(bytes.toString('utf8')).toContain('viewBox');
+    } else {
+      expect(bytes.toString('ascii',0,4)).toBe('RIFF');
+      expect(bytes.toString('ascii',8,12)).toBe('WEBP');
+    }
   }
   expect(accounts).toContain('<span className="owner-account-brand">{displayName}</span>');
   expect(css).toContain('.owner-account-mark--bca');

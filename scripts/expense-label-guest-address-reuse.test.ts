@@ -50,7 +50,8 @@ test('Check-in and Reservasi share phone normalization and preserve the new addr
   expect(form).toContain('setAddressEdited(false)');
   const addressInput=readFileSync('src/components/kelurahan-address-input.tsx','utf8');
   expect(addressInput).toContain('onChange(formatGuestAddress(value))');
-  expect(addressInput).toContain('Pilih saran atau isi manual');
+  expect(addressInput).toContain('Cari kelurahan atau kecamatan');
+  expect(addressInput).not.toContain('ci-kelurahan-helper');
   expect(form).toContain('create_reservation_offer');
   expect(form).toContain('createReservationCombined');
   expect(form).toContain("'create_reservation'");

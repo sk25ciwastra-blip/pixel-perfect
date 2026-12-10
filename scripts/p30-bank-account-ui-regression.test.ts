@@ -53,7 +53,7 @@ test('AlloBank and Mandiri both use identical 3D square logo frames',()=>{
   expect(page).toContain('owner-account-mark--allo');
   expect(page).toContain('owner-account-mark--mandiri');
   expect(page).toContain('/assets/banks/allobank-official-96.webp');
-  expect(page).toContain('/assets/banks/mandiri-owner-96.webp');
+  expect(page).toContain('/assets/banks/mandiri-hd-vector.svg');
   expect(page).toContain('<span className="owner-account-brand">{displayName}</span>');
   expect(page).not.toContain('owner-account-allo-logo');
   expect(styles).toContain('.owner-account-mark--allo');
