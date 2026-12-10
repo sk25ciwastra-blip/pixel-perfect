@@ -12,6 +12,7 @@ on:
       - 'src/components/check-in-reference.css'
       - 'public/data/kelurahan/**'
       - 'scripts/p28-bank-address-booking-contract.test.ts'
+      - 'scripts/p29-premium-bank-checkin-contract.test.ts'
       - 'scripts/booking-slot-availability-p28.test.ts'
       - '.github/workflows/b25-p28-owner-accounts-booking-form.yml'
   workflow_dispatch:
@@ -25,6 +26,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-      - run: bun test scripts/booking-slot-availability-p28.test.ts scripts/p28-bank-address-booking-contract.test.ts scripts/ui-26-02-bank-readback.test.ts scripts/guest-entry-format.test.ts scripts/guest-entry-ui-contract.test.cjs scripts/reservasi-besok-validasi.test.ts scripts/paket-form.test.ts
+      - run: bun test scripts/booking-slot-availability-p28.test.ts scripts/p28-bank-address-booking-contract.test.ts scripts/p29-premium-bank-checkin-contract.test.ts scripts/ui-26-02-bank-readback.test.ts scripts/guest-entry-format.test.ts scripts/guest-entry-ui-contract.test.cjs scripts/reservasi-besok-validasi.test.ts scripts/paket-form.test.ts
       - run: bun run build
       - run: bunx tsc --noEmit
