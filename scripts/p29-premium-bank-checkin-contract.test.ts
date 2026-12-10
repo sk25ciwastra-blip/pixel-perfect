@@ -31,5 +31,5 @@ test('check-in and reservasi stay functional but present all-caps without techni
   expect(form).not.toContain('Validasi akhir dilakukan oleh server saat menyimpan.');
   expect(formCss).toContain('.checkin-reference.ci-uppercase');
   expect(formCss).toContain('text-transform:uppercase');
-  expect(formCss).toContain('.ci-kelurahan-helper');
+  expect(formCss).toContain('.ci-kelurahan-options');
 });
