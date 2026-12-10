@@ -35,8 +35,8 @@ test('staff account view is read-only, Owner editing remains protected',()=>{
 
 test('all three Owner-provided logos are bundled and framed with bank names',()=>{
   for(const [key,source] of [
-    ['isBca','bca-hd-vector.svg'],
-    ['isMandiri','mandiri-hd-vector.svg'],
+    ['isBca','bca-bingkai-putih-144.png'],
+    ['isMandiri','mandiri-bingkai-putih-144.png'],
     ['isDanamon','danamon-owner-96.webp'],
   ] as const){
     expect(accounts).toContain(key);
@@ -45,7 +45,9 @@ test('all three Owner-provided logos are bundled and framed with bank names',()=
     const bytes=readFileSync(path);
     expect(statSync(path).size).toBeGreaterThan(300);
     expect(statSync(path).size).toBeLessThan(5000);
-    if(source.endsWith('.svg')) {
+    if(source.endsWith('.png')) {
+      expect(bytes.toString('hex',0,8)).toBe('89504e470d0a1a0a');
+    } else if(source.endsWith('.svg')) {
       expect(bytes.toString('utf8')).toContain('<svg');
       expect(bytes.toString('utf8')).toContain('viewBox');
     } else {
