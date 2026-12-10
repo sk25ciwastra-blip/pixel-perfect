@@ -74,6 +74,7 @@ function Halaman() {
   const [message, setMessage] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [historyView, setHistoryView] = useState<'all' | 'cleaning' | 'maintenance'>('all');
   const [completion, setCompletion] = useState<{
     roomNumber: string; status: string; checkedResult: 'passed' | 'needs_action';
   } | null>(null);
@@ -290,8 +291,14 @@ function Halaman() {
 
         {bagian === 'riwayat' && <section className="hk-v2-section">
           <div className="hk-v2-section-head"><h2>Riwayat Pekerjaan</h2></div>
+          <div className="hk-v3-history-topfilter" role="group" aria-label="Filter riwayat Housekeeping">
+            {([{key:'all',label:'Semua'}, {key:'cleaning',label:'Pembersihan'},
+              {key:'maintenance',label:'Perawatan'}] as const).map(item =>
+              <button key={item.key} type="button" aria-pressed={historyView===item.key}
+                onClick={()=>setHistoryView(item.key)}>{item.label}</button>)}
+          </div>
           <div className="hk-v3-history-combined">
-            <div><h3>Pembersihan Kamar</h3></div>
+            {historyView !== 'maintenance' && <div><h3>Pembersihan Kamar</h3>
           {history.loading ? <p className="hk-v2-empty">Memuat riwayat…</p> :
             history.error ? <p role="alert" className="hk-v2-empty">Riwayat gagal dimuat.</p> :
             history.rows.length === 0 ? <p className="hk-v2-empty">Belum ada pekerjaan tercatat.</p> :
@@ -305,9 +312,10 @@ function Halaman() {
                   <time>{todayWib(item.created_at)} WIB</time>
                 </article>)}
             </div>}
-          <div><h3>Perawatan Berkala</h3>
+            </div>}
+          {historyView !== 'cleaning' && <div><h3>Perawatan Berkala</h3>
             <PerawatanBerkala mode="history" readOnly canAssign={false} />
-          </div>
+          </div>}
           </div>
         </section>}
 
