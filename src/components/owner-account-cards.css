@@ -1,0 +1,113 @@
+/* Owner payment destinations — sticker-inspired provider cards, B25 premium palette.
+   Presentation only: no new payment method routes or bank data writes. */
+.owner-accounts-intro {display:flex;align-items:center;gap:14px;padding:15px 18px;
+  background:linear-gradient(135deg,#151513,#2d261c);color:#f9eddb;
+  border:1px solid #aa8a4c;border-radius:16px;
+  box-shadow:inset 0 1px 0 #ffffff29,0 12px 25px -20px #161007;}
+.owner-accounts-intro h1 {font:700 clamp(20px,3vw,27px)/1.2 var(--font-serif);}
+.owner-accounts-intro p {margin-top:5px;color:#dac9ae;font-size:12px;line-height:1.45;}
+.owner-accounts-heading-icon {display:grid;place-items:center;flex:none;width:48px;height:48px;
+  border-radius:13px;background:linear-gradient(135deg,#f7d898,#be9756);
+  color:#392813;box-shadow:inset 0 1px 0 #fff9e0,0 5px 12px #08060333;}
+.owner-accounts-heading-icon svg {width:25px;height:25px;}
+.owner-accounts-form {padding:18px 22px;}
+.owner-accounts-channel {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 18px;}
+.owner-accounts-channel button {display:flex;align-items:center;justify-content:center;gap:9px;min-height:43px;
+  border:1px solid var(--premium-line);border-radius:11px;font-size:13px;font-weight:700;
+  background:linear-gradient(150deg,#fffefa,var(--premium-surface));color:var(--premium-ink);}
+.owner-accounts-channel button[aria-pressed=true]{background:linear-gradient(155deg,#f6d990,#c69d59);
+  border-color:#b48b43;color:#332613;box-shadow:inset 0 1px 0 #fff6db,0 3px 0 #9e793b33;}
+.owner-accounts-channel button svg {width:18px;height:18px;}
+.owner-accounts-form-fields {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;}
+.owner-accounts-form-fields label {display:grid;min-width:0;gap:6px;font-size:12px;
+  font-weight:700;color:var(--premium-ink);}
+.owner-accounts-form-fields input {width:100%;min-width:0;min-height:43px;padding:10px 12px;
+  border:1px solid var(--premium-line);border-radius:10px;
+  color:var(--premium-ink);background:var(--premium-paper);
+  box-shadow:inset 0 2px 4px #4d301412;font-size:13px;}
+.owner-accounts-form-fields input:focus-visible {outline:2px solid var(--gold-krem);outline-offset:2px;}
+.owner-accounts-help {grid-column:1/-1;display:flex;align-items:center;gap:8px;
+  color:var(--premium-muted);font-size:12px;}
+.owner-accounts-help svg {width:17px;height:17px;flex:none;color:var(--gold-krem);}
+.owner-accounts-form-fields p[role=alert],.owner-accounts-form-actions {grid-column:1/-1;}
+.owner-accounts-form-actions {display:flex;flex-wrap:wrap;gap:10px;}
+.owner-accounts-form-actions button {min-height:43px;min-width:140px;}
+.owner-accounts-section {padding:18px;border:1px solid var(--premium-line);border-radius:15px;
+  background:linear-gradient(155deg,#ffffffbf,transparent 55%),var(--premium-surface);
+  box-shadow:inset 0 1px 0 #fff,0 4px 0 #a7834f14,0 15px 26px -24px #291607;}
+.owner-accounts-section-title {display:flex;align-items:center;gap:11px;margin-bottom:15px;}
+.owner-accounts-section-title>div {min-width:0;flex:1;}
+.owner-accounts-section-title h2 {font:700 20px/1.25 var(--font-serif);color:var(--premium-ink);}
+.owner-accounts-section-title p {font-size:12px;color:var(--premium-muted);margin-top:3px;}
+.owner-accounts-section-icon {display:grid;place-items:center;width:40px;height:40px;flex:none;
+  background:linear-gradient(140deg,#fff,#eee0cb);border:1px solid var(--premium-line);
+  border-radius:11px;color:var(--gold-krem);box-shadow:0 3px 6px #6e461c19;}
+.owner-accounts-section-icon svg {width:20px;height:20px;}
+.owner-accounts-count {padding:6px 10px;border-radius:100px;background:#281f16;color:#f2d48b;
+  font-size:11px;white-space:nowrap;}
+.owner-accounts-empty {padding:16px;font-size:12px;color:var(--premium-muted);
+  border:1px dashed #bca883;border-radius:9px;}
+.owner-accounts-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;}
+.owner-account-card {min-width:0;overflow:hidden;display:flex;flex-direction:column;
+  border-radius:15px;border:1px solid #ddc9a2;
+  background:linear-gradient(160deg,#fffefa 8%,#f8f0e0);
+  box-shadow:inset 0 1px 0 #fff,0 3px 0 #bb955244,0 13px 20px -18px #2f2111;
+  color:#2b241b;}
+.owner-account-card[data-active=false] {opacity:.68;}
+.owner-account-card-head {display:flex;align-items:center;gap:9px;padding:16px 14px 11px;}
+.owner-account-mark {display:grid;place-items:center;width:35px;height:35px;flex:none;
+  border-radius:10px;border:1px solid #dcc7a2;background:#fffcf7;color:#a47b35;}
+.owner-account-mark svg {width:19px;height:19px;}
+.owner-account-brand {min-width:0;flex:1;font-size:clamp(16px,2.3vw,22px);
+  font-weight:850;letter-spacing:-.04em;overflow-wrap:anywhere;color:#193d62;}
+.owner-account-card[data-channel=ewallet] .owner-account-brand {color:#c17621;}
+.owner-account-status {flex:none;font-size:10px;border-radius:100px;padding:4px 7px;
+  background:#f5ead5;color:#69512c;font-weight:700;}
+.owner-account-card-details {padding:0 14px 14px;flex:1;}
+.owner-account-holder {font-size:12px;font-weight:750;text-transform:uppercase;
+  overflow-wrap:anywhere;min-height:32px;}
+.owner-account-type-code {display:flex;align-items:center;justify-content:space-between;
+  gap:7px;font-size:10px;color:#78694e;margin:9px 0;}
+.owner-account-type-code strong {font-size:13px;color:#302419;font-variant-numeric:tabular-nums;}
+.owner-account-number {display:flex;align-items:center;justify-content:center;gap:7px;
+  min-height:36px;padding:7px 10px;border-radius:100px;background:linear-gradient(110deg,#2e4359,#142b40);
+  color:#fff8e6;font-size:clamp(12px,1.5vw,16px);font-weight:800;font-variant-numeric:tabular-nums;
+  letter-spacing:.025em;overflow-wrap:anywhere;word-break:break-word;text-align:center;}
+.owner-account-number svg {width:15px;height:15px;flex:none;color:#f3ce89;}
+.owner-account-card[data-channel=ewallet] .owner-account-number {
+  background:linear-gradient(110deg,#c38930,#916024);}
+.owner-account-card-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:7px;padding:11px 13px;border-top:1px solid #e7d8b9;background:#f8f0e4;}
+.owner-account-card-actions button {min-width:0;display:flex;align-items:center;justify-content:center;
+  gap:4px;font-size:11px;font-weight:700;white-space:normal;min-height:36px;color:#433320;
+  border:1px solid #d1b683;background:#fffaf2;}
+.owner-account-card-actions button svg {width:14px;height:14px;flex:none;}
+@media(max-width:960px){.owner-accounts-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+ .owner-accounts-form-fields{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:640px){.owner-accounts-grid{grid-template-columns:minmax(0,1fr);}
+ .owner-accounts-form-fields{grid-template-columns:minmax(0,1fr);}
+ .owner-accounts-channel button{font-size:12px;padding:0 7px;}
+ .owner-accounts-count{font-size:10px;}
+ .owner-accounts-section{padding:12px;}
+ .owner-accounts-form{padding:15px;}
+ .owner-account-brand{font-size:22px;}
+ .owner-account-number{font-size:17px;}
+ .owner-accounts-form-actions button{flex:1;min-width:0;}}
+@media(prefers-reduced-motion:reduce){.owner-account-card,.owner-accounts-channel button{transition:none;}}
+
+
+/* Respect each institution's recognizable wordmark color. These are typographic
+   brand labels, not downloaded third-party logo images. */
+.owner-account-card[data-provider="bca"] .owner-account-brand,
+.owner-account-card[data-provider="bri"] .owner-account-brand {color:#00549e;}
+.owner-account-card[data-provider="bni"] .owner-account-brand {color:#cb682c;}
+.owner-account-card[data-provider="mandiri"] .owner-account-brand {color:#173e74;}
+.owner-account-card[data-provider="bsi"] .owner-account-brand {color:#129b86;}
+.owner-account-card[data-provider="ocbc-nisp"] .owner-account-brand,
+.owner-account-card[data-provider="cimb-niaga"] .owner-account-brand {color:#bd1c27;}
+.owner-account-card[data-provider="seabank"] .owner-account-brand {color:#d15c0b;}
+.owner-account-card[data-provider="bank-mega"] .owner-account-brand {color:#a17922;}
+.owner-account-card[data-provider="dana"] .owner-account-brand {color:#1489cf;}
+.owner-account-card[data-provider="ovo"] .owner-account-brand {color:#6f409f;}
+.owner-account-card[data-provider="gopay"] .owner-account-brand {color:#16864d;}
+.owner-account-card[data-provider="shopeepay"] .owner-account-brand {color:#ec6428;}

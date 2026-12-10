@@ -161,3 +161,52 @@
   .ci-reservation-values { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .ci-reservation-value + .ci-reservation-value { border-left: 0; padding-left: 0; border-top: 1px solid var(--checkin-panel-border); padding-top: 12px; }
 }
+
+
+/* P28 Reservasi & Check-in: searchable local Kelurahan and separate Season. */
+.checkin-reference .ci-pane label > .ci-kelurahan-autocomplete,
+.checkin-reference .ci-pane label > .ci-extra-guest-input {
+  position:relative;display:block;min-width:0;height:auto;min-height:34px;
+  padding:0;background:transparent;box-shadow:none;
+}
+.ci-kelurahan-input-wrap {position:relative;width:100%;}
+.ci-kelurahan-input-wrap input {width:100%;padding-right:32px;}
+.ci-kelurahan-loading {position:absolute;right:10px;top:8px;width:16px;height:16px;
+  color:var(--checkin-gold);animation:ci-kelurahan-spin 1s linear infinite;pointer-events:none;}
+@keyframes ci-kelurahan-spin {to{transform:rotate(360deg);}}
+.ci-kelurahan-options {
+  position:absolute;z-index:80;left:0;right:0;top:38px;max-height:240px;overflow:auto;
+  padding:5px;margin:0;list-style:none;border:1px solid var(--checkin-gold);
+  background:var(--premium-paper);color:var(--premium-ink);border-radius:12px;
+  box-shadow:0 16px 30px -13px rgba(31,21,8,.58),inset 0 1px 0 rgba(255,255,255,.92);
+}
+.ci-kelurahan-options li {display:block;}
+.ci-kelurahan-options button {
+  display:flex;align-items:center;gap:8px;width:100%;min-height:40px;
+  padding:8px 9px;font-size:12px;text-align:left;border-radius:8px;
+  color:var(--premium-ink);line-height:1.4;overflow-wrap:anywhere;
+}
+.ci-kelurahan-options button svg {color:var(--checkin-gold);flex:none;}
+.ci-kelurahan-options button:hover,
+.ci-kelurahan-option-active {background:var(--premium-highlight);}
+.ci-kelurahan-options button:focus-visible {outline:2px solid var(--checkin-gold);outline-offset:1px;}
+.ci-kelurahan-helper {display:block;margin-top:5px;color:var(--premium-muted);font-size:10px;line-height:1.4;}
+.ci-kelurahan-helper a {display:inline;margin-left:5px;color:#906b2b;text-decoration:underline;}
+.checkin-reference .ci-pane .ci-extra-guest-input input {width:100%;margin:0;}
+.ci-extra-guest-input small {display:block;margin-top:4px;font-size:11px;font-style:italic;
+  font-weight:400;color:var(--premium-muted);letter-spacing:0;}
+.checkin-reference .ci-pane label > span:first-child {text-transform:none;letter-spacing:0;}
+@media(max-width:700px) {
+  .checkin-reference .ci-pane label:has(.ci-kelurahan-autocomplete),
+  .checkin-reference .ci-pane label:has(.ci-extra-guest-input) {
+    grid-template-columns:120px minmax(0,1fr);
+  }
+}
+@media(max-width:420px) {
+  .checkin-reference .ci-pane label:has(.ci-kelurahan-autocomplete),
+  .checkin-reference .ci-pane label:has(.ci-extra-guest-input) {
+    grid-template-columns:minmax(0,1fr);gap:5px;
+  }
+  .ci-kelurahan-options {max-height:190px;}
+}
+@media(prefers-reduced-motion:reduce){.ci-kelurahan-loading{animation:none;}}

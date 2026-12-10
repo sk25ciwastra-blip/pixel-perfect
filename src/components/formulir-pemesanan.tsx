@@ -14,6 +14,8 @@ import { choosePaymentMethods, amountAfterPaymentSwitch } from '@/lib/payment-me
 import { ReceiptTransactionButton } from '@/components/receipt-actions';
 import { CheckInBerhasil } from '@/components/check-in-berhasil';
 import { BookingQuote } from '@/components/booking-quote';
+import { KelurahanAddressInput } from '@/components/kelurahan-address-input';
+import {packageStayWindow,isRoomAvailableForSlot,hasBookablePackage,type BookablePackage,type RoomBlock} from '@/lib/booking-slot-availability';
 import { canPreviewBookingQuote, quoteCheckInWib, type BookingQuoteDraft } from '@/lib/booking-quote';
 import { usePeran } from '@/lib/peran';
 import { supabase } from '@/integrations/supabase/client';
@@ -38,7 +40,7 @@ type MetodePembayaran = 'Cash' | 'QRIS' | 'Transfer';
 function Bidang({ label, children, lebar }: { label: string; children: ReactNode; lebar?: boolean }) {
   return (
     <label className={`block text-sm ${lebar ? 'sm:col-span-2' : ''}`}>
-      <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
+      <span className="text-xs font-semibold text-muted-foreground">{label}</span>
       {children}
     </label>
   );
@@ -87,6 +89,14 @@ export function FormulirPemesanan({
   const [dayModeDate, setDayModeDate] = useState('');
   const [scheduledDate, setScheduledDate] = useState(initialSlot?.date ?? '');
   const [scheduledTime, setScheduledTime] = useState(initialSlot?.time ?? '');
+  const [clockMs,setClockMs]=useState(()=>Date.now());
+  useEffect(()=>{
+    if(scheduled)return;
+    const update=()=>setClockMs(Date.now());
+    const id=window.setInterval(update,30_000);
+    window.addEventListener('focus',update);
+    return()=>{window.clearInterval(id);window.removeEventListener('focus',update);};
+  },[scheduled]);
   const [methods, setMethods] = useState<MetodePembayaran[]>(['QRIS']);
   const [nominal, setNominal] = useState<Record<string, string>>({});
   const method = methods[0] ?? '';
@@ -197,13 +207,15 @@ export function FormulirPemesanan({
   const selectedRoomType = roomTypes.rows.find(roomType => roomType.id === selectedRoom?.room_type_id);
   const selectedPackage = packages.rows.find(pack => pack.id === packageId);
 
+  function priceForRoomType(typeId:string,targetPackageId:string,targetDayMode=dayMode){
+    const type=roomTypes.rows.find(row=>row.id===typeId);
+    if(!type?.pricing_group)return 0;
+    const price=packagePrices.rows.find(item=>
+      item.package_id===targetPackageId&&item.pricing_group===type.pricing_group);
+    return price?Number(targetDayMode==='weekday'?price.weekday_price:price.weekend_price):0;
+  }
   function priceForPackage(targetPackageId: string, targetDayMode = dayMode) {
-    if (!selectedRoomType?.pricing_group) return 0;
-    const price = packagePrices.rows.find(
-      item => item.package_id === targetPackageId && item.pricing_group === selectedRoomType.pricing_group,
-    );
-    if (!price) return 0;
-    return Number(targetDayMode === 'weekday' ? price.weekday_price : price.weekend_price);
+    return selectedRoom?priceForRoomType(selectedRoom.room_type_id,targetPackageId,targetDayMode):0;
   }
 
   const selectedPrice = selectedPackage ? priceForPackage(selectedPackage.id) : 0;
@@ -269,16 +281,49 @@ export function FormulirPemesanan({
     }
   }, [mode, methods, selectedPrice, total]);
 
-  const availableRooms = rooms.rows.filter(
-    room => room.active && (scheduled || room.status === 'ready'),
-  );
+  // The date/time is chosen first for Reservasi so all room/type/package
+  // options below reflect the actual requested stay. LIVE RPC rechecks at save.
+  const wibToday=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',
+    year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(clockMs));
+  const operatingDate=scheduled?scheduledDate:wibToday;
+  const slotCheckIn=scheduled?quoteCheckInWib(scheduledDate,scheduledTime):
+    new Date(clockMs).toISOString();
+  const slotStartMs=slotCheckIn&&Number.isFinite(Date.parse(slotCheckIn))
+    ? Date.parse(slotCheckIn):null;
+  const dayModeReady=dayModeDate===operatingDate;
+  const typedPackages=paketTerurut(packages.rows) as BookablePackage[];
+  const scheduledTransactions=transactions.rows as RoomBlock[];
+  const availableRooms=rooms.rows.filter(room=>room.active&&
+    (offer?.room_id===room.id || (dayModeReady && hasBookablePackage(
+      room,typedPackages,slotStartMs,scheduled,scheduledTransactions,priceForRoomType))));
   const [typeChoice, setTypeChoice] = useState('');
   const activeTypeId = typeChoice || selectedRoom?.room_type_id || '';
-  const roomsOfType = availableRooms.filter(room => room.room_type_id === activeTypeId)
-    .sort((a, b) => a.room_number.localeCompare(b.room_number, 'id', { numeric: true }));
-  const typesWithRooms = tipeKamarTerurut(roomTypes.rows.filter(t => availableRooms.some(r => r.room_type_id === t.id)));
-  const paketUrut = paketTerurut(packages.rows);
-  const selectedRoomUnavailable = mode === 'check_in' && Boolean(selectedRoom) && !availableRooms.some(room => room.id === roomId);
+  const roomsOfType=availableRooms.filter(room=>room.room_type_id===activeTypeId)
+    .sort((a,b)=>a.room_number.localeCompare(b.room_number,'id',{numeric:true}));
+  const typesWithRooms=tipeKamarTerurut(roomTypes.rows.filter(t=>
+    availableRooms.some(r=>r.room_type_id===t.id)));
+  const paketUrut=typedPackages.filter(pack=>{
+    if(!selectedRoom || !dayModeReady || slotStartMs===null)return false;
+    if(priceForPackage(pack.id)<=0)return false;
+    const window=packageStayWindow(pack,slotStartMs);
+    return !!window&&isRoomAvailableForSlot(selectedRoom,window,scheduledTransactions,scheduled);
+  });
+  const selectedRoomUnavailable=!offer&&Boolean(selectedRoom)&&
+    dayModeReady&&slotStartMs!==null&&
+    !availableRooms.some(room=>room.id===roomId);
+  const selectedPackageUnavailable=!offer&&Boolean(selectedPackage)&&
+    dayModeReady&&slotStartMs!==null&&
+    !paketUrut.some(pack=>pack.id===packageId);
+  useEffect(()=>{
+    if(offer||!dayModeReady||slotStartMs===null)return;
+    if(roomId&&!availableRooms.some(room=>room.id===roomId)){
+      setRoomId('');setPackageId('');setTypeChoice('');
+    }else if(packageId&&!paketUrut.some(pack=>pack.id===packageId)){
+      setPackageId('');
+    }
+  // Eligibility derived from server-refreshed inventory, transactions and season.
+  },[offer,dayModeReady,slotStartMs,roomId,packageId,
+     rooms.rows,transactions.rows,packages.rows,packagePrices.rows,roomTypes.rows,dayMode]);
 
   const dataLoading =
     rooms.loading || roomTypes.loading || packages.loading || packagePrices.loading ||
@@ -320,12 +365,12 @@ export function FormulirPemesanan({
       }
       const nextDayMode = data as DayMode;
       setDayMode(nextDayMode);
-      if (scheduled) setDayModeDate(operationalDate);
+      setDayModeDate(operationalDate);
     }
     void resolveDayMode();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, scheduledDate, selectedPackage?.id, selectedPrice]);
+  }, [mode, scheduledDate, wibToday]);
 
   function handlePackageChange(nextPackageId: string) {
     setPackageId(nextPackageId);
@@ -352,7 +397,12 @@ export function FormulirPemesanan({
       return;
     }
     if (!quoteDayReady) {
-      setError('Jenis hari dan tarif tanggal check-in masih diverifikasi. Pilih kembali tanggal jika belum muncul.');
+      setError('Season dan tarif tanggal Check-in masih diverifikasi. Pilih kembali tanggal jika belum muncul.');
+      return;
+    }
+    if (selectedRoomUnavailable||selectedPackageUnavailable||
+       !paketUrut.some(pack=>pack.id===packageId)) {
+      setError('Kamar atau paket tidak tersedia untuk tanggal/jam Check-in yang dipilih.');
       return;
     }
     if (quoteMinimumDp === null) {
@@ -412,6 +462,11 @@ export function FormulirPemesanan({
     setError('');
     if (isOffer) { await saveOffer(); return; }
     if (dataError || dataLoading) { setError('Data belum siap. Coba lagi sebentar.'); return; }
+    if (!dayModeReady || slotStartMs===null || selectedRoomUnavailable ||
+      selectedPackageUnavailable || !paketUrut.some(pack=>pack.id===packageId)) {
+      setError('Season, kamar, atau paket belum tersedia untuk waktu Check-in yang dipilih. Perbarui pilihan.');
+      return;
+    }
 
     const normalizedPhone = bookingPhoneInput(matchedGuest?.phone ?? phone);
     const normalizedName = matchedGuest?.full_name ?? name.trim();
@@ -610,7 +665,7 @@ export function FormulirPemesanan({
             <div className="ci-grid">
               <section className="ci-pane"><h3><UserRound />Identitas Tamu</h3><div className="ci-fields">
                 <div className="relative z-20" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchFocus(null); }}>
-                  <Bidang label="Nomor WhatsApp"><input required type="tel" inputMode="tel" maxLength={32} value={phone}
+                  <Bidang label="No. WhatsApp"><input required type="tel" inputMode="tel" maxLength={32} value={phone}
                     {...lookupAttributes('phone')}
                     readOnly={Boolean(offer)} onFocus={() => focusGuest('phone')} onKeyDown={navigateGuests}
                     onChange={event => {
@@ -624,29 +679,67 @@ export function FormulirPemesanan({
                   {searchFocus === 'phone' && <Saran id={guestLookupId + '-phone'} items={suggestions} active={suggestionIndex} onPick={pilihTamu} />}
                 </div>
                 <div className="relative z-10" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchFocus(null); }}>
-                  <Bidang label="Nama Tamu"><input required maxLength={100} value={matchedGuest?.full_name ?? name}
+                  <Bidang label="Nama Lengkap"><input required maxLength={100} value={matchedGuest?.full_name ?? name}
                     {...lookupAttributes('name')}
                     readOnly={Boolean(offer || matchedGuest)} onFocus={() => focusGuest('name')} onKeyDown={navigateGuests}
                     onChange={event => { setName(event.target.value); setError(''); focusGuest('name'); }} className={fieldClass}
                     placeholder="Ketik sebagian nama untuk mencari tamu" /></Bidang>
                   {searchFocus === 'name' && <Saran id={guestLookupId + '-name'} items={suggestions} active={suggestionIndex} onPick={pilihTamu} />}
                 </div>
-                <Bidang label="Alamat"><input required maxLength={500} value={address}
-                  readOnly={Boolean(offer)} onChange={event => { setAddress(event.target.value); setAddressEdited(true); setError(''); }}
-                  onBlur={() => { if (addressEdited) setAddress(current => formatGuestAddress(current)); }} className={fieldClass} /></Bidang>
+                <Bidang label="Alamat">
+                  <KelurahanAddressInput value={address} readOnly={Boolean(offer)}
+                    className={fieldClass}
+                    onChange={next=>{setAddress(next);setAddressEdited(true);setError('');}}/>
+                </Bidang>
                 <Bidang label="Jumlah Tamu"><div className={readClass}>{jumlahTamu}</div></Bidang>
               </div>{matchedGuest && <p className="ci-notice">Tamu terdaftar: <strong>{matchedGuest.full_name}</strong> . Perubahan alamat akan tersimpan saat formulir berhasil disimpan.</p>}</section>
               <section className="ci-pane"><h3><BedDouble />Rincian Menginap</h3><div className="ci-fields">
-                <Bidang label="Tipe Kamar"><select required disabled={Boolean(offer)} value={activeTypeId} onChange={event => { setTypeChoice(event.target.value); handleRoomChange(''); }} className={fieldClass}><option value="">Pilih tipe kamar</option>{typesWithRooms.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Bidang>
-                <Bidang label="Nomor Kamar"><select required disabled={!activeTypeId || Boolean(offer)} value={roomId} onChange={event => handleRoomChange(event.target.value)} className={fieldClass}><option value="">{activeTypeId ? 'Pilih nomor kamar' : 'Pilih tipe kamar terlebih dahulu'}</option>{selectedRoomUnavailable && selectedRoom && <option value={selectedRoom.id} disabled>Kamar {selectedRoom.room_number} · Belum tersedia</option>}{roomsOfType.map(room => <option key={room.id} value={room.id}>Kamar {room.room_number}</option>)}</select></Bidang>
                 {scheduled && <>
-                <Bidang label="Tanggal Check-in"><input required type="date" readOnly={Boolean(offer)} value={scheduledDate} onChange={event => { setError(''); setDayModeDate(''); setScheduledDate(event.target.value); }} className={fieldClass} /></Bidang>
-                <Bidang label="Jam Check-in"><input required type="time" readOnly={Boolean(offer)} value={scheduledTime} onChange={event => { setScheduledTime(event.target.value); setError(''); }} className={fieldClass} /></Bidang>
+                  <Bidang label="Tanggal Check-in"><input required type="date" readOnly={Boolean(offer)}
+                    value={scheduledDate} onChange={event=>{setError('');setDayModeDate('');setScheduledDate(event.target.value);}} className={fieldClass}/></Bidang>
+                  <Bidang label="Jam Check-in"><input required type="time" readOnly={Boolean(offer)}
+                    value={scheduledTime} onChange={event=>{setScheduledTime(event.target.value);setError('');}} className={fieldClass}/></Bidang>
                 </>}
-                <Bidang label="Pilih Paket"><select required disabled={!selectedRoomType?.pricing_group || Boolean(offer)} value={packageId} onChange={event => handlePackageChange(event.target.value)} className={fieldClass}><option value="">{selectedRoomType?.pricing_group ? 'Pilih paket' : 'Pilih kamar terlebih dahulu'}</option>{paketUrut.map(pack => { const price = priceForPackage(pack.id); return <option key={pack.id} value={pack.id} disabled={price <= 0}>{pack.name}</option>; })}</select></Bidang>
-                <Bidang label={`Harga Kamar (${dayMode === 'weekday' ? 'WEEKDAY' : 'WEEKEND'})`}><div className={readClass}>{selectedPrice > 0 ? rupiah(selectedPrice) : '—'}</div></Bidang>
-                {mode === 'check_in' && <Bidang label="TAMU TAMBAHAN (RP. 50.000/ORANG)"><input type="number" min={0} max={18} step={1} value={extraGuests} onChange={event => setExtraGuests(event.target.value)} onFocus={event => event.currentTarget.select()} className={fieldClass} /></Bidang>}
-              </div>{selectedRoomUnavailable && <p role="alert" className="ci-notice text-destructive">Kamar belum tersedia untuk Check-in Langsung. Pilih kamar tersedia; Check-in ganda tidak diizinkan.</p>}</section>
+                <Bidang label="Season"><div className={readClass} aria-readonly="true">
+                  {dayModeReady?(dayMode==='weekday'?'Weekday':'Weekend'):'Memeriksa kalender…'}
+                </div></Bidang>
+                <Bidang label="Tipe Kamar"><select required disabled={Boolean(offer)||!dayModeReady||slotStartMs===null}
+                  value={activeTypeId} onChange={event=>{setTypeChoice(event.target.value);handleRoomChange('');}}
+                  className={fieldClass}>
+                  <option value="">Pilih tipe kamar tersedia</option>
+                  {typesWithRooms.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+                </select></Bidang>
+                <Bidang label="No. Kamar"><select required disabled={!activeTypeId||Boolean(offer)}
+                  value={roomId} onChange={event=>handleRoomChange(event.target.value)} className={fieldClass}>
+                  <option value="">{activeTypeId?'Pilih kamar tersedia':'Pilih tipe kamar dahulu'}</option>
+                  {roomsOfType.map(room=><option key={room.id} value={room.id}>Kamar {room.room_number}</option>)}
+                </select></Bidang>
+                <Bidang label="Pilih Paket"><select required disabled={!selectedRoomType?.pricing_group||Boolean(offer)||!dayModeReady||slotStartMs===null}
+                  value={packageId} onChange={event=>handlePackageChange(event.target.value)} className={fieldClass}>
+                  <option value="">Pilih paket sesuai waktu</option>
+                  {paketUrut.map(pack=><option key={pack.id} value={pack.id}>{pack.name}</option>)}
+                </select></Bidang>
+                <Bidang label="Harga Kamar"><div className={readClass} aria-readonly="true">
+                  {selectedPrice>0&&!selectedRoomUnavailable&&!selectedPackageUnavailable?rupiah(selectedPrice):'—'}
+                </div></Bidang>
+                {mode==='check_in'&&<Bidang label="Tamu Tambahan :">
+                  <div className="ci-extra-guest-input">
+                    <input type="number" min={0} max={18} step={1} value={extraGuests}
+                      onChange={event=>setExtraGuests(event.target.value)}
+                      onFocus={event=>event.currentTarget.select()} className={fieldClass}/>
+                    <small>Rp50.000/orang</small>
+                  </div>
+                </Bidang>}
+              </div>
+              {dayModeReady&&slotStartMs!==null&&availableRooms.length===0&&!offer&&
+                <p role="status" className="ci-notice">Tidak ada kamar dan paket yang cocok pada waktu ini.
+                  Ubah tanggal/jam, atau periksa status kamar terlebih dahulu.</p>}
+              {(selectedRoomUnavailable||selectedPackageUnavailable)&&
+                <p role="alert" className="ci-notice text-destructive">
+                  Kamar atau paket tidak lagi tersedia untuk waktu ini. Silakan pilih ulang.</p>}
+              <p className="ci-notice">Kamar dan paket hanya ditampilkan jika sesuai jam operasional,
+                tarif resmi, status kamar, dan jadwal Booking. Validasi akhir dilakukan oleh server saat menyimpan.</p>
+              </section>
               {!isOffer && <><section className="ci-pane"><h3><CreditCard />Pembayaran</h3><p className="ci-method-label">Metode Pembayaran (maks. {featureFlags.combinedPayment && !offer ? '2' : '1'})</p><div className="ci-methods">{(['Cash', 'QRIS', 'Transfer'] as MetodePembayaran[]).map(m => <Button key={m} type="button" variant="outline" aria-pressed={methods.includes(m)} disabled={!methods.includes(m) && methods.length >= 2} onClick={() => toggleMethod(m)}>{m.toUpperCase()}</Button>)}</div><div className="ci-fields">{methods.map(m => <Bidang key={m} label={`Nominal ${m.toUpperCase()}${mode === 'booking' && minimumDp !== null && m === methods[0] ? ` (DP min. ${rupiah(minimumDp)})` : ''}`}><RupiahInput required min={0} max={total > 0 ? total : undefined} value={nominal[m] ?? '0'} readOnly={mode === 'check_in' && methods.length === 1} onChange={value => setNominal(n => ({ ...n, [m]: value }))} onFocus={event => event.currentTarget.select()} className={fieldClass} /></Bidang>)}</div>{methods.length > 1 && <p className="ci-notice">{featureFlags.combinedPayment ? 'Dua metode dicatat dalam satu transaksi dengan riwayat pembayaran masing-masing.' : 'Pembayaran gabungan belum diaktifkan.'}</p>}</section>
               <section className="ci-pane"><h3><FileText />Ringkasan Pembayaran</h3><div className="ci-summary"><Baris k="Harga kamar" v={rupiah(selectedPrice)} /><Baris k={`Tamu tambahan (${extra.tambahan} × ${rupiah(extra.tarif)})`} v={rupiah(extra.total)} /><div className="ci-total"><span>Total Tagihan</span><span>{rupiah(total)}</span></div>{methods.map(m => <Baris key={m} k={`Dibayar ${m.toUpperCase()}`} v={rupiah(Math.max(0, Number(nominal[m]) || 0))} />)}<div className="ci-balance"><span>Sisa Tagihan</span><span>{rupiah(Math.max(0, total - paymentTotal))}</span></div></div>{mode === 'booking' && minimumDp !== null && <p className="ci-notice">Minimum DP {setting?.minimum_dp_mode === 'PERCENTAGE' ? `${Number(setting.minimum_dp_value)}%` : 'Owner'}: {rupiah(minimumDp)}</p>}{extra.tambahan > 0 && !extraGuestOn && <p className="ci-notice text-destructive">Biaya tamu tambahan belum dapat disimpan sistem, menunggu persetujuan Owner.</p>}</section></>}
             </div>
@@ -680,7 +773,9 @@ export function FormulirPemesanan({
             {!isOffer && isTraining && <p className="ci-notice">Training {trainingStatus === 'ACTIVE' ? 'aktif' : 'menunggu validasi'}: transaksi memakai sesi kas Owner/Supervisor yang ditugaskan.</p>}
             {!isOffer && selectedPrice > 0 && <p className="ci-notice">{activeSession ? 'Sesi kas aktif terhubung otomatis ke pembayaran.' : needsAssistedContext ? 'Sesi bantuan belum ditentukan. Buka halaman Keuangan untuk memilih konteks sesi aktif.' : 'Belum ada sesi kas aktif. Buka sesi sebelum mencatat pembayaran.'}</p>}
             {error && <p role="alert" className="ci-notice text-destructive">{error}</p>}
-            <footer className="ci-footer"><p className="ci-reminder"><Info />{isOffer ? 'Kirim rincian harga dan lampiran QRIS resmi secara manual. Nomor TRX belum diterbitkan.' : 'Pastikan paket yang dipilih telah sesuai dengan waktu yang dibutuhkan'}</p><div className={isOffer ? 'ci-footer-actions max-w-full flex-wrap' : 'ci-footer-actions'}><Button type="button" variant="outline" disabled={saving} onClick={onClose}>Batal</Button><Button type="submit" disabled={saving || (isOffer ? quoteLoading : dataLoading) || selectedRoomUnavailable}>{saving ? 'Menyimpan…' : isOffer ? 'Simpan Reservasi & Lihat Kartu' : offer ? 'Verifikasi Pembayaran & Terbitkan TRX' : mode === 'booking' ? 'Booking' : 'Check-in'}</Button></div></footer>
+            <footer className="ci-footer"><p className="ci-reminder"><Info />{isOffer ? 'Kirim rincian harga dan lampiran QRIS resmi secara manual. Nomor TRX belum diterbitkan.' : 'Pastikan paket yang dipilih telah sesuai dengan waktu yang dibutuhkan'}</p><div className={isOffer ? 'ci-footer-actions max-w-full flex-wrap' : 'ci-footer-actions'}><Button type="button" variant="outline" disabled={saving} onClick={onClose}>Batal</Button><Button type="submit" disabled={saving || (isOffer ? quoteLoading : dataLoading) || !dayModeReady ||
+              slotStartMs===null || selectedRoomUnavailable || selectedPackageUnavailable ||
+              (!offer && !paketUrut.some(pack=>pack.id===packageId))}>{saving ? 'Menyimpan…' : isOffer ? 'Simpan Reservasi & Lihat Kartu' : offer ? 'Verifikasi Pembayaran & Terbitkan TRX' : mode === 'booking' ? 'Booking' : 'Check-in'}</Button></div></footer>
           </form>
         )}
       </div>
