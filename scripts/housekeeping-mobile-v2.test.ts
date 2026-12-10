@@ -190,3 +190,32 @@ test('P26 checklist shows 72h linen decision before all seven checks, and room d
   expect(css).toContain('.hk-v2-page-header { padding: 8px 0 17px; }');
   expect(css).not.toContain('.hk-v2-page-header { margin-bottom: 14px;');
 });
+
+
+test('LIVE compatibility: missing 72h RPC does not freeze Housekeeping completion', () => {
+  expect(checklist).toContain('isLinenRpcMissing');
+  expect(checklist).toContain('setLegacyFallback(missing)');
+  expect(checklist).toContain("Mode operasional sementara: ganti sprei baru secara fisik");
+  expect(checklist).toContain("linenChoice === 'changed' && allChecksPassed");
+  expect(checklist).toContain("legacyFallback || !linenReading || !canStillClean");
+  expect(checklist).toContain("(!linenReading && !legacyFallback)");
+  expect(checklist).toContain("legacyFallback ? saveLegacyFallback() : save()");
+  expect(checklist).toContain("rpc('record_housekeeping_maintenance'");
+  expect(checklist).toContain("rpc('complete_housekeeping_checklist'");
+  expect(checklist).toContain("supabase.from('housekeeping_maintenance')");
+  expect(checklist).toContain("supabase.from('housekeeping_checklists')");
+  expect(checklist).toContain("if (data.room_id !== roomId || data.result !== 'passed')");
+  expect(checklist).toContain("Hasil belum dipastikan. Tekan Periksa Hasil");
+  expect(route).toContain('linenChecks.refresh()');
+  expect(route).not.toContain('linenChecks.refresh({ throwOnError: true })');
+});
+
+test('LIVE fallback never marks an X checklist READY or permits Masih Bersih without the official server', () => {
+  expect(checklist).toContain("const allChecksPassed = items.every(item => checks[item.key] === true)");
+  expect(checklist).toContain("legacyFallback || !linenReading || !canStillClean");
+  expect(checklist).toContain("Mode sementara hanya mengizinkan Ganti Sprei");
+  expect(checklist).toContain("if (!(await readLegacyReplacement()))");
+  expect(checklist).toContain("if (verified !== 'passed')");
+  expect(checklist).toContain("await onSaved('passed')");
+  expect(route).toContain("supabase.from('rooms').select('status')");
+});

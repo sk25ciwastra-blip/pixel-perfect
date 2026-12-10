@@ -148,7 +148,9 @@ function Halaman() {
       rooms.refresh({ throwOnError: true }),
       history.refresh({ throwOnError: true }),
       checklists.refresh({ throwOnError: true }),
-      linenChecks.refresh({ throwOnError: true }),
+      // This table is absent until the staged 72h migration reaches LIVE.
+      // Do not block room status/legacy checklist refresh during the cutover.
+      linenChecks.refresh(),
       maintenance.refresh({ throwOnError: true }),
     ]);
   }

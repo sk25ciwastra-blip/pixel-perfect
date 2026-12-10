@@ -15,7 +15,10 @@ test('initial deployment leaves old PWA ready transitions working until cutover'
   expect(sql).not.toContain('SELECT t.*');
 });
 test('room detail refreshes real physical changes and inspection decisions after saving',()=>{
-  expect(route).toContain('linenChecks.refresh({ throwOnError: true })');
+  // The LIVE linen table can be absent during the staged cutover.
+  // Only existing tables have a strict refresh; the optional one is best-effort.
+  expect(route).toContain('linenChecks.refresh()');
+  expect(route).not.toContain('linenChecks.refresh({ throwOnError: true })');
   expect(route).toContain('maintenance.refresh({ throwOnError: true })');
 });
 test('occupied stay deadline is anchored to linen replacement, never latest check-in',()=>{

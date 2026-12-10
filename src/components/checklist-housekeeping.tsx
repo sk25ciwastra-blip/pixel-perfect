@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Clock3, Layers, LockKeyhole, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { rpc, useTable } from '@/lib/data-live';
+import { supabase } from '@/integrations/supabase/client';
 import { canMarkLinenClean, linenDeadline, type LinenChoice, type LinenReading } from '@/lib/housekeeping-linen-policy';
 
 type ChecklistKey =
@@ -15,6 +16,10 @@ type ChecklistKey =
 
 type ChecklistState = Record<ChecklistKey, boolean | null>;
 type ReasonState = Record<ChecklistKey, string>;
+
+// Only an ABSENT server function authorizes the temporary strict fallback.
+const isLinenRpcMissing = (message: string) =>
+  /PGRST202|could not find the function|function.*does not exist|schema cache/i.test(message);
 
 const items: Array<{ key: ChecklistKey; label: string }> = [
   { key: 'towel_ok', label: 'Handuk: 2 buah' },
@@ -43,6 +48,7 @@ export function ChecklistHousekeeping({
   const [linenReading, setLinenReading] = useState<LinenReading | null>(null);
   const [linenChoice, setLinenChoice] = useState<LinenChoice | null>(null);
   const [linenError, setLinenError] = useState('');
+  const [legacyFallback, setLegacyFallback] = useState(false);
   const [linenLoading, setLinenLoading] = useState(true);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [serverClockOffsetMs, setServerClockOffsetMs] = useState(0);
@@ -51,14 +57,20 @@ export function ChecklistHousekeeping({
       const {data,error} = await rpc('hk_linen_status', {_room_id:roomId});
       if (error || !data || typeof data !== 'object' || !('server_now' in data))
         throw new Error(error?.message ?? 'Data sprei belum tersedia dari server.');
+      setLegacyFallback(false);
       setLinenReading(data as LinenReading);
       const serverTimestamp = Date.parse(String(data.server_now));
       if (Number.isFinite(serverTimestamp))
         setServerClockOffsetMs(serverTimestamp - Date.now());
       setLinenError('');
       setNowMs(Date.now());
-    } catch {
-      setLinenError('Riwayat sprei belum bisa diverifikasi. Pencatatan ditahan agar tidak salah.');
+    } catch (error) {
+      const missing = error instanceof Error && isLinenRpcMissing(error.message);
+      setLegacyFallback(missing);
+      setLinenChoice(null);
+      setLinenError(missing
+        ? 'Server pemeriksaan sprei 72 jam belum aktif. Mode operasional sementara: ganti sprei baru secara fisik, lalu selesaikan seluruh 7 Checklist Kamar. Opsi Masih Bersih tetap dikunci.'
+        : 'Riwayat sprei belum bisa diverifikasi. Penyimpanan ditahan hingga koneksi dapat diperiksa.');
       setLinenReading(null);
     } finally { setLinenLoading(false); }
   }, [roomId]);
@@ -76,6 +88,11 @@ export function ChecklistHousekeeping({
   }, []);
   const canStillClean = Boolean(linenReading &&
     canMarkLinenClean(linenReading.last_changed_at, nowMs + serverClockOffsetMs));
+  // Legacy maintenance is an existing server-audited source, not an inferred
+  // or reconstructed 72h inspection history.
+  const legacyLastLinenChange = legacyFallback ? maintenance.rows
+    .filter(row => row.room_id === roomId && row.work_type === 'linen')
+    .sort((a,b)=>b.performed_at.localeCompare(a.performed_at))[0] : undefined;
   const lastChangeDisplay = (date: string | null | undefined) => date
     ? new Date(date).toLocaleString('id-ID', {timeZone:'Asia/Jakarta',day:'2-digit',
       month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+' WIB' : 'Belum tercatat';
@@ -107,8 +124,10 @@ export function ChecklistHousekeeping({
 
   const answeredCount = Object.values(checks).filter(value => value !== null).length;
   const missingReason = items.some(item => checks[item.key] === false && !reasons[item.key].trim());
-  const canSave = Boolean(linenReading && linenChoice) &&
-    (linenChoice !== 'still_clean' || canStillClean) &&
+  const allChecksPassed = items.every(item => checks[item.key] === true);
+  const canSave = Boolean(legacyFallback
+    ? linenChoice === 'changed' && allChecksPassed
+    : linenReading && linenChoice && (linenChoice !== 'still_clean' || canStillClean)) &&
     answeredCount === items.length && !missingReason;
   const [retryNeedsCheck, setRetryNeedsCheck] = useState(false);
   function attemptClose() {
@@ -152,6 +171,101 @@ export function ChecklistHousekeeping({
       throw new Error('Pencatatan berbeda dengan tindakan yang dikirim.');
     return data.result as 'passed' | 'needs_action';
   }, [roomId, linenChoice]);
+
+  // Emergency compatibility path for existing LIVE servers where the new
+  // 72h RPC is missing. It is intentionally stricter: ONLY physical linen
+  // replacement + seven PASSED checks may mark a room READY.
+  // The legacy complete RPC does not keep a needs_action room CLEANING, so
+  // do not submit negative answers through this path.
+  async function readLegacyChecklist() {
+    const {data,error} = await supabase.from('housekeeping_checklists')
+      .select('id,room_id,result').eq('id',checklistId.current).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) return null;
+    if (data.room_id !== roomId || data.result !== 'passed')
+      throw new Error('Hasil Checklist server tidak sesuai; kamar perlu diperiksa ulang.');
+    return 'passed' as const;
+  }
+  async function readLegacyReplacement() {
+    const {data,error} = await supabase.from('housekeeping_maintenance')
+      .select('id,room_id,work_type,location_code')
+      .eq('id',checklistId.current).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) return false;
+    if (data.room_id !== roomId || data.work_type !== 'linen' ||
+        data.location_code !== roomNumber)
+      throw new Error('ID pencatatan penggantian telah dipakai untuk tindakan berbeda.');
+    return true;
+  }
+  async function saveLegacyFallback() {
+    if (inFlight.current) return;
+    setMessage('');
+    if (linenChoice !== 'changed' || !allChecksPassed || !canSave) {
+      if (!committed.current && !uncertain) {
+        setMessage('Mode sementara mewajibkan Ganti Sprei dan 7 Checklist semuanya sesuai (✔).');
+        return;
+      }
+    }
+    inFlight.current = true;
+    setSaving(true);
+    try {
+      if (!committed.current) {
+        const alreadySaved = await readLegacyChecklist();
+        if (alreadySaved) {
+          committed.current = alreadySaved;
+        } else {
+          const recorded = await readLegacyReplacement();
+          if (!recorded) {
+            const {data:room, error:roomError} = await supabase.from('rooms')
+              .select('status').eq('id',roomId).single();
+            if (roomError || room?.status !== 'cleaning')
+              throw new Error('Status kamar bukan Sedang Dibersihkan. Muat ulang sebelum mencatat sprei.');
+            if (!window.confirm('Konfirmasi: Sprei Kamar ' + roomNumber +
+              ' BENAR-BENAR SUDAH DIGANTI secara fisik? Tindakan ini akan dicatat atas nama petugas.')) return;
+            setUncertain(true);
+            const {error} = await rpc('record_housekeeping_maintenance', {
+              _maintenance_id:checklistId.current,
+              _work_type:'linen',
+              _room_id:roomId,
+              _location_code:roomNumber,
+              _performed_by:null,
+              _note:'Penggantian sprei melalui Checklist Kamar — mode kompatibilitas server',
+            });
+            if (error && !(await readLegacyReplacement())) throw new Error(error.message);
+          }
+          if (!(await readLegacyReplacement()))
+            throw new Error('Catatan Ganti Sprei belum terverifikasi pada server.');
+          const {error} = await rpc('complete_housekeeping_checklist', {
+            _room_id:roomId,
+            _checklist_id:checklistId.current,
+            _towel_ok:true,_mineral_water_ok:true,_tissue_ok:true,_ashtray_ok:true,
+            _tv_remote_ok:true,_fan_ok:true,_exhaust_fan_ok:true,
+            _issue_note:'{}',
+          });
+          if (error && !(await readLegacyChecklist())) throw new Error(error.message);
+          const verified = await readLegacyChecklist();
+          if (verified !== 'passed') throw new Error('Checklist belum dapat diverifikasi di server.');
+          committed.current = verified;
+        }
+      }
+      setSaved(true);
+      setUncertain(false);
+      try {
+        await onSaved('passed');
+      } catch {
+        setMessage('Catatan sudah tersimpan. Status kamar belum berhasil dimuat; periksa ulang.');
+        return;
+      }
+      onClose();
+    } catch (error) {
+      setUncertain(true);
+      setMessage((error instanceof Error ? error.message : 'Koneksi terganggu.') +
+        ' Hasil belum dipastikan. Tekan Periksa Hasil untuk mengecek server dengan ID yang sama.');
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
+  }
 
   async function save() {
     if (inFlight.current) return;
@@ -259,13 +373,14 @@ export function ChecklistHousekeeping({
           </div>
           <div className="hk-v3-linen-info">
             <div><span>Terakhir Ganti Sprei</span>
-              <strong>{linenLoading ? 'Memuat riwayat…' : lastChangeDisplay(linenReading?.last_changed_at)}</strong></div>
+              <strong>{linenLoading ? 'Memuat riwayat…' :
+        lastChangeDisplay(legacyFallback ? legacyLastLinenChange?.performed_at : linenReading?.last_changed_at)}</strong></div>
             <div><span>Petugas Penggantian</span>
-              <strong>{linenReading?.last_changed_by ?? '—'}</strong></div>
+              <strong>{(legacyFallback ? legacyLastLinenChange?.performed_by_name : linenReading?.last_changed_by) ?? '—'}</strong></div>
             <div><span>Batas Maksimal 72 Jam</span>
               <strong>{linenReading?.last_changed_at
                 ? lastChangeDisplay(linenReading.deadline ?? linenDeadline(linenReading.last_changed_at))
-                : 'Wajib ganti sprei'}</strong></div>
+                : legacyFallback ? 'Mode sementara: wajib ganti' : 'Wajib ganti sprei'}</strong></div>
           </div>
           {linenError && <p className="hk-v3-linen-warning" role="alert">{linenError}</p>}
           {!linenLoading && linenReading && !canStillClean &&
@@ -273,19 +388,23 @@ export function ChecklistHousekeeping({
               Sudah mencapai 72 jam atau belum ada riwayat. Wajib Ganti Sprei.</p>}
           <div className="hk-v3-linen-choices" role="group" aria-label="Keputusan pemeriksaan sprei">
             <button type="button" aria-pressed={linenChoice==='still_clean'}
-              disabled={saving || saved || uncertain || linenLoading || !linenReading || !canStillClean}
+              disabled={saving || saved || uncertain || linenLoading || legacyFallback || !linenReading || !canStillClean}
               onClick={()=>setLinenChoice('still_clean')}>
               {canStillClean ? <CheckCircle2 aria-hidden="true"/> : <LockKeyhole aria-hidden="true"/>}
               <strong>Masih Bersih</strong>
               <small>{canStillClean ? 'Tidak mengubah tanggal ganti' : 'Terkunci'}</small>
             </button>
             <button type="button" aria-pressed={linenChoice==='changed'}
-              disabled={saving || saved || uncertain || linenLoading || !linenReading}
+              disabled={saving || saved || uncertain || linenLoading || (!linenReading && !legacyFallback)}
               onClick={()=>setLinenChoice('changed')}>
               <Layers aria-hidden="true"/>
               <strong>Ganti Sprei</strong><small>Catat penggantian saat Simpan</small>
             </button>
           </div>
+          {legacyFallback && <p className="hk-v3-linen-warning" role="status">
+            Mode sementara hanya mengizinkan Ganti Sprei dan tujuh pemeriksaan ✔.
+            Kamar bermasalah tetap perlu diperbaiki sebelum disimpan.
+          </p>}
           <p className="hk-v3-linen-hint">Pilih sesuai pemeriksaan fisik. Sprei kotor, basah, berbau,
             atau rusak harus diganti meskipun belum 72 jam.</p>
         </section>
@@ -385,7 +504,8 @@ export function ChecklistHousekeeping({
             <Button type="button" variant="outline" disabled={saving} onClick={attemptClose}>
               Batal
             </Button>
-            <Button type="button" disabled={saving || ((!canSave && !committed.current) && !uncertain)} onClick={() => void save()}>
+            <Button type="button" disabled={saving || ((!canSave && !committed.current) && !uncertain)}
+              onClick={() => void (legacyFallback ? saveLegacyFallback() : save())}>
               {saving ? 'Memproses…' : uncertain ? 'Periksa Hasil'
                 : saved ? 'Muat ulang status' : 'Simpan Hasil Pemeriksaan'}
             </Button>
