@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CheckCircle2, Clock3, Layers, LockKeyhole, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useTable } from '@/lib/data-live';
-import { supabase } from '@/integrations/supabase/client';
+import { rpc, useTable } from '@/lib/data-live';
+import { canMarkLinenClean, linenDeadline, type LinenChoice, type LinenReading } from '@/lib/housekeeping-linen-policy';
 
 type ChecklistKey =
   | 'towel_ok'
@@ -40,6 +40,45 @@ export function ChecklistHousekeeping({
   onSaved: (result: 'passed' | 'needs_action') => Promise<void>;
 }) {
   const maintenance = useTable('housekeeping_maintenance');
+  const [linenReading, setLinenReading] = useState<LinenReading | null>(null);
+  const [linenChoice, setLinenChoice] = useState<LinenChoice | null>(null);
+  const [linenError, setLinenError] = useState('');
+  const [linenLoading, setLinenLoading] = useState(true);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [serverClockOffsetMs, setServerClockOffsetMs] = useState(0);
+  const refreshLinen = useCallback(async () => {
+    try {
+      const {data,error} = await rpc('hk_linen_status', {_room_id:roomId});
+      if (error || !data || typeof data !== 'object' || !('server_now' in data))
+        throw new Error(error?.message ?? 'Data sprei belum tersedia dari server.');
+      setLinenReading(data as LinenReading);
+      const serverTimestamp = Date.parse(String(data.server_now));
+      if (Number.isFinite(serverTimestamp))
+        setServerClockOffsetMs(serverTimestamp - Date.now());
+      setLinenError('');
+      setNowMs(Date.now());
+    } catch {
+      setLinenError('Riwayat sprei belum bisa diverifikasi. Pencatatan ditahan agar tidak salah.');
+      setLinenReading(null);
+    } finally { setLinenLoading(false); }
+  }, [roomId]);
+  useEffect(() => { void refreshLinen(); }, [refreshLinen]);
+  useEffect(() => {
+    const sync = () => setNowMs(Date.now());
+    const id = window.setInterval(sync, 30_000);
+    window.addEventListener('focus',sync);
+    document.addEventListener('visibilitychange',sync);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('focus',sync);
+      document.removeEventListener('visibilitychange',sync);
+    };
+  }, []);
+  const canStillClean = Boolean(linenReading &&
+    canMarkLinenClean(linenReading.last_changed_at, nowMs + serverClockOffsetMs));
+  const lastChangeDisplay = (date: string | null | undefined) => date
+    ? new Date(date).toLocaleString('id-ID', {timeZone:'Asia/Jakarta',day:'2-digit',
+      month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+' WIB' : 'Belum tercatat';
   const checklistId = useRef(crypto.randomUUID());
   const [checks, setChecks] = useState<ChecklistState>({
     towel_ok: null,
@@ -68,10 +107,13 @@ export function ChecklistHousekeeping({
 
   const answeredCount = Object.values(checks).filter(value => value !== null).length;
   const missingReason = items.some(item => checks[item.key] === false && !reasons[item.key].trim());
-  const canSave = answeredCount === items.length && !missingReason;
+  const canSave = Boolean(linenReading && linenChoice) &&
+    (linenChoice !== 'still_clean' || canStillClean) &&
+    answeredCount === items.length && !missingReason;
+  const [retryNeedsCheck, setRetryNeedsCheck] = useState(false);
   function attemptClose() {
     if (saving) return;
-    if (!saved && (uncertain || answeredCount > 0) &&
+    if (!saved && (uncertain || answeredCount > 0 || linenChoice !== null) &&
         !window.confirm(uncertain
           ? 'Penyimpanan belum dapat dipastikan. Keluar dapat menyulitkan pemeriksaan hasil. Yakin keluar?'
           : 'Pemeriksaan belum disimpan. Yakin ingin keluar?')) return;
@@ -97,72 +139,96 @@ export function ChecklistHousekeeping({
         )[0]
     : undefined;
 
+
+  // A retry first checks the exact UUID. A network timeout is not a license
+  // to create a fresh linen record or falsely show a completed room.
+  const verifySaved = useCallback(async () => {
+    const { data, error } = await rpc('hk_linen_inspection_status',
+      {_inspection_id: checklistId.current});
+    if (error) throw new Error(error.message);
+    if (!data) return null;
+    if (data.room_id !== roomId || data.choice !== linenChoice ||
+      (data.result !== 'passed' && data.result !== 'needs_action'))
+      throw new Error('Pencatatan berbeda dengan tindakan yang dikirim.');
+    return data.result as 'passed' | 'needs_action';
+  }, [roomId, linenChoice]);
+
   async function save() {
     if (inFlight.current) return;
     setMessage('');
-
-    if (!committed.current && Object.values(checks).some((value) => value === null)) {
-      setMessage('Semua item checklist wajib dijawab.');
+    if (!linenChoice || !linenReading) {
+      setMessage('Periksa kondisi sprei terlebih dahulu.');
       return;
     }
-
-    if (
-      !committed.current && items.some(
-        (item) => checks[item.key] === false && !reasons[item.key].trim(),
-      )
-    ) {
-      setMessage('Setiap item bertanda X wajib memiliki alasan.');
+    if (linenChoice === 'still_clean' && !canStillClean && !uncertain && !committed.current) {
+      setMessage('Sprei sudah mencapai 72 jam. Pilih Ganti Sprei.');
       return;
     }
-
+    if (!committed.current && !canSave && !uncertain) {
+      setMessage('Lengkapi tujuh checklist dan alasan setiap item bermasalah.');
+      return;
+    }
     inFlight.current = true;
     setSaving(true);
-
     try {
       if (!committed.current) {
-        setUncertain(true);
-        const { error } = await supabase.rpc('complete_housekeeping_checklist', {
-          _room_id: roomId,
-          _checklist_id: checklistId.current,
-          _towel_ok: checks.towel_ok as boolean,
-          _mineral_water_ok: checks.mineral_water_ok as boolean,
-          _tissue_ok: checks.tissue_ok as boolean,
-          _ashtray_ok: checks.ashtray_ok as boolean,
-          _tv_remote_ok: checks.tv_remote_ok as boolean,
-          _fan_ok: checks.fan_ok as boolean,
-          _exhaust_fan_ok: checks.exhaust_fan_ok as boolean,
-          _issue_note: JSON.stringify(
-            Object.fromEntries(
-              items.map((item) => [item.key.replace(/_ok$/, ''), reasons[item.key].trim()]),
-            ),
-          ),
-        });
-
-        if (error) {
-          // PostgREST also returns transport errors here; preserve the submitted
-          // answers and idempotency key until the outcome is confirmed.
-          setMessage(error.message);
-          return;
+        if (uncertain || retryNeedsCheck) {
+          // Can recover a server-side commit without submitting again.
+          const verified = await verifySaved();
+          if (verified) {
+            committed.current = verified;
+            setSaved(true);setUncertain(false);setRetryNeedsCheck(false);
+          } else {
+            setRetryNeedsCheck(false);
+          }
         }
-
-        const result = Object.values(checks).every(Boolean)
-          ? 'passed'
-          : 'needs_action';
-        setUncertain(false);
-        committed.current = result;
-        setSaved(true);
+        if (!committed.current) {
+          setUncertain(true);
+          const { error } = await rpc('complete_housekeeping_checklist_with_linen', {
+            _room_id: roomId,
+            _checklist_id: checklistId.current,
+            _linen_choice: linenChoice,
+            _towel_ok: checks.towel_ok as boolean,
+            _mineral_water_ok: checks.mineral_water_ok as boolean,
+            _tissue_ok: checks.tissue_ok as boolean,
+            _ashtray_ok: checks.ashtray_ok as boolean,
+            _tv_remote_ok: checks.tv_remote_ok as boolean,
+            _fan_ok: checks.fan_ok as boolean,
+            _exhaust_fan_ok: checks.exhaust_fan_ok as boolean,
+            _issue_note: JSON.stringify(Object.fromEntries(
+              items.map(item => [item.key.replace(/_ok$/, ''), reasons[item.key].trim()]),
+            )),
+          });
+          if (error) {
+            const definitelyRejected = /72 jam|riwayat belum|wajib|tidak sedang dibersihkan|akses ditolak|format alasan|id pemeriksaan/i.test(error.message);
+            if (definitelyRejected) {
+              setUncertain(false);
+              void refreshLinen();
+            } else {
+              setRetryNeedsCheck(true);
+            }
+            setMessage(error.message);
+            return;
+          }
+          const result = await verifySaved();
+          if (!result) throw new Error('Penyimpanan belum bisa diverifikasi.');
+          committed.current = result;
+          setSaved(true);setUncertain(false);setRetryNeedsCheck(false);
+        }
       }
       try {
         await onSaved(committed.current);
       } catch {
-        setMessage('Checklist sudah tersimpan. Pemuatan ulang gagal. Coba muat ulang tanpa menyimpan kembali.');
+        setMessage('Pemeriksaan tersimpan. Status kamar belum berhasil dimuat; periksa ulang.');
         return;
       }
       onClose();
     } catch {
-      setMessage('Hasil penyimpanan belum dapat dipastikan. Coba lagi memakai ID checklist yang sama.');
+      setRetryNeedsCheck(true);
+      setUncertain(true);
+      setMessage('Hasil penyimpanan belum pasti. Pilih Periksa Hasil, jangan mengulangi dengan ID baru.');
     } finally {
-      inFlight.current = false;
+      inFlight.current=false;
       setSaving(false);
     }
   }
@@ -187,12 +253,50 @@ export function ChecklistHousekeeping({
           </Button>
         </div>
 
-        <div className="hk-v2-checklist-progress" aria-label="Progres pemeriksaan">
+        <section className="hk-v3-linen-check" aria-label="Tahap 1 pemeriksaan sprei">
+          <div className="hk-v3-linen-heading"><Layers aria-hidden="true" />
+            <div><h3>1. Pemeriksaan Sprei</h3><p>Wajib diperiksa sebelum Checklist Kamar</p></div>
+          </div>
+          <div className="hk-v3-linen-info">
+            <div><span>Terakhir Ganti Sprei</span>
+              <strong>{linenLoading ? 'Memuat riwayat…' : lastChangeDisplay(linenReading?.last_changed_at)}</strong></div>
+            <div><span>Petugas Penggantian</span>
+              <strong>{linenReading?.last_changed_by ?? '—'}</strong></div>
+            <div><span>Batas Maksimal 72 Jam</span>
+              <strong>{linenReading?.last_changed_at
+                ? lastChangeDisplay(linenReading.deadline ?? linenDeadline(linenReading.last_changed_at))
+                : 'Wajib ganti sprei'}</strong></div>
+          </div>
+          {linenError && <p className="hk-v3-linen-warning" role="alert">{linenError}</p>}
+          {!linenLoading && linenReading && !canStillClean &&
+            <p className="hk-v3-linen-warning"><LockKeyhole aria-hidden="true"/>
+              Sudah mencapai 72 jam atau belum ada riwayat. Wajib Ganti Sprei.</p>}
+          <div className="hk-v3-linen-choices" role="group" aria-label="Keputusan pemeriksaan sprei">
+            <button type="button" aria-pressed={linenChoice==='still_clean'}
+              disabled={saving || saved || uncertain || linenLoading || !linenReading || !canStillClean}
+              onClick={()=>setLinenChoice('still_clean')}>
+              {canStillClean ? <CheckCircle2 aria-hidden="true"/> : <LockKeyhole aria-hidden="true"/>}
+              <strong>Masih Bersih</strong>
+              <small>{canStillClean ? 'Tidak mengubah tanggal ganti' : 'Terkunci'}</small>
+            </button>
+            <button type="button" aria-pressed={linenChoice==='changed'}
+              disabled={saving || saved || uncertain || linenLoading || !linenReading}
+              onClick={()=>setLinenChoice('changed')}>
+              <Layers aria-hidden="true"/>
+              <strong>Ganti Sprei</strong><small>Catat penggantian saat Simpan</small>
+            </button>
+          </div>
+          <p className="hk-v3-linen-hint">Pilih sesuai pemeriksaan fisik. Sprei kotor, basah, berbau,
+            atau rusak harus diganti meskipun belum 72 jam.</p>
+        </section>
+        {linenChoice && <div className="hk-v3-linen-stage2"><h3>2. Checklist Kamar</h3>
+          <p>Tujuh pemeriksaan resmi setelah pengecekan sprei.</p></div>}
+        {linenChoice && <div className="hk-v2-checklist-progress" aria-label="Progres pemeriksaan">
           <div><span>Progres Pemeriksaan</span><span>{answeredCount}/{items.length} dijawab</span></div>
           <div className="hk-v2-checklist-progress-track"><div style={{ width: Math.round(answeredCount / items.length * 100) + '%' }} /></div>
-        </div>
+        </div>}
         <div className="space-y-3">
-          {items.map((item) => (
+          {linenChoice && items.map((item) => (
             <div
               key={item.key}
               className="hk-v2-checklist-item space-y-2"
@@ -281,8 +385,9 @@ export function ChecklistHousekeeping({
             <Button type="button" variant="outline" disabled={saving} onClick={attemptClose}>
               Batal
             </Button>
-            <Button type="button" disabled={saving || (!canSave && !committed.current)} onClick={() => void save()}>
-              {saving ? 'Memproses…' : saved ? 'Muat ulang status' : 'Simpan Hasil Pemeriksaan'}
+            <Button type="button" disabled={saving || ((!canSave && !committed.current) && !uncertain)} onClick={() => void save()}>
+              {saving ? 'Memproses…' : uncertain ? 'Periksa Hasil'
+                : saved ? 'Muat ulang status' : 'Simpan Hasil Pemeriksaan'}
             </Button>
           </div>
         </div>

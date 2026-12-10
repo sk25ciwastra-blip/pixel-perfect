@@ -1,3 +1,13 @@
+# SUPERSEDED — JANGAN GUNAKAN SPESIFIKASI SPREI P25 INI
+
+**Keputusan terbaru Owner:** Sprei diperiksa sebelum 7 Checklist Kamar; **Masih Bersih** diperbolehkan saat ada riwayat penggantian yang belum 72 jam. Jika 72 jam atau belum ada riwayat, wajib **Ganti Sprei**. Keputusan ini menggantikan peraturan P25 wajib ganti setiap Check-out dan 48 jam.
+
+Rujukan implementasi terbaru: `DOKUMEN_PROYEK/HOUSEKEEPING_P26_SPREI_72H_RELEASE_GATE_2026-12-10.md` dan `supabase/pending/20261210_housekeeping_sprei_72h_checklist_REVIEW_ONLY.sql`.
+
+Dokumen di bawah hanya arsip keputusan lama, **bukan panduan aktivasi LIVE**.
+
+---
+
 # Baturaden 25 — Housekeeping P25 Release Gate (10 Des 2026)
 ## Implementasi antarmuka yang siap diuji
 - Perawatan Berkala masuk ke **Tugas** dan **Riwayat**. Menu Lainnya tidak lagi menampilkan Perawatan.

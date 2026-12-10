@@ -14,8 +14,7 @@ const displayDate = (value: string) => new Date(value).toLocaleString('id-ID', {
   hour: '2-digit', minute: '2-digit',
 }) + ' WIB';
 const reasonLabel: Record<MaintenanceTask['reason'],string> = {
-  checkout: 'Wajib setelah Check-out',
-  stay: 'Melewati 48 jam selama menginap',
+  stay: 'Melewati 72 jam selama menginap',
   scheduled: 'Jatuh Tempo',
   early: 'Perlu dibersihkan lebih awal',
 };
@@ -233,18 +232,14 @@ export function PerawatanBerkala({
         <div className="hk-v3-maintenance-sheet-body">
           <div className="hk-v3-maintenance-facts">
             <div><span>Alasan tugas</span><strong>{reasonLabel[task.reason]}</strong></div>
-            <div><span>Jadwal</span><strong>{task.workType==='linen' && task.reason==='checkout'
-              ? 'Setiap Check-out' : task.workType==='linen' && task.reason==='stay'
-                ? 'Maksimal 48 jam' : 'Setiap '+task.intervalDays+' hari'}</strong></div>
+            <div><span>Jadwal</span><strong>{task.workType==='linen' && task.reason==='stay'
+              ? 'Maksimal 72 jam' : 'Setiap '+task.intervalDays+' hari'}</strong></div>
             <div><span>Terakhir dikerjakan</span><strong>{task.last ? displayDate(task.last.performed_at) : 'Belum tercatat'}</strong></div>
             <div><span>Pelaksana terakhir</span><strong>{task.last?.performed_by_name ?? '—'}</strong></div>
           </div>
           {task.blocked && <p className="hk-v3-maintenance-alert"><ShieldAlert />
             Menunggu akses kamar. Perawatan tidak dapat dicatat selesai ketika kamar berstatus Terisi.
             Untuk layanan saat tamu menginap, diperlukan mekanisme izin akses yang diaudit.</p>}
-          {task.workType==='linen' && task.reason==='checkout' &&
-            <p className="hk-v3-maintenance-alert"><Info /> Penggantian sprei wajib dicatat setelah Check-out.
-              Pengaman wajib di server sebelum kamar SIAP memerlukan aktivasi backend tersendiri.</p>}
           {!readOnly && !task.blocked && <>
             {canAssign && <label className="hk-v3-maintenance-field">Pelaksana
               <select value={performedBy} onChange={event=>setPerformedBy(event.target.value)}>

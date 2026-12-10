@@ -1,4 +1,5 @@
 import { maintenanceIsDue } from './maintenance-calendar';
+import { LINEN_LIMIT_MS } from './housekeeping-linen-policy';
 
 export type MaintenanceKind = 'linen' | 'fan' | 'toilet';
 export type MaintenanceTask = {
@@ -9,7 +10,7 @@ export type MaintenanceTask = {
   label: string;
   intervalDays: number;
   roomStatus?: string;
-  reason: 'checkout' | 'stay' | 'scheduled' | 'early';
+  reason: 'stay' | 'scheduled' | 'early';
   blocked: boolean;
   last?: { operational_date: string; performed_at: string; performed_by_name: string };
 };
@@ -38,12 +39,11 @@ export const toiletLocations = [
 export const maintenanceNames: Record<MaintenanceKind, string> = {
   linen: 'Ganti Sprei', fan: 'Perawatan Kipas', toilet: 'Perawatan Toilet',
 };
-const FORTY_EIGHT_HOURS = 48 * 60 * 60 * 1000;
 const getTime = (value?: string | null) => value ? Date.parse(value) : NaN;
 
 /**
- * Read-only derived tasks. The checkout/stay rules are NOT a replacement for
- * the server-side readiness gate and guest-authorized occupied-room access.
+ * Read-only derived tasks. Checkout linen is handled inside the seven-item
+ * checklist; 72h occupied-stay duties remain blocked until authorized access.
  */
 export function deriveMaintenanceTasks(args: {
   rooms: MaintenanceRoom[];
@@ -70,30 +70,26 @@ export function deriveMaintenanceTasks(args: {
       const last = latest.get(workType + ':' + locationCode);
       const performedAt = getTime(last?.performed_at);
       const roomTransactions = transactions.filter(row => row.room_id === room.id);
-      const lastCheckout = roomTransactions
-        .filter(row => row.status === 'check_out' && row.checked_out_at)
-        .sort((a,b) => getTime(b.checked_out_at) - getTime(a.checked_out_at))[0];
       const activeStay = roomTransactions
         .filter(row => row.status === 'check_in' && row.started_at)
         .sort((a,b) => getTime(b.started_at) - getTime(a.started_at))[0];
-      const checkoutTime = getTime(lastCheckout?.checked_out_at);
       const stayStarted = getTime(activeStay?.started_at);
-      const pendingCheckout = workType === 'linen' && room.status !== 'occupied' &&
-        Number.isFinite(checkoutTime) && (!Number.isFinite(performedAt) || performedAt < checkoutTime);
       const stayAnchor = Number.isFinite(performedAt) && performedAt > stayStarted ? performedAt : stayStarted;
       const stayDue = workType === 'linen' && room.status === 'occupied' &&
-        Number.isFinite(stayAnchor) && nowMs - stayAnchor >= FORTY_EIGHT_HOURS;
+        Number.isFinite(stayAnchor) && nowMs - stayAnchor >= LINEN_LIMIT_MS;
       const earlyFan = workType === 'fan' && issues.some(issue =>
         issue.room_id === room.id && issue.status !== 'SELESAI' &&
         issue.category === 'kebersihan' && /kipas/i.test(issue.description) &&
         (!Number.isFinite(performedAt) || getTime(issue.created_at) > performedAt));
-      const intervalDays = workType === 'linen' ? 2 : 14;
-      const scheduled = maintenanceIsDue(last?.operational_date, intervalDays, todayWib);
-      if (!pendingCheckout && !stayDue && !earlyFan && !scheduled) continue;
-      // A historic linen date alone must not imply a fresh linen obligation
-      // during occupied stays; the 48-hour event is the authoritative trigger.
-      if (workType === 'linen' && room.status === 'occupied' && !stayDue) continue;
-      const reason = pendingCheckout ? 'checkout' : stayDue ? 'stay' : earlyFan ? 'early' : 'scheduled';
+      const intervalDays = workType === 'linen' ? 3 : 14;
+      // Checkout inspections are part of the seven-item checklist, not a second
+      // separately actionable linen task. During occupied stays, show a due task
+      // at 72h but keep the existing occupied-room security block.
+      const scheduled = workType === 'fan' &&
+        maintenanceIsDue(last?.operational_date, intervalDays, todayWib);
+      if (workType === 'linen' && !stayDue) continue;
+      if (workType === 'fan' && !earlyFan && !scheduled) continue;
+      const reason = stayDue ? 'stay' : earlyFan ? 'early' : 'scheduled';
       items.push({
         key: workType + ':' + room.id, workType, roomId: room.id, locationCode,
         label: maintenanceNames[workType] + ' · Kamar ' + room.room_number,
@@ -121,8 +117,7 @@ export function deriveMaintenanceTasks(args: {
         performed_at: last.performed_at, performed_by_name: last.performed_by_name } } : {}),
     });
   }
-  const reasonOrder = (item: MaintenanceTask) => item.reason === 'checkout' ? 0 :
-    item.reason === 'stay' ? 1 : item.reason === 'early' ? 2 : 3;
+  const reasonOrder = (item: MaintenanceTask) => item.reason === 'stay' ? 0 : item.reason === 'early' ? 1 : 2;
   return items.sort((a,b) =>
     Number(a.blocked) - Number(b.blocked) ||
     reasonOrder(a) - reasonOrder(b) ||

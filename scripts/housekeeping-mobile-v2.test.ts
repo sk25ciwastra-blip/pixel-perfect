@@ -56,14 +56,14 @@ test('Saved checklist result is never displayed READY until the server confirms 
   expect(route).toContain("supabase.from('rooms').select('status')");
   expect(route).toContain("setCompletion({ roomNumber: room.room_number, status: data.status, checkedResult: result })");
   expect(route).toContain("completion.status === 'ready' && completion.checkedResult === 'passed'");
-  expect(checklist).toContain("supabase.rpc('complete_housekeeping_checklist'");
+  expect(checklist).toContain("rpc('complete_housekeeping_checklist_with_linen'");
   expect(checklist).toContain('const checklistId = useRef(crypto.randomUUID())');
   expect(checklist).toContain('if (inFlight.current) return');
   expect(checklist).toContain('setUncertain(true)');
   expect(checklist).toContain('if (!committed.current)');
 });
 
-test('All seven original checklist items retained, progress and sticky Save, no new database function', () => {
+test('All seven original checklist items retained after the mandatory linen stage', () => {
   for (const key of ['towel_ok', 'mineral_water_ok', 'tissue_ok', 'ashtray_ok',
     'tv_remote_ok', 'fan_ok', 'exhaust_fan_ok']) {
     expect(checklist).toContain(key);
@@ -146,7 +146,8 @@ test('one task = one recorded RPC, remote readback before success, and occupied-
   expect(src).toContain("supabase.from('housekeeping_maintenance')");
   expect(src).toContain('task.blocked || readOnly');
   expect(src).toContain('Menunggu akses kamar.');
-  expect(src).toContain('Setiap Check-out');
+  expect(src).toContain('Maksimal 72 jam');
+  expect(src).not.toContain('Wajib setelah Check-out');
   expect(src).toContain("mode === 'history'");
   expect(src).not.toContain('Promise.all(');
   expect(src).not.toContain('Catat (');
@@ -163,4 +164,29 @@ test('integrated history is a true three-way filter, not duplicated panels', () 
   expect(route).toContain("key:'cleaning',label:'Pembersihan'");
   expect(route).toContain("key:'maintenance',label:'Perawatan'");
   expect(css).toContain('.hk-v3-history-topfilter button[aria-pressed="true"]');
+});
+
+test('P26 checklist shows 72h linen decision before all seven checks, and room detail shows real last change',()=>{
+  const policy=readFileSync('src/lib/housekeeping-linen-policy.ts','utf8');
+  const server=readFileSync('supabase/pending/20261210_housekeeping_sprei_72h_checklist_REVIEW_ONLY.sql','utf8');
+  expect(policy).toContain('LINEN_LIMIT_HOURS = 72');
+  expect(checklist).toContain('1. Pemeriksaan Sprei');
+  expect(checklist).toContain('2. Checklist Kamar');
+  expect(checklist).toContain('Masih Bersih');
+  expect(checklist).toContain('Ganti Sprei');
+  expect(checklist).toContain('hk_linen_status');
+  expect(checklist).toContain('hk_linen_inspection_status');
+  expect(checklist).toContain('canMarkLinenClean');
+  expect(checklist).toContain('{linenChoice && items.map');
+  expect(checklist).toContain("rpc('complete_housekeeping_checklist_with_linen'");
+  expect(checklist).not.toContain("supabase.rpc('complete_housekeeping_checklist'");
+  expect(route).toContain('Informasi Sprei');
+  expect(route).toContain('Buka Checklist · Sprei + 7 Item');
+  expect(route).toContain('Pemeriksaan Sprei');
+  expect(route).toContain('linenRoomChecks(selectedRoom.id)');
+  expect(server).toContain("CHECK (choice IN ('still_clean','changed'))");
+  expect(server).toContain('BEFORE UPDATE OF status ON public.rooms');
+  expect(css).toContain('.hk-v3-linen-choices');
+  expect(css).toContain('.hk-v2-page-header { padding: 8px 0 17px; }');
+  expect(css).not.toContain('.hk-v2-page-header { margin-bottom: 14px;');
 });
