@@ -150,6 +150,13 @@
   color: #13603d;
   border-color: #9accac;
 }
+.kf-halaman .kf-setoran-allocation-badge[data-status="TERCAKUP_DI_PENERUS"] {
+  background: #eaf3f7;
+  color: #225c73;
+  border-color: #a7c7d8;
+  white-space: normal;
+  text-align: center;
+}
 .kf-halaman .kf-setoran-allocation-badge[data-status="MENUNGGU"],
 .kf-halaman .kf-setoran-history-badge[data-status="MENUNGGU_KONFIRMASI_OWNER"] {
   background: #fff1ce;
