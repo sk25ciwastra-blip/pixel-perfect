@@ -293,9 +293,9 @@ function RekeningOwner() {
 
 /**
  * Always use the same 3D square emblem frame for every provider.
- * AlloBank's mark is reproduced from the supplied yellow/white logo reference;
- * Mandiri's yellow wave is based on the supplied official visual reference.
- * Provider text remains independently readable at small sizes.
+ * The two small bundled image marks are cropped from the Owner-provided
+ * AlloBank and Mandiri references; the bank name remains readable beside them.
+ * They load locally without relying on third-party favicon availability.
  */
 const providerDomains:Record<string,string>={
   bca:'bca.co.id',bri:'bri.co.id',bni:'bni.co.id',
@@ -313,13 +313,10 @@ function ProviderMark({slug,channel,name}:{
   const domain=providerDomains[slug];
   return <span className={`owner-account-mark${isAlloBank?' owner-account-mark--allo':''}${isMandiri?' owner-account-mark--mandiri':''}`}
     aria-hidden="true">
-    {isAlloBank?<span className="owner-account-allo-emblem">
-        <strong>allo</strong><span>bank</span>
-      </span>:
-      isMandiri?<svg viewBox="0 0 92 38" role="presentation" focusable="false"
-        className="owner-account-mandiri-wave">
-        <path fill="#FFCC12" d="M4 25.2C16 16.1 26.5 9 35.2 8.2c5.7-.5 8.9 4.7 13 8.2 5.7 4.8 9.9 4.1 16.3.2 7.3-4.5 10.5-5 15.2-1.3L88 22c-5.2-1.1-10.4-1.7-14.7.8-11.5 6.6-16.2 6.9-24.8.2-5.7-4.4-8-4.6-12.6-1.2-8.5 6.3-17.5 9.6-31.9 3.4Z"/>
-      </svg>:
+    {isAlloBank?<img src="/assets/banks/allobank-official-96.webp"
+        alt="" width={44} height={44} loading="lazy"/>:
+      isMandiri?<img src="/assets/banks/mandiri-official-mark-96.webp"
+        alt="" width={44} height={44} loading="lazy"/>:
       domain&&!broken?<img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`}
         alt="" title={name} width={40} height={40} loading="lazy" referrerPolicy="no-referrer"
         onError={()=>setBroken(true)}/>:
