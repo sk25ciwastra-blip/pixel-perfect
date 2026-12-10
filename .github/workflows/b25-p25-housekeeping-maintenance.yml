@@ -1,0 +1,28 @@
+name: B25 P25 Housekeeping Maintenance Integration
+
+on:
+  pull_request:
+    paths:
+      - 'src/routes/housekeeping.tsx'
+      - 'src/components/perawatan-berkala.tsx'
+      - 'src/lib/housekeeping-maintenance-tasks.ts'
+      - 'src/components/housekeeping-mobile-nav.tsx'
+      - 'src/components/housekeeping-v2.css'
+      - 'scripts/housekeeping-maintenance-integration.test.cjs'
+      - 'scripts/maintenance-calendar.test.cjs'
+      - 'scripts/housekeeping-mobile-v2.test.ts'
+      - '.github/workflows/b25-p25-housekeeping-maintenance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  maintenance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun test scripts/housekeeping-maintenance-integration.test.cjs scripts/maintenance-calendar.test.cjs scripts/housekeeping-mobile-v2.test.ts scripts/housekeeping-queue.test.cjs
+      - run: bun run build
+      - run: bunx tsc --noEmit
