@@ -1059,9 +1059,10 @@ function HalamanKeuangan() {
                   const due = allCarried ? carryAmount : amount;
                   const carryChain = allCarried ? closingCarryLineage(
                     session, sessions.rows, deposits.rows, !deposits.loading && !deposits.error) : null;
-                  const includedInSuccessorSetoran = Boolean(
-                    carryChain?.outgoing?.includedInNextSetoran &&
-                    carryChain.outgoing.toDate && carryChain.outgoing.successorSetoran !== null);
+                  const linkedSetoran = carryChain?.outgoing?.includedInNextSetoran &&
+                    carryChain.outgoing.toDate && carryChain.outgoing.successorSetoran !== null
+                    ? carryChain.outgoing : null;
+                  const includedInSuccessorSetoran = linkedSetoran !== null;
                   const status = accepted ? 'DITERIMA' : pending ? 'MENUNGGU' :
                     includedInSuccessorSetoran ? 'TERCAKUP_DI_PENERUS' :
                     allCarried && !successor ? 'PERLU_REKONSILIASI' : 'BELUM_DIAJUKAN';
@@ -1089,9 +1090,9 @@ function HalamanKeuangan() {
                             onClick={() => void submitLegacyCarriedDeposit(session.id, 'TRANSFER')}>Setor Transfer</Button>
                         </div>
                       )}
-                      {includedInSuccessorSetoran && carryChain?.outgoing && <small className="block max-w-[290px] text-xs leading-relaxed">
-                        Sudah termasuk alokasi Setoran {rupiah(carryChain.outgoing.successorSetoran ?? 0)}
-                        {' '}sesi {carryChain.outgoing.toDate}. {ownerDepositStatusText(carryChain.outgoing.depositStatus)}.
+                      {linkedSetoran && <small className="block max-w-[290px] text-xs leading-relaxed">
+                        Sudah termasuk alokasi Setoran {rupiah(linkedSetoran.successorSetoran!)}
+                        {' '}sesi {linkedSetoran.toDate}. {ownerDepositStatusText(linkedSetoran.depositStatus)}.
                         Bukan kewajiban setor kedua.
                       </small>}
                       {allCarried && !accepted && !pending && !successor && !includedInSuccessorSetoran && <small className="block text-xs">Saldo sudah diteruskan ke sesi lain. Belum dapat dibuktikan termasuk dalam alokasi setoran penerus; perlu rekonsiliasi.</small>}
