@@ -293,9 +293,9 @@ function RekeningOwner() {
 
 /**
  * Always use the same 3D square emblem frame for every provider.
- * Main-bank marks (AlloBank, BCA, Mandiri, Danamon) are bundled locally,
- * including Owner-supplied artwork; the bank name stays legible beside each
- * image instead of being compressed into a tiny favicon.
+ * Owner-supplied BCA, Mandiri and Jago marks are bundled locally inside
+ * identical framed squares, with contrasting white/black frames by brand.
+ * Brand names remain legible beside their emblems, including on narrow cards.
  */
 const providerDomains:Record<string,string>={
   bca:'bca.co.id',bri:'bri.co.id',bni:'bni.co.id',
@@ -311,14 +311,16 @@ function ProviderMark({slug,channel,name}:{
   const isAlloBank=slug==='allobank'||slug==='allo-bank';
   const isMandiri=slug==='mandiri'||slug==='bank-mandiri';
   const isBca=slug==='bca'||slug==='bank-bca';
+  const isBankJago=slug==='bank-jago'||slug==='jago';
   const isDanamon=slug==='danamon'||slug==='bank-danamon';
   const domain=providerDomains[slug];
   const officialAsset=isAlloBank?'/assets/banks/allobank-official-96.webp'
-    :isMandiri?'/assets/banks/mandiri-hd-vector.svg'
-    :isBca?'/assets/banks/bca-hd-vector.svg'
+    :isMandiri?'/assets/banks/mandiri-bingkai-putih-144.png'
+    :isBca?'/assets/banks/bca-bingkai-putih-144.png'
+    :isBankJago?'/assets/banks/bank-jago-bingkai-hitam-144.png'
     :isDanamon?'/assets/banks/danamon-owner-96.webp'
     :null;
-  return <span className={`owner-account-mark${isAlloBank?' owner-account-mark--allo':''}${isMandiri?' owner-account-mark--mandiri':''}${isBca?' owner-account-mark--bca':''}${isDanamon?' owner-account-mark--danamon':''}`}
+  return <span className={`owner-account-mark${isAlloBank?' owner-account-mark--allo':''}${isMandiri?' owner-account-mark--mandiri':''}${isBca?' owner-account-mark--bca':''}${isBankJago?' owner-account-mark--jago':''}${isDanamon?' owner-account-mark--danamon':''}`}
     aria-hidden="true">
     {officialAsset?<img src={officialAsset} alt="" title={name}
         width={44} height={44} loading="lazy"/>:
@@ -342,6 +344,7 @@ function AccountCard({bank,channel,busy,canManage,edit,toggle}:{
     catch{setCopied(false);}
   }
   return <article className="owner-account-card" data-channel={channel} data-active={bank.active}
+    aria-label={`${channel==='bank'?'Rekening bank':'E-Wallet'} ${bank.bank_name}: ${bank.active?'aktif':'nonaktif'}`}
     data-provider={slug}>
     <header className="owner-account-card-head">
       <ProviderMark slug={slug} channel={channel} name={bank.bank_name}/>
@@ -363,9 +366,13 @@ function AccountCard({bank,channel,busy,canManage,edit,toggle}:{
       </div>
     </div>
     {canManage&&<footer className="owner-account-card-actions">
-      <Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>edit(bank)}>
+      <Button type="button" size="sm" variant="outline" data-account-action="edit"
+        aria-label={`Ubah rekening ${bank.bank_name}`} disabled={busy} onClick={()=>edit(bank)}>
         <Pencil aria-hidden="true"/> Ubah</Button>
-      <Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>void toggle(bank)}>
+      <Button type="button" size="sm" variant="outline" data-account-action="toggle"
+        data-activate={!bank.active}
+        aria-label={`${bank.active?'Nonaktifkan':'Aktifkan'} rekening ${bank.bank_name}`}
+        disabled={busy} onClick={()=>void toggle(bank)}>
         <Power aria-hidden="true"/> {bank.active?'Nonaktifkan':'Aktifkan'}</Button>
     </footer>}
   </article>;
