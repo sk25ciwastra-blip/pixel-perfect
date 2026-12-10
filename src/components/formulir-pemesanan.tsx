@@ -40,7 +40,7 @@ type MetodePembayaran = 'Cash' | 'QRIS' | 'Transfer';
 function Bidang({ label, children, lebar }: { label: string; children: ReactNode; lebar?: boolean }) {
   return (
     <label className={`block text-sm ${lebar ? 'sm:col-span-2' : ''}`}>
-      <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
+      <span className="text-xs font-semibold text-muted-foreground">{label}</span>
       {children}
     </label>
   );
