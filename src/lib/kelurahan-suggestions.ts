@@ -18,13 +18,15 @@ export function formatKelurahanSuggestion([village, district, city]: KelurahanRo
 }
 
 export function filterKelurahanSuggestions(term: string, rows: readonly KelurahanRow[], max = 8): KelurahanSuggestion[] {
-  const needle = term.trim().toLocaleLowerCase('id-ID');
+  const compact=(value:string)=>value.toLocaleLowerCase('id-ID').replace(/[^a-z0-9]/g,'');
+  const needle = compact(term.trim());
   if (needle.length < 2) return [];
   const matches = rows
-    .filter(([village]) => village.toLocaleLowerCase('id-ID').startsWith(needle))
+    // "Mekarjaya" must match the official spelling "Mekar Jaya".
+    .filter(([village]) => compact(village).startsWith(needle))
     .map(row => ({
       key: row.join('|'), village: row[0], label: formatKelurahanSuggestion(row),
-      score: (row[0].toLocaleLowerCase('id-ID') === needle ? 0 : 3) +
+      score: (compact(row[0]) === needle ? 0 : 3) +
         (row[2].toLocaleLowerCase('id-ID') === 'kota bandung' ? 0 : 1),
     }))
     .sort((a,b)=>a.score-b.score || a.label.localeCompare(b.label,'id',{sensitivity:'base'}));
