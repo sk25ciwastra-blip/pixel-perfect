@@ -285,7 +285,7 @@ function Halaman() {
             </div> : <p className="hk-v2-empty">Tidak ada kamar pada pilihan ini.</p>}
         </section>}
         {bagian === 'checklist' && <section className="hk-v2-section">
-          <PerawatanBerkala mode="tasks" readOnly={!canAdvance} canAssign={canOverride} />
+          <PerawatanBerkala mode="tasks" readOnly={!canAdvance} canAssign={canOverride} mustAssign={posisiKode==='supervisor'} />
         </section>}
 
         {bagian === 'riwayat' && <section className="hk-v2-section">
