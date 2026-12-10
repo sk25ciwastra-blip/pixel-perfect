@@ -1,5 +1,5 @@
 import {test,expect} from 'bun:test';
-import {readFileSync} from 'node:fs';
+import {readFileSync,statSync} from 'node:fs';
 const route=readFileSync('src/routes/pengaturan-rekening-owner.tsx','utf8');
 const index=readFileSync('src/routes/pengaturan.tsx','utf8');
 const header=readFileSync('src/components/latar-header.tsx','utf8');
@@ -36,11 +36,16 @@ test('AlloBank framed mark and Mandiri official navy-yellow identity',()=>{
   expect(route).toContain("isAlloBank?<span className=\"owner-account-allo-emblem\">");
   expect(route).toContain('owner-account-mark--allo');
   expect(route).toContain('owner-account-mark--mandiri');
-  expect(route).toContain('owner-account-mandiri-wave');
+  expect(route).toContain('/assets/banks/mandiri-official-mark-96.webp');
   expect(route).toContain('<span className="owner-account-brand">{displayName}</span>');
   expect(css).toContain('--provider-from:#0e2b5c');
   expect(css).toContain('border-bottom:2px solid #ffcd18');
-  expect(css).toContain('.owner-account-allo-emblem');
+  expect(css).toContain('.owner-account-mark--allo');
+  for(const asset of ['allobank-official-96.webp','mandiri-official-mark-96.webp']){
+    const path='public/assets/banks/'+asset;
+    expect(statSync(path).size).toBeLessThan(10000);
+    expect(readFileSync(path).subarray(0,4).toString('ascii')).toBe('RIFF');
+  }
 });
 
 test('Pengaturan root and child routes share identical scenic backdrop + focal point',()=>{
