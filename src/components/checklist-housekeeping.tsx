@@ -45,12 +45,16 @@ export function ChecklistHousekeeping({
   const [linenError, setLinenError] = useState('');
   const [linenLoading, setLinenLoading] = useState(true);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [serverClockOffsetMs, setServerClockOffsetMs] = useState(0);
   const refreshLinen = useCallback(async () => {
     try {
       const {data,error} = await rpc('hk_linen_status', {_room_id:roomId});
       if (error || !data || typeof data !== 'object' || !('server_now' in data))
         throw new Error(error?.message ?? 'Data sprei belum tersedia dari server.');
       setLinenReading(data as LinenReading);
+      const serverTimestamp = Date.parse(String(data.server_now));
+      if (Number.isFinite(serverTimestamp))
+        setServerClockOffsetMs(serverTimestamp - Date.now());
       setLinenError('');
       setNowMs(Date.now());
     } catch {
@@ -71,7 +75,7 @@ export function ChecklistHousekeeping({
     };
   }, []);
   const canStillClean = Boolean(linenReading &&
-    canMarkLinenClean(linenReading.last_changed_at, nowMs));
+    canMarkLinenClean(linenReading.last_changed_at, nowMs + serverClockOffsetMs));
   const lastChangeDisplay = (date: string | null | undefined) => date
     ? new Date(date).toLocaleString('id-ID', {timeZone:'Asia/Jakarta',day:'2-digit',
       month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+' WIB' : 'Belum tercatat';
