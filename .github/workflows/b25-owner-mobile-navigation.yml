@@ -1,0 +1,21 @@
+name: B25 Owner Mobile Navigation
+on:
+  pull_request:
+    paths:
+      - 'src/components/kerangka.tsx'
+      - 'scripts/owner-mobile-bottom-navigation.test.ts'
+      - '.github/workflows/b25-owner-mobile-navigation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  owner-mobile-navigation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun test scripts/owner-mobile-bottom-navigation.test.ts
+      - run: bun run build
+      - run: bunx tsc --noEmit

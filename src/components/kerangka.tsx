@@ -57,11 +57,20 @@ const semuaMenu: Menu[] = [
   { ke: "/pengaturan", label: "Pengaturan", ikon: Settings },
 ];
 
+// Navigation for non-Owner roles stays as before.
 const bawah: Menu[] = [
   { ke: "/", label: "Dashboard", ikon: LayoutGrid },
   { ke: "/kamar", label: "Kamar", ikon: BedDouble },
   { ke: "/booking", label: "Booking", ikon: CalendarDays },
   { ke: "/tamu", label: "Tamu", ikon: Users },
+];
+
+// Four quick links + Lainnya; Owner-only on mobile, no change to desktop/sidebar.
+const bawahOwner: Menu[] = [
+  { ke: "/", label: "Dashboard", ikon: LayoutGrid },
+  { ke: "/transaksi", label: "Transaksi", ikon: Receipt },
+  { ke: "/housekeeping", label: "Housekeeping", ikon: Sparkles },
+  { ke: "/keuangan", label: "Keuangan", ikon: Wallet, ownerSaja: true },
 ];
 
 export function LambangTeratai({ className = "" }: { className?: string }) {
@@ -119,7 +128,8 @@ export function Kerangka({
   const [lainnya, setLainnya] = useState(false);
   const lokasi = useRouterState({ select: (r) => ({ path: r.location.pathname }) });
   const menu = semuaMenu.filter((m) => bolehAksesMenu(m.ke, peran, posisiKode));
-  const menuLain = menu.filter((m) => !bawah.some((b) => b.ke === m.ke));
+  const menuBawah = peran === "owner" ? bawahOwner : bawah;
+  const menuLain = menu.filter((m) => !menuBawah.some((b) => b.ke === m.ke));
   const teksKonteks = konteksHeader[lokasi.path];
 
   return (
@@ -196,14 +206,14 @@ export function Kerangka({
       {/* Navigasi bawah HP */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-gold/20 bg-navy-deep/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_30px_-12px_oklch(0_0_0/0.9)] backdrop-blur lg:hidden">
         <ul className="grid grid-cols-5">
-          {bawah.filter((m) => bolehAksesMenu(m.ke, peran, posisiKode)).map((m) => (
+          {menuBawah.filter((m) => bolehAksesMenu(m.ke, peran, posisiKode)).map((m) => (
             <li key={m.ke}>
               <Link
                 to={m.ke}
                 activeOptions={{ exact: m.ke === "/" }}
                 activeProps={{ className: "text-gold-light before:opacity-100" }}
                 inactiveProps={{ className: "text-muted-foreground before:opacity-0" }}
-                className="relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition before:absolute before:inset-x-5 before:top-0 before:h-0.5 before:rounded-full before:bg-gold before:shadow-[0_0_10px_var(--gold)] before:transition"
+                className="relative flex min-w-0 flex-col items-center gap-1 px-0.5 py-2.5 text-center text-[10px] font-medium leading-4 transition sm:text-[11px] before:absolute before:inset-x-5 before:top-0 before:h-0.5 before:rounded-full before:bg-gold before:shadow-[0_0_10px_var(--gold)] before:transition"
               >
                 <m.ikon className="h-5 w-5" strokeWidth={1.7} />
                 {m.label}
