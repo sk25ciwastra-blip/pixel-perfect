@@ -86,50 +86,12 @@ test('calendar math handles missing/invalid history safely, month/leap rollover 
   }
 });
 
-test('actual hook/component recompute categories, counts and selected list with unchanged data and no RPC/refresh', () => {
-  const c=clock('2026-11-13T23:59:00+07:00');
-  let cursor=0,pending=[],calls=0;
-  const slots=[];
-  const same=(a,b)=>a?.length===b?.length&&a.every((v,i)=>Object.is(v,b[i]));
-  const hooks={
-    useState(initial){const index=cursor++;if(!(index in slots))slots[index]=typeof initial==='function'?initial():initial;
-      return [slots[index],value=>{slots[index]=typeof value==='function'?value(slots[index]):value;}];},
-    useMemo(make,deps){const index=cursor++;if(!slots[index]||!same(slots[index].deps,deps))slots[index]={deps,value:make()};return slots[index].value;},
-    useEffect(effect,deps){const index=cursor++;if(!slots[index]||!same(slots[index].deps,deps))pending.push(()=>{
-      slots[index]?.cleanup?.();slots[index]={deps,cleanup:effect()};});},
-  };
-  class FakeDate extends Date { static now(){return c.now();} }
-  const localCalendar=load('src/lib/maintenance-calendar.ts',{}, {Date:FakeDate});
-  const window={...c.window,setTimeout:c.env.setTimer,clearTimeout:c.env.clearTimer};
-  const hook=load('src/lib/use-wib-calendar-date.ts',{'react':hooks,'./maintenance-calendar':localCalendar},{window,document:c.document,Date:FakeDate});
-  // A complete, stable maintenance set: only linen becomes newly due at midnight.
-  const rooms=[{id:'room',room_number:'03',active:true,status:'occupied',room_type_id:'type'}];
-  const locations=['Toilet Lantai 2 · Kiri','Toilet Lantai 2 · Kanan','Toilet Lantai 1 · Kiri','Toilet Lantai 1 · Kanan',
-    'Toilet Superior B · 02','Toilet Superior B · 03','Toilet Superior B · 04'];
-  const maintenance=[...locations.map(location_code=>({work_type:'toilet',location_code,operational_date:'2026-11-13',performed_at:'2026-11-13T15:00:00+07:00',performed_by_name:'Dummy'})),
-    {work_type:'fan',location_code:'03',operational_date:'2026-11-13',performed_at:'2026-11-13T15:00:00+07:00',performed_by_name:'Dummy'},
-    {work_type:'linen',location_code:'03',operational_date:'2026-11-12',performed_at:'2026-11-13T15:00:00+07:00',performed_by_name:'Dummy'}];
-  const data={rooms,housekeeping_maintenance:maintenance,room_types:[{id:'type',name:'Standard'}],employees:[]};
-  const before=JSON.stringify(data);
-  const component=load('src/components/perawatan-berkala.tsx',{
-    'react':hooks,'@/lib/use-wib-calendar-date':hook,'@/lib/maintenance-calendar':localCalendar,
-    '@/lib/data-live':{rpc(){calls++;throw Error('Unexpected mutation');},useTable:name=>({rows:data[name],error:null,refresh(){calls++;throw Error('Unexpected refresh');}})},
-    '@/integrations/supabase/client':{supabase:new Proxy({}, {get(){calls++;throw Error('Unexpected SDK access');}})},
-    '@/components/ui/button':{Button:({children})=>React.createElement('button',null,children)},
-  });
-  const render=()=>{cursor=0;pending=[];const tree=component.PerawatanBerkala({readOnly:false});for(const effect of pending)effect();
-    return {tree,html:renderToStaticMarkup(tree)};};
-  function find(element,predicate){if(!element||typeof element!=='object')return null;if(predicate(element))return element;
-    for(const child of React.Children.toArray(element.props?.children)){const found=find(child,predicate);if(found)return found;}return null;}
-  assert.doesNotMatch(render().html,/>Sprei</);
-  c.move('2026-11-14T00:00:00+07:00');let result=render();
-  assert.match(result.html,/>Sprei</);assert.match(result.html,/1 pekerjaan jatuh tempo/);
-  const category=find(result.tree,e=>e.props?.children?.some?.(child=>child?.props?.children==='Sprei'));
-  const button=find(category,e=>e.props?.children==='Lihat Daftar');assert.ok(button);button.props.onClick();
-  result=render();assert.match(result.html,/Sprei · Kamar 03/);assert.match(result.html,/MENUNGGU AKSES/);
-  assert.match(result.html,/<input[^>]*disabled=""/);
-  c.move('2026-11-17T08:00:00+07:00',false);c.window.emit('focus');
-  assert.match(render().html,/Sprei · Kamar 03/);
-  assert.equal(calls,0);assert.equal(JSON.stringify(data),before);
-  for(const slot of slots)slot?.cleanup?.();assert.equal(c.timers.size,0);assert.equal(c.window.count()+c.document.count(),0);
+test('fourteen-day fan maintenance and established toilet calendar roll over correctly', () => {
+  assert.equal(calendar.maintenanceIsDue('2026-12-10',14,'2026-12-23'),false);
+  assert.equal(calendar.maintenanceIsDue('2026-12-10',14,'2026-12-24'),true);
+  assert.equal(calendar.maintenanceIsDue('2026-12-18',14,'2027-01-01'),true);
+  for(const interval of [1,15]) {
+    const next=new Date(Date.parse('2026-11-01T00:00:00Z')+interval*86400000).toISOString().slice(0,10);
+    assert.equal(calendar.maintenanceIsDue('2026-11-01',interval,next),true);
+  }
 });

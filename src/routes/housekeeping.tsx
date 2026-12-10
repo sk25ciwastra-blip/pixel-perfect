@@ -2,7 +2,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BedDouble, Brush, CheckCircle2, ChevronDown, ChevronRight, ClipboardCheck,
-  ClipboardList, Clock3, History, Info, Package, TriangleAlert, Wrench, X,
+  ClipboardList, Clock3, History, Info, Package, TriangleAlert, X,
 } from 'lucide-react';
 import { Kerangka } from '@/components/kerangka';
 import { Button } from '@/components/ui/button';
@@ -27,7 +27,6 @@ const sections: { kode: BagianHk; label: string; Icon: typeof BedDouble }[] = [
   { kode: 'checklist', label: 'Tugas', Icon: ClipboardCheck },
   { kode: 'riwayat', label: 'Riwayat', Icon: History },
   { kode: 'perlengkapan', label: 'Perlengkapan', Icon: Package },
-  { kode: 'perawatan', label: 'Perawatan', Icon: Wrench },
 ];
 const statusLabel: Record<string, string> = {
   dirty: 'Perlu Dibersihkan', cleaning: 'Sedang Dibersihkan',
@@ -75,6 +74,7 @@ function Halaman() {
   const [message, setMessage] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [historyView, setHistoryView] = useState<'all' | 'cleaning' | 'maintenance'>('all');
   const [completion, setCompletion] = useState<{
     roomNumber: string; status: string; checkedResult: 'passed' | 'needs_action';
   } | null>(null);
@@ -285,9 +285,20 @@ function Halaman() {
               })}
             </div> : <p className="hk-v2-empty">Tidak ada kamar pada pilihan ini.</p>}
         </section>}
+        {bagian === 'checklist' && <section className="hk-v2-section">
+          <PerawatanBerkala mode="tasks" readOnly={!canAdvance} canAssign={canOverride} mustAssign={posisiKode==='supervisor'} />
+        </section>}
 
         {bagian === 'riwayat' && <section className="hk-v2-section">
           <div className="hk-v2-section-head"><h2>Riwayat Pekerjaan</h2></div>
+          <div className="hk-v3-history-topfilter" role="group" aria-label="Filter riwayat Housekeeping">
+            {([{key:'all',label:'Semua'}, {key:'cleaning',label:'Pembersihan'},
+              {key:'maintenance',label:'Perawatan'}] as const).map(item =>
+              <button key={item.key} type="button" aria-pressed={historyView===item.key}
+                onClick={()=>setHistoryView(item.key)}>{item.label}</button>)}
+          </div>
+          <div className="hk-v3-history-combined">
+            {historyView !== 'maintenance' && <div><h3>Pembersihan Kamar</h3>
           {history.loading ? <p className="hk-v2-empty">Memuat riwayat…</p> :
             history.error ? <p role="alert" className="hk-v2-empty">Riwayat gagal dimuat.</p> :
             history.rows.length === 0 ? <p className="hk-v2-empty">Belum ada pekerjaan tercatat.</p> :
@@ -301,6 +312,11 @@ function Halaman() {
                   <time>{todayWib(item.created_at)} WIB</time>
                 </article>)}
             </div>}
+            </div>}
+          {historyView !== 'cleaning' && <div><h3>Perawatan Berkala</h3>
+            <PerawatanBerkala mode="history" readOnly canAssign={false} />
+          </div>}
+          </div>
         </section>}
 
         {bagian === 'perlengkapan' && canAdvance && <HousekeepingStockIssues
@@ -309,7 +325,12 @@ function Halaman() {
           maintenanceCount={maintenance.loading || maintenance.error ? null : maintenance.rows.length} />}
         {bagian === 'perlengkapan' && !canAdvance &&
           <p className="hk-v2-empty">Modul perlengkapan hanya tersedia bagi petugas berwenang.</p>}
-        {bagian === 'perawatan' && <PerawatanBerkala readOnly={!canAdvance} />}
+        {bagian === 'perawatan' && <section className="hk-v2-section">
+          <p className="hk-v2-empty">Perawatan Berkala sekarang berada di menu Tugas.</p>
+          <Link to="/housekeeping" search={{bagian:'checklist'}} className="hk-v3-legacy-link">
+            Buka Tugas Housekeeping <ChevronRight aria-hidden="true" />
+          </Link>
+        </section>}
       </div>
 
       {selectedSummaryStatus && <div className="hk-v2-status-backdrop"
