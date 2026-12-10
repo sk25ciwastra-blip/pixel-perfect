@@ -46,7 +46,7 @@ export function KelurahanAddressInput({
     <div className="ci-kelurahan-input-wrap">
       <input required maxLength={500} autoComplete="off" value={value}
         readOnly={readOnly} className={className}
-        placeholder="Ketik kelurahan, contoh Mekarjaya"
+        placeholder="Cari kelurahan atau kecamatan"
         role="combobox" aria-autocomplete="list" aria-expanded={expanded}
         aria-controls={expanded?id:undefined}
         aria-activedescendant={expanded&&active>=0?id+'-'+active:undefined}
@@ -61,7 +61,7 @@ export function KelurahanAddressInput({
       />
       {loading&&<LoaderCircle className="ci-kelurahan-loading" aria-label="Memuat saran kelurahan"/>}
     </div>
-    {expanded&&<ul id={id} role="listbox" aria-label="Pilihan kelurahan/desa"
+    {expanded&&<ul id={id} role="listbox" aria-label="Saran kelurahan, desa, atau kecamatan"
       className="ci-kelurahan-options">
       {items.map((item,index)=><li key={item.key} role="presentation">
         <button id={id+'-'+index} type="button" role="option"
@@ -73,9 +73,6 @@ export function KelurahanAddressInput({
         </button>
       </li>)}
     </ul>}
-    <span className="ci-kelurahan-helper">Prioritaskan kelurahan/desa. Pilih saran atau isi manual bila tidak ditemukan.
-      <a href="https://github.com/indrayoga/data-wilayah-indonesia" target="_blank" rel="noopener noreferrer"
-        title="Data wilayah CC BY 4.0">Data wilayah</a>
-    </span>
+
   </div>;
 }
