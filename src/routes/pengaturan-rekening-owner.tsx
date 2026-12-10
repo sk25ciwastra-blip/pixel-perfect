@@ -293,9 +293,9 @@ function RekeningOwner() {
 
 /**
  * Always use the same 3D square emblem frame for every provider.
- * The two small bundled image marks are cropped from the Owner-provided
- * AlloBank and Mandiri references; the bank name remains readable beside them.
- * They load locally without relying on third-party favicon availability.
+ * Main-bank marks (AlloBank, BCA, Mandiri, Danamon) are bundled locally,
+ * including Owner-supplied artwork; the bank name stays legible beside each
+ * image instead of being compressed into a tiny favicon.
  */
 const providerDomains:Record<string,string>={
   bca:'bca.co.id',bri:'bri.co.id',bni:'bni.co.id',
@@ -310,13 +310,18 @@ function ProviderMark({slug,channel,name}:{
   const [broken,setBroken]=useState(false);
   const isAlloBank=slug==='allobank'||slug==='allo-bank';
   const isMandiri=slug==='mandiri'||slug==='bank-mandiri';
+  const isBca=slug==='bca'||slug==='bank-bca';
+  const isDanamon=slug==='danamon'||slug==='bank-danamon';
   const domain=providerDomains[slug];
-  return <span className={`owner-account-mark${isAlloBank?' owner-account-mark--allo':''}${isMandiri?' owner-account-mark--mandiri':''}`}
+  const officialAsset=isAlloBank?'/assets/banks/allobank-official-96.webp'
+    :isMandiri?'/assets/banks/mandiri-owner-96.webp'
+    :isBca?'/assets/banks/bca-owner-96.webp'
+    :isDanamon?'/assets/banks/danamon-owner-96.webp'
+    :null;
+  return <span className={`owner-account-mark${isAlloBank?' owner-account-mark--allo':''}${isMandiri?' owner-account-mark--mandiri':''}${isBca?' owner-account-mark--bca':''}${isDanamon?' owner-account-mark--danamon':''}`}
     aria-hidden="true">
-    {isAlloBank?<img src="/assets/banks/allobank-official-96.webp"
-        alt="" width={44} height={44} loading="lazy"/>:
-      isMandiri?<img src="/assets/banks/mandiri-official-mark-96.webp"
-        alt="" width={44} height={44} loading="lazy"/>:
+    {officialAsset?<img src={officialAsset} alt="" title={name}
+        width={44} height={44} loading="lazy"/>:
       domain&&!broken?<img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`}
         alt="" title={name} width={40} height={40} loading="lazy" referrerPolicy="no-referrer"
         onError={()=>setBroken(true)}/>:
