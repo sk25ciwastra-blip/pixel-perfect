@@ -146,7 +146,8 @@ test('one task = one recorded RPC, remote readback before success, and occupied-
   expect(src).toContain("supabase.from('housekeeping_maintenance')");
   expect(src).toContain('task.blocked || readOnly');
   expect(src).toContain('Menunggu akses kamar.');
-  expect(src).toContain('Setiap Check-out');
+  expect(src).toContain('Maksimal 72 jam');
+  expect(src).not.toContain('Wajib setelah Check-out');
   expect(src).toContain("mode === 'history'");
   expect(src).not.toContain('Promise.all(');
   expect(src).not.toContain('Catat (');
