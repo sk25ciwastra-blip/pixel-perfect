@@ -35,7 +35,7 @@ export function kelurahanIndexFile(term: string): string | null {
 }
 
 export function formatKelurahanSuggestion([village, district, city]: KelurahanRow) {
-  return `${district}, ${village}, ${city}`;
+  return `${village}, ${district}, ${city}`;
 }
 export function formatKecamatanSuggestion([district,city]:KecamatanRow) {
   return `Kecamatan ${district}, ${city}`;
