@@ -53,8 +53,8 @@ export function PerawatanBerkala({
     todayWib, nowMs: Date.now(),
   }), [rooms.rows, typeNames, maintenance.rows, transactions.rows, issues.rows, todayWib]);
   const task = tasks.find(item => item.key === selectedKey);
-  const loadFailed = Boolean(rooms.error || maintenance.error || roomTypes.error || transactions.error || issues.error);
-  const loading = rooms.loading || maintenance.loading || roomTypes.loading || transactions.loading || issues.loading;
+  const loadFailed = Boolean(rooms.error || maintenance.error || roomTypes.error);
+  const loading = rooms.loading || maintenance.loading || roomTypes.loading;
 
   function open(task: MaintenanceTask) {
     if (busy) return;
@@ -67,7 +67,7 @@ export function PerawatanBerkala({
   }
   function close() {
     if (busy) return;
-    if (uncertain && !window.confirm('Hasil pencatatan belum terverifikasi. Yakin menutup?')) return;
+    if (uncertain) { setMessage('Pencatatan belum dapat dipastikan. Verifikasi dahulu melalui Periksa & Lanjutkan.'); return; }
     setSelectedKey(null);
     setMessage('');
     setUncertain(false);
@@ -168,6 +168,9 @@ export function PerawatanBerkala({
     <div className="hk-v2-section-head">
       <div><h2>Perawatan Jatuh Tempo</h2><p>Satu pekerjaan, satu pencatatan. Jadwal dihitung dari data terbaru.</p></div>
     </div>
+    {(transactions.error || issues.error) && <p role="status" className="hk-v3-maintenance-alert">
+      <Info aria-hidden="true" />Data {transactions.error ? 'pergantian tamu' : 'laporan kendala'}
+      belum lengkap. Verifikasi kewajiban sprei dengan Receptionist; jangan menganggap kamar bebas kewajiban.</p>}
     {loadFailed ? <p role="alert" className="hk-v2-empty">Daftar perawatan belum tersedia. Periksa koneksi lalu muat ulang.</p> :
       loading ? <p className="hk-v2-empty">Memuat tugas perawatan…</p> :
       tasks.length === 0 ? <p className="hk-v2-empty">Tidak ada perawatan yang jatuh tempo.</p> :
