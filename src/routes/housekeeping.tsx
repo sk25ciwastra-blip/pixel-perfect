@@ -64,6 +64,7 @@ function Halaman() {
   const roomTypes = useTable('room_types');
   const history = useTable('housekeeping_history');
   const maintenance = useTable('housekeeping_maintenance');
+  const linenChecks = useTable('hk_linen_inspections');
   const checklists = useTable('housekeeping_checklists');
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [selectedSummaryStatus, setSelectedSummaryStatus] = useState<SummaryStatus | null>(null);
@@ -98,6 +99,12 @@ function Halaman() {
   const getType = (room: Room) => roomTypes.rows.find(type => type.id === room.room_type_id)?.name ?? 'Tipe belum tersedia';
   const roomHistory = (id: string) => history.rows.filter(row => row.room_id === id)
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const linenChanges = (id: string) => maintenance.rows
+    .filter(item => item.room_id === id && item.work_type === 'linen')
+    .sort((a,b) => b.performed_at.localeCompare(a.performed_at));
+  const linenRoomChecks = (id: string) => linenChecks.rows
+    .filter(item => item.room_id === id)
+    .sort((a,b) => String(b.inspected_at).localeCompare(String(a.inspected_at)));
   const visibleRooms = bagian === 'checklist' ? priorityRooms :
     [...activeRooms].sort(roomOrder).filter(room =>
       (statusFilter === 'all' || room.status === statusFilter) &&
@@ -380,6 +387,22 @@ function Halaman() {
               <div><span>Petugas Terakhir</span><strong>{roomHistory(selectedRoom.id)[0]?.performed_by_name ?? '—'}</strong></div>
               <div><span>Terakhir Diperbarui</span><strong>{todayWib(roomHistory(selectedRoom.id)[0]?.created_at ?? selectedRoom.updated_at)} WIB</strong></div>
             </div>
+            <div className="hk-v3-linen-detail" aria-label="Informasi Sprei Kamar">
+              <div className="hk-v3-linen-detail-title"><ClipboardCheck aria-hidden="true" />
+                <strong>Informasi Sprei</strong></div>
+              <div><span>Terakhir Ganti Sprei</span>
+                <strong>{linenChanges(selectedRoom.id)[0]
+                  ? todayWib(linenChanges(selectedRoom.id)[0].performed_at) + ' WIB'
+                  : 'Belum ada riwayat penggantian'}</strong></div>
+              <div><span>Pemeriksaan Terakhir</span>
+                <strong>{linenRoomChecks(selectedRoom.id)[0]
+                  ? (linenRoomChecks(selectedRoom.id)[0].choice === 'changed'
+                    ? 'Ganti Sprei' : 'Masih Bersih')
+                    + ' · ' + todayWib(linenRoomChecks(selectedRoom.id)[0].inspected_at) + ' WIB'
+                  : 'Belum tercatat'}</strong></div>
+              {selectedRoom.status === 'cleaning' && <p>
+                Pemeriksaan sprei 72 jam merupakan tahap pertama sebelum tujuh Checklist Kamar.</p>}
+            </div>
             {housekeepingShortageNote(latestChecklist.get(selectedRoom.id)) && <p className="hk-v2-shortage">
               <TriangleAlert aria-hidden="true" /> {housekeepingShortageNote(latestChecklist.get(selectedRoom.id))}
             </p>}
@@ -391,13 +414,22 @@ function Halaman() {
             {selectedRoom.status === 'cleaning' && canAdvance &&
               <Button className="hk-v2-primary" disabled={Boolean(processingId)}
                 onClick={() => { setChecklistRoomId(selectedRoom.id); setSelectedRoomId(null); }}>
-                <ClipboardCheck aria-hidden="true" />Buka Checklist</Button>}
+                <ClipboardCheck aria-hidden="true" />Buka Checklist · Sprei + 7 Item</Button>}
             {['dirty', 'cleaning'].includes(selectedRoom.status) && canOverride &&
               <Button variant="outline" disabled={Boolean(processingId)}
                 onClick={() => void overrideReady(selectedRoom)}>Jadikan Siap (Owner/Supervisor)</Button>}
             <Button variant="outline" className="hk-v2-secondary" onClick={() => setRoomHistoryOpen(!roomHistoryOpen)}>
               <History aria-hidden="true" />{roomHistoryOpen ? 'Tutup Riwayat Kamar' : 'Lihat Riwayat Kamar'}</Button>
             {roomHistoryOpen && <div className="hk-v2-sheet-history">
+              <p className="hk-v3-linen-history-heading">Pemeriksaan Sprei</p>
+              {linenRoomChecks(selectedRoom.id).length === 0 ?
+                <p>Belum ada pemeriksaan sprei tercatat.</p> :
+                linenRoomChecks(selectedRoom.id).slice(0,10).map(item => <article key={item.id}>
+                  <strong>{item.choice === 'changed' ? 'Ganti Sprei' : 'Masih Bersih'}</strong>
+                  <p>{item.performed_by_name} · {todayWib(item.inspected_at)} WIB
+                    {item.result === 'needs_action' ? ' · Perlu tindakan' : ''}</p>
+                </article>)}
+              <p className="hk-v3-linen-history-heading">Pembersihan Kamar</p>
               {roomHistory(selectedRoom.id).length === 0 ? <p>Belum ada riwayat kebersihan.</p> :
                 roomHistory(selectedRoom.id).slice(0,15).map(row => <article key={row.id}>
                   <strong>{row.action === 'start_cleaning' ? 'Mulai Dibersihkan' :
