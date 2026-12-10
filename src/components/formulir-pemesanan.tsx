@@ -31,6 +31,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { bookingPhoneInput, canonicalIndonesianWhatsApp, findSameGuest, suggestGuests, type GuestSearchRow } from '@/lib/guest-search';
 import { formatGuestWhatsAppInput, formatGuestAddress } from '@/lib/guest-entry-format';
+import { latestGuestFormNote } from '@/lib/guest-form-note';
 import { offerQueryKey, offerWibFields, type Offer, type OfferDetail } from '@/lib/reservation-offers';
 
 type Mode = 'booking' | 'check_in' | 'offer';
@@ -156,6 +157,16 @@ export function FormulirPemesanan({
     ? [...new Map([...remoteGuests.rows, ...guests.rows].map(row => [row.id, row])).values()]
     : guests.rows;
   const matchedGuest = canSearch ? findSameGuest([...remoteGuests.rows, ...guests.rows], phone) : undefined;
+  // Reuse the same guest-specific notes shown in Detail Tamu; do not read room/HK work logs.
+  const noteGuest = matchedGuest ?? (offer ? findSameGuest(guests.rows, phone) : undefined);
+  const noteGuestId = noteGuest?.id ?? '';
+  const guestNotes = useTable('guest_notes', Boolean(noteGuestId), {
+    column: 'guest_id', value: noteGuestId,
+  });
+  const noteText = !noteGuestId ? '—' :
+    guestNotes.error ? 'Catatan belum dapat dimuat' :
+    guestNotes.loading ? 'Memuat catatan…' :
+    latestGuestFormNote(noteGuestId, guestNotes.rows, noteGuest?.notes);
   useEffect(() => {
     if (!matchedGuest) { filledGuestRef.current = null; return; }
     if (filledGuestRef.current === matchedGuest.id) return;
@@ -290,7 +301,8 @@ export function FormulirPemesanan({
     new Date(clockMs).toISOString();
   const slotStartMs=slotCheckIn&&Number.isFinite(Date.parse(slotCheckIn))
     ? Date.parse(slotCheckIn):null;
-  const dayModeReady=dayModeDate===operatingDate;
+  // Empty reservation date must never count as an already verified season.
+  const dayModeReady=Boolean(operatingDate)&&dayModeDate===operatingDate;
   const typedPackages=paketTerurut(packages.rows) as BookablePackage[];
   const scheduledTransactions=transactions.rows as RoomBlock[];
   const availableRooms=rooms.rows.filter(room=>room.active&&
@@ -636,11 +648,11 @@ export function FormulirPemesanan({
       >
         {!savedNumber ? <div className="ci-header">
           <div className="ci-header-top">
-            <p>{isOffer ? 'BATURADEN 25 HOMESTAY / PERMINTAAN RESERVASI' : 'OPERASIONAL / TRANSAKSI BARU'}</p>
-            <span className="ci-header-season" data-season={dayModeReady ? dayMode : 'pending'}
+            <p>{isOffer ? 'OPERASIONAL / PERMINTAAN RESERVASI' : 'OPERASIONAL / TRANSAKSI BARU'}</p>
+            {mode === 'check_in' && dayModeReady && <span className="ci-header-season" data-season={dayMode}
               role="status" aria-label="Season berdasarkan tanggal check-in">
-              {dayModeReady ? dayMode.toUpperCase() : '—'}
-            </span>
+              {dayMode.toUpperCase()}
+            </span>}
           </div>
           <div className="ci-header-title"><h2>{isOffer ? 'Buat Reservasi' : mode === 'booking' ? 'Reservasi' : 'Check-in Langsung'}</h2><span className={isOffer ? 'ci-header-id rounded-full border border-[#d7bc85] bg-[#f8eaca] px-3 py-1 text-[#6a4c24]' : 'ci-header-id'}>{isOffer ? 'Belum mengunci kamar' : 'ID otomatis setelah disimpan'}</span></div>
         </div> : <div className="mb-4 flex items-center justify-between gap-3">
@@ -708,6 +720,8 @@ export function FormulirPemesanan({
                     onChange={next=>{setAddress(next);setAddressEdited(true);setError('');}}/>
                 </Bidang>
                 <Bidang label="Jumlah Tamu"><div className={readClass}>{jumlahTamu}</div></Bidang>
+                <Bidang label="Catatan"><div className="ci-guest-history-note" aria-readonly="true"
+                  role="status" title={noteText}>{noteText}</div></Bidang>
               </div>{matchedGuest && <p className="ci-notice">Tamu terdaftar: <strong>{matchedGuest.full_name}</strong> . Perubahan alamat akan tersimpan saat formulir berhasil disimpan.</p>}</section>
               <section className="ci-pane"><h3><BedDouble />Rincian Menginap</h3><div className="ci-fields">
                 {scheduled && <>
@@ -743,7 +757,7 @@ export function FormulirPemesanan({
                       aria-label="Jumlah tamu tambahan" aria-describedby="tarif-tamu-tambahan"
                       onChange={event=>setExtraGuests(event.target.value)}
                       onFocus={event=>event.currentTarget.select()} className={fieldClass}/>
-                    <span id="tarif-tamu-tambahan" className="ci-extra-guest-unit">× Rp 50.000/TAMU</span>
+                    <span id="tarif-tamu-tambahan" className="ci-extra-guest-unit">Rp. 50.000/Orang</span>
                   </div>
                 </Bidang>}
               </div>
