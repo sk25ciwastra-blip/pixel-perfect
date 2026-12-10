@@ -102,3 +102,14 @@ test('role-specific actions exist only behind previous server roles; occupied ne
     page(rows(),'status',role);page(rows(),'checklist',role);
   }
 });
+
+test('Beranda renders correct active-room totals as accessible clickable status buttons', () => {
+  const html=page(rows(),'beranda','housekeeping');
+  assert.match(html,/aria-label="Lihat 1 kamar Perlu Dibersihkan"/);
+  assert.match(html,/aria-label="Lihat 1 kamar Sedang Dibersihkan"/);
+  assert.match(html,/aria-label="Lihat 2 kamar Siap"/);
+  assert.match(html,/aria-label="Lihat 1 kamar Terisi"/);
+  assert.match(html,/aria-haspopup="dialog"/);
+  assert.doesNotMatch(html,/DISABLED-ROOM/);
+  assert.doesNotMatch(html,/READY-MISSING-ROOM/); // Room detail is only rendered when opened.
+});
