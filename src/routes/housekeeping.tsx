@@ -172,8 +172,8 @@ function Halaman() {
   async function overrideReady(room: Room) {
     if (!canOverride || !['dirty', 'cleaning'].includes(room.status) || processingId) return;
     if (!window.confirm('OVERRIDE OWNER/SUPERVISOR — Kamar ' + room.room_number +
-      '\\n\\nTindakan ini melewati Checklist normal, termasuk Pemeriksaan Sprei 72 jam.' +
-      '\\nGunakan hanya setelah memastikan kebersihan kamar secara langsung. Lanjutkan?')) return;
+      '\n\nTindakan ini melewati Checklist normal, termasuk Pemeriksaan Sprei 72 jam.' +
+      '\nGunakan hanya setelah memastikan kebersihan kamar secara langsung. Lanjutkan?')) return;
     const reason = window.prompt('Alasan wajib untuk audit Override Kamar ' + room.room_number + ':');
     if (!reason?.trim()) return;
     setProcessingId(room.id);
