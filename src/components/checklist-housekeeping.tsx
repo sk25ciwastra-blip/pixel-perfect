@@ -88,6 +88,11 @@ export function ChecklistHousekeeping({
   }, []);
   const canStillClean = Boolean(linenReading &&
     canMarkLinenClean(linenReading.last_changed_at, nowMs + serverClockOffsetMs));
+  // Legacy maintenance is an existing server-audited source, not an inferred
+  // or reconstructed 72h inspection history.
+  const legacyLastLinenChange = legacyFallback ? maintenance.rows
+    .filter(row => row.room_id === roomId && row.work_type === 'linen')
+    .sort((a,b)=>b.performed_at.localeCompare(a.performed_at))[0] : undefined;
   const lastChangeDisplay = (date: string | null | undefined) => date
     ? new Date(date).toLocaleString('id-ID', {timeZone:'Asia/Jakarta',day:'2-digit',
       month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+' WIB' : 'Belum tercatat';
@@ -211,6 +216,10 @@ export function ChecklistHousekeeping({
         } else {
           const recorded = await readLegacyReplacement();
           if (!recorded) {
+            const {data:room, error:roomError} = await supabase.from('rooms')
+              .select('status').eq('id',roomId).single();
+            if (roomError || room?.status !== 'cleaning')
+              throw new Error('Status kamar bukan Sedang Dibersihkan. Muat ulang sebelum mencatat sprei.');
             if (!window.confirm('Konfirmasi: Sprei Kamar ' + roomNumber +
               ' BENAR-BENAR SUDAH DIGANTI secara fisik? Tindakan ini akan dicatat atas nama petugas.')) return;
             setUncertain(true);
@@ -364,13 +373,14 @@ export function ChecklistHousekeeping({
           </div>
           <div className="hk-v3-linen-info">
             <div><span>Terakhir Ganti Sprei</span>
-              <strong>{linenLoading ? 'Memuat riwayat…' : lastChangeDisplay(linenReading?.last_changed_at)}</strong></div>
+              <strong>{linenLoading ? 'Memuat riwayat…' :
+        lastChangeDisplay(legacyFallback ? legacyLastLinenChange?.performed_at : linenReading?.last_changed_at)}</strong></div>
             <div><span>Petugas Penggantian</span>
-              <strong>{linenReading?.last_changed_by ?? '—'}</strong></div>
+              <strong>{(legacyFallback ? legacyLastLinenChange?.performed_by_name : linenReading?.last_changed_by) ?? '—'}</strong></div>
             <div><span>Batas Maksimal 72 Jam</span>
               <strong>{linenReading?.last_changed_at
                 ? lastChangeDisplay(linenReading.deadline ?? linenDeadline(linenReading.last_changed_at))
-                : 'Wajib ganti sprei'}</strong></div>
+                : legacyFallback ? 'Mode sementara: wajib ganti' : 'Wajib ganti sprei'}</strong></div>
           </div>
           {linenError && <p className="hk-v3-linen-warning" role="alert">{linenError}</p>}
           {!linenLoading && linenReading && !canStillClean &&
