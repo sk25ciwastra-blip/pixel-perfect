@@ -74,9 +74,12 @@ export function deriveMaintenanceTasks(args: {
         .filter(row => row.status === 'check_in' && row.started_at)
         .sort((a,b) => getTime(b.started_at) - getTime(a.started_at))[0];
       const stayStarted = getTime(activeStay?.started_at);
-      const stayAnchor = Number.isFinite(performedAt) && performedAt > stayStarted ? performedAt : stayStarted;
+      // Deadline is always anchored to the LAST PHYSICAL LINEN CHANGE,
+      // never reset merely because a different guest checked in.
+      // Missing change history is overdue from the outset.
       const stayDue = workType === 'linen' && room.status === 'occupied' &&
-        Number.isFinite(stayAnchor) && nowMs - stayAnchor >= LINEN_LIMIT_MS;
+        Number.isFinite(stayStarted) &&
+        (!Number.isFinite(performedAt) || nowMs - performedAt >= LINEN_LIMIT_MS);
       const earlyFan = workType === 'fan' && issues.some(issue =>
         issue.room_id === room.id && issue.status !== 'SELESAI' &&
         issue.category === 'kebersihan' && /kipas/i.test(issue.description) &&

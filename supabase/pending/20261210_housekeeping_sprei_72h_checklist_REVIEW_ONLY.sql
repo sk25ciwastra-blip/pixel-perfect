@@ -1,8 +1,8 @@
 -- P26 Baturaden 25: 72-hour linen inspections before the seven housekeeping checks.
 -- STAGING REVIEW ONLY. NOT APPLIED TO LIVE by a GitHub merge.
 -- Replaces the previous 20261210 mandatory-checkout linen proposal. DO NOT apply both.
--- Requires a coordinated frontend release; old checklist RPC will fail READY transitions
--- once this guard is activated, preventing an uninspected READY state.
+-- Coordinated rollout: gate is OFF initially, preserving old UI until 72h frontend
+-- is verified; then turn enforcement ON to block skipping the linen check.
 BEGIN;
 DO $preflight$
 BEGIN
@@ -78,6 +78,18 @@ END $fn$;
 REVOKE ALL ON FUNCTION public.hk_linen_status(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.hk_linen_status(uuid) TO authenticated;
 
+-- Cutover gate: existing LIVE clients may still use the old checklist RPC.
+-- Activate only AFTER the 72h frontend is published and verified.
+CREATE TABLE IF NOT EXISTS public.hk_linen_policy_config (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+  enforce_ready boolean NOT NULL DEFAULT false,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+INSERT INTO public.hk_linen_policy_config(singleton,enforce_ready)
+  VALUES(true,false) ON CONFLICT(singleton) DO NOTHING;
+ALTER TABLE public.hk_linen_policy_config ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.hk_linen_policy_config FROM PUBLIC,anon,authenticated;
+
 -- Server READY guard: any cleaning->READY transition, including old RPC and
 -- supervisor override, requires a PASSED checklist with a valid linen decision
 -- from this same cleaning cycle. Earlier historical rooms are unchanged.
@@ -87,6 +99,12 @@ AS $fn$
 DECLARE cycle_id uuid; valid_check boolean;
 BEGIN
   IF OLD.status::text <> 'cleaning' OR NEW.status::text <> 'ready' THEN
+    RETURN NEW;
+  END IF;
+  -- Disabled during coordinated deployment, so old PWA sessions are not
+  -- abruptly blocked before the latest frontend has been published.
+  IF NOT COALESCE((SELECT enforce_ready FROM public.hk_linen_policy_config
+                   WHERE singleton=true),false) THEN
     RETURN NEW;
   END IF;
   -- Preserve the existing explicitly audited Owner/Supervisor emergency override.
@@ -292,6 +310,35 @@ END $fn$;
 REVOKE ALL ON FUNCTION public.hk_linen_inspection_status(uuid)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.hk_linen_inspection_status(uuid) TO authenticated;
+
+-- HK-only occupancy times; no guest identity, phone or payment data.
+-- Staging may lack demo_archived_at; production has it.
+CREATE OR REPLACE FUNCTION public.hk_maintenance_transaction_events()
+RETURNS TABLE(room_id uuid, status text, started_at timestamptz, checked_out_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public
+AS $fn$
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.can_housekeeping(auth.uid()) THEN
+    RAISE EXCEPTION 'Akses ditolak';
+  END IF;
+  IF EXISTS(SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='transactions'
+      AND column_name='demo_archived_at') THEN
+    RETURN QUERY EXECUTE
+      'SELECT t.room_id,t.status::text,t.started_at,t.checked_out_at
+       FROM public.transactions t
+       WHERE t.status::text = ''check_in'' AND t.started_at IS NOT NULL
+         AND t.demo_archived_at IS NULL';
+  ELSE
+    RETURN QUERY
+      SELECT t.room_id,t.status::text,t.started_at,t.checked_out_at
+      FROM public.transactions t WHERE t.status::text='check_in'
+        AND t.started_at IS NOT NULL;
+  END IF;
+END $fn$;
+REVOKE ALL ON FUNCTION public.hk_maintenance_transaction_events()
+  FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.hk_maintenance_transaction_events() TO authenticated;
 
 COMMIT;
 

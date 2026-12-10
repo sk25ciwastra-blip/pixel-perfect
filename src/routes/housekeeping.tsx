@@ -148,6 +148,8 @@ function Halaman() {
       rooms.refresh({ throwOnError: true }),
       history.refresh({ throwOnError: true }),
       checklists.refresh({ throwOnError: true }),
+      linenChecks.refresh({ throwOnError: true }),
+      maintenance.refresh({ throwOnError: true }),
     ]);
   }
   async function startCleaning(room: Room) {
