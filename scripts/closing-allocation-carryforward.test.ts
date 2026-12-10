@@ -209,5 +209,10 @@ test('Closing detail renders carried Cash and source/destination explanation wit
   expect(route).toContain('Jejak Saldo Antar Sesi');
   expect(route).toContain('sudah termasuk');
   expect(route).toContain('ownerDepositStatusText(closingDetailCarry.outgoing.depositStatus)');
+  expect(route).toContain("const includedInSuccessorSetoran = linkedSetoran !== null");
+  expect(route).toContain("'TERCAKUP_DI_PENERUS'");
+  expect(route).toContain('Termasuk Setoran Penerus');
+  expect(route).toContain('Bukan kewajiban setor kedua.');
   expect(style).toContain('.kf-closing-carry-lineage');
+  expect(style).toContain('[data-status="TERCAKUP_DI_PENERUS"]');
 });
