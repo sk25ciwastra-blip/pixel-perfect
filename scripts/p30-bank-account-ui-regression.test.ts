@@ -15,7 +15,7 @@ test('Owner provider options and visible cards sort A-Z without touching bank da
   expect(page).toContain('sortedBankProviders.map');
   expect(page).toContain('sortedEwalletProviders.map');
   expect(page).toContain('.sort((a,b)=>compareOwnerProviderNames(a.bank_name,b.bank_name))');
-  expect(page).toContain("banks.rows.filter(row=>ownerAccountChannel(row.bank_name,row.logo_key)==='bank')");
+  expect(page).toContain("banks.rows.filter(row=>ownerAccountChannel(row.bank_name,row.logo_key)==='bank' && (owner || row.active))");
 });
 
 test('official bank code display maps exact provider names, including aliases',()=>{
@@ -42,21 +42,24 @@ test('add / cancel labels match action and edit retains guarded RPC',()=>{
   expect(page).toContain("showForm?<><X aria-hidden=\"true\"/> Tutup Form</>");
   expect(page).toContain("<><Plus aria-hidden=\"true\"/> Tambah");
   expect(page).not.toContain('<Plus aria-hidden="true"/> {showForm?');
-  expect(page).toContain("{!selected&&<Button");
+  expect(page).toContain("{owner&&!selected&&<Button");
   expect(page).toContain('if(showForm){reset();return;}');
   expect(page).toContain('onClick={reset}>Batal Mengubah');
   expect(page).toContain("rpc('upsert_finance_bank_account'");
   expect(page).toContain('verifiedBankRow');
 });
 
-test('AlloBank uses complete wordmark with accessible fallback and premium card',()=>{
-  expect(page).toContain('officialAlloWordmark');
-  expect(page).toContain('Allo_Bank_logo.svg');
-  expect(page).toContain('alt="Logo resmi Allo Bank"');
-  expect(page).toContain('owner-account-allo-fallback');
-  expect(page).toContain('!isAlloBank&&<span className="owner-account-brand"');
-  expect(styles).toContain('.owner-account-allo-logo');
-  expect(styles).toContain('.owner-account-allo-fallback');
+test('AlloBank and Mandiri both use identical 3D square logo frames',()=>{
+  expect(page).toContain('owner-account-mark--allo');
+  expect(page).toContain('owner-account-mark--mandiri');
+  expect(page).toContain('/assets/banks/allobank-official-96.webp');
+  expect(page).toContain('/assets/banks/mandiri-official-mark-96.webp');
+  expect(page).toContain('<span className="owner-account-brand">{displayName}</span>');
+  expect(page).not.toContain('owner-account-allo-logo');
+  expect(styles).toContain('.owner-account-mark--allo');
+  expect(styles).toContain('.owner-account-mark--mandiri');
+  expect(styles).toContain('--provider-from:#0e2b5c');
+  expect(styles).toContain('border-bottom:2px solid #ffcd18');
   expect(styles).toContain('.owner-account-mark img');
   expect(styles).toContain('prefers-reduced-motion:reduce');
   expect(page).not.toContain('0083815253');

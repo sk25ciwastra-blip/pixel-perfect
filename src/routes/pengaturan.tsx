@@ -59,8 +59,21 @@ a.atur-kartu:hover .atur-medali{border-color:var(--gold-light)}
 `;
 
 function HalamanPengaturan() {
-  const { peran } = usePeran();
-  const kelompokTampil = peran === "owner" ? kelompok : kelompok.filter((k) => k.judul === "Akun & Keamanan");
+  const { peran, posisiKode } = usePeran();
+  const bolehLihatRekening = posisiKode === "receptionist" ||
+    posisiKode === "supervisor" || posisiKode === "inspector";
+  const kelompokTampil = peran === "owner" ? kelompok : [
+    ...(bolehLihatRekening ? [{
+      judul: "Rekening Pembayaran",
+      item: [{
+        ikon: Wallet,
+        label: "Rekening Owner",
+        ket: "Lihat rekening bank dan e-wallet aktif milik Owner.",
+        ke: "/pengaturan-rekening-owner" as Ke,
+      }],
+    }] : []),
+    ...kelompok.filter((k) => k.judul === "Akun & Keamanan"),
+  ];
   return (
     <Kerangka judul="Pengaturan" keterangan="Kelola konfigurasi Baturaden 25 Homestay.">
       <style>{gaya}</style>
