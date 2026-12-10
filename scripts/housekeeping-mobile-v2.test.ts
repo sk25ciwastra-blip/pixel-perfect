@@ -89,3 +89,34 @@ test('HK and desktop share Tim & Akses premium tokens while mobile uses cards an
   expect(css).toContain('@media (min-width: 1024px)');
   expect(css).toContain('@media (max-width: 1023px)');
 });
+
+
+test('all four summary cards are real buttons that open the corresponding live room status list', () => {
+  expect(route).toContain("type SummaryStatus = 'dirty' | 'cleaning' | 'ready' | 'occupied'");
+  expect(route).toContain('setSelectedSummaryStatus(key)');
+  expect(route).toContain('aria-haspopup="dialog"');
+  expect(route).toContain('disabled={rooms.loading || Boolean(rooms.error)}');
+  expect(route).toContain('activeRooms.filter(room => room.status === selectedSummaryStatus).sort(roomOrder)');
+  expect(route).toContain('aria-labelledby="hk-v2-status-heading"');
+  expect(route).toContain('role="dialog" aria-modal="true"');
+  expect(route).toContain('aria-label="Tutup daftar kamar"');
+  expect(route).toContain(`Tidak ada kamar {statusLabel[selectedSummaryStatus]?.toLowerCase() ?? 'pada status ini'}`);
+});
+
+test('selecting one room replaces the status list with existing room details and authorized actions', () => {
+  expect(route).toContain('onClick={() => openRoom(room.id)}');
+  expect(route).toContain('setSelectedSummaryStatus(null)');
+  expect(route).toContain('setSelectedRoomId(id)');
+  expect(route).toContain('getType(room)');
+  expect(route).toContain('selectedRoom.status === \'dirty\' && canAdvance');
+  expect(route).toContain('selectedRoom.status === \'cleaning\' && canAdvance');
+  expect(route).toContain("['dirty', 'cleaning'].includes(selectedRoom.status) && canOverride");
+  expect(route).not.toContain('supabase.rpc(\'change_room_status\'');
+  expect(css).toContain('.hk-v2-page-header { margin-bottom: 14px;');
+  expect(css).toContain('background: var(--finance-paper-satin); border: 1px solid var(--premium-line)');
+  expect(css).toContain('.hk-v2-status-backdrop');
+  expect(css).toContain('.hk-v2-status-sheet');
+  expect(css).toContain('.hk-v2-status-room');
+  expect(css).toContain('@media (min-width: 1024px)');
+  expect(css).toContain('prefers-reduced-motion');
+});

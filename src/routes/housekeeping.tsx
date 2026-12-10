@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BedDouble, Brush, CheckCircle2, ChevronDown, ChevronRight, ClipboardCheck,
   ClipboardList, Clock3, History, Info, Package, TriangleAlert, Wrench, X,
@@ -19,6 +19,7 @@ import '@/components/housekeeping.css';
 import '@/components/housekeeping-v2.css';
 
 type Room = Database['public']['Tables']['rooms']['Row'];
+type SummaryStatus = 'dirty' | 'cleaning' | 'ready' | 'occupied';
 type BagianHk = 'beranda' | 'status' | 'checklist' | 'perlengkapan' | 'perawatan' | 'riwayat';
 const sections: { kode: BagianHk; label: string; Icon: typeof BedDouble }[] = [
   { kode: 'beranda', label: 'Beranda', Icon: BedDouble },
@@ -66,6 +67,8 @@ function Halaman() {
   const maintenance = useTable('housekeeping_maintenance');
   const checklists = useTable('housekeeping_checklists');
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  const [selectedSummaryStatus, setSelectedSummaryStatus] = useState<SummaryStatus | null>(null);
+  const statusDialogCloseRef = useRef<HTMLButtonElement>(null);
   const [roomHistoryOpen, setRoomHistoryOpen] = useState(false);
   const [checklistRoomId, setChecklistRoomId] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
@@ -89,6 +92,8 @@ function Halaman() {
     .filter(room => room.status === 'dirty' || room.status === 'cleaning')
     .sort(priorityOrder), [activeRooms]);
   const selectedRoom = activeRooms.find(room => room.id === selectedRoomId);
+  const statusRooms = selectedSummaryStatus
+    ? activeRooms.filter(room => room.status === selectedSummaryStatus).sort(roomOrder) : [];
   const checklistRoom = activeRooms.find(room => room.id === checklistRoomId);
   const getType = (room: Room) => roomTypes.rows.find(type => type.id === room.room_type_id)?.name ?? 'Tipe belum tersedia';
   const roomHistory = (id: string) => history.rows.filter(row => row.room_id === id)
@@ -100,8 +105,18 @@ function Halaman() {
 
   useEffect(() => {
     setSelectedRoomId(null);
+    setSelectedSummaryStatus(null);
     setRoomHistoryOpen(false);
   }, [bagian]);
+  useEffect(() => {
+    if (!selectedSummaryStatus) return;
+    statusDialogCloseRef.current?.focus();
+    const close = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelectedSummaryStatus(null);
+    };
+    document.addEventListener('keydown', close);
+    return () => document.removeEventListener('keydown', close);
+  }, [selectedSummaryStatus]);
   useEffect(() => {
     if (!selectedRoomId) return;
     const close = (event: KeyboardEvent) => {
@@ -113,6 +128,7 @@ function Halaman() {
 
   function openRoom(id: string) {
     setMessage('');
+    setSelectedSummaryStatus(null);
     setRoomHistoryOpen(false);
     setSelectedRoomId(id);
   }
@@ -194,17 +210,23 @@ function Halaman() {
 
         {bagian === 'beranda' && <>
           <section className="hk-v2-overview" aria-label="Ringkasan status kamar">
-            {[
+            {([
               { key: 'dirty', icon: Brush },
               { key: 'cleaning', icon: Clock3 },
               { key: 'ready', icon: CheckCircle2 },
               { key: 'occupied', icon: BedDouble },
-
-            ].map(({ key, icon: Icon }) => <div key={key} className="hk-v2-stat" data-state={key}>
-              <div className="hk-v2-stat-top"><span><Icon aria-hidden="true" /></span>
-                <strong>{rooms.loading ? '—' : activeRooms.filter(room => room.status === key).length}</strong></div>
-              <p>{statusLabel[key]}</p>
-            </div>)}
+            ] as const).map(({ key, icon: Icon }) => {
+              const count = activeRooms.filter(room => room.status === key).length;
+              return <button type="button" key={key} className="hk-v2-stat" data-state={key}
+                disabled={rooms.loading || Boolean(rooms.error)}
+                aria-haspopup="dialog"
+                aria-label={`Lihat ${count} kamar ${statusLabel[key]}`}
+                onClick={() => setSelectedSummaryStatus(key)}>
+                <div className="hk-v2-stat-top"><span><Icon aria-hidden="true" /></span>
+                  <strong>{rooms.loading || rooms.error ? '—' : count}</strong></div>
+                <p>{statusLabel[key]}</p>
+              </button>;
+            })}
           </section>
           <section className="hk-v2-section" aria-label="Pekerjaan prioritas">
             <div className="hk-v2-section-head"><h2>Pekerjaan Prioritas</h2>
@@ -289,6 +311,36 @@ function Halaman() {
           <p className="hk-v2-empty">Modul perlengkapan hanya tersedia bagi petugas berwenang.</p>}
         {bagian === 'perawatan' && <PerawatanBerkala readOnly={!canAdvance} />}
       </div>
+
+      {selectedSummaryStatus && <div className="hk-v2-status-backdrop"
+        onMouseDown={event => {
+          if (event.target === event.currentTarget) setSelectedSummaryStatus(null);
+        }}>
+        <section className="hk-v2-status-sheet" role="dialog" aria-modal="true"
+          aria-labelledby="hk-v2-status-heading">
+          <div className="hk-v2-sheet-grip" aria-hidden="true" />
+          <header className="hk-v2-status-head">
+            <div><h2 id="hk-v2-status-heading">{statusLabel[selectedSummaryStatus]}</h2>
+              <p>{statusRooms.length} kamar</p></div>
+            <button type="button" ref={statusDialogCloseRef} aria-label="Tutup daftar kamar"
+              onClick={() => setSelectedSummaryStatus(null)}><X aria-hidden="true" /></button>
+          </header>
+          <div className="hk-v2-status-list">
+            {statusRooms.length ? statusRooms.map(room => (
+              <button type="button" key={room.id} className="hk-v2-status-room"
+                aria-label={`Buka detail Kamar ${room.room_number}`}
+                onClick={() => openRoom(room.id)}>
+                <span className="hk-v2-number">{room.room_number}</span>
+                <span className="hk-v2-status-room-label">
+                  <strong>Kamar {room.room_number}</strong>
+                  <small>{getType(room)}</small>
+                </span>
+                <ChevronRight aria-hidden="true" />
+              </button>
+            )) : <p className="hk-v2-empty">Tidak ada kamar {statusLabel[selectedSummaryStatus]?.toLowerCase() ?? 'pada status ini'}.</p>}
+          </div>
+        </section>
+      </div>}
 
       {selectedRoom && <div className="hk-v2-sheet-backdrop"
         onMouseDown={(event) => { if (event.target === event.currentTarget && !processingId) setSelectedRoomId(null); }}>
