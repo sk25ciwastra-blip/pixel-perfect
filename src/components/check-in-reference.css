@@ -786,3 +786,161 @@
     font-size:15px;
   }
 }
+
+
+/* P37 — header matches the established Pengeluaran template, without changing
+   the form's payment/booking business rules or the approved Season palette. */
+.checkin-reference.ci-uppercase .ci-header,
+.expense-reference .ci-header {
+  min-height:82px;
+  padding:10px 30px 14px;
+  background:var(--checkin-head);
+  border-bottom:1px solid var(--checkin-border);
+  color:var(--kamar-popup-white);
+  font-family:var(--font-sans);
+}
+.checkin-reference.ci-uppercase .ci-header p,
+.expense-reference .ci-header p {
+  font-family:var(--font-sans);
+  color:var(--kamar-popup-white);
+  font-size:13px;
+  line-height:20px;
+  font-weight:650;
+  text-transform:uppercase;
+  letter-spacing:0;
+}
+.checkin-reference.ci-uppercase .ci-header h2,
+.expense-reference .ci-header h2 {
+  font-family:var(--font-sans);
+  color:var(--kamar-popup-white);
+  font-size:clamp(26px,2.8vw,30px);
+  line-height:36px;
+  font-weight:800;
+  letter-spacing:-.015em;
+  text-shadow:0 2px 3px #0007;
+}
+.checkin-reference.ci-uppercase .ci-header-id,
+.expense-reference .ci-header-id {
+  display:inline-flex;
+  align-items:center;
+  font-family:var(--font-sans);
+  color:var(--kamar-popup-white);
+  font-size:12px;
+  font-weight:650;
+  line-height:1.3;
+  background:var(--navy-soft);
+  padding:6px 10px;
+  border:1px solid transparent;
+  border-radius:6px;
+  text-transform:none;
+}
+.checkin-reference.ci-uppercase .ci-header-title {
+  gap:20px;
+  margin-top:6px;
+}
+/* The status is centered vertically across both header text rows, not
+   attached to the breadcrumb at the top. Booking/Reservasi has no badge. */
+.checkin-reference.ci-uppercase .ci-header .ci-header-season {
+  position:absolute;
+  inset:auto 28px auto auto;
+  top:50%;
+  transform:translateY(-50%);
+  margin:0;
+}
+.checkin-reference.ci-uppercase .ci-header:has(.ci-header-season) .ci-header-top > p {
+  max-width:calc(100% - 142px);
+}
+.checkin-reference.ci-uppercase .ci-header:has(.ci-header-season) .ci-header-title {
+  padding-right:142px;
+}
+/* Plain tariff: strong black text *inside* the numerical field, without
+   capsule, border, badge background, or embossed badge shadow. */
+.checkin-reference .ci-extra-guest-unit {
+  color:#1f1b16;
+  background:transparent;
+  border:0;
+  box-shadow:none;
+  border-radius:0;
+  padding:0;
+  font-family:var(--font-sans);
+  font-size:13px;
+  line-height:1.3;
+  font-weight:800;
+  letter-spacing:0;
+  text-shadow:none;
+  right:13px;
+}
+.checkin-reference.ci-uppercase .ci-pane .ci-extra-guest-input input {
+  padding-right:162px;
+}
+/* The left identity panel now accommodates the last guest note and gives the
+   address field a little more vertical room as requested. */
+.checkin-reference.ci-uppercase .ci-pane .ci-kelurahan-input-wrap input {
+  min-height:55px;
+  height:55px;
+}
+.checkin-reference.ci-uppercase .ci-pane .ci-guest-history-note {
+  height:auto;
+  min-height:74px;
+  max-height:115px;
+  overflow-y:auto;
+  overflow-wrap:anywhere;
+  white-space:pre-wrap;
+  padding:10px 13px;
+  border:1px solid #d8c6a8;
+  border-radius:9px;
+  color:#29231b;
+  background:linear-gradient(150deg,#fdf5e6,#f8ebd6);
+  box-shadow:inset 0 2px 5px #4d321617,0 1px 0 #fff;
+  font-family:var(--font-sans);
+  font-size:14px;
+  line-height:1.5;
+  font-weight:600;
+  text-transform:none;
+}
+.checkin-reference.ci-offer .ci-guest-history-note {
+  min-height:90px;
+}
+/* Noncritical supporting copy below the forms: smaller, light and italic.
+   Keep validation errors/alerts bold enough to be noticed. */
+.checkin-reference.ci-uppercase .ci-reminder,
+.expense-reference .ci-reminder {
+  font-size:12.5px;
+  font-weight:500;
+  font-style:italic;
+  line-height:1.5;
+  letter-spacing:0;
+  text-transform:none;
+  color:#594f42;
+}
+.checkin-reference.ci-offer .ci-reservation-note {
+  font-family:var(--font-sans);
+  font-size:12px;
+  font-weight:500;
+  font-style:italic;
+  line-height:1.45;
+  letter-spacing:0;
+  text-transform:none;
+  color:#675846;
+}
+@media(max-width:700px) {
+  .checkin-reference.ci-uppercase .ci-header,
+  .expense-reference .ci-header {padding:10px 18px 14px;}
+  .checkin-reference.ci-uppercase .ci-header h2,
+  .expense-reference .ci-header h2 {font-size:26px;line-height:1.26;}
+  .checkin-reference.ci-uppercase .ci-header .ci-header-season {right:18px;}
+  .checkin-reference.ci-uppercase .ci-header:has(.ci-header-season) .ci-header-title {padding-right:115px;}
+  .checkin-reference.ci-uppercase .ci-header:has(.ci-header-season) .ci-header-top > p {
+    max-width:calc(100% - 118px);
+  }
+}
+@media(max-width:420px) {
+  .checkin-reference.ci-uppercase .ci-header {padding:10px 12px 14px;}
+  .checkin-reference.ci-uppercase .ci-header .ci-header-season {right:12px;top:50%;}
+  .checkin-reference.ci-uppercase .ci-header:has(.ci-header-season) .ci-header-title {padding-right:104px;}
+  .checkin-reference.ci-uppercase .ci-header:has(.ci-header-season) .ci-header-top > p {
+    max-width:calc(100% - 105px);
+  }
+  .checkin-reference.ci-uppercase .ci-pane .ci-extra-guest-input input {padding-right:150px;}
+  .checkin-reference .ci-extra-guest-unit {font-size:12px;right:8px;}
+}
