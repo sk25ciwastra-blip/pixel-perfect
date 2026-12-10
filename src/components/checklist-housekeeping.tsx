@@ -66,6 +66,18 @@ export function ChecklistHousekeeping({
   const [saved, setSaved] = useState(false);
   const [uncertain, setUncertain] = useState(false);
 
+  const answeredCount = Object.values(checks).filter(value => value !== null).length;
+  const missingReason = items.some(item => checks[item.key] === false && !reasons[item.key].trim());
+  const canSave = answeredCount === items.length && !missingReason;
+  function attemptClose() {
+    if (saving) return;
+    if (!saved && (uncertain || answeredCount > 0) &&
+        !window.confirm(uncertain
+          ? 'Penyimpanan belum dapat dipastikan. Keluar dapat menyulitkan pemeriksaan hasil. Yakin keluar?'
+          : 'Pemeriksaan belum disimpan. Yakin ingin keluar?')) return;
+    onClose();
+  }
+
   const superiorBToilet =
     roomTypeName === 'Superior B' && ['02', '03', '04'].includes(roomNumber)
       ? `Toilet Superior B · ${roomNumber}`
@@ -156,12 +168,12 @@ export function ChecklistHousekeeping({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-deep/75 backdrop-blur-sm p-4">
+    <div className="hk-v2-checklist fixed inset-0 z-50 flex items-center justify-center bg-navy-deep/75 backdrop-blur-sm p-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={`Checklist akhir Kamar ${roomNumber}`}
-        className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl bg-background p-5 shadow-lembut"
+        className="hk-v2-checklist-panel max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl bg-background p-5 shadow-lembut"
       >
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
@@ -170,16 +182,20 @@ export function ChecklistHousekeeping({
             </p>
             <h2 className="text-lg font-bold">Kamar {roomNumber}</h2>
           </div>
-          <Button type="button" variant="ghost" size="icon" disabled={saving} onClick={onClose}>
+          <Button type="button" variant="ghost" size="icon" disabled={saving} onClick={attemptClose}>
             <X className="h-4 w-4" />
           </Button>
         </div>
 
+        <div className="hk-v2-checklist-progress" aria-label="Progres pemeriksaan">
+          <div><span>Progres Pemeriksaan</span><span>{answeredCount}/{items.length} dijawab</span></div>
+          <div className="hk-v2-checklist-progress-track"><div style={{ width: Math.round(answeredCount / items.length * 100) + '%' }} /></div>
+        </div>
         <div className="space-y-3">
           {items.map((item) => (
             <div
               key={item.key}
-              className="space-y-2"
+              className="hk-v2-checklist-item space-y-2"
             >
               <div className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2.5">
                 <span className="text-sm">{item.label}</span>
@@ -189,6 +205,7 @@ export function ChecklistHousekeeping({
                     disabled={saving || saved || uncertain}
                     size="sm"
                     variant={checks[item.key] === true ? 'default' : 'outline'}
+                    className="hk-v2-checklist-answer"
                     aria-label={`${item.label} sesuai`}
                     onClick={() => {
                       setChecks((current) => ({
@@ -208,6 +225,7 @@ export function ChecklistHousekeeping({
                     disabled={saving || saved || uncertain}
                     size="sm"
                     variant={checks[item.key] === false ? 'destructive' : 'outline'}
+                    className="hk-v2-checklist-answer"
                     aria-label={`${item.label} bermasalah`}
                     onClick={() =>
                       setChecks((current) => ({
@@ -258,12 +276,13 @@ export function ChecklistHousekeeping({
             </p>
           )}
 
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
+          <div className="hk-v2-checklist-footer">
+            {!canSave && !committed.current && <span className="sr-only">Lengkapi tujuh jawaban dan setiap alasan kendala sebelum menyimpan.</span>}
+            <Button type="button" variant="outline" disabled={saving} onClick={attemptClose}>
               Batal
             </Button>
-            <Button type="button" disabled={saving} onClick={() => void save()}>
-              {saving ? 'Memproses…' : saved ? 'Muat ulang status' : 'Selesai Bersihkan'}
+            <Button type="button" disabled={saving || (!canSave && !committed.current)} onClick={() => void save()}>
+              {saving ? 'Memproses…' : saved ? 'Muat ulang status' : 'Simpan Hasil Pemeriksaan'}
             </Button>
           </div>
         </div>
