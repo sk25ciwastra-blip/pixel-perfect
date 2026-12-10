@@ -16,7 +16,7 @@ test('finance 0023 SQL, snapshot and journal entry are preserved off-queue',()=>
   const snapshot=readFileSync(archive+'0023_snapshot.json','utf8');
   const entry=JSON.parse(readFileSync(archive+'journal_entry_idx23.json','utf8'));
   expect(sql.length).toBeGreaterThan(17000);
-  expect(createHash('sha1').update('blob '+sql.length+'\\0').update(sql).digest('hex')).toBe('77ca97108200f6763cf6787307cf5a507db015f0');
+  expect(createHash('sha1').update('blob '+sql.length+String.fromCharCode(0)).update(sql).digest('hex')).toBe('77ca97108200f6763cf6787307cf5a507db015f0');
   expect(JSON.parse(snapshot)).toBeTruthy();
   expect(entry).toMatchObject({idx:23,tag:'0023_closing_mandatory_setor_legacy_carry_owner'});
 });
