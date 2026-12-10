@@ -19,7 +19,7 @@ const JAKARTA_OFFSET=7*60*MINUTE;
 
 function minuteOfDay(time:string|null){
   if(!time||!/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(time))return null;
-  const [h,m]=time.split(':').map(Number);
+  const [h=0,m=0]=time.split(':').map(Number);
   return h*60+m;
 }
 function localMinute(ms:number){
