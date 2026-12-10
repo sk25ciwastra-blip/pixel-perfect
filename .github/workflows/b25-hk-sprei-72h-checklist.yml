@@ -1,0 +1,30 @@
+name: B25 Housekeeping Sprei 72H Checklist
+on:
+  pull_request:
+    paths:
+      - 'src/components/checklist-housekeeping.tsx'
+      - 'src/routes/housekeeping.tsx'
+      - 'src/components/housekeeping-v2.css'
+      - 'src/components/perawatan-berkala.tsx'
+      - 'src/lib/housekeeping-linen-policy.ts'
+      - 'src/lib/housekeeping-maintenance-tasks.ts'
+      - 'supabase/pending/20261210_housekeeping_sprei_72h_checklist_REVIEW_ONLY.sql'
+      - 'supabase/pending/20261210_hk_checkout_sprei_readiness_REVIEW_ONLY.sql'
+      - 'scripts/housekeeping-sprei-72h.test.ts'
+      - 'scripts/housekeeping-maintenance-integration.test.cjs'
+      - 'scripts/housekeeping-mobile-v2.test.ts'
+      - '.github/workflows/b25-hk-sprei-72h-checklist.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sprei-72h:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun test scripts/housekeeping-sprei-72h.test.ts scripts/housekeeping-maintenance-integration.test.cjs scripts/housekeeping-mobile-v2.test.ts scripts/housekeeping-queue.test.cjs scripts/maintenance-calendar.test.cjs
+      - run: bun run build
+      - run: bunx tsc --noEmit
