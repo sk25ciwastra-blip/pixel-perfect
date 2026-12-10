@@ -324,12 +324,13 @@
 }
 
 
-/* P30 — official Allo wordmark, more legible dimensional provider marks.
-   The global Pengaturan header is not styled here. */
+/* P31 — consistent square provider marks and official Mandiri navy + gold.
+   Only the card is restyled; the shared feature header stays untouched. */
 .owner-account-card-head {min-height:78px;}
 .owner-account-mark {
-  width:52px;height:52px;flex:none;border-radius:14px;border:1px solid #f7e5c4;
-  background:linear-gradient(145deg,#fffefa 0%,#f2e0bd 96%);
+  position:relative;z-index:1;display:flex;align-items:center;justify-content:center;
+  width:52px;height:52px;flex:none;border-radius:14px;
+  border:1px solid #f7e5c4;background:linear-gradient(145deg,#fffefa 0%,#f2e0bd 96%);
   box-shadow:inset 0 2px 0 #fff,0 2px 0 #b78b45aa,0 5px 11px #120b0766;
 }
 .owner-account-mark img {
@@ -337,31 +338,56 @@
   filter:drop-shadow(0 1px 2px #17100d42);
 }
 .owner-account-mark svg {width:29px;height:29px;}
-.owner-account-allo-logo {
-  position:relative;z-index:1;display:flex;align-items:center;justify-content:flex-start;
-  flex:1;min-width:0;min-height:55px;max-width:210px;padding:6px 9px;
-  border-radius:12px;border:1px solid #ffffff45;
-  background:linear-gradient(148deg,#3b3a38,#1c1c1b 86%);
-  box-shadow:inset 0 1px 0 #ffffff30,0 3px 0 #09090955,0 5px 11px #0303035c;
+.owner-account-mark--allo {
+  overflow:hidden;border-color:#bca778;
+  background:linear-gradient(145deg,#3a3a39,#1d1d1d 96%);
+  box-shadow:inset 0 1px 0 #ffffff4d,0 2px 0 #100f0f96,0 5px 11px #0c090866;
 }
-.owner-account-allo-logo img {
-  display:block;width:min(100%,174px);height:42px;object-fit:contain;
-  filter:drop-shadow(0 2px 3px #0008);
+.owner-account-allo-emblem {
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  width:100%;min-height:40px;line-height:.94;
+  text-align:center;font-family:Arial,Helvetica,sans-serif;
+  font-weight:900;letter-spacing:-.055em;user-select:none;
 }
-.owner-account-allo-fallback {
-  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
-  font-family:Arial,Helvetica,sans-serif;font-size:25px;font-weight:900;line-height:.78;
-  letter-spacing:-.07em;text-shadow:0 2px 2px #06060688;
+.owner-account-allo-emblem strong {font-size:19px;color:#ffb51a;font-weight:900;}
+.owner-account-allo-emblem span {font-size:15px;color:#fff;font-weight:800;letter-spacing:-.04em;}
+.owner-account-card[data-provider="allobank"] .owner-account-brand,
+.owner-account-card[data-provider="allo-bank"] .owner-account-brand {color:#ffc72d!important;}
+.owner-account-card[data-provider="mandiri"],
+.owner-account-card[data-provider="bank-mandiri"] {
+  --provider-from:#0e2b5c;
+  --provider-highlight:#123262;
+  --provider-to:#0a234d;
+  --provider-number:#081e43;
+  --provider-text:#fff;
 }
-.owner-account-allo-fallback span:first-child{color:#ffb619;}
-.owner-account-allo-fallback span:last-child{color:#fff;}
-.owner-account-card[data-provider="allobank"] .owner-account-status,
-.owner-account-card[data-provider="allo-bank"] .owner-account-status {
-  margin-left:auto;
+.owner-account-card[data-provider="mandiri"] .owner-account-card-head,
+.owner-account-card[data-provider="bank-mandiri"] .owner-account-card-head {
+  background:linear-gradient(112deg,#0d295a 5%,#102e60 58%,#0a234d 100%);
+  border-bottom:2px solid #ffcd18;
+}
+.owner-account-mark--mandiri {
+  border-color:#d0b458;background:linear-gradient(145deg,#12376f,#091e46);
+  box-shadow:inset 0 1px 0 #ffffff39,0 2px 0 #a68c3f66,0 5px 11px #0c090866;
+}
+.owner-account-mark .owner-account-mandiri-wave {
+  display:block;width:46px;height:28px;filter:drop-shadow(0 2px 2px #0007);
+}
+.owner-account-card[data-provider="mandiri"] .owner-account-brand,
+.owner-account-card[data-provider="bank-mandiri"] .owner-account-brand {
+  color:#fff!important;font-weight:800;letter-spacing:-.045em;
+}
+.owner-account-card[data-provider="mandiri"] .owner-account-number,
+.owner-account-card[data-provider="bank-mandiri"] .owner-account-number {
+  background:linear-gradient(115deg,#132f62,#081e43);
+  border-color:#f3ca37;
+}
+.owner-account-card:not(:has(.owner-account-card-actions)) .owner-account-card-details {
+  padding-bottom:20px;
 }
 @media(max-width:640px) {
   .owner-account-mark{width:49px;height:49px;}
   .owner-account-mark img{width:39px;height:39px;}
-  .owner-account-allo-logo {min-height:52px;max-width:185px;}
-  .owner-account-allo-logo img{height:39px;}
+  .owner-account-allo-emblem strong{font-size:18px;}
+  .owner-account-allo-emblem span{font-size:14px;}
 }
