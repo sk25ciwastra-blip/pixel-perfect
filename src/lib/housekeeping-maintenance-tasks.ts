@@ -10,7 +10,7 @@ export type MaintenanceTask = {
   label: string;
   intervalDays: number;
   roomStatus?: string;
-  reason: 'checkout' | 'stay' | 'scheduled' | 'early';
+  reason: 'stay' | 'scheduled' | 'early';
   blocked: boolean;
   last?: { operational_date: string; performed_at: string; performed_by_name: string };
 };
@@ -117,8 +117,7 @@ export function deriveMaintenanceTasks(args: {
         performed_at: last.performed_at, performed_by_name: last.performed_by_name } } : {}),
     });
   }
-  const reasonOrder = (item: MaintenanceTask) => item.reason === 'checkout' ? 0 :
-    item.reason === 'stay' ? 1 : item.reason === 'early' ? 2 : 3;
+  const reasonOrder = (item: MaintenanceTask) => item.reason === 'stay' ? 0 : item.reason === 'early' ? 1 : 2;
   return items.sort((a,b) =>
     Number(a.blocked) - Number(b.blocked) ||
     reasonOrder(a) - reasonOrder(b) ||
