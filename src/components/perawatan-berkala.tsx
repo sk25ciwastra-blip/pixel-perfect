@@ -1,379 +1,241 @@
-import { rpc } from "@/lib/data-live";
-import { useMemo, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
-import { useTable } from "@/lib/data-live";
-import { maintenanceIsDue } from "@/lib/maintenance-calendar";
-import { useWibCalendarDate } from "@/lib/use-wib-calendar-date";
+import { useMemo, useRef, useState } from 'react';
+import { CheckCircle2, ChevronRight, Clock3, Fan, Info, Layers, ShieldAlert, Wrench, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { supabase } from '@/integrations/supabase/client';
+import { rpc, useTable, useTransaksiOperasional } from '@/lib/data-live';
+import { useWibCalendarDate } from '@/lib/use-wib-calendar-date';
+import {
+  deriveMaintenanceTasks, maintenanceNames,
+  type MaintenanceTask, type MaintenanceKind,
+} from '@/lib/housekeeping-maintenance-tasks';
 
-type WorkType = "linen" | "fan" | "toilet";
-
-type Task = {
-  key: string;
-  workType: WorkType;
-  roomId: string | null;
-  locationCode: string;
-  label: string;
-  intervalDays: number;
-  roomStatus?: string;
-  last?: {
-    operational_date: string;
-    performed_at: string;
-    performed_by_name: string;
-  };
+const displayDate = (value: string) => new Date(value).toLocaleString('id-ID', {
+  timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', year: 'numeric',
+  hour: '2-digit', minute: '2-digit',
+}) + ' WIB';
+const reasonLabel: Record<MaintenanceTask['reason'],string> = {
+  checkout: 'Wajib setelah Check-out',
+  stay: 'Melewati 48 jam selama menginap',
+  scheduled: 'Jatuh Tempo',
+  early: 'Perlu dibersihkan lebih awal',
 };
+const icons = { linen: Layers, fan: Fan, toilet: Wrench };
 
-const workTypeLabel: Record<WorkType, string> = {
-  linen: "Sprei",
-  fan: "Kipas Angin",
-  toilet: "Toilet",
-};
-
-const toiletLocations = [
-  { locationCode: "Toilet Lantai 2 · Kiri", intervalDays: 1 },
-  { locationCode: "Toilet Lantai 2 · Kanan", intervalDays: 1 },
-  { locationCode: "Toilet Lantai 1 · Kiri", intervalDays: 15 },
-  { locationCode: "Toilet Lantai 1 · Kanan", intervalDays: 15 },
-  { locationCode: "Toilet Superior B · 02", intervalDays: 1 },
-  { locationCode: "Toilet Superior B · 03", intervalDays: 1 },
-  { locationCode: "Toilet Superior B · 04", intervalDays: 1 },
-];
-
-export function PerawatanBerkala({ readOnly = false }: { readOnly?: boolean }) {
+export function PerawatanBerkala({
+  readOnly = false, mode = 'tasks', canAssign = false,
+}: { readOnly?: boolean; mode?: 'tasks' | 'history'; canAssign?: boolean }) {
   const todayWib = useWibCalendarDate();
-  const maintenance = useTable("housekeeping_maintenance");
-  const rooms = useTable("rooms");
-  const roomTypes = useTable("room_types");
-  const employees = useTable("employees", !readOnly);
-  const maintenanceRows = maintenance.rows;
-  const [selected, setSelected] = useState<string[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState<WorkType | null>(null);
-  const [performedBy, setPerformedBy] = useState("");
-  const [note, setNote] = useState("");
-  const [message, setMessage] = useState("");
-  const [saving, setSaving] = useState(false);
+  const maintenance = useTable('housekeeping_maintenance');
+  const rooms = useTable('rooms');
+  const roomTypes = useTable('room_types');
+  const transactions = useTransaksiOperasional();
+  const issues = useTable('hk_issue_reports');
+  const employees = useTable('employees', canAssign);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [performedBy, setPerformedBy] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [completed, setCompleted] = useState<{ task: string; location: string; performer: string; at: string } | null>(null);
+  const [historyKind, setHistoryKind] = useState<'all' | MaintenanceKind>('all');
+  const [uncertain, setUncertain] = useState(false);
+  const pending = useRef<{key: string; id: string} | null>(null);
+  const locked = useRef(false);
 
-  const tasks = useMemo<Task[]>(() => {
-    const lastByKey = new Map<string, (typeof maintenanceRows)[number]>();
+  const typeNames = useMemo(() => Object.fromEntries(roomTypes.rows.map(item => [item.id, item.name])),
+    [roomTypes.rows]);
+  const tasks = useMemo(() => deriveMaintenanceTasks({
+    rooms: rooms.rows,
+    roomTypeNames: typeNames,
+    maintenance: maintenance.rows,
+    transactions: transactions.rows.filter(item => item.demo_archived_at === null),
+    issues: issues.rows,
+    todayWib, nowMs: Date.now(),
+  }), [rooms.rows, typeNames, maintenance.rows, transactions.rows, issues.rows, todayWib]);
+  const task = tasks.find(item => item.key === selectedKey);
+  const loadFailed = Boolean(rooms.error || maintenance.error || roomTypes.error || transactions.error || issues.error);
+  const loading = rooms.loading || maintenance.loading || roomTypes.loading || transactions.loading || issues.loading;
 
-    for (const item of maintenanceRows) {
-      const key = item.work_type + ":" + item.location_code;
-      const current = lastByKey.get(key);
-
-      if (
-        !current ||
-        new Date(item.performed_at).getTime() > new Date(current.performed_at).getTime()
-      ) {
-        lastByKey.set(key, item);
+  function open(task: MaintenanceTask) {
+    if (busy) return;
+    pending.current = null;
+    setUncertain(false);
+    setNote('');
+    setPerformedBy('');
+    setMessage('');
+    setSelectedKey(task.key);
+  }
+  function close() {
+    if (busy) return;
+    if (uncertain && !window.confirm('Hasil pencatatan belum terverifikasi. Yakin menutup?')) return;
+    setSelectedKey(null);
+    setMessage('');
+    setUncertain(false);
+    pending.current = null;
+  }
+  async function verifySaved(id: string) {
+    const { data, error } = await supabase.from('housekeeping_maintenance')
+      .select('id,location_code,work_type,performed_by_name,performed_at')
+      .eq('id', id).maybeSingle();
+    if (error) throw error;
+    return data;
+  }
+  async function save() {
+    if (!task || task.blocked || readOnly || locked.current || loadFailed || loading) return;
+    locked.current = true;
+    setBusy(true);
+    setMessage('');
+    try {
+      const previous = pending.current;
+      if (previous && previous.key !== task.key) {
+        setMessage('Ada permintaan sebelumnya yang perlu diverifikasi terlebih dahulu.');
+        return;
       }
-    }
-
-    const roomTasks: Task[] = rooms.rows
-      .filter((room) => room.active && room.room_number !== "01")
-      .flatMap((room) =>
-        (["linen", "fan"] as const).map((workType) => {
-          const locationCode = room.room_number;
-          const last = lastByKey.get(workType + ":" + locationCode);
-
-          return {
-            key: workType + ":" + room.id,
-            workType,
-            roomId: room.id,
-            locationCode,
-            label: workTypeLabel[workType] + " · Kamar " + room.room_number,
-            intervalDays: workType === "linen" ? 2 : 30,
-            roomStatus: room.status,
-            ...(last
-              ? {
-                  last: {
-                    operational_date: last.operational_date,
-                    performed_at: last.performed_at,
-                    performed_by_name: last.performed_by_name,
-                  },
-                }
-              : {}),
-          };
-        }),
-      );
-
-    const sharedToiletTasks: Task[] = toiletLocations
-      .filter((location) => !location.locationCode.startsWith("Toilet Superior B"))
-      .map((location) => {
-        const last = lastByKey.get("toilet:" + location.locationCode);
-
-        return {
-          key: "toilet:" + location.locationCode,
-          workType: "toilet",
-          roomId: null,
-          locationCode: location.locationCode,
-          label: location.locationCode,
-          intervalDays: location.intervalDays,
-          ...(last
-            ? {
-                last: {
-                  operational_date: last.operational_date,
-                  performed_at: last.performed_at,
-                  performed_by_name: last.performed_by_name,
-                },
-              }
-            : {}),
-        };
+      const id = previous?.id ?? crypto.randomUUID();
+      pending.current = { key: task.key, id };
+      // Retrying the SAME id after an uncertain response avoids duplicate submissions.
+      if (uncertain) {
+        const existing = await verifySaved(id);
+        if (existing) {
+          await maintenance.refresh({ throwOnError: true });
+          setCompleted({ task: maintenanceNames[task.workType],
+            location: task.label, performer: existing.performed_by_name, at: displayDate(existing.performed_at) });
+          setSelectedKey(null);
+          pending.current = null; setUncertain(false);
+          return;
+        }
+      }
+      const { error } = await rpc('record_housekeeping_maintenance', {
+        _maintenance_id: id, _work_type: task.workType,
+        _room_id: task.roomId, _location_code: task.locationCode,
+        ...(canAssign && performedBy ? { _performed_by: performedBy } : {}),
+        _note: note.trim(),
       });
-
-    const superiorToiletTasks: Task[] = toiletLocations
-      .filter((location) => location.locationCode.startsWith("Toilet Superior B"))
-      .map((location) => {
-        const roomNumber = location.locationCode.split("·").at(-1)?.trim() ?? "";
-        const room = rooms.rows.find(
-          (item) =>
-            item.active &&
-            item.room_number === roomNumber &&
-            roomTypes.rows
-              .find((type) => type.id === item.room_type_id)
-              ?.name.trim()
-              .toLowerCase() === "superior b",
-        );
-        const last = lastByKey.get("toilet:" + location.locationCode);
-
-        return {
-          key: "toilet:" + location.locationCode,
-          workType: "toilet",
-          roomId: room?.id ?? null,
-          locationCode: location.locationCode,
-          label: location.locationCode,
-          intervalDays: location.intervalDays,
-          ...(room ? { roomStatus: room.status } : {}),
-          ...(last
-            ? {
-                last: {
-                  operational_date: last.operational_date,
-                  performed_at: last.performed_at,
-                  performed_by_name: last.performed_by_name,
-                },
-              }
-            : {}),
-        };
-      });
-
-    return [...roomTasks, ...sharedToiletTasks, ...superiorToiletTasks];
-  }, [maintenanceRows, roomTypes.rows, rooms.rows]);
-
-  const dueTasks = useMemo(
-    () => tasks.filter((task) => maintenanceIsDue(task.last?.operational_date, task.intervalDays, todayWib)),
-    [tasks, todayWib],
-  );
-
-  const categories = useMemo(() => {
-    const counts = new Map<WorkType, number>();
-
-    for (const task of dueTasks) {
-      counts.set(task.workType, (counts.get(task.workType) ?? 0) + 1);
+      if (error) {
+        setUncertain(false);
+        pending.current = null;
+        setMessage(error.message);
+        return;
+      }
+      const saved = await verifySaved(id);
+      if (!saved) throw new Error('Pencatatan belum dapat diverifikasi.');
+      await maintenance.refresh({ throwOnError: true });
+      setCompleted({ task: maintenanceNames[task.workType], location: task.label,
+        performer: saved.performed_by_name, at: displayDate(saved.performed_at) });
+      setSelectedKey(null);
+      pending.current = null; setUncertain(false);
+    } catch {
+      setUncertain(true);
+      setMessage('Status pencatatan belum pasti. Gunakan Periksa & Lanjutkan; jangan kirim pekerjaan baru.');
+    } finally {
+      locked.current = false;
+      setBusy(false);
     }
-
-    return [...counts.entries()]
-      .map(([workType, count]) => ({
-        workType,
-        label: workTypeLabel[workType],
-        count,
-      }))
-      .sort((a, b) => a.label.localeCompare(b.label, "id"));
-  }, [dueTasks]);
-
-  const visibleTasks = selectedCategory
-    ? dueTasks.filter((task) => task.workType === selectedCategory)
-    : [];
-
-  async function recordSelected() {
-    const selectedTasks = visibleTasks.filter((task) => selected.includes(task.key));
-    if (!selectedTasks.length) return;
-
-    setSaving(true);
-    setMessage("");
-
-    const results = await Promise.all(
-      selectedTasks.map(async (task) => {
-        const { error } = await rpc("record_housekeeping_maintenance", {
-          _maintenance_id: crypto.randomUUID(),
-          _work_type: task.workType,
-          _room_id: task.roomId as string,
-          _location_code: task.locationCode,
-          _performed_by: performedBy || undefined,
-          _note: note,
-        });
-
-        return { task, error };
-      }),
-    );
-
-    const succeeded = results.filter((result) => !result.error);
-    const failed = results.filter((result) => result.error);
-
-    await maintenance.refresh();
-    setSelected((current) =>
-      current.filter((key) => !succeeded.some((result) => result.task.key === key)),
-    );
-    setSaving(false);
-    setMessage(
-      failed.length
-        ? String(succeeded.length) + " perawatan tercatat, " + String(failed.length) + " gagal."
-        : String(succeeded.length) + " perawatan tercatat.",
-    );
   }
 
-  function kembaliKeKategori() {
-    setSelectedCategory(null);
-    setSelected([]);
-    setMessage("");
-  }
-
-  return (
-    <section className="space-y-5">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 border-b border-gold/20 pb-4">
-        <div className="min-w-0">
-          <h2 className="font-serif text-2xl text-gold-light">Perawatan Berkala</h2>
-          <p className="text-sm text-muted-foreground">
-            Pilih kategori untuk melihat pekerjaan yang jatuh tempo.
-          </p>
-        </div>
-        {selectedCategory && (
-          <Button type="button" variant="outline" onClick={kembaliKeKategori}>
-            Kembali
-          </Button>
-        )}
+  if (mode === 'history') {
+    const sorted = [...maintenance.rows]
+      .sort((a,b) => b.performed_at.localeCompare(a.performed_at))
+      .filter(item => historyKind === 'all' || item.work_type === historyKind);
+    return <section className="hk-v3-maintenance hk-v3-history" aria-label="Riwayat perawatan berkala">
+      <div className="hk-v3-history-filter" role="group" aria-label="Filter jenis perawatan">
+        {([{key:'all',text:'Semua'}, {key:'linen',text:'Sprei'},
+          {key:'fan',text:'Kipas'}, {key:'toilet',text:'Toilet'}] as const).map(option =>
+          <button key={option.key} type="button" aria-pressed={historyKind===option.key}
+            onClick={() => setHistoryKind(option.key)}>{option.text}</button>)}
       </div>
+      {maintenance.error ? <p role="alert" className="hk-v2-empty">Riwayat perawatan gagal dimuat.</p> :
+        maintenance.loading ? <p className="hk-v2-empty">Memuat riwayat perawatan…</p> :
+        sorted.length === 0 ? <p className="hk-v2-empty">Belum ada riwayat perawatan.</p> :
+        <div className="hk-v3-maintenance-list">{sorted.slice(0,100).map(item => {
+          const kind = item.work_type as MaintenanceKind;
+          const Icon = icons[kind] ?? Wrench;
+          return <article key={item.id} className="hk-v3-maintenance-row">
+            <span className="hk-v3-maintenance-icon"><Icon aria-hidden="true" /></span>
+            <span className="hk-v3-maintenance-description">
+              <strong>{maintenanceNames[kind] ?? item.work_type} · {item.room_id
+                ? 'Kamar ' + (rooms.rows.find(room=>room.id===item.room_id)?.room_number ?? item.location_code)
+                : item.location_code}</strong>
+              <small>{item.performed_by_name} · {displayDate(item.performed_at)}</small>
+              {item.note && <small>Catatan: {item.note}</small>}
+            </span>
+          </article>;
+        })}</div>}
+    </section>;
+  }
 
-      {message && <p className="rounded-xl bg-secondary px-3 py-2 text-sm">{message}</p>}
-
-      {maintenance.error || rooms.error ? (
-        <p className="rounded-2xl border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
-          Data perawatan berkala belum tersedia dari database.
-        </p>
-      ) : !selectedCategory ? (
-        categories.length ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {categories.map((category) => (
-              <div
-                key={category.workType}
-                className="rounded-lg border border-gold/20 bg-card p-5 text-left shadow-lembut"
-              >
-                <p className="font-serif text-xl text-gold-light">{category.label}</p>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  {category.count} pekerjaan jatuh tempo
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="mt-5 w-full"
-                  onClick={() => {
-                    setSelectedCategory(category.workType);
-                    setSelected([]);
-                    setMessage("");
-                  }}
-                >
-                  Lihat Daftar
-                </Button>
-              </div>
-            ))}
+  return <section className="hk-v3-maintenance" aria-label="Perawatan jatuh tempo">
+    <div className="hk-v2-section-head">
+      <div><h2>Perawatan Jatuh Tempo</h2><p>Satu pekerjaan, satu pencatatan. Jadwal dihitung dari data terbaru.</p></div>
+    </div>
+    {loadFailed ? <p role="alert" className="hk-v2-empty">Daftar perawatan belum tersedia. Periksa koneksi lalu muat ulang.</p> :
+      loading ? <p className="hk-v2-empty">Memuat tugas perawatan…</p> :
+      tasks.length === 0 ? <p className="hk-v2-empty">Tidak ada perawatan yang jatuh tempo.</p> :
+      <div className="hk-v3-maintenance-list">
+        {tasks.map(item => {
+          const Icon = icons[item.workType];
+          return <button key={item.key} type="button" className="hk-v3-maintenance-row"
+            onClick={() => open(item)} aria-label={'Detail '+item.label}>
+            <span className="hk-v3-maintenance-icon"><Icon aria-hidden="true" /></span>
+            <span className="hk-v3-maintenance-description">
+              <strong>{item.label}</strong>
+              <small>{item.blocked ? 'MENUNGGU AKSES · ' : ''}{reasonLabel[item.reason]}</small>
+            </span>
+            <ChevronRight aria-hidden="true" />
+          </button>;
+        })}
+      </div>}
+    {task && <div className="hk-v3-maintenance-backdrop"
+      onMouseDown={event => {if(event.target===event.currentTarget) close();}}>
+      <section role="dialog" aria-modal="true" aria-label={'Detail '+task.label}
+        className="hk-v3-maintenance-sheet">
+        <header className="hk-v3-maintenance-sheet-head">
+          <div><h2>{maintenanceNames[task.workType]}</h2><p>{task.label.replace(maintenanceNames[task.workType]+' · ','')}</p></div>
+          <button type="button" aria-label="Tutup detail perawatan" disabled={busy} onClick={close}><X /></button>
+        </header>
+        <div className="hk-v3-maintenance-sheet-body">
+          <div className="hk-v3-maintenance-facts">
+            <div><span>Alasan tugas</span><strong>{reasonLabel[task.reason]}</strong></div>
+            <div><span>Jadwal</span><strong>{task.workType==='linen' && task.reason==='checkout'
+              ? 'Setiap Check-out' : task.workType==='linen' && task.reason==='stay'
+                ? 'Maksimal 48 jam' : 'Setiap '+task.intervalDays+' hari'}</strong></div>
+            <div><span>Terakhir dikerjakan</span><strong>{task.last ? displayDate(task.last.performed_at) : 'Belum tercatat'}</strong></div>
+            <div><span>Pelaksana terakhir</span><strong>{task.last?.performed_by_name ?? '—'}</strong></div>
           </div>
-        ) : (
-          <p className="rounded-2xl border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
-            Tidak ada perawatan yang jatuh tempo.
-          </p>
-        )
-      ) : (
-        <>
-          {!readOnly && (
-            <div className="grid gap-3 sm:grid-cols-[1fr_1fr]">
-              <label className="text-sm">
-                Petugas pelaksana
-                <select
-                  value={performedBy}
-                  onChange={(event) => setPerformedBy(event.target.value)}
-                  className="mt-1 h-11 w-full rounded-xl border border-input bg-background px-3"
-                >
-                  <option value="">Saya sendiri</option>
-                  {employees.rows
-                    .filter((employee) => employee.active && employee.position === "housekeeping")
-                    .map((employee) => (
-                      <option key={employee.user_id} value={employee.user_id}>
-                        {employee.name}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <label className="text-sm">
-                Catatan
-                <input
-                  value={note}
-                  onChange={(event) => setNote(event.target.value)}
-                  className="mt-1 h-11 w-full rounded-xl border border-input bg-background px-3"
-                  placeholder="Opsional"
-                />
-              </label>
-            </div>
-          )}
-
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-base font-bold">{workTypeLabel[selectedCategory]}</p>
-              <p className="text-sm text-muted-foreground">
-                {visibleTasks.length} pekerjaan jatuh tempo
-              </p>
-            </div>
-            {!readOnly && (
-              <Button disabled={!selected.length || saving} onClick={() => void recordSelected()}>
-                Catat ({selected.length})
-              </Button>
-            )}
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleTasks.map((task) => {
-              const waitingAccess = task.roomStatus === "occupied";
-
-              return (
-                <label
-                  key={task.key}
-                  className="rounded-lg border border-border bg-card p-5 shadow-lembut"
-                >
-                  <div className="flex items-start gap-3">
-                    {!readOnly && (
-                      <input
-                        type="checkbox"
-                        disabled={waitingAccess}
-                        checked={selected.includes(task.key)}
-                        onChange={(event) =>
-                          setSelected((current) =>
-                            event.target.checked
-                              ? [...current, task.key]
-                              : current.filter((key) => key !== task.key),
-                          )
-                        }
-                      />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold">{task.label}</p>
-                      <p className="mt-2 text-sm font-semibold text-perlu-foreground">
-                        {waitingAccess ? "MENUNGGU AKSES" : "JATUH TEMPO"}
-                      </p>
-                      <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                        {task.last
-                          ? "Terakhir: " +
-                            task.last.performed_by_name +
-                            " · " +
-                            new Date(task.last.performed_at).toLocaleString("id-ID", {
-                              timeZone: "Asia/Jakarta",
-                            })
-                          : "Belum ada riwayat perawatan"}
-                      </p>
-                    </div>
-                  </div>
-                </label>
-              );
-            })}
-          </div>
-        </>
-      )}
-    </section>
-  );
+          {task.blocked && <p className="hk-v3-maintenance-alert"><ShieldAlert />
+            Menunggu akses kamar. Perawatan tidak dapat dicatat selesai ketika kamar berstatus Terisi.
+            Untuk layanan saat tamu menginap, diperlukan mekanisme izin akses yang diaudit.</p>}
+          {task.workType==='linen' && task.reason==='checkout' &&
+            <p className="hk-v3-maintenance-alert"><Info /> Penggantian sprei wajib dicatat setelah Check-out.
+              Pengaman wajib di server sebelum kamar SIAP memerlukan aktivasi backend tersendiri.</p>}
+          {!readOnly && !task.blocked && <>
+            {canAssign && <label className="hk-v3-maintenance-field">Pelaksana
+              <select value={performedBy} onChange={event=>setPerformedBy(event.target.value)}>
+                <option value="">Saya sendiri</option>
+                {employees.rows.filter(item => item.active && item.position==='housekeeping')
+                  .map(item=><option value={item.user_id} key={item.user_id}>{item.name}</option>)}
+              </select></label>}
+            <label className="hk-v3-maintenance-field">Catatan (opsional)
+              <textarea rows={2} value={note} disabled={busy || uncertain} onChange={event=>setNote(event.target.value)}
+                placeholder="Catat kondisi setelah pekerjaan dilakukan" /></label>
+          </>}
+          {message && <p role="alert" className="hk-v3-maintenance-alert"><Info />{message}</p>}
+          {!readOnly && !task.blocked && <Button className="hk-v3-maintenance-save" disabled={busy}
+            onClick={()=>void save()}><CheckCircle2 aria-hidden="true"/>
+            {busy ? 'Memeriksa server…' : uncertain ? 'Periksa & Lanjutkan' : 'Catat Perawatan Selesai'}</Button>}
+          {task.blocked && <Button variant="outline" className="hk-v3-maintenance-close" onClick={close}>Kembali ke Tugas</Button>}
+        </div>
+      </section>
+    </div>}
+    {completed && <div className="hk-v3-maintenance-backdrop">
+      <section className="hk-v3-maintenance-completed" role="dialog" aria-modal="true" aria-label="Perawatan berhasil dicatat">
+        <CheckCircle2 className="hk-v3-completed-icon" aria-hidden="true" />
+        <h2>Perawatan Tercatat!</h2>
+        <p>{completed.location}</p>
+        <dl><div><dt>Pelaksana</dt><dd>{completed.performer}</dd></div>
+          <div><dt>Waktu</dt><dd>{completed.at}</dd></div></dl>
+        <Button className="hk-v3-maintenance-save" onClick={()=>setCompleted(null)}>Kembali ke Tugas</Button>
+      </section>
+    </div>}
+  </section>;
 }
