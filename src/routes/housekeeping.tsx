@@ -171,12 +171,15 @@ function Halaman() {
   }
   async function overrideReady(room: Room) {
     if (!canOverride || !['dirty', 'cleaning'].includes(room.status) || processingId) return;
-    if (!window.confirm('Jadikan Kamar ' + room.room_number +
-      ' SIAP sekarang?\n\nOverride hanya untuk kamar yang sudah dipastikan bersih dan akan dicatat dalam audit.')) return;
+    if (!window.confirm('OVERRIDE OWNER/SUPERVISOR — Kamar ' + room.room_number +
+      '\\n\\nTindakan ini melewati Checklist normal, termasuk Pemeriksaan Sprei 72 jam.' +
+      '\\nGunakan hanya setelah memastikan kebersihan kamar secara langsung. Lanjutkan?')) return;
+    const reason = window.prompt('Alasan wajib untuk audit Override Kamar ' + room.room_number + ':');
+    if (!reason?.trim()) return;
     setProcessingId(room.id);
     setMessage('');
     try {
-      const { error } = await supabase.rpc('override_room_ready', { _room_id: room.id });
+      const { error } = await supabase.rpc('override_room_ready', { _room_id: room.id, _note: reason.trim() });
       if (error) { setMessage(error.message); return; }
       await refreshStatus();
       setMessage('Status kamar telah diperbarui sesuai hasil server.');
