@@ -22,8 +22,8 @@ const reasonLabel: Record<MaintenanceTask['reason'],string> = {
 const icons = { linen: Layers, fan: Fan, toilet: Wrench };
 
 export function PerawatanBerkala({
-  readOnly = false, mode = 'tasks', canAssign = false,
-}: { readOnly?: boolean; mode?: 'tasks' | 'history'; canAssign?: boolean }) {
+  readOnly = false, mode = 'tasks', canAssign = false, mustAssign = false,
+}: { readOnly?: boolean; mode?: 'tasks' | 'history'; canAssign?: boolean; mustAssign?: boolean }) {
   const todayWib = useWibCalendarDate();
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
@@ -115,6 +115,7 @@ export function PerawatanBerkala({
   }
   async function save() {
     if (!task || task.blocked || readOnly || locked.current || loadFailed || loading) return;
+    if (mustAssign && !performedBy) { setMessage('Supervisor wajib memilih petugas Housekeeping pelaksana.'); return; }
     locked.current = true;
     setBusy(true);
     setMessage('');
@@ -247,7 +248,7 @@ export function PerawatanBerkala({
           {!readOnly && !task.blocked && <>
             {canAssign && <label className="hk-v3-maintenance-field">Pelaksana
               <select value={performedBy} onChange={event=>setPerformedBy(event.target.value)}>
-                <option value="">Saya sendiri</option>
+                <option value="">{mustAssign ? 'Pilih petugas Housekeeping' : 'Saya sendiri'}</option>
                 {employees.rows.filter(item => item.active && item.position==='housekeeping')
                   .map(item=><option value={item.user_id} key={item.user_id}>{item.name}</option>)}
               </select></label>}
@@ -256,7 +257,7 @@ export function PerawatanBerkala({
                 placeholder="Catat kondisi setelah pekerjaan dilakukan" /></label>
           </>}
           {message && <p role="alert" className="hk-v3-maintenance-alert"><Info />{message}</p>}
-          {!readOnly && !task.blocked && <Button className="hk-v3-maintenance-save" disabled={busy}
+          {!readOnly && !task.blocked && <Button className="hk-v3-maintenance-save" disabled={busy || (mustAssign && !performedBy)}
             onClick={()=>void save()}><CheckCircle2 aria-hidden="true"/>
             {busy ? 'Memeriksa server…' : uncertain ? 'Periksa & Lanjutkan' : 'Catat Perawatan Selesai'}</Button>}
           {task.blocked && <Button variant="outline" className="hk-v3-maintenance-close" onClick={close}>Kembali ke Tugas</Button>}
