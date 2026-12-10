@@ -183,6 +183,13 @@ function AccessGate({ children }: { children: ReactNode }) {
     if (pathname === '/pengaturan' || pathname === '/pengaturan-keamanan') {
       return Boolean(posisiKode);
     }
+    // Read-only payment destinations are available to authorized front-desk staff.
+    // Route access does NOT grant account editing; Owner RPC and RLS remain authoritative.
+    if (pathname === '/pengaturan-rekening-owner') {
+      return posisiKode === 'receptionist' ||
+        posisiKode === 'supervisor' ||
+        posisiKode === 'inspector';
+    }
 
     switch (posisiKode) {
       case 'supervisor':
