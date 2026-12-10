@@ -56,7 +56,7 @@ test('WEEKDAY emerald and WEEKEND royal-purple convey season in dark header',()=
   expect(styles).toContain('background:linear-gradient(150deg,#8954bf');
   expect(styles).toContain('background:linear-gradient(150deg,#207868');
   expect(styles).toContain('.ci-header-season[data-season="pending"]');
-  expect(styles).toContain('role="status"');
+  expect(form).toContain('role="status"');
   expect(form).toContain("rpc('get_operational_day_mode'");
   expect(form).not.toContain('<Bidang label="Season">');
 });
