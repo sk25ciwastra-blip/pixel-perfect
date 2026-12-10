@@ -174,7 +174,6 @@ function Halaman() {
       <div className="hk-v2">
         <header className="hk-v2-page-header">
           <div>
-            <p className="hk-v2-kicker">BATURADEN 25 HOMESTAY</p>
             <h1>Housekeeping</h1>
             <p>Kelola pembersihan kamar dan pekerjaan operasional.</p>
           </div>
