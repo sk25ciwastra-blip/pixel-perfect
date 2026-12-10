@@ -24,7 +24,7 @@ export type MaintenanceTransaction = {
   room_id: string; status: string; started_at: string | null; checked_out_at: string | null;
 };
 export type MaintenanceIssue = {
-  room_id: string | null; category: string; description: string; status: string;
+  room_id: string | null; category: string; description: string; status: string; created_at: string;
 };
 export const toiletLocations = [
   { locationCode: 'Toilet Lantai 2 · Kiri', intervalDays: 1 },
@@ -85,7 +85,8 @@ export function deriveMaintenanceTasks(args: {
         Number.isFinite(stayAnchor) && nowMs - stayAnchor >= FORTY_EIGHT_HOURS;
       const earlyFan = workType === 'fan' && issues.some(issue =>
         issue.room_id === room.id && issue.status !== 'SELESAI' &&
-        issue.category === 'kebersihan' && /kipas/i.test(issue.description));
+        issue.category === 'kebersihan' && /kipas/i.test(issue.description) &&
+        (!Number.isFinite(performedAt) || getTime(issue.created_at) > performedAt));
       const intervalDays = workType === 'linen' ? 2 : 14;
       const scheduled = maintenanceIsDue(last?.operational_date, intervalDays, todayWib);
       if (!pendingCheckout && !stayDue && !earlyFan && !scheduled) continue;
