@@ -1,5 +1,5 @@
 import { test, expect } from 'bun:test';
-import { createPaymentConfirmationAssetLoader } from '../src/lib/payment-confirmation-assets';
+import { createPaymentConfirmationAssetLoader, isConfirmationFontFile } from '../src/lib/payment-confirmation-assets';
 
 const urls = {
   serif: 'f-serif', regular: 'f-regular', medium: 'f-medium',
@@ -19,20 +19,47 @@ test('public logo and six fonts load concurrently once and can be reused by PDF 
   expect(a).toBe(b);
   expect(b).toBe(c);
   expect(a.logoPng[0]).toBe(4);
-  expect(a.fontBytes.regular[0]).toBe('f-regular'.length);
+  expect(a.fontBytes!.regular[0]).toBe('f-regular'.length);
   await load();
   expect(calls).toHaveLength(7);
 });
 
-test('failed asset fetch invalidates only asset promise so the next click can retry safely', async () => {
+test('one missing official webfont falls back safely and retries premium fonts on the next download', async () => {
   let attempts = 0;
   const load = createPaymentConfirmationAssetLoader('logo', urls, async (url) => {
     if (url === 'f-regular' && ++attempts === 1) throw new Error('Font PDF tidak tersedia.');
     return new Uint8Array([url.length]);
   });
-  await expect(load()).rejects.toThrow('Font PDF');
-  expect((await load()).fontBytes.regular[0]).toBe('f-regular'.length);
+  const first = await load();
+  expect(first.logoPng).toBeInstanceOf(Uint8Array);
+  expect(first.fontBytes).toBeUndefined(); // PDF + PDF-derived JPG must remain downloadable.
+  const second = await load();
+  expect(second.fontBytes!.regular[0]).toBe('f-regular'.length);
   expect(attempts).toBe(2);
+  expect(await load()).toBe(second); // Cache complete premium assets only.
+});
+
+test('missing official logo still blocks unbranded proof, and is retried after recovery', async () => {
+  let fail = true;
+  const load = createPaymentConfirmationAssetLoader('logo', urls, async (url) => {
+    if (url === 'logo' && fail) throw new Error('Logo resmi PDF tidak tersedia.');
+    return new Uint8Array([url.length]);
+  });
+  await expect(load()).rejects.toThrow('Logo resmi PDF');
+  fail = false;
+  expect((await load()).logoPng[0]).toBe(4);
+});
+
+test('HTML fallback with status 200 is not a font; valid project TTF is recognized', () => {
+  const { readFileSync } = require('node:fs');
+  const data = new Uint8Array(readFileSync('public/fonts/pdf/roboto-latin-400-normal.ttf'));
+  expect(isConfirmationFontFile(data)).toBe(true);
+  expect(isConfirmationFontFile(new TextEncoder().encode('<!doctype html><html><body>SPA fallback</body></html>'))).toBe(false);
+  expect(isConfirmationFontFile(new Uint8Array())).toBe(false);
+  const hook = readFileSync('src/lib/use-payment-confirmation.ts', 'utf8') as string;
+  // Both formats must reuse the same optional-font PDF generator and keep authorization.
+  expect(hook.match(/generatePaymentConfirmationPdf\(data, logoPng, fontBytes\)/g)).toHaveLength(2);
+  expect(hook).toContain('revalidatePaymentConfirmation(data, supabase)');
 });
 
 test('financial data are not arguments or members of the shared asset cache', () => {
