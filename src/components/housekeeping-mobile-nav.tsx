@@ -1,6 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { BedDouble, ClipboardList, Ellipsis, History, House, Package, Settings, Wrench, X } from 'lucide-react';
+import '@/components/housekeeping-v2.css';
 
 /** Replaces (never stacks with) the global mobile bottom bar for Housekeeping accounts. */
 export function HousekeepingMobileNav() {
