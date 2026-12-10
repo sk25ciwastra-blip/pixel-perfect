@@ -153,3 +153,14 @@ test('one task = one recorded RPC, remote readback before success, and occupied-
   expect(route).toContain("bagian === 'perawatan'");
   expect(route).toContain('Perawatan Berkala sekarang berada di menu Tugas.');
 });
+
+
+test('integrated history is a true three-way filter, not duplicated panels', () => {
+  expect(route).toContain("setHistoryView(item.key)");
+  expect(route).toContain("historyView !== 'maintenance'");
+  expect(route).toContain("historyView !== 'cleaning'");
+  expect(route).toContain("key:'all',label:'Semua'");
+  expect(route).toContain("key:'cleaning',label:'Pembersihan'");
+  expect(route).toContain("key:'maintenance',label:'Perawatan'");
+  expect(css).toContain('.hk-v3-history-topfilter button[aria-pressed="true"]');
+});
