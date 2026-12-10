@@ -259,6 +259,32 @@ GRANT EXECUTE ON FUNCTION public.complete_housekeeping_checklist_with_linen(
   uuid,uuid,text,boolean,boolean,boolean,boolean,boolean,boolean,boolean,text
 ) TO authenticated;
 
+
+-- Confirm the exact idempotency key after network uncertainty; never guess
+-- from a local success modal or retry with a fresh UUID.
+CREATE OR REPLACE FUNCTION public.hk_linen_inspection_status(_inspection_id uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public
+AS $fn$
+DECLARE row_record record;
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.can_housekeeping(auth.uid()) THEN
+    RAISE EXCEPTION 'Akses ditolak';
+  END IF;
+  SELECT room_id,choice,result,inspected_at,performed_by_name INTO row_record
+    FROM public.hk_linen_inspections WHERE id=_inspection_id;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  RETURN jsonb_build_object(
+    'room_id',row_record.room_id,
+    'choice',row_record.choice,
+    'result',row_record.result,
+    'inspected_at',row_record.inspected_at,
+    'performed_by_name',row_record.performed_by_name
+  );
+END $fn$;
+REVOKE ALL ON FUNCTION public.hk_linen_inspection_status(uuid)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.hk_linen_inspection_status(uuid) TO authenticated;
+
 COMMIT;
 
 -- Rollback (requires supervised review to preserve audit data):
