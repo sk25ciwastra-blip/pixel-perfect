@@ -70,7 +70,7 @@ BEGIN
     AND checkout_at <= NEW.performed_at
     AND fulfilled_by_maintenance_id IS NULL
   ORDER BY checkout_at, transaction_id
-  FOR UPDATE SKIP LOCKED LIMIT 1;
+  LIMIT 1 FOR UPDATE SKIP LOCKED;
   IF pending_transaction_id IS NOT NULL THEN
     UPDATE public.hk_checkout_linen_obligations
       SET fulfilled_by_maintenance_id = NEW.id, fulfilled_at = NEW.performed_at
