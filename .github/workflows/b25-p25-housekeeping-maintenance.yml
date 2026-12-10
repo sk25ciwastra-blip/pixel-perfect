@@ -11,6 +11,8 @@ on:
       - 'scripts/housekeeping-maintenance-integration.test.cjs'
       - 'scripts/maintenance-calendar.test.cjs'
       - 'scripts/housekeeping-mobile-v2.test.ts'
+      - 'supabase/pending/20261210_hk_checkout_sprei_readiness_REVIEW_ONLY.sql'
+      - 'DOKUMEN_PROYEK/HOUSEKEEPING_P25_RELEASE_GATE_2026-12-10.md'
       - '.github/workflows/b25-p25-housekeeping-maintenance.yml'
   workflow_dispatch:
 permissions:
