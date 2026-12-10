@@ -11,6 +11,7 @@ on:
       - 'src/lib/booking-slot-availability.ts'
       - 'src/components/check-in-reference.css'
       - 'public/data/kelurahan/**'
+      - 'public/assets/banks/**'
       - 'scripts/p28-bank-address-booking-contract.test.ts'
       - 'scripts/p29-premium-bank-checkin-contract.test.ts'
       - 'scripts/p30-bank-account-ui-regression.test.ts'
