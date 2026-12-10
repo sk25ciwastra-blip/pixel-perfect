@@ -14,7 +14,10 @@ test('Housekeeping navigation is role-specific and replaces the shared mobile na
     expect(nav).toContain(key);
   }
   expect(nav).toContain("search={{ bagian: 'perlengkapan' }}");
-  expect(nav).toContain("search={{ bagian: 'perawatan' }}");
+  expect(nav).not.toContain("search={{ bagian: 'perawatan' }}");
+  expect(route).toContain("bagian === 'checklist' && <section");
+  expect(route).toContain('<PerawatanBerkala mode="tasks"');
+  expect(route).toContain('<PerawatanBerkala mode="history"');
   expect(nav).toContain('to="/pengaturan"');
   expect(nav).toContain("import '@/components/housekeeping-v2.css'");
 });
@@ -121,4 +124,32 @@ test('selecting one room replaces the status list with existing room details and
   expect(css).toContain('.hk-v2-status-room');
   expect(css).toContain('@media (min-width: 1024px)');
   expect(css).toContain('prefers-reduced-motion');
+});
+
+test('P25 luxury 3D surfaces preserve original Housekeeping header and work in desktop/mobile', () => {
+  expect(css).toContain('.hk-v2-overview .hk-v2-stat {');
+  expect(css).toContain('inset 0 2px 0 rgba(255,255,255,.9)');
+  expect(css).toContain('.hk-v3-maintenance-sheet {');
+  expect(css).toContain('var(--gold-krem)');
+  expect(css).toContain('.hk-v3-history-combined');
+  expect(css).toContain('@media (max-width:1023px)');
+  expect(css).toContain('@media (prefers-reduced-motion:reduce)');
+  expect(css).toContain('.hk-v2-page-header { padding: 8px 0 17px; }');
+  expect(css).not.toContain('.hk-v2-page-header { margin-bottom: 14px;');
+});
+
+test('one task = one recorded RPC, remote readback before success, and occupied-room block', () => {
+  const src=readFileSync('src/components/perawatan-berkala.tsx','utf8');
+  expect(src).toContain('record_housekeeping_maintenance');
+  expect(src).toContain('locked.current = true');
+  expect(src).toContain('pending.current = { key: task.key, id }');
+  expect(src).toContain("supabase.from('housekeeping_maintenance')");
+  expect(src).toContain('task.blocked || readOnly');
+  expect(src).toContain('Menunggu akses kamar.');
+  expect(src).toContain('Setiap Check-out');
+  expect(src).toContain("mode === 'history'");
+  expect(src).not.toContain('Promise.all(');
+  expect(src).not.toContain('Catat (');
+  expect(route).toContain("bagian === 'perawatan'");
+  expect(route).toContain('Perawatan Berkala sekarang berada di menu Tugas.');
 });
