@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
 import { Landmark, ShieldCheck, Pencil, Power, WalletCards, Building2, CreditCard } from 'lucide-react';
-import {ownerAccountChannel, ownerAccountLogoKey, bankProviders, ewalletProviders,ownerBankCode,accountMonogram,type OwnerAccountChannel} from '@/lib/owner-account-channel';
+import {ownerAccountChannel, ownerAccountLogoKey, bankProviders, ewalletProviders,ownerBankCode,type OwnerAccountChannel} from '@/lib/owner-account-channel';
 import '@/components/owner-account-cards.css';
 import { ActionResultDialog, type ActionResultState } from '@/components/action-result-dialog';
 import { matchesOwnerBankReadback, type OwnerBankReadback } from '@/lib/owner-bank-readback';
@@ -260,7 +260,8 @@ function AccountCard({bank,channel,busy,edit,toggle}:{
   edit:(bank:Bank)=>void;toggle:(bank:Bank)=>Promise<void>;
 }){
   const code=channel==='bank'?ownerBankCode(bank.bank_name):null;
-  return <article className="owner-account-card" data-channel={channel} data-active={bank.active}>
+  return <article className="owner-account-card" data-channel={channel} data-active={bank.active}
+    data-provider={bank.bank_name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}>
     <header className="owner-account-card-head">
       <span className="owner-account-mark">{channel==='bank'?<Landmark aria-hidden="true"/>:<WalletCards aria-hidden="true"/>}</span>
       <span className="owner-account-brand">{bank.bank_name}</span>
