@@ -156,11 +156,11 @@ export function ChecklistHousekeeping({
       setMessage('Periksa kondisi sprei terlebih dahulu.');
       return;
     }
-    if (linenChoice === 'still_clean' && !canStillClean) {
+    if (linenChoice === 'still_clean' && !canStillClean && !uncertain && !committed.current) {
       setMessage('Sprei sudah mencapai 72 jam. Pilih Ganti Sprei.');
       return;
     }
-    if (!committed.current && !canSave) {
+    if (!committed.current && !canSave && !uncertain) {
       setMessage('Lengkapi tujuh checklist dan alasan setiap item bermasalah.');
       return;
     }
