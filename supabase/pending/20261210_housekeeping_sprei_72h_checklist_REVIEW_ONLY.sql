@@ -89,6 +89,14 @@ BEGIN
   IF OLD.status::text <> 'cleaning' OR NEW.status::text <> 'ready' THEN
     RETURN NEW;
   END IF;
+  -- Preserve the existing explicitly audited Owner/Supervisor emergency override.
+  -- Never interpret this exception as a Housekeeping linen inspection.
+  IF current_setting('app.room_ready_override',true)='true'
+    AND (public.has_role(auth.uid(),'owner') OR
+      public.has_employee_position(auth.uid(),
+        array['supervisor'::public.employee_position])) THEN
+    RETURN NEW;
+  END IF;
   SELECT h.id INTO cycle_id FROM public.housekeeping_history h
     WHERE h.room_id=NEW.id AND h.action='start_cleaning'
     ORDER BY h.created_at DESC,h.id DESC LIMIT 1;
