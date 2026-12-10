@@ -140,7 +140,7 @@ check('Network failure returns safe error and no password leakage', async () => 
   assert.equal(r.ok, false);
   assert.ok(!r.message.includes(valid.currentPassword) && !r.message.includes(valid.newPassword));
 });
-check('Navigation exposes only personal security settings for staff', () => {
+check('Navigation retains personal security and read-only Owner account destinations for authorized staff', () => {
   const rootRoute = read('src/routes/__root.tsx');
   const navbar = read('src/components/kerangka.tsx');
   const settings = read('src/routes/pengaturan.tsx');
@@ -148,7 +148,10 @@ check('Navigation exposes only personal security settings for staff', () => {
   assert.ok(rootRoute.includes("pathname === '/pengaturan' || pathname === '/pengaturan-keamanan'"));
   assert.ok(rootRoute.includes("return Boolean(posisiKode)"));
   assert.ok(navbar.includes('ke === "/pengaturan"'));
-  assert.ok(settings.includes('peran === "owner" ? kelompok : kelompok.filter'));
+  assert.ok(settings.includes('peran === "owner" ? kelompok : ['));
+  assert.ok(settings.includes('...kelompok.filter((k) => k.judul === "Akun & Keamanan")'));
+  assert.ok(settings.includes('bolehLihatRekening'));
+  assert.ok(rootRoute.includes("pathname === '/pengaturan-rekening-owner'"));
   assert.ok(settings.includes('ke: "/pengaturan-keamanan"'));
   assert.ok(page.includes('changeOwnPassword(supabase.auth'));
   assert.ok(!page.includes('service_role'));

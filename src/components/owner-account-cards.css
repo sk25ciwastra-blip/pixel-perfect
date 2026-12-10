@@ -381,3 +381,89 @@
   .owner-account-mark{width:49px;height:49px;}
   .owner-account-mark img{width:39px;height:39px;}
 }
+
+
+/* P32: Owner-supplied bank symbols + readable, sculpted premium typography.
+   Scoped to rekening cards; global header and transaction UI are unchanged. */
+.owner-account-mark--bca {
+  border-color:#b7daff;
+  background:linear-gradient(145deg,#1677b9,#02599f);
+  box-shadow:inset 0 1px 0 #ffffffa6,0 2px 0 #073f7b88,0 5px 11px #071f466b;
+}
+.owner-account-mark--danamon {
+  border-color:#f5d7a4;
+  background:linear-gradient(150deg,#fffef8,#f9eddb);
+  box-shadow:inset 0 2px 0 #ffffff,0 2px 0 #cc88485c,0 5px 11px #3e280c66;
+}
+.owner-account-mark--danamon img,
+.owner-account-mark--bca img,
+.owner-account-mark--mandiri img {
+  width:44px;height:44px;object-fit:contain;border-radius:9px;
+}
+.owner-account-card-head {padding:14px 15px;gap:11px;min-height:81px;}
+.owner-account-brand {
+  font-family:"Plus Jakarta Sans",system-ui,sans-serif;
+  font-size:clamp(18px,1.9vw,24px);
+  font-weight:850;line-height:1.19;letter-spacing:-.035em;
+  -webkit-font-smoothing:antialiased;
+  text-shadow:0 2px 3px #0a0b1059,0 1px 0 #ffffff25;
+}
+.owner-account-card[data-provider="mandiri"] .owner-account-brand,
+.owner-account-card[data-provider="bank-mandiri"] .owner-account-brand {
+  font-size:clamp(21px,1.9vw,25px);
+}
+.owner-account-status {
+  font-family:"Plus Jakarta Sans",system-ui,sans-serif;
+  font-size:10.5px;line-height:1.1;font-weight:850;
+  letter-spacing:.01em;
+  text-shadow:0 1px 1px #050a045c;
+}
+.owner-account-card-details {padding:16px 16px 18px;gap:12px;}
+.owner-account-holder {
+  font-size:13px;line-height:1.36;font-weight:850;letter-spacing:.005em;
+  color:#201a16;text-shadow:0 1px 0 #ffffffed;
+}
+.owner-account-type-code {
+  font-size:11px;line-height:1.3;color:#695941;font-weight:700;
+  letter-spacing:.005em;gap:7px;min-height:20px;
+}
+.owner-account-type-code strong {
+  font-size:14px;line-height:1.2;color:#211914;
+  font-weight:850;text-shadow:0 1px 0 #fff9ed;
+}
+.owner-account-number {
+  min-height:49px;font-size:clamp(15px,1.5vw,18px);
+  font-weight:850;letter-spacing:.015em;
+  text-shadow:0 2px 2px #06090f63,0 1px 0 #ffffff23;
+  font-variant-numeric:tabular-nums;
+}
+.owner-account-number > svg {width:18px;height:18px;}
+.owner-account-copy {min-width:34px;min-height:34px;}
+.owner-account-card-actions {padding:13px 14px;gap:11px;}
+.owner-account-card-actions button {
+  min-height:42px;font-size:12.25px;font-weight:800;
+  letter-spacing:.005em;text-shadow:0 1px 0 #ffffff9c;
+}
+.owner-account-card-actions button svg {width:16px;height:16px;}
+.owner-accounts-section-title h2 {
+  font-size:23px;line-height:1.25;color:#2b2219;
+  text-shadow:0 1px 0 #fff6e3;
+}
+.owner-accounts-section-title p {font-size:12.5px;line-height:1.45;color:#625340;font-weight:600;}
+.owner-accounts-count {font-size:11px;font-weight:800;}
+@media(max-width:1180px) and (min-width:961px) {
+  .owner-account-card-head {padding:12px 11px;gap:7px;}
+  .owner-account-brand {font-size:18px;}
+  .owner-account-card-details {padding:13px 12px 15px;}
+  .owner-account-number {font-size:15px;}
+  .owner-account-card-actions {padding:11px 10px;gap:7px;}
+  .owner-account-card-actions button {font-size:11.5px;}
+}
+@media(max-width:640px) {
+  .owner-account-card-head {min-height:75px;padding:12px 13px;}
+  .owner-account-brand {font-size:21px;}
+  .owner-account-card-details {padding:13px 13px 17px;}
+  .owner-account-holder {font-size:12.5px;}
+  .owner-account-type-code {font-size:10.5px;}
+  .owner-account-number {font-size:17px;}
+}
