@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Landmark, ShieldCheck, Pencil, Power, WalletCards, Building2, CreditCard, Copy, Check, Plus } from 'lucide-react';
-import {ownerAccountChannel, ownerAccountLogoKey, bankProviders, ewalletProviders,ownerBankCode,type OwnerAccountChannel} from '@/lib/owner-account-channel';
+import { Landmark, ShieldCheck, Pencil, Power, WalletCards, Building2, CreditCard, Copy, Check, Plus, X } from 'lucide-react';
+import {ownerAccountChannel, ownerAccountLogoKey, bankProviders, ewalletProviders,ownerBankCode,compareOwnerProviderNames,type OwnerAccountChannel} from '@/lib/owner-account-channel';
 import '@/components/owner-account-cards.css';
 import { ActionResultDialog, type ActionResultState } from '@/components/action-result-dialog';
 import { matchesOwnerBankReadback, type OwnerBankReadback } from '@/lib/owner-bank-readback';
@@ -14,11 +14,13 @@ import { usePeran } from '@/lib/peran';
 import { meta } from '@/lib/meta';
 
 export const Route = createFileRoute('/pengaturan-rekening-owner')({
-  head: () => meta('Rekening Owner', 'Kelola rekening penerima transfer Baturaden 25 Homestay.'),
+  head: () => meta('Rekening Bank & E-Wallet', 'Kelola rekening penerima transfer Baturaden 25 Homestay.'),
   component: RekeningOwner,
 });
 
 type Bank = ReturnType<typeof useTable<'finance_bank_accounts'>>['rows'][number];
+const sortedBankProviders=[...bankProviders].sort(compareOwnerProviderNames);
+const sortedEwalletProviders=[...ewalletProviders].sort(compareOwnerProviderNames);
 function RekeningOwner() {
   const { siap, posisiKode, training } = usePeran();
   const owner = siap && posisiKode === 'owner' && !training.is_training;
@@ -174,41 +176,37 @@ function RekeningOwner() {
     if(showForm)document.getElementById('owner-account-editor')?.scrollIntoView({block:'nearest',behavior:'smooth'});
   },[showForm,selected]);
 
-  const bankRows=banks.rows.filter(row=>ownerAccountChannel(row.bank_name,row.logo_key)==='bank');
-  const walletRows=banks.rows.filter(row=>ownerAccountChannel(row.bank_name,row.logo_key)==='ewallet');
+  const bankRows=banks.rows.filter(row=>ownerAccountChannel(row.bank_name,row.logo_key)==='bank')
+    .sort((a,b)=>compareOwnerProviderNames(a.bank_name,b.bank_name));
+  const walletRows=banks.rows.filter(row=>ownerAccountChannel(row.bank_name,row.logo_key)==='ewallet')
+    .sort((a,b)=>compareOwnerProviderNames(a.bank_name,b.bank_name));
 
-  if (!siap) return <Kerangka judul="Rekening Owner"><SubPengaturan><p>Memeriksa akses…</p></SubPengaturan></Kerangka>;
-  if (!owner) return <Kerangka judul="Rekening Owner"><SubPengaturan><p role="alert">Halaman ini khusus Owner.</p></SubPengaturan></Kerangka>;
+  if (!siap) return <Kerangka judul="Rekening Bank & E-Wallet"><SubPengaturan><p>Memeriksa akses…</p></SubPengaturan></Kerangka>;
+  if (!owner) return <Kerangka judul="Rekening Bank & E-Wallet"><SubPengaturan><p role="alert">Halaman ini khusus Owner.</p></SubPengaturan></Kerangka>;
 
   return (
-    <Kerangka judul="Rekening Owner" keterangan="Rekening tujuan transfer milik Owner.">
+    <Kerangka judul="Rekening Bank & E-Wallet" keterangan="Rekening tujuan transfer milik Owner.">
       <SubPengaturan>
         <div className="mx-auto max-w-6xl space-y-5">
-          <header className="owner-accounts-intro">
-            <span className="owner-accounts-heading-icon">
-              {viewChannel==='bank'?<Landmark aria-hidden="true"/>:<WalletCards aria-hidden="true"/>}
-            </span>
-            <div className="owner-accounts-intro-copy">
-              <h1>{viewChannel==='bank'?'Rekening Bank':'E-Wallet'}</h1>
-              <p>{viewChannel==='bank'?'Tujuan transfer bank resmi milik Owner':'Dompet digital tujuan pembayaran milik Owner'}</p>
-            </div>
-            <span className="owner-accounts-intro-count"><CreditCard aria-hidden="true"/>
-              {viewChannel==='bank'?bankRows.length:walletRows.length} {viewChannel==='bank'?'Rekening':'Akun'}</span>
-          </header>
 
           <div className="owner-accounts-tabbar">
             <div className="owner-accounts-tabs" role="tablist" aria-label="Jenis rekening Owner">
               <button type="button" role="tab" id="owner-bank-tab" aria-controls="owner-bank-panel"
-                aria-selected={viewChannel==='bank'} onClick={()=>setViewChannel('bank')}>
+                aria-selected={viewChannel==='bank'} onClick={()=>{if(showForm)reset();setViewChannel('bank');}}>
                 <Landmark aria-hidden="true"/> Rekening Bank</button>
               <button type="button" role="tab" id="owner-wallet-tab" aria-controls="owner-wallet-panel"
-                aria-selected={viewChannel==='ewallet'} onClick={()=>setViewChannel('ewallet')}>
+                aria-selected={viewChannel==='ewallet'} onClick={()=>{if(showForm)reset();setViewChannel('ewallet');}}>
                 <WalletCards aria-hidden="true"/> E-Wallet</button>
             </div>
-            <Button type="button" className="owner-accounts-add"
-              onClick={()=>{setSelected(null);setChannel(viewChannel);setBankName('');setAccountName('');setAccountNumber('');setError('');setShowForm(current=>!current);}}>
-              <Plus aria-hidden="true"/> {showForm?'Tutup Form':'Tambah '+(viewChannel==='bank'?'Rekening':'E-Wallet')}
-            </Button>
+            {!selected&&<Button type="button" className="owner-accounts-add" disabled={busy}
+              onClick={()=>{
+                if(showForm){reset();return;}
+                setSelected(null);setChannel(viewChannel);setBankName('');
+                setAccountName('');setAccountNumber('');setError('');setShowForm(true);
+              }}>
+              {showForm?<><X aria-hidden="true"/> Tutup Form</>:
+                <><Plus aria-hidden="true"/> Tambah {viewChannel==='bank'?'Rekening':'E-Wallet'}</>}
+            </Button>}
           </div>
 
           {showForm&&<section id="owner-account-editor" className="panel-mewah owner-accounts-form" aria-labelledby="rekening-owner-title">
@@ -232,8 +230,8 @@ function RekeningOwner() {
                   onChange={e=>setBankName(e.target.value)} disabled={busy}
                   placeholder={channel==='bank'?'Contoh: BCA, BRI, Mandiri':'Contoh: DANA, GoPay, OVO'} />
               </label>
-              <datalist id="owner-bank-providers">{bankProviders.map(p=><option key={p} value={p}/>)}</datalist>
-              <datalist id="owner-wallet-providers">{ewalletProviders.map(p=><option key={p} value={p}/>)}</datalist>
+              <datalist id="owner-bank-providers">{sortedBankProviders.map(p=><option key={p} value={p}/>)}</datalist>
+              <datalist id="owner-wallet-providers">{sortedEwalletProviders.map(p=><option key={p} value={p}/>)}</datalist>
               <label>Nama Pemilik
                 <input required maxLength={150} value={accountName} onChange={e=>setAccountName(e.target.value)} disabled={busy} placeholder="Nama sesuai rekening atau akun"/>
               </label>
@@ -289,14 +287,16 @@ function RekeningOwner() {
 }
 
 /**
- * Official provider-site favicons are requested at display time rather than
- * redistributing logo collections with noncommercial-only asset licenses.
- * The readable wordmark remains available if the image cannot load.
+ * AlloBank: use the full public-domain text wordmark sourced from the bank
+ * (Wikimedia Commons File:Allo Bank logo.svg, PD-textlogo).
+ * No small Google favicon for AlloBank. Fallback is the matching brand text.
+ * Other providers keep branded image icons with a local emblem fallback.
  */
+const officialAlloWordmark='https://upload.wikimedia.org/wikipedia/commons/8/87/Allo_Bank_logo.svg';
 const providerDomains:Record<string,string>={
   bca:'bca.co.id',bri:'bri.co.id',bni:'bni.co.id',
   mandiri:'bankmandiri.co.id','bank-mandiri':'bankmandiri.co.id',
-  danamon:'danamon.co.id',allobank:'allobank.com','allo-bank':'allobank.com',
+  danamon:'danamon.co.id',
   superbank:'superbank.id',bsi:'bankbsi.co.id',seabank:'seabank.co.id',
   dana:'dana.id',ovo:'ovo.id',gopay:'gopay.co.id',shopeepay:'shopeepay.co.id',
   linkaja:'linkaja.id','link-aja':'linkaja.id',
@@ -305,11 +305,20 @@ function ProviderMark({slug,channel,name}:{
   slug:string;channel:OwnerAccountChannel;name:string;
 }){
   const [broken,setBroken]=useState(false);
+  const isAlloBank=slug==='allobank'||slug==='allo-bank';
+  if(isAlloBank)return <span className="owner-account-allo-logo">
+    {!broken?<img src={officialAlloWordmark} width={174} height={42} loading="lazy"
+      alt="Logo resmi Allo Bank" referrerPolicy="no-referrer"
+      onError={()=>setBroken(true)}/>:
+      <span className="owner-account-allo-fallback" aria-label="Allo Bank">
+        <span>allo</span><span>bank</span>
+      </span>}
+  </span>;
   const domain=providerDomains[slug];
   return <span className="owner-account-mark" aria-hidden="true">
     {domain&&!broken
       ?<img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`}
-        alt="" title={name} width={30} height={30} loading="lazy" referrerPolicy="no-referrer"
+        alt="" title={name} width={40} height={40} loading="lazy" referrerPolicy="no-referrer"
         onError={()=>setBroken(true)}/>
       :channel==='bank'?<Landmark/>:<WalletCards/>}
   </span>;
@@ -322,6 +331,7 @@ function AccountCard({bank,channel,busy,edit,toggle}:{
   const [copied,setCopied]=useState(false);
   const code=channel==='bank'?ownerBankCode(bank.bank_name):null;
   const slug=bank.bank_name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  const isAlloBank=slug==='allobank'||slug==='allo-bank';
   async function copyAccount(){
     try{await navigator.clipboard.writeText(bank.account_number);setCopied(true);}
     catch{setCopied(false);}
@@ -330,7 +340,7 @@ function AccountCard({bank,channel,busy,edit,toggle}:{
     data-provider={slug}>
     <header className="owner-account-card-head">
       <ProviderMark slug={slug} channel={channel} name={bank.bank_name}/>
-      <span className="owner-account-brand">{bank.bank_name}</span>
+      {!isAlloBank&&<span className="owner-account-brand">{bank.bank_name}</span>}
       <span className="owner-account-status">{bank.active?'✓ AKTIF':'NONAKTIF'}</span>
     </header>
     <div className="owner-account-card-details">

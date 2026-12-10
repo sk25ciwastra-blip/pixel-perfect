@@ -322,3 +322,46 @@
 @media(prefers-reduced-motion:reduce) {
   .owner-account-card,.owner-accounts-tabs button {transition:none;}
 }
+
+
+/* P30 — official Allo wordmark, more legible dimensional provider marks.
+   The global Pengaturan header is not styled here. */
+.owner-account-card-head {min-height:78px;}
+.owner-account-mark {
+  width:52px;height:52px;flex:none;border-radius:14px;border:1px solid #f7e5c4;
+  background:linear-gradient(145deg,#fffefa 0%,#f2e0bd 96%);
+  box-shadow:inset 0 2px 0 #fff,0 2px 0 #b78b45aa,0 5px 11px #120b0766;
+}
+.owner-account-mark img {
+  display:block;width:42px;height:42px;object-fit:contain;border-radius:8px;
+  filter:drop-shadow(0 1px 2px #17100d42);
+}
+.owner-account-mark svg {width:29px;height:29px;}
+.owner-account-allo-logo {
+  position:relative;z-index:1;display:flex;align-items:center;justify-content:flex-start;
+  flex:1;min-width:0;min-height:55px;max-width:210px;padding:6px 9px;
+  border-radius:12px;border:1px solid #ffffff45;
+  background:linear-gradient(148deg,#3b3a38,#1c1c1b 86%);
+  box-shadow:inset 0 1px 0 #ffffff30,0 3px 0 #09090955,0 5px 11px #0303035c;
+}
+.owner-account-allo-logo img {
+  display:block;width:min(100%,174px);height:42px;object-fit:contain;
+  filter:drop-shadow(0 2px 3px #0008);
+}
+.owner-account-allo-fallback {
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  font-family:Arial,Helvetica,sans-serif;font-size:25px;font-weight:900;line-height:.78;
+  letter-spacing:-.07em;text-shadow:0 2px 2px #06060688;
+}
+.owner-account-allo-fallback span:first-child{color:#ffb619;}
+.owner-account-allo-fallback span:last-child{color:#fff;}
+.owner-account-card[data-provider="allobank"] .owner-account-status,
+.owner-account-card[data-provider="allo-bank"] .owner-account-status {
+  margin-left:auto;
+}
+@media(max-width:640px) {
+  .owner-account-mark{width:49px;height:49px;}
+  .owner-account-mark img{width:39px;height:39px;}
+  .owner-account-allo-logo {min-height:52px;max-width:185px;}
+  .owner-account-allo-logo img{height:39px;}
+}

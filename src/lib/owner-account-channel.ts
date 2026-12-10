@@ -4,11 +4,16 @@
 export type OwnerAccountChannel='bank'|'ewallet';
 const ewNames=new Set(['DANA','OVO','GOPAY','GO-PAY','SHOPEEPAY','SHOPEE PAY',
   'LINKAJA','LINK AJA','SAKUKU','ISAKU','ASTRAPAY']);
-export const bankProviders=['BCA','BNI','BRI','Mandiri','BSI','OCBC NISP',
-  'CIMB Niaga','Bank Mega','SeaBank','Bank Jago','BTN','Permata Bank','Danamon'] as const;
-export const ewalletProviders=['DANA','OVO','GoPay','ShopeePay','LinkAja','Sakuku','AstraPay'] as const;
+export const bankProviders=['AlloBank','Bank Jago','Bank Mega','BCA','BNI','BRI',
+  'BSI','BTN','CIMB Niaga','Danamon','Mandiri','OCBC NISP','Permata Bank',
+  'SeaBank','Superbank'] as const;
+export const ewalletProviders=['AstraPay','DANA','GoPay','LinkAja','OVO','Sakuku','ShopeePay'] as const;
+export const compareOwnerProviderNames=(a:string,b:string)=>
+  a.localeCompare(b,'id',{sensitivity:'base',numeric:true});
 export const bankCodeByName:Record<string,string>={
-  BCA:'014',BNI:'009',BRI:'002',MANDIRI:'008',BSI:'451',
+  BCA:'014',BNI:'009',BRI:'002',MANDIRI:'008','BANK MANDIRI':'008',
+  BSI:'451',ALLOBANK:'567','ALLO BANK':'567',SUPERBANK:'562','SUPER BANK':'562',
+  DANAMON:'011','BANK DANAMON':'011',
   'OCBC NISP':'028','CIMB NIAGA':'022','BANK MEGA':'426',SEABANK:'535',
   BTN:'200','PERMATA BANK':'013','BANK JAGO':'542',
 };
