@@ -5,6 +5,8 @@ const root=readFileSync('src/routes/__root.tsx','utf8');
 const settings=readFileSync('src/routes/pengaturan.tsx','utf8');
 const accounts=readFileSync('src/routes/pengaturan-rekening-owner.tsx','utf8');
 const css=readFileSync('src/components/owner-account-cards.css','utf8');
+const inspectorMigration=readFileSync(
+  'supabase/migrations/20261211010000_finance_bank_inspector_active_read.sql','utf8');
 
 test('access gate opens staff Owner-account link instead of sending them to Dashboard',()=>{
   const anchor="if (pathname === '/pengaturan-rekening-owner')";
@@ -61,4 +63,14 @@ test('bank card hierarchy stays readable on premium desktop and phone layouts',(
   expect(css).toContain('text-shadow:0 2px 3px');
   expect(css).toContain('@media(max-width:640px)');
   expect(css).toContain('prefers-reduced-motion:reduce');
+});
+
+test('Inspector can read active accounts only after server-side RLS migration',()=>{
+  expect(inspectorMigration).toContain('CREATE POLICY finance_bank_accounts_inspector_active_read');
+  expect(inspectorMigration).toContain('FOR SELECT');
+  expect(inspectorMigration).toContain('active IS TRUE');
+  expect(inspectorMigration).toContain("'inspector'::public.employee_position");
+  expect(inspectorMigration).toContain('public.has_employee_position');
+  expect(inspectorMigration).not.toMatch(/GRANT\\s+(INSERT|UPDATE|DELETE)/i);
+  expect(inspectorMigration).not.toMatch(/CREATE\\s+POLICY[^;]*FOR\\s+(INSERT|UPDATE|DELETE)/is);
 });
