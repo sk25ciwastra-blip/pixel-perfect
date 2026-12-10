@@ -77,3 +77,19 @@ test('all preapproved toilet intervals preserved and room 01 remains excluded',(
   assert.equal(all.filter(x=>x.roomId==='r01').length,0);
   assert.equal(all.some(x=>x.intervalDays===15),true);
 });
+
+test('read-only HK transaction context and checkout linen READY gate stay review-only',()=>{
+  const sql=fs.readFileSync('supabase/pending/20261210_hk_checkout_sprei_readiness_REVIEW_ONLY.sql','utf8');
+  assert.match(sql,/REVIEW-ONLY, NOT APPLIED TO LIVE/);
+  assert.match(sql,/hk_checkout_linen_obligations/);
+  assert.match(sql,/hk_track_checkout_linen_obligation/);
+  assert.match(sql,/hk_fulfill_checkout_linen_obligation/);
+  assert.match(sql,/hk_guard_ready_requires_linen/);
+  assert.match(sql,/NEW.status::text = 'ready'/);
+  assert.match(sql,/fulfilled_by_maintenance_id IS NULL/);
+  assert.match(sql,/hk_maintenance_transaction_events/);
+  assert.match(sql,/public.can_housekeeping\(auth.uid\(\)\)/);
+  assert.match(sql,/REVOKE ALL ON FUNCTION public.hk_maintenance_transaction_events/);
+  assert.doesNotMatch(sql,/SELECT t\.\*/);
+  assert.doesNotMatch(sql,/t\.guest_id|t\.price_snapshot|t\.guest_count/);
+});
