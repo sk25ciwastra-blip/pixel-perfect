@@ -100,7 +100,7 @@ test('all four summary cards are real buttons that open the corresponding live r
   expect(route).toContain('aria-labelledby="hk-v2-status-heading"');
   expect(route).toContain('role="dialog" aria-modal="true"');
   expect(route).toContain('aria-label="Tutup daftar kamar"');
-  expect(route).toContain('Tidak ada kamar {statusLabel[selectedSummaryStatus]?.toLowerCase() ?? 'pada status ini'}');
+  expect(route).toContain(`Tidak ada kamar {statusLabel[selectedSummaryStatus]?.toLowerCase() ?? 'pada status ini'}`);
 });
 
 test('selecting one room replaces the status list with existing room details and authorized actions', () => {
