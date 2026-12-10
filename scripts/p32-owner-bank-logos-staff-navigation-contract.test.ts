@@ -71,6 +71,8 @@ test('Inspector can read active accounts only after server-side RLS migration',(
   expect(inspectorMigration).toContain('active IS TRUE');
   expect(inspectorMigration).toContain("'inspector'::public.employee_position");
   expect(inspectorMigration).toContain('public.has_employee_position');
-  expect(inspectorMigration).not.toMatch(/GRANT\\s+(INSERT|UPDATE|DELETE)/i);
-  expect(inspectorMigration).not.toMatch(/CREATE\\s+POLICY[^;]*FOR\\s+(INSERT|UPDATE|DELETE)/is);
+  for(const verb of ['INSERT','UPDATE','DELETE']) {
+    expect(inspectorMigration).not.toContain('GRANT '+verb);
+    expect(inspectorMigration).not.toContain('FOR '+verb);
+  }
 });
