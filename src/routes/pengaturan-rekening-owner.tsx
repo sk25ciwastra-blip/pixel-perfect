@@ -314,8 +314,8 @@ function ProviderMark({slug,channel,name}:{
   const isDanamon=slug==='danamon'||slug==='bank-danamon';
   const domain=providerDomains[slug];
   const officialAsset=isAlloBank?'/assets/banks/allobank-official-96.webp'
-    :isMandiri?'/assets/banks/mandiri-owner-96.webp'
-    :isBca?'/assets/banks/bca-owner-96.webp'
+    :isMandiri?'/assets/banks/mandiri-hd-vector.svg'
+    :isBca?'/assets/banks/bca-hd-vector.svg'
     :isDanamon?'/assets/banks/danamon-owner-96.webp'
     :null;
   return <span className={`owner-account-mark${isAlloBank?' owner-account-mark--allo':''}${isMandiri?' owner-account-mark--mandiri':''}${isBca?' owner-account-mark--bca':''}${isDanamon?' owner-account-mark--danamon':''}`}
