@@ -343,14 +343,6 @@
   background:linear-gradient(145deg,#3a3a39,#1d1d1d 96%);
   box-shadow:inset 0 1px 0 #ffffff4d,0 2px 0 #100f0f96,0 5px 11px #0c090866;
 }
-.owner-account-allo-emblem {
-  display:flex;flex-direction:column;justify-content:center;align-items:center;
-  width:100%;min-height:40px;line-height:.94;
-  text-align:center;font-family:Arial,Helvetica,sans-serif;
-  font-weight:900;letter-spacing:-.055em;user-select:none;
-}
-.owner-account-allo-emblem strong {font-size:19px;color:#ffb51a;font-weight:900;}
-.owner-account-allo-emblem span {font-size:15px;color:#fff;font-weight:800;letter-spacing:-.04em;}
 .owner-account-card[data-provider="allobank"] .owner-account-brand,
 .owner-account-card[data-provider="allo-bank"] .owner-account-brand {color:#ffc72d!important;}
 .owner-account-card[data-provider="mandiri"],
@@ -370,8 +362,8 @@
   border-color:#d0b458;background:linear-gradient(145deg,#12376f,#091e46);
   box-shadow:inset 0 1px 0 #ffffff39,0 2px 0 #a68c3f66,0 5px 11px #0c090866;
 }
-.owner-account-mark .owner-account-mandiri-wave {
-  display:block;width:46px;height:28px;filter:drop-shadow(0 2px 2px #0007);
+.owner-account-mark--mandiri img {
+  border-radius:8px;filter:drop-shadow(0 2px 2px #0005);
 }
 .owner-account-card[data-provider="mandiri"] .owner-account-brand,
 .owner-account-card[data-provider="bank-mandiri"] .owner-account-brand {
@@ -388,6 +380,4 @@
 @media(max-width:640px) {
   .owner-account-mark{width:49px;height:49px;}
   .owner-account-mark img{width:39px;height:39px;}
-  .owner-account-allo-emblem strong{font-size:18px;}
-  .owner-account-allo-emblem span{font-size:14px;}
 }
