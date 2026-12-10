@@ -1,12 +1,12 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, ChevronRight, Clock3, Fan, Info, Layers, ShieldAlert, Wrench, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
-import { rpc, useTable, useTransaksiOperasional } from '@/lib/data-live';
+import { rpc, useTable } from '@/lib/data-live';
 import { useWibCalendarDate } from '@/lib/use-wib-calendar-date';
 import {
   deriveMaintenanceTasks, maintenanceNames,
-  type MaintenanceTask, type MaintenanceKind,
+  type MaintenanceTask, type MaintenanceKind, type MaintenanceTransaction,
 } from '@/lib/housekeeping-maintenance-tasks';
 
 const displayDate = (value: string) => new Date(value).toLocaleString('id-ID', {
@@ -28,7 +28,28 @@ export function PerawatanBerkala({
   const maintenance = useTable('housekeeping_maintenance');
   const rooms = useTable('rooms');
   const roomTypes = useTable('room_types');
-  const transactions = useTransaksiOperasional();
+  // HK role must NOT query guest/financial transaction rows directly.
+  // Dedicated read-only RPC returns only room / stay / checkout timestamps.
+  const [checkoutEvents, setCheckoutEvents] = useState<MaintenanceTransaction[]>([]);
+  const [contextError, setContextError] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void rpc('hk_maintenance_transaction_events').then(({data,error}) => {
+      if (!active) return;
+      if (error || !Array.isArray(data)) {
+        setContextError(true); setCheckoutEvents([]); return;
+      }
+      setContextError(false);
+      setCheckoutEvents(data.filter(item =>
+        typeof item.room_id === 'string' &&
+        (item.status === 'check_in' || item.status === 'check_out'))
+        .map(item => ({room_id:item.room_id,status:item.status,
+          started_at:item.started_at ?? null,checked_out_at:item.checked_out_at ?? null})));
+    }).catch(() => {
+      if (active) { setContextError(true); setCheckoutEvents([]); }
+    });
+    return () => { active = false; };
+  }, [rooms.rows]);
   const issues = useTable('hk_issue_reports');
   const employees = useTable('employees', canAssign);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -48,10 +69,10 @@ export function PerawatanBerkala({
     rooms: rooms.rows,
     roomTypeNames: typeNames,
     maintenance: maintenance.rows,
-    transactions: transactions.rows.filter(item => item.demo_archived_at === null),
+    transactions: checkoutEvents,
     issues: issues.rows,
     todayWib, nowMs: Date.now(),
-  }), [rooms.rows, typeNames, maintenance.rows, transactions.rows, issues.rows, todayWib]);
+  }), [rooms.rows, typeNames, maintenance.rows, checkoutEvents, issues.rows, todayWib]);
   const task = tasks.find(item => item.key === selectedKey);
   const loadFailed = Boolean(rooms.error || maintenance.error || roomTypes.error);
   const loading = rooms.loading || maintenance.loading || roomTypes.loading;
@@ -168,8 +189,8 @@ export function PerawatanBerkala({
     <div className="hk-v2-section-head">
       <div><h2>Perawatan Jatuh Tempo</h2><p>Satu pekerjaan, satu pencatatan. Jadwal dihitung dari data terbaru.</p></div>
     </div>
-    {(transactions.error || issues.error) && <p role="status" className="hk-v3-maintenance-alert">
-      <Info aria-hidden="true" />Data {transactions.error ? 'pergantian tamu' : 'laporan kendala'}
+    {(contextError || issues.error) && <p role="status" className="hk-v3-maintenance-alert">
+      <Info aria-hidden="true" />Data {contextError ? 'pergantian tamu' : 'laporan kendala'}
       belum lengkap. Verifikasi kewajiban sprei dengan Receptionist; jangan menganggap kamar bebas kewajiban.</p>}
     {loadFailed ? <p role="alert" className="hk-v2-empty">Daftar perawatan belum tersedia. Periksa koneksi lalu muat ulang.</p> :
       loading ? <p className="hk-v2-empty">Memuat tugas perawatan…</p> :
