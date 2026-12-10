@@ -112,8 +112,10 @@ test('selecting one room replaces the status list with existing room details and
   expect(route).toContain('selectedRoom.status === \'cleaning\' && canAdvance');
   expect(route).toContain("['dirty', 'cleaning'].includes(selectedRoom.status) && canOverride");
   expect(route).not.toContain('supabase.rpc(\'change_room_status\'');
-  expect(css).toContain('.hk-v2-page-header { margin-bottom: 14px;');
-  expect(css).toContain('background: var(--finance-paper-satin); border: 1px solid var(--premium-line)');
+  // Header belongs to the original application shell; PR #378 must not re-skin it.
+  expect(css).toContain('.hk-v2-page-header { padding: 8px 0 17px; }');
+  expect(css).toContain('.hk-v2-page-header { padding: 0 0 14px; }');
+  expect(css).not.toContain('.hk-v2-page-header { margin-bottom: 14px;');
   expect(css).toContain('.hk-v2-status-backdrop');
   expect(css).toContain('.hk-v2-status-sheet');
   expect(css).toContain('.hk-v2-status-room');
