@@ -620,11 +620,14 @@ export function FormulirPemesanan({
         role="dialog"
         aria-modal="true"
         aria-label={judul}
-        className={`max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-2xl border border-gold/20 bg-background p-5 shadow-lembut ${savedNumber ? 'max-w-sm' : isOffer ? 'checkin-reference ci-uppercase border-[#c7aa75] bg-[#fffaf0] text-[#2a2119] shadow-[0_24px_65px_rgba(15,12,9,0.3)]' : 'checkin-reference ci-uppercase'}`}
+        className={`max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-2xl border border-gold/20 bg-background p-5 shadow-lembut ${savedNumber ? 'max-w-sm' : isOffer ? 'checkin-reference ci-uppercase ci-offer border-[#c7aa75] bg-[#fffaf0] text-[#2a2119] shadow-[0_24px_65px_rgba(15,12,9,0.3)]' : 'checkin-reference ci-uppercase'}`}
       >
         {!savedNumber ? <div className="ci-header">
           <p>{isOffer ? 'BATURADEN 25 HOMESTAY / PERMINTAAN RESERVASI' : 'OPERASIONAL / TRANSAKSI BARU'}</p>
           <div className="ci-header-title"><h2>{isOffer ? 'Buat Reservasi' : mode === 'booking' ? 'Reservasi' : 'Check-in Langsung'}</h2><span className={isOffer ? 'ci-header-id rounded-full border border-[#d7bc85] bg-[#f8eaca] px-3 py-1 text-[#6a4c24]' : 'ci-header-id'}>{isOffer ? 'Belum mengunci kamar' : 'ID otomatis setelah disimpan'}</span></div>
+          <span className="ci-header-season" role="status" aria-label="Season berdasarkan tanggal check-in">
+            {dayModeReady ? dayMode.toUpperCase() : '—'}
+          </span>
           <Button type="button" variant="ghost" size="icon" aria-label="Tutup" disabled={saving} onClick={onClose}><X /></Button>
         </div> : <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-lg font-bold">{savedNumber && mode === 'check_in' ? 'Check-in Berhasil' : judul}</h2>
@@ -633,7 +636,6 @@ export function FormulirPemesanan({
           </Button>
         </div>}
 
-        {isOffer && <div className="mb-4 rounded-xl border border-[#dec99f] bg-[#fff5df] px-4 py-3 text-xs leading-relaxed text-[#624d2c]"><strong className="block text-sm text-[#36291a]">Reservasi menunggu pembayaran</strong>Kamar belum terkunci sebelum pembayaran berhasil diverifikasi. Setelah disimpan, kirim rincian harga dan QRIS resmi secara manual melalui WhatsApp.</div>}
 
         {savedNumber ? (
           <div>
@@ -700,9 +702,6 @@ export function FormulirPemesanan({
                   <Bidang label="Jam Check-in"><input required type="time" readOnly={Boolean(offer)}
                     value={scheduledTime} onChange={event=>{setScheduledTime(event.target.value);setError('');}} className={fieldClass}/></Bidang>
                 </>}
-                <Bidang label="Season"><div className={readClass} aria-readonly="true">
-                  {dayModeReady?(dayMode==='weekday'?'Weekday':'Weekend'):'Memeriksa kalender…'}
-                </div></Bidang>
                 <Bidang label="Tipe Kamar"><select required disabled={Boolean(offer)||!dayModeReady||slotStartMs===null}
                   value={activeTypeId} onChange={event=>{setTypeChoice(event.target.value);handleRoomChange('');}}
                   className={fieldClass}>
@@ -722,12 +721,13 @@ export function FormulirPemesanan({
                 <Bidang label="Harga Kamar"><div className={readClass} aria-readonly="true">
                   {selectedPrice>0&&!selectedRoomUnavailable&&!selectedPackageUnavailable?rupiah(selectedPrice):'—'}
                 </div></Bidang>
-                {mode==='check_in'&&<Bidang label="Tamu Tambahan :">
+                {mode==='check_in'&&<Bidang label="Tamu Tambahan">
                   <div className="ci-extra-guest-input">
                     <input type="number" min={0} max={18} step={1} value={extraGuests}
+                      aria-label="Jumlah tamu tambahan" aria-describedby="tarif-tamu-tambahan"
                       onChange={event=>setExtraGuests(event.target.value)}
                       onFocus={event=>event.currentTarget.select()} className={fieldClass}/>
-                    <small>Rp50.000/orang</small>
+                    <span id="tarif-tamu-tambahan" className="ci-extra-guest-unit">× Rp 50.000/TAMU</span>
                   </div>
                 </Bidang>}
               </div>
