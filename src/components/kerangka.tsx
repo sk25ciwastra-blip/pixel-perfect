@@ -16,6 +16,7 @@ import logoBaturaden from "@/assets/logo-baturaden-25.png.asset.json";
 import { konteksHeader } from "@/lib/konteks-header";
 import { PengumumanSidebar } from "@/components/pengumuman-sidebar";
 import { FooterCopyright } from "@/components/footer-copyright";
+import { HousekeepingMobileNav } from "@/components/housekeeping-mobile-nav";
 import { SesiKasFinalClosingGate } from "@/components/sesi-kas-final-closing-gate";
 import { LoncengNotifikasi } from "@/components/notifikasi-operasional";
 import { unregisterWebPushBeforeSignOut } from "@/lib/notifikasi-web-push";
@@ -191,6 +192,7 @@ export function Kerangka({
 
       <FooterCopyright className="pb-24 lg:ml-[228px] lg:pb-0" />
 
+      {posisiKode === "housekeeping" ? <HousekeepingMobileNav /> : <>
       {/* Navigasi bawah HP */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-gold/20 bg-navy-deep/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_30px_-12px_oklch(0_0_0/0.9)] backdrop-blur lg:hidden">
         <ul className="grid grid-cols-5">
@@ -253,6 +255,7 @@ export function Kerangka({
           </div>
         </div>
       )}
+      </>}
     </div>
   );
 }
