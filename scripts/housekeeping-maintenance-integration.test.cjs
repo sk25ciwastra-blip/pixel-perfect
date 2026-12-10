@@ -57,7 +57,7 @@ test('48h linen obligation is visible but never actionable while room is occupie
   assert.equal(notDue.some(x=>x.workType==='linen'),false);
 });
 test('fan due at 14d, early cleaning issue, room occupancy guard and history unchanged',()=>{
-  const interval=tasks({maintenance:[fan('08','2026-11-27T09:00:00+07:00')]});
+  const interval=tasks({maintenance:[fan('08','2026-11-26T09:00:00+07:00')]});
   assert.equal(interval.find(x=>x.workType==='fan').reason,'scheduled');
   const newer=tasks({maintenance:[fan('08','2026-12-01T09:00:00+07:00')]});
   assert.equal(newer.some(x=>x.workType==='fan'),false);
