@@ -27,6 +27,38 @@
 .hk-v2-message button svg { width: 16px; }
 .hk-v2-overview { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; margin-bottom: 17px; }
 .hk-v2-stat { display: flex; flex-direction: column; justify-content: center; min-width: 0; min-height: 102px; padding: 13px 15px; border: 1px solid var(--hk2-line); border-radius: 9px; background: var(--finance-paper-satin); box-shadow: var(--finance-paper-relief); color: var(--hk2-ink); }
+/* Summary cards now open real room lists; no decorative inactive surfaces. */
+.hk-v2-stat { width: 100%; text-align: left; cursor: pointer; transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease; }
+.hk-v2-stat:hover:not(:disabled) { border-color: var(--gold-krem); box-shadow: var(--finance-paper-relief), 0 6px 18px -12px var(--premium-ink); transform: translateY(-1px); }
+.hk-v2-stat:focus-visible { outline: 2px solid var(--gold-krem); outline-offset: 3px; }
+.hk-v2-stat:active:not(:disabled) { transform: translateY(0); }
+.hk-v2-stat:disabled { cursor: not-allowed; opacity: .65; }
+.hk-v2-status-backdrop { position: fixed; inset: 0; z-index: 70; display: flex; justify-content: center; align-items: flex-end; background: color-mix(in oklab, var(--premium-ink) 58%, transparent); backdrop-filter: blur(4px); }
+.hk-v2-status-sheet { display: flex; flex-direction: column; width: 100%; max-width: 560px; max-height: min(85dvh, 720px); overflow: hidden; color: var(--premium-ink); background: var(--premium-paper); border: 1px solid var(--premium-line); border-radius: 22px 22px 0 0; box-shadow: var(--premium-shadow); font-family: var(--font-sans); }
+.hk-v2-status-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 17px 15px; border-bottom: 1px solid var(--premium-line); }
+.hk-v2-status-head h2 { font: 700 22px/1.25 var(--font-serif); color: var(--premium-ink); }
+.hk-v2-status-head p { margin-top: 3px; font-size: 12px; color: var(--premium-muted); }
+.hk-v2-status-head button { flex-shrink: 0; width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--premium-line); border-radius: 9px; }
+.hk-v2-status-head button svg { width: 19px; height: 19px; }
+.hk-v2-status-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 9px 13px max(16px,env(safe-area-inset-bottom)); }
+.hk-v2-status-room { display: flex; width: 100%; align-items: center; gap: 11px; min-height: 68px; padding: 10px; text-align: left; background: var(--premium-paper); border-bottom: 1px solid var(--premium-line); color: var(--premium-ink); }
+.hk-v2-status-room:last-child { border-bottom: none; }
+.hk-v2-status-room:hover { background: var(--premium-highlight); }
+.hk-v2-status-room:focus-visible, .hk-v2-status-head button:focus-visible { outline: 2px solid var(--gold-krem); outline-offset: -2px; }
+.hk-v2-status-room-label { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; }
+.hk-v2-status-room-label strong { font-size: 14px; font-weight: 700; }
+.hk-v2-status-room-label small { font-size: 12px; color: var(--premium-muted); }
+.hk-v2-status-room > svg { flex-shrink: 0; width: 19px; height: 19px; color: var(--gold-krem); }
+@media (min-width: 1024px) {
+  .hk-v2-status-backdrop { align-items: center; padding: 24px; }
+  .hk-v2-status-sheet { max-height: min(80dvh, 700px); border-radius: 18px; }
+  .hk-v2-status-sheet .hk-v2-sheet-grip { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hk-v2-stat { transition: none; }
+  .hk-v2-stat:hover:not(:disabled) { transform: none; }
+}
+
 .hk-v2-stat-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .hk-v2-stat-top > span { width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; border: 1px solid var(--hk2-line); border-radius: 9px; background: var(--hk2-surface); color: var(--hk2-gold); }
 .hk-v2-stat-top svg { width: 24px; height: 24px; stroke-width: 1.8; }
