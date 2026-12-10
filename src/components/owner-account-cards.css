@@ -467,3 +467,171 @@
   .owner-account-type-code {font-size:10.5px;}
   .owner-account-number {font-size:17px;}
 }
+
+
+/* P34 — supplied official bank marks, tactile actions and accessible inactive state.
+   Visual-only: does not change Owner-only RPC writes or the underlying active flag. */
+.owner-account-mark--bca,
+.owner-account-mark--mandiri {
+  background:linear-gradient(150deg,#fff,#fffef9 56%,#f0f0eb 100%);
+  border:1.5px solid #f5e6c6;
+  box-shadow:inset 0 2px 0 #fff,inset 0 -1px 1px #d2c8b6,
+    0 2px 0 #ab8f5b,0 5px 11px #14100970;
+}
+.owner-account-mark--bca img,
+.owner-account-mark--mandiri img {
+  width:49px;height:49px;object-fit:contain;border-radius:8px;
+  filter:drop-shadow(0 1px 1px #162c4b17);
+}
+.owner-account-mark--jago {
+  background:linear-gradient(150deg,#262424,#111111 75%,#050505);
+  border:1.5px solid #ffe192;
+  box-shadow:inset 0 1px 0 #ffffff44,inset 0 -1px 0 #000,
+    0 2px 0 #9e762b,0 6px 12px #0008;
+}
+.owner-account-mark--jago img {
+  width:48px;height:48px;object-fit:contain;
+  filter:drop-shadow(0 1px 3px #ffcf1d48);
+}
+/* Bank Jago's 2026 yellow identity: strong golden yellow + deep charcoal. */
+.owner-account-card[data-provider="bank-jago"],
+.owner-account-card[data-provider="jago"] {
+  --provider-from:#ffce16;
+  --provider-highlight:#ffb90c;
+  --provider-to:#ec9800;
+  --provider-number:#151719;
+  --provider-text:#151515;
+  border-color:#d49b29;
+}
+.owner-account-card[data-provider="bank-jago"] .owner-account-card-head,
+.owner-account-card[data-provider="jago"] .owner-account-card-head {
+  background:linear-gradient(115deg,#ffd51b 0%,#ffba13 50%,#f3a002 100%);
+  border-bottom:2px solid #191817;
+}
+.owner-account-card[data-provider="bank-jago"] .owner-account-brand,
+.owner-account-card[data-provider="jago"] .owner-account-brand {
+  color:#191714!important;font-weight:900;letter-spacing:-.045em;
+  text-shadow:0 1px 0 #fff5b7,0 2px 3px #9c5c1138;
+}
+.owner-account-card[data-provider="bank-jago"] .owner-account-number,
+.owner-account-card[data-provider="jago"] .owner-account-number {
+  background:linear-gradient(117deg,#31302b,#111314 80%);
+  border-color:#edb741;
+  color:#ffe49c;
+  box-shadow:inset 0 1px 0 #fff3,0 3px 0 #96712b,
+    0 7px 13px #130e0870;
+}
+/* Nonactive is visibly desaturated; its Activate action remains legible and usable. */
+.owner-account-card[data-active="false"] {
+  opacity:1;
+  background:linear-gradient(160deg,#f4f0e9,#e9e5df);
+  border-color:#b7aea0;
+  box-shadow:inset 0 1px 0 #fff9,0 2px 0 #aaa399,
+    0 7px 13px #342b2026;
+}
+.owner-account-card[data-active="false"] .owner-account-card-head,
+.owner-account-card[data-active="false"] .owner-account-card-details {
+  filter:grayscale(.91) saturate(.2);
+  opacity:.69;
+}
+.owner-account-card[data-active="false"] .owner-account-card-details {
+  opacity:.74;
+}
+.owner-account-card[data-active="false"] .owner-account-status {
+  color:#fff; background:linear-gradient(160deg,#4f4c48,#252422);
+  border-color:#a49a8b;
+  box-shadow:inset 0 1px 0 #ffffff35,0 2px 5px #0004;
+}
+@media (hover:hover) and (pointer:fine) {
+  .owner-account-card[data-active="false"]:hover {
+    transform:none;
+    box-shadow:inset 0 1px 0 #fff9,0 2px 0 #aaa399,
+      0 7px 13px #342b2026;
+  }
+}
+/* Keep the controls clear even while their bank card is dimmed. */
+.owner-account-card[data-active="false"] .owner-account-card-actions {
+  background:linear-gradient(160deg,#fdf9f1,#efe7d9);
+}
+.owner-account-card-actions button {
+  position:relative;isolation:isolate;overflow:hidden;
+  min-height:43px;
+  border-radius:11px;
+  font-weight:850;
+  cursor:pointer;
+  text-shadow:0 1px 0 #fffaf088;
+  box-shadow:inset 0 1.5px 0 #fff,0 3px 0 #bb945a,
+    0 7px 11px #44301b33;
+  transition:transform .2s cubic-bezier(.2,.8,.2,1),
+    box-shadow .2s ease,filter .2s ease,border-color .2s ease,
+    background-color .2s ease,color .2s ease;
+}
+.owner-account-card-actions button[data-account-action="edit"] {
+  background:linear-gradient(155deg,#fff0bc 0%,#edc576 46%,#d59c46 100%);
+  border-color:#c69c55;
+}
+.owner-account-card-actions button[data-account-action="toggle"] {
+  background:linear-gradient(155deg,#fffefa,#eee4d3 100%);
+  border-color:#c5ac82;
+}
+.owner-account-card-actions button[data-activate="true"] {
+  border-color:#a6a15a;
+  background:linear-gradient(155deg,#f5f3d8,#d9dda2);
+  color:#34401f;
+}
+.owner-account-card-actions button::before {
+  content:"";position:absolute;inset:-45% auto -45% -60%;
+  width:38%;pointer-events:none;z-index:-1;
+  background:linear-gradient(100deg,transparent,#fff9ed80,transparent);
+  transform:translateX(-170%) skewX(-22deg);
+  transition:transform .55s ease;
+}
+.owner-account-card-actions button svg {
+  transition:transform .2s ease,filter .2s ease;
+}
+.owner-account-card-actions button:disabled {
+  opacity:.55;cursor:not-allowed;filter:saturate(.6);
+}
+@media(hover:hover) and (pointer:fine) {
+  .owner-account-card-actions button:not(:disabled):hover {
+    transform:translateY(-3px) scale(1.025);
+    filter:brightness(1.045);
+    box-shadow:inset 0 1.5px 0 #fff,0 5px 0 #ac7934,
+      0 10px 17px #35210f5c;
+  }
+  .owner-account-card-actions button:not(:disabled):hover::before {
+    transform:translateX(550%) skewX(-22deg);
+  }
+  .owner-account-card-actions button[data-account-action="edit"]:not(:disabled):hover svg {
+    transform:rotate(-13deg) scale(1.13);
+  }
+  .owner-account-card-actions button[data-account-action="toggle"]:not(:disabled):hover svg {
+    transform:rotate(10deg) scale(1.12);
+  }
+}
+.owner-account-card-actions button:not(:disabled):active {
+  transform:translateY(2px) scale(.985);
+  box-shadow:inset 0 3px 5px #5f3a163f,0 1px 0 #a77e45,
+    0 2px 5px #2516083b;
+}
+.owner-account-card-actions button:focus-visible {
+  outline:3px solid #f5cb69;outline-offset:3px;
+  box-shadow:0 0 0 5px #342815,0 4px 8px #24140466;
+}
+@media(max-width:640px) {
+  .owner-account-mark--bca img,
+  .owner-account-mark--mandiri img,
+  .owner-account-mark--jago img {width:46px;height:46px;}
+}
+@media(prefers-reduced-motion:reduce) {
+  .owner-account-card-actions button,
+  .owner-account-card-actions button::before,
+  .owner-account-card-actions button svg {
+    transition:none!important;animation:none!important;
+  }
+  .owner-account-card-actions button:not(:disabled):hover,
+  .owner-account-card-actions button:not(:disabled):active,
+  .owner-account-card-actions button:not(:disabled):hover svg {
+    transform:none!important;
+  }
+}
