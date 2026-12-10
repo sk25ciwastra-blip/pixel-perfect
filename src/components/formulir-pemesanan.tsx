@@ -166,7 +166,8 @@ export function FormulirPemesanan({
   const noteText = !noteGuestId ? '—' :
     guestNotes.error ? 'Catatan belum dapat dimuat' :
     guestNotes.loading ? 'Memuat catatan…' :
-    latestGuestFormNote(noteGuestId, guestNotes.rows, noteGuest?.notes);
+    latestGuestFormNote(noteGuestId, guestNotes.rows,
+      guests.rows.find(guest => guest.id === noteGuestId)?.notes);
   useEffect(() => {
     if (!matchedGuest) { filledGuestRef.current = null; return; }
     if (filledGuestRef.current === matchedGuest.id) return;
@@ -654,7 +655,7 @@ export function FormulirPemesanan({
               {dayMode.toUpperCase()}
             </span>}
           </div>
-          <div className="ci-header-title"><h2>{isOffer ? 'Buat Reservasi' : mode === 'booking' ? 'Reservasi' : 'Check-in Langsung'}</h2><span className={isOffer ? 'ci-header-id rounded-full border border-[#d7bc85] bg-[#f8eaca] px-3 py-1 text-[#6a4c24]' : 'ci-header-id'}>{isOffer ? 'Belum mengunci kamar' : 'ID otomatis setelah disimpan'}</span></div>
+          <div className="ci-header-title"><h2>{isOffer ? 'Buat Reservasi' : mode === 'booking' ? 'Reservasi' : 'Check-in Langsung'}</h2><span className="ci-header-id">{isOffer ? 'Belum mengunci kamar' : 'ID otomatis setelah disimpan'}</span></div>
         </div> : <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-lg font-bold">{savedNumber && mode === 'check_in' ? 'Check-in Berhasil' : judul}</h2>
           <Button type="button" variant="ghost" size="icon" aria-label="Tutup" onClick={onClose}>
