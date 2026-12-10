@@ -11,6 +11,7 @@ on:
       - 'supabase/pending/20261210_housekeeping_sprei_72h_checklist_REVIEW_ONLY.sql'
       - 'supabase/pending/20261210_hk_checkout_sprei_readiness_REVIEW_ONLY.sql'
       - 'scripts/housekeeping-sprei-72h.test.ts'
+      - 'scripts/housekeeping-live-cutover-contract.test.ts'
       - 'scripts/housekeeping-maintenance-integration.test.cjs'
       - 'scripts/housekeeping-mobile-v2.test.ts'
       - '.github/workflows/b25-hk-sprei-72h-checklist.yml'
@@ -25,6 +26,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-      - run: bun test scripts/housekeeping-sprei-72h.test.ts scripts/housekeeping-maintenance-integration.test.cjs scripts/housekeeping-mobile-v2.test.ts scripts/housekeeping-queue.test.cjs scripts/maintenance-calendar.test.cjs
+      - run: bun test scripts/housekeeping-live-cutover-contract.test.ts scripts/housekeeping-sprei-72h.test.ts scripts/housekeeping-maintenance-integration.test.cjs scripts/housekeeping-mobile-v2.test.ts scripts/housekeeping-queue.test.cjs scripts/maintenance-calendar.test.cjs
       - run: bun run build
       - run: bunx tsc --noEmit
