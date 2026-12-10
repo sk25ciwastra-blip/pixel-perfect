@@ -15,7 +15,7 @@ const displayDate = (value: string) => new Date(value).toLocaleString('id-ID', {
 }) + ' WIB';
 const reasonLabel: Record<MaintenanceTask['reason'],string> = {
   checkout: 'Wajib setelah Check-out',
-  stay: 'Melewati 48 jam selama menginap',
+  stay: 'Melewati 72 jam selama menginap',
   scheduled: 'Jatuh Tempo',
   early: 'Perlu dibersihkan lebih awal',
 };
@@ -235,7 +235,7 @@ export function PerawatanBerkala({
             <div><span>Alasan tugas</span><strong>{reasonLabel[task.reason]}</strong></div>
             <div><span>Jadwal</span><strong>{task.workType==='linen' && task.reason==='checkout'
               ? 'Setiap Check-out' : task.workType==='linen' && task.reason==='stay'
-                ? 'Maksimal 48 jam' : 'Setiap '+task.intervalDays+' hari'}</strong></div>
+                ? 'Maksimal 72 jam' : 'Setiap '+task.intervalDays+' hari'}</strong></div>
             <div><span>Terakhir dikerjakan</span><strong>{task.last ? displayDate(task.last.performed_at) : 'Belum tercatat'}</strong></div>
             <div><span>Pelaksana terakhir</span><strong>{task.last?.performed_by_name ?? '—'}</strong></div>
           </div>
