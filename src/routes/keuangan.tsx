@@ -1057,7 +1057,13 @@ function HalamanKeuangan() {
                     row.opening_source_session_id === session.id && row.status === 'OPEN' &&
                     Number(row.opening_cash) >= carryAmount) : undefined;
                   const due = allCarried ? carryAmount : amount;
+                  const carryChain = allCarried ? closingCarryLineage(
+                    session, sessions.rows, deposits.rows, !deposits.loading && !deposits.error) : null;
+                  const includedInSuccessorSetoran = Boolean(
+                    carryChain?.outgoing?.includedInNextSetoran &&
+                    carryChain.outgoing.toDate && carryChain.outgoing.successorSetoran !== null);
                   const status = accepted ? 'DITERIMA' : pending ? 'MENUNGGU' :
+                    includedInSuccessorSetoran ? 'TERCAKUP_DI_PENERUS' :
                     allCarried && !successor ? 'PERLU_REKONSILIASI' : 'BELUM_DIAJUKAN';
                   return <div key={session.id} className="kf-setoran-allocation" data-status={status}>
                     <div className="kf-setoran-allocation-session">
@@ -1066,12 +1072,14 @@ function HalamanKeuangan() {
                       {split && Number.isSafeInteger(carryAmount) && carryAmount > 0 && <small>Dibawa saat Closing: {rupiah(carryAmount)}</small>}
                     </div>
                     <div className="kf-setoran-allocation-money">
-                      <span>{allCarried ? 'Wajib Setor Cash' : split ? 'Alokasi Setoran' : 'Wajib Setor Cash'}</span>
+                      <span>{includedInSuccessorSetoran ? 'Saldo Dibawa ke Sesi Penerus' : allCarried ? 'Wajib Setor Cash' : split ? 'Alokasi Setoran' : 'Wajib Setor Cash'}</span>
                       <strong className="tabular-nums">{validAmount ? rupiah(due) : 'Belum terverifikasi'}</strong>
                     </div>
                     <div className="kf-setoran-allocation-decision">
                       <span className="kf-setoran-allocation-badge" data-status={status}>
-                        {accepted ? 'Diterima Owner' : pending ? 'Menunggu keputusan' : allCarried && !successor ? 'Perlu rekonsiliasi' : 'Wajib setor · Belum diajukan'}
+                        {accepted ? 'Diterima Owner' : pending ? 'Menunggu keputusan' :
+                          includedInSuccessorSetoran ? 'Termasuk Setoran Penerus' :
+                          allCarried && !successor ? 'Perlu rekonsiliasi' : 'Wajib setor · Belum diajukan'}
                       </span>
                       {allCarried && !accepted && !pending && successor && canRequestClosingDeposit && !sessions.loading && !sessions.error && !deposits.loading && !deposits.error && (
                         <div className="mt-2 flex flex-wrap gap-2" aria-label="Ajukan Wajib Setor Closing lama">
@@ -1081,7 +1089,12 @@ function HalamanKeuangan() {
                             onClick={() => void submitLegacyCarriedDeposit(session.id, 'TRANSFER')}>Setor Transfer</Button>
                         </div>
                       )}
-                      {allCarried && !accepted && !pending && !successor && <small className="block text-xs">Saldo sudah diteruskan ke sesi lain. Tidak dapat diajukan tanpa rekonsiliasi.</small>}
+                      {includedInSuccessorSetoran && carryChain?.outgoing && <small className="block max-w-[290px] text-xs leading-relaxed">
+                        Sudah termasuk alokasi Setoran {rupiah(carryChain.outgoing.successorSetoran ?? 0)}
+                        {' '}sesi {carryChain.outgoing.toDate}. {ownerDepositStatusText(carryChain.outgoing.depositStatus)}.
+                        Bukan kewajiban setor kedua.
+                      </small>}
+                      {allCarried && !accepted && !pending && !successor && !includedInSuccessorSetoran && <small className="block text-xs">Saldo sudah diteruskan ke sesi lain. Belum dapat dibuktikan termasuk dalam alokasi setoran penerus; perlu rekonsiliasi.</small>}
                       {!split && canRequestClosingDeposit && !accepted && !pending && validAmount && amount > 0 && <Button type="button"
                         disabled={busy || autoDepositInFlight.current || deposits.loading || Boolean(deposits.error)}
                         onClick={() => void submitAutoDeposit(session.id)}>Ajukan Setoran Wajib</Button>}
