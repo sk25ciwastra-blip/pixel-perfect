@@ -51,8 +51,9 @@ test('WEEKDAY emerald and WEEKEND royal-purple convey season in dark header',()=
   const header=form.slice(form.indexOf('{!savedNumber ? <div className="ci-header">'),form.indexOf('</div> : <div className="mb-4'));
   expect(header).toContain('className="ci-header-top"');
   expect(header).toContain('className="ci-header-season"');
-  expect(header).toContain("data-season={dayModeReady ? dayMode : 'pending'}");
-  expect(header).toContain("dayModeReady ? dayMode.toUpperCase() : '—'");
+  expect(header).toContain("mode === 'check_in' && dayModeReady");
+  expect(header).toContain("data-season={dayMode}");
+  expect(header).toContain("dayMode.toUpperCase()");
   expect(header).not.toContain('aria-label="Tutup"');
   expect(styles).toContain('.ci-header-season[data-season="weekend"]');
   expect(styles).toContain('background:linear-gradient(150deg,#8954bf');
