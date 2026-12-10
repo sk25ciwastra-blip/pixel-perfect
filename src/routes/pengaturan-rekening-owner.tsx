@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { useState, type FormEvent } from 'react';
-import { Landmark, ShieldCheck, Pencil, Power, WalletCards, Building2, CreditCard } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Landmark, ShieldCheck, Pencil, Power, WalletCards, Building2, CreditCard, Copy, Check, Plus } from 'lucide-react';
 import {ownerAccountChannel, ownerAccountLogoKey, bankProviders, ewalletProviders,ownerBankCode,type OwnerAccountChannel} from '@/lib/owner-account-channel';
 import '@/components/owner-account-cards.css';
 import { ActionResultDialog, type ActionResultState } from '@/components/action-result-dialog';
@@ -26,6 +26,8 @@ function RekeningOwner() {
   const [selected, setSelected] = useState<Bank | null>(null);
   const [bankName, setBankName] = useState('');
   const [channel,setChannel]=useState<OwnerAccountChannel>('bank');
+  const [viewChannel,setViewChannel]=useState<OwnerAccountChannel>('bank');
+  const [showForm,setShowForm]=useState(false);
   const [accountName, setAccountName] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
   const [busy, setBusy] = useState(false);
@@ -44,13 +46,17 @@ function RekeningOwner() {
 
   function edit(bank: Bank) {
     setSelected(bank);
-    setChannel(ownerAccountChannel(bank.bank_name,bank.logo_key));
+    const nextChannel=ownerAccountChannel(bank.bank_name,bank.logo_key);
+    setChannel(nextChannel);
+    setViewChannel(nextChannel);
+    setShowForm(true);
     setBankName(bank.bank_name);
     setAccountName(bank.account_name);
     setAccountNumber(bank.account_number);
     setError('');
   }
   function reset() {
+    setShowForm(false);
     setSelected(null);
     setChannel('bank');
     setBankName('');
@@ -164,6 +170,10 @@ function RekeningOwner() {
     }
   }
 
+  useEffect(()=>{
+    if(showForm)document.getElementById('owner-account-editor')?.scrollIntoView({block:'nearest',behavior:'smooth'});
+  },[showForm,selected]);
+
   const bankRows=banks.rows.filter(row=>ownerAccountChannel(row.bank_name,row.logo_key)==='bank');
   const walletRows=banks.rows.filter(row=>ownerAccountChannel(row.bank_name,row.logo_key)==='ewallet');
 
@@ -175,12 +185,33 @@ function RekeningOwner() {
       <SubPengaturan>
         <div className="mx-auto max-w-6xl space-y-5">
           <header className="owner-accounts-intro">
-            <span className="owner-accounts-heading-icon"><Landmark aria-hidden="true"/></span>
-            <div><h1>Rekening & E-Wallet Owner</h1>
-              <p>Pilih rekening tujuan transfer resmi. Setiap kartu menggunakan data rekening asli yang terdaftar.</p></div>
+            <span className="owner-accounts-heading-icon">
+              {viewChannel==='bank'?<Landmark aria-hidden="true"/>:<WalletCards aria-hidden="true"/>}
+            </span>
+            <div className="owner-accounts-intro-copy">
+              <h1>{viewChannel==='bank'?'Rekening Bank':'E-Wallet'}</h1>
+              <p>{viewChannel==='bank'?'Tujuan transfer bank resmi milik Owner':'Dompet digital tujuan pembayaran milik Owner'}</p>
+            </div>
+            <span className="owner-accounts-intro-count"><CreditCard aria-hidden="true"/>
+              {viewChannel==='bank'?bankRows.length:walletRows.length} {viewChannel==='bank'?'Rekening':'Akun'}</span>
           </header>
 
-          <section className="panel-mewah owner-accounts-form" aria-labelledby="rekening-owner-title">
+          <div className="owner-accounts-tabbar">
+            <div className="owner-accounts-tabs" role="tablist" aria-label="Jenis rekening Owner">
+              <button type="button" role="tab" id="owner-bank-tab" aria-controls="owner-bank-panel"
+                aria-selected={viewChannel==='bank'} onClick={()=>setViewChannel('bank')}>
+                <Landmark aria-hidden="true"/> Rekening Bank</button>
+              <button type="button" role="tab" id="owner-wallet-tab" aria-controls="owner-wallet-panel"
+                aria-selected={viewChannel==='ewallet'} onClick={()=>setViewChannel('ewallet')}>
+                <WalletCards aria-hidden="true"/> E-Wallet</button>
+            </div>
+            <Button type="button" className="owner-accounts-add"
+              onClick={()=>{setSelected(null);setChannel(viewChannel);setBankName('');setAccountName('');setAccountNumber('');setError('');setShowForm(current=>!current);}}>
+              <Plus aria-hidden="true"/> {showForm?'Tutup Form':'Tambah '+(viewChannel==='bank'?'Rekening':'E-Wallet')}
+            </Button>
+          </div>
+
+          {showForm&&<section id="owner-account-editor" className="panel-mewah owner-accounts-form" aria-labelledby="rekening-owner-title">
             <div className="mb-4 flex items-start gap-3">
               <span className="ikon-bulat flex size-11 shrink-0 items-center justify-center text-gold">
                 {channel==='bank'?<Landmark aria-hidden="true"/>:<WalletCards aria-hidden="true"/>}</span>
@@ -220,9 +251,10 @@ function RekeningOwner() {
                 {selected&&<Button type="button" variant="outline" disabled={busy} onClick={reset}>Batal Mengubah</Button>}
               </div>
             </form>
-          </section>
+          </section>}
 
-          <section aria-label="Daftar rekening bank" className="owner-accounts-section">
+          {viewChannel==='bank'&&<section id="owner-bank-panel" role="tabpanel" aria-labelledby="owner-bank-tab"
+            className="owner-accounts-section">
             <div className="owner-accounts-section-title">
               <span className="owner-accounts-section-icon"><Building2 aria-hidden="true"/></span>
               <div><h2>Rekening Bank</h2><p>Tujuan transfer bank resmi milik Owner</p></div>
@@ -234,9 +266,10 @@ function RekeningOwner() {
               {bankRows.map(bank=><AccountCard key={bank.id} bank={bank} channel="bank"
                 busy={busy} edit={edit} toggle={toggle}/>)}
             </div>
-          </section>
+          </section>}
 
-          <section aria-label="Daftar e-wallet" className="owner-accounts-section">
+          {viewChannel==='ewallet'&&<section id="owner-wallet-panel" role="tabpanel" aria-labelledby="owner-wallet-tab"
+            className="owner-accounts-section">
             <div className="owner-accounts-section-title">
               <span className="owner-accounts-section-icon"><WalletCards aria-hidden="true"/></span>
               <div><h2>E-Wallet</h2><p>Dompet digital tujuan pembayaran</p></div>
@@ -247,7 +280,7 @@ function RekeningOwner() {
               {walletRows.map(bank=><AccountCard key={bank.id} bank={bank} channel="ewallet"
                 busy={busy} edit={edit} toggle={toggle}/>)}
             </div>
-          </section>
+          </section>}
         </div>
         <ActionResultDialog result={actionResult} onClose={() => setActionResult(null)} />
       </SubPengaturan>
@@ -255,23 +288,64 @@ function RekeningOwner() {
   );
 }
 
+/**
+ * Official provider-site favicons are requested at display time rather than
+ * redistributing logo collections with noncommercial-only asset licenses.
+ * The readable wordmark remains available if the image cannot load.
+ */
+const providerDomains:Record<string,string>={
+  bca:'bca.co.id',bri:'bri.co.id',bni:'bni.co.id',
+  mandiri:'bankmandiri.co.id','bank-mandiri':'bankmandiri.co.id',
+  danamon:'danamon.co.id',allobank:'allobank.com','allo-bank':'allobank.com',
+  superbank:'superbank.id',bsi:'bankbsi.co.id',seabank:'seabank.co.id',
+  dana:'dana.id',ovo:'ovo.id',gopay:'gopay.co.id',shopeepay:'shopeepay.co.id',
+  linkaja:'linkaja.id','link-aja':'linkaja.id',
+};
+function ProviderMark({slug,channel,name}:{
+  slug:string;channel:OwnerAccountChannel;name:string;
+}){
+  const [broken,setBroken]=useState(false);
+  const domain=providerDomains[slug];
+  return <span className="owner-account-mark" aria-hidden="true">
+    {domain&&!broken
+      ?<img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`}
+        alt="" title={name} width={30} height={30} loading="lazy" referrerPolicy="no-referrer"
+        onError={()=>setBroken(true)}/>
+      :channel==='bank'?<Landmark/>:<WalletCards/>}
+  </span>;
+}
+
 function AccountCard({bank,channel,busy,edit,toggle}:{
   bank:Bank;channel:OwnerAccountChannel;busy:boolean;
   edit:(bank:Bank)=>void;toggle:(bank:Bank)=>Promise<void>;
 }){
+  const [copied,setCopied]=useState(false);
   const code=channel==='bank'?ownerBankCode(bank.bank_name):null;
+  const slug=bank.bank_name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  async function copyAccount(){
+    try{await navigator.clipboard.writeText(bank.account_number);setCopied(true);}
+    catch{setCopied(false);}
+  }
   return <article className="owner-account-card" data-channel={channel} data-active={bank.active}
-    data-provider={bank.bank_name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}>
+    data-provider={slug}>
     <header className="owner-account-card-head">
-      <span className="owner-account-mark">{channel==='bank'?<Landmark aria-hidden="true"/>:<WalletCards aria-hidden="true"/>}</span>
+      <ProviderMark slug={slug} channel={channel} name={bank.bank_name}/>
       <span className="owner-account-brand">{bank.bank_name}</span>
-      <span className="owner-account-status">{bank.active?'Aktif':'Nonaktif'}</span>
+      <span className="owner-account-status">{bank.active?'✓ AKTIF':'NONAKTIF'}</span>
     </header>
     <div className="owner-account-card-details">
       <p className="owner-account-holder">{bank.account_name}</p>
       <div className="owner-account-type-code"><span>{channel==='bank'?'REKENING BANK':'E-WALLET'}</span>
         {code&&<span>Kode Bank <strong>{code}</strong></span>}</div>
-      <p className="owner-account-number"><CreditCard aria-hidden="true"/>{bank.account_number}</p>
+      <div className="owner-account-number">
+        <CreditCard aria-hidden="true"/>
+        <span className="owner-account-number-text">{bank.account_number}</span>
+        <button type="button" className="owner-account-copy" disabled={busy}
+          aria-label={`Salin nomor ${channel==='bank'?'rekening':'akun'} ${bank.bank_name}`}
+          title={copied?'Tersalin':'Salin nomor'} onClick={()=>void copyAccount()}>
+          {copied?<Check aria-hidden="true"/>:<Copy aria-hidden="true"/>}
+        </button>
+      </div>
     </div>
     <footer className="owner-account-card-actions">
       <Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>edit(bank)}>
