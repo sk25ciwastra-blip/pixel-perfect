@@ -476,3 +476,212 @@
 @media(prefers-reduced-motion:reduce) {
   .ci-header-season,.ci-extra-guest-unit {transition:none;}
 }
+
+
+/* P35 — Tim & Akses typography system and visibly different season status.
+ * All controls keep their actual values and backend business rules unchanged. */
+.checkin-reference.ci-uppercase,
+.expense-reference {
+  font-family:var(--font-sans);
+  font-synthesis:none;
+  letter-spacing:normal;
+}
+.checkin-reference.ci-uppercase .ci-form,
+.expense-reference .ci-form {
+  text-transform:none;
+}
+.checkin-reference.ci-uppercase .ci-header,
+.expense-reference .ci-header {
+  font-family:var(--font-sans);
+}
+.checkin-reference.ci-uppercase .ci-header h2,
+.expense-reference .ci-header h2 {
+  font-family:var(--font-sans);
+  font-weight:800;
+  text-transform:uppercase;
+  letter-spacing:-.015em;
+  font-size:clamp(24px,2.7vw,28px);
+  text-shadow:0 2px 3px #0007;
+}
+.checkin-reference.ci-uppercase .ci-pane h3,
+.expense-reference .ci-pane h3 {
+  font-family:var(--font-sans);
+  font-weight:800;
+  text-transform:uppercase;
+  font-size:clamp(19px,2.2vw,21px);
+  letter-spacing:-.015em;
+  line-height:1.35;
+}
+.checkin-reference.ci-uppercase .ci-pane label > span:first-child,
+.expense-reference .ci-pane label > span:first-child {
+  font-family:var(--font-sans);
+  text-transform:none;
+  letter-spacing:0;
+  font-size:14px;
+  font-weight:700;
+  line-height:1.4;
+  color:#2d251d;
+}
+.checkin-reference.ci-uppercase .ci-method-label,
+.expense-reference .ci-method-label {
+  font-size:14px;
+  font-weight:700;
+  letter-spacing:0;
+  text-transform:none;
+}
+.checkin-reference.ci-uppercase .ci-pane input,
+.checkin-reference.ci-uppercase .ci-pane select,
+.checkin-reference.ci-uppercase .ci-pane textarea,
+.expense-reference .ci-pane input,
+.expense-reference .ci-pane select,
+.expense-reference .ci-pane textarea {
+  font-family:var(--font-sans);
+  font-size:14.5px;
+  font-weight:600;
+  letter-spacing:0;
+  line-height:1.45;
+  text-transform:none;
+  color:#28231d;
+}
+.checkin-reference.ci-uppercase .ci-pane input::placeholder,
+.checkin-reference.ci-uppercase .ci-pane textarea::placeholder,
+.expense-reference .ci-pane input::placeholder,
+.expense-reference .ci-pane textarea::placeholder {
+  text-transform:none;
+  font-family:var(--font-sans);
+  font-size:13.5px;
+  font-weight:500;
+}
+.checkin-reference.ci-uppercase .ci-pane select option,
+.expense-reference .ci-pane select option {
+  text-transform:none;
+  font-family:var(--font-sans);
+  font-size:14.5px;
+}
+.checkin-reference.ci-uppercase .ci-pane label > div[aria-readonly],
+.expense-reference .ci-pane label > div[aria-readonly] {
+  text-transform:none;
+  font-family:var(--font-sans);
+  font-size:14.5px;
+  font-weight:650;
+}
+.checkin-reference.ci-uppercase .ci-summary > div,
+.expense-reference .ci-summary > div {
+  text-transform:none;
+}
+.checkin-reference.ci-uppercase .ci-summary .ci-total,
+.checkin-reference.ci-uppercase .ci-summary .ci-balance,
+.expense-reference .ci-summary .ci-total {
+  font-size:18px;
+  font-weight:850;
+}
+.checkin-reference.ci-uppercase .ci-footer-actions button,
+.expense-reference .ci-footer-actions button {
+  text-transform:none;
+  font-family:var(--font-sans);
+  font-size:15px;
+  font-weight:800;
+}
+.checkin-reference.ci-uppercase .ci-header-id {
+  text-transform:none;
+  font-family:var(--font-sans);
+  font-size:11.5px;
+  font-weight:700;
+}
+.checkin-reference.ci-uppercase .ci-header {
+  padding-right:28px;
+}
+.checkin-reference .ci-header-top {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  min-width:0;
+}
+.checkin-reference .ci-header-top > p {
+  flex:1 1 auto;
+  min-width:0;
+  font-size:11.5px;
+  font-weight:600;
+  line-height:1.45;
+  color:#eee3d6;
+}
+/* State is never conveyed by color alone: badge always says WEEKDAY or WEEKEND. */
+.checkin-reference .ci-header-season {
+  position:static;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  flex:0 0 auto;
+  min-width:114px;
+  min-height:35px;
+  padding:7px 15px;
+  border:1.5px solid #c5e8dc;
+  border-radius:999px;
+  background:linear-gradient(150deg,#207868 0%,#106454 52%,#0a453e 100%);
+  color:#fff;
+  font-family:var(--font-sans);
+  font-size:12.5px;
+  font-weight:850;
+  letter-spacing:.045em;
+  line-height:1.1;
+  text-shadow:0 1px 2px #001b1466;
+  box-shadow:inset 0 1px 0 #ffffff5e,inset 0 -2px 4px #032b245c,
+    0 3px 0 #073c33,0 7px 13px #0007;
+}
+.checkin-reference .ci-header-season::before {
+  content:"";
+  width:7px;
+  height:7px;
+  flex:0 0 7px;
+  border-radius:50%;
+  background:#e6ffef;
+  box-shadow:0 0 0 2px #ffffff38,0 0 6px #d7fff3aa;
+}
+.checkin-reference .ci-header-season[data-season="weekend"] {
+  border-color:#dac3ff;
+  background:linear-gradient(150deg,#8954bf 0%,#673697 50%,#48226f 100%);
+  box-shadow:inset 0 1px 0 #ffffff5e,inset 0 -2px 4px #240d3b80,
+    0 3px 0 #321452,0 7px 13px #0008;
+}
+.checkin-reference .ci-header-season[data-season="weekend"]::before {
+  background:#f9eaff;
+  box-shadow:0 0 0 2px #ffffff40,0 0 6px #f5d7ffbb;
+}
+.checkin-reference .ci-header-season[data-season="pending"] {
+  border-color:#d1c5b6;
+  background:linear-gradient(150deg,#7c776e,#514b43);
+  box-shadow:inset 0 1px 0 #ffffff49,0 3px 0 #373028,0 5px 10px #0006;
+}
+.checkin-reference .ci-header-season[data-season="pending"]::before {
+  background:#ded8cd;
+  box-shadow:none;
+}
+@media(max-width:700px) {
+  .checkin-reference.ci-uppercase .ci-header {
+    padding-right:16px;
+    padding-left:16px;
+  }
+  .checkin-reference .ci-header-season {
+    min-width:104px;
+    min-height:32px;
+    padding:6px 10px;
+    font-size:11.5px;
+  }
+  .checkin-reference.ci-uppercase .ci-pane label > span:first-child,
+  .expense-reference .ci-pane label > span:first-child {
+    font-size:13.5px;
+  }
+}
+@media(max-width:420px) {
+  .checkin-reference .ci-header-top {gap:8px;}
+  .checkin-reference .ci-header-top > p {font-size:10px;}
+  .checkin-reference .ci-header-season {
+    min-width:93px;min-height:30px;font-size:10.5px;padding:6px 8px;gap:6px;
+  }
+  .checkin-reference.ci-uppercase .ci-header {padding-inline:12px;}
+}
+@media(prefers-reduced-motion:reduce) {
+  .checkin-reference .ci-header-season {animation:none;transition:none;}
+}
