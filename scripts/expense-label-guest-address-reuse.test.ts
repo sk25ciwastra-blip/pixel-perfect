@@ -39,7 +39,8 @@ test('Check-in and Reservasi share phone normalization and preserve the new addr
   expect(form).toContain('formatGuestWhatsAppInput(event.target.value)');
   expect(form).toContain('maxLength={32} value={phone}');
   expect(form).toContain('value={address}');
-  expect(form).toContain('readOnly={Boolean(offer)} onChange={event => { setAddress(event.target.value)');
+  expect(form).toContain('<KelurahanAddressInput value={address} readOnly={Boolean(offer)}');
+  expect(form).toContain("onChange={next=>{setAddress(next);setAddressEdited(true);setError('');}}");
   expect(form).toContain('_address: addressEdited ? formatGuestAddress(address) : address.trim()');
   expect(form).toContain('const normalizedAddress = addressEdited ? formatGuestAddress(address) : address.trim()');
   expect(form).not.toContain('const normalizedAddress = matchedGuest?.address ?? address.trim()');
@@ -47,7 +48,9 @@ test('Check-in and Reservasi share phone normalization and preserve the new addr
   expect(form).toContain('if (!address.trim())');
   expect(form).toContain('setAddressEdited(true)');
   expect(form).toContain('setAddressEdited(false)');
-  expect(form).toContain('if (addressEdited) setAddress(current => formatGuestAddress(current))');
+  const addressInput=readFileSync('src/components/kelurahan-address-input.tsx','utf8');
+  expect(addressInput).toContain('onChange(formatGuestAddress(value))');
+  expect(addressInput).toContain('Pilih saran atau isi manual');
   expect(form).toContain('create_reservation_offer');
   expect(form).toContain('createReservationCombined');
   expect(form).toContain("'create_reservation'");
