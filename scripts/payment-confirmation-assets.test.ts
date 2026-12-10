@@ -62,6 +62,18 @@ test('HTML fallback with status 200 is not a font; valid project TTF is recogniz
   expect(hook).toContain('revalidatePaymentConfirmation(data, supabase)');
 });
 
+test('A6 guest and stay-time supplements also have safe font fallback without bypassing ledger validation', () => {
+  const { readFileSync } = require('node:fs');
+  for (const path of ['src/lib/extra-guest-mini-pdf.ts', 'src/lib/stay-time-mini-pdf.ts']) {
+    const src = readFileSync(path, 'utf8') as string;
+    expect(src).toContain('fontBytes ?');
+    expect(src).toContain('StandardFonts.Helvetica');
+    expect(src).toContain('StandardFonts.HelveticaBold');
+    expect(src).toContain('loadPaymentConfirmation(input.transactionId, supabase)');
+    expect(src).toContain('revalidatePaymentConfirmation');
+  }
+});
+
 test('financial data are not arguments or members of the shared asset cache', () => {
   const source = require('node:fs').readFileSync('src/lib/payment-confirmation-assets.ts', 'utf8');
   expect(source).not.toContain('transactionId');
