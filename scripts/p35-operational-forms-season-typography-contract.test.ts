@@ -31,11 +31,13 @@ test('only titles use uppercase; labels, entered guest names and option values r
   expect(styles).toContain('font-size:15px;');
 });
 
-test('empty dropdowns are minimal dashes, not repetitive placeholder instructions',()=>{
-  const empties=form.match(/<option value="">—<\/option>/g) ?? [];
-  expect(empties.length).toBe(3);
-  expect(form).not.toContain('<option value="">Pilih tipe kamar tersedia</option>');
-  expect(form).not.toContain('<option value="">Pilih paket sesuai waktu</option>');
+test('empty dropdowns show collapsed hints that stay hidden from their opened option lists',()=>{
+  const hints=form.match(/<option value="" disabled hidden>/g) ?? [];
+  expect(hints.length).toBe(3);
+  expect(form).toContain('<option value="" disabled hidden>Pilih kamar tersedia</option>');
+  expect(form).toContain('<option value="" disabled hidden>Pilih nomor kamar tersedia</option>');
+  expect(form).toContain('<option value="" disabled hidden>Pilih paket sesuai waktu</option>');
+  expect(form).not.toContain('<option value="">—</option>');
   expect(form).not.toContain("activeTypeId?'Pilih kamar tersedia':'Pilih tipe kamar dahulu'");
   for(const label of ['Tipe Kamar','No. Kamar','Pilih Paket']) {
     expect(form).toContain('<Bidang label="'+label+'">');
