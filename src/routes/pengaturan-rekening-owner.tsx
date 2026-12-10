@@ -23,7 +23,7 @@ const sortedBankProviders=[...bankProviders].sort(compareOwnerProviderNames);
 const sortedEwalletProviders=[...ewalletProviders].sort(compareOwnerProviderNames);
 function RekeningOwner() {
   const { siap, masuk, posisiKode, training } = usePeran();
-  const owner = siap && masuk && posisiKode === 'owner' && !training.is_training;
+  const owner = siap && posisiKode === 'owner' && !training.is_training && masuk;
   const staffReader = siap && masuk && !training.is_training &&
     (posisiKode === 'receptionist' || posisiKode === 'supervisor' || posisiKode === 'inspector');
   const canReadAccounts = owner || staffReader;
