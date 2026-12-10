@@ -66,7 +66,7 @@ test('A6 guest and stay-time supplements also have safe font fallback without by
   const { readFileSync } = require('node:fs');
   for (const path of ['src/lib/extra-guest-mini-pdf.ts', 'src/lib/stay-time-mini-pdf.ts']) {
     const src = readFileSync(path, 'utf8') as string;
-    expect(src).toContain('fontBytes ?');
+    expect(src).toMatch(/const \[regular, bold\] = fontBytes\s*\?/);
     expect(src).toContain('StandardFonts.Helvetica');
     expect(src).toContain('StandardFonts.HelveticaBold');
     expect(src).toContain('loadPaymentConfirmation(input.transactionId, supabase)');
