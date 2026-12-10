@@ -1,4 +1,4 @@
-import { PDFDocument, rgb } from 'pdf-lib';
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { supabase } from '@/integrations/supabase/client';
 import { loadPaymentConfirmation, revalidatePaymentConfirmation } from './payment-confirmation-data';
@@ -58,11 +58,18 @@ export async function downloadExtraGuestMiniPdf(input: ExtraGuestMiniPdfInput): 
   pdf.setTitle('Bukti Pembayaran Tamu Tambahan');
   pdf.setAuthor(document.business.name);
   pdf.setSubject('Bukti pembayaran tambahan; bukan pembayaran seluruh kamar');
-  pdf.registerFontkit(fontkit);
-  const [regular, bold] = await Promise.all([
-    pdf.embedFont(fontBytes.regular, { subset: true }),
-    pdf.embedFont(fontBytes.bold, { subset: true }),
-  ]);
+  // Keep the official mini-document downloadable when a public TTF is
+  // unavailable on a CDN/PWA. The logged-in ledger recheck remains unchanged.
+  if (fontBytes) pdf.registerFontkit(fontkit);
+  const [regular, bold] = fontBytes
+    ? await Promise.all([
+        pdf.embedFont(fontBytes.regular, { subset: true }),
+        pdf.embedFont(fontBytes.bold, { subset: true }),
+      ])
+    : await Promise.all([
+        pdf.embedFont(StandardFonts.Helvetica),
+        pdf.embedFont(StandardFonts.HelveticaBold),
+      ]);
   const image = await pdf.embedPng(logoPng);
   const page = pdf.addPage([A6_WIDTH, A6_HEIGHT]);
   const paper = rgb(0.995, 0.985, 0.96);
