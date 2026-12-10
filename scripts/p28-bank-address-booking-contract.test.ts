@@ -38,9 +38,9 @@ test('Kelurahan suggestion index is nationwide and keeps official Mekar Jaya, Ra
   const m=JSON.parse(readFileSync('public/data/kelurahan/m.json','utf8')) as KelurahanRow[];
   const results=filterKelurahanSuggestions('Mekarjaya',m);
   expect(results.length).toBeGreaterThan(0);
-  expect(results[0].label).toBe('Rancasari, Mekar Jaya, Kota Bandung');
+  expect(results[0].label).toBe('Mekar Jaya, Rancasari, Kota Bandung');
   expect(formatKelurahanSuggestion(['Mekar Jaya','Rancasari','Kota Bandung']))
-    .toBe('Rancasari, Mekar Jaya, Kota Bandung');
+    .toBe('Mekar Jaya, Rancasari, Kota Bandung');
   expect(address).toContain('Cari kelurahan atau kecamatan');
   expect(address).not.toContain('ci-kelurahan-helper');
   expect(address).toContain('findKelurahan(value)');
@@ -49,7 +49,7 @@ test('Kelurahan suggestion index is nationwide and keeps official Mekar Jaya, Ra
 });
 test('P28 form labels, official Season and single-interval inventory filters',()=>{
   for(const key of ['No. WhatsApp','Nama Lengkap','No. Kamar',
-    'ci-header-season','Tamu Tambahan','Rp 50.000/TAMU','KelurahanAddressInput',
+    'ci-header-season','Tamu Tambahan','Rp. 50.000/Orang','KelurahanAddressInput',
     'hasBookablePackage','packageStayWindow','isRoomAvailableForSlot']){
     expect(form).toContain(key);
   }
