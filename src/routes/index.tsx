@@ -2023,9 +2023,9 @@ function PilihPengeluaran({ nilai, ubah, daftar, kosong, daftarSiap, loading, ke
   return (
     <div className="relative mt-1">
       <select required disabled={!daftarSiap || daftar.length === 0} value={nilai}
-        onChange={(e) => ubah(e.target.value)}
-        className={`${kelasInput} appearance-none pr-10 disabled:opacity-60`}>
-        <option value="">{!daftarSiap ? (loading ? "Memuat…" : "Belum tersedia") : daftar.length ? kosong : "Daftar belum dibuat Owner"}</option>
+        onChange={(e) => ubah(e.target.value)} data-placeholder={!nilai}
+        className={`${kelasInput} ci-operational-select appearance-none pr-10 disabled:opacity-60`}>
+        <option value="" disabled hidden>{!daftarSiap ? (loading ? "Memuat…" : "Belum tersedia") : daftar.length ? kosong : "Daftar belum dibuat Owner"}</option>
         {daftar.map((o) => <option key={o.id} value={o.name}>{o.name}</option>)}
       </select>
       <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -2076,8 +2076,8 @@ function FormulirPengeluaran({ sessionId, namaSesi, isTraining, onClose, onSaved
 
   const kelasInput = "h-11 w-full rounded-xl border border-input bg-background px-3 text-[15px] font-semibold text-foreground outline-none focus:border-primary shadow-[inset_0_2px_4px_rgba(46,32,14,.1)]";
   const kelasKunci = `mt-1 ${kelasInput} flex items-center bg-secondary/60`;
-  const kelasLabel = "block text-[14px]";
-  const judulLabel = "text-[14px] font-extrabold uppercase tracking-normal text-[#2b241b]";
+  const kelasLabel = "ci-operational-field";
+  const judulLabel = "ci-operational-label";
   const pesanBelum = "Daftar belum tersedia: pembaruan database untuk pilihan ini menunggu persetujuan Owner.";
   if (nomor !== null) return <PopupBerhasil title="Pengeluaran Berhasil!" subtitle="Pengeluaran berhasil disimpan." number={nomor} onClose={onClose}>
     <dl className="cib-details">
