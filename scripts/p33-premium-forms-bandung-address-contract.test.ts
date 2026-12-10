@@ -80,12 +80,11 @@ test('check-in, reservasi, and expense use larger premium sans-serif legible typ
   expect(expense).toContain('const kelasLabel = "block text-[14px]"');
   expect(css).toContain('box-shadow:inset 0 2px 4px');
 });
-test('BCA and Mandiri bank cards use vector traces of supplied emblems in 3D frames',()=>{
-  for(const name of ['bca-hd-vector.svg','mandiri-hd-vector.svg']){
+test('BCA and Mandiri use current Owner-provided logos in 3D frames',()=>{
+  for(const name of ['bca-bingkai-putih-144.png','mandiri-bingkai-putih-144.png']){
     const file='public/assets/banks/'+name;
     expect(statSync(file).size).toBeGreaterThan(250);
-    expect(readFileSync(file,'utf8')).toContain('viewBox');
-    expect(readFileSync(file,'utf8')).toContain('<path');
+    expect(readFileSync(file).toString('hex',0,8)).toBe('89504e470d0a1a0a');
     expect(card).toContain('/assets/banks/'+name);
   }
   expect(cardCss).toContain('.owner-account-mark--bca');
