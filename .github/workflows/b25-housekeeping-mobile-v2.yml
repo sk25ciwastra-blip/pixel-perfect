@@ -1,0 +1,31 @@
+name: B25 Housekeeping Mobile v2 functional layout
+
+on:
+  pull_request:
+    paths:
+      - 'src/routes/housekeeping.tsx'
+      - 'src/components/housekeeping-mobile-nav.tsx'
+      - 'src/components/housekeeping-v2.css'
+      - 'src/components/checklist-housekeeping.tsx'
+      - 'src/components/kerangka.tsx'
+      - 'scripts/housekeeping-mobile-v2.test.ts'
+      - '.github/workflows/b25-housekeeping-mobile-v2.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  housekeeping-mobile-v2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Existing HK queue and new functional controls tests
+        run: bun test scripts/housekeeping-mobile-v2.test.ts scripts/housekeeping-queue.test.cjs scripts/housekeeping-ringkasan.test.ts
+      - name: Production build
+        run: bun run build
+      - name: TypeScript
+        run: bunx tsc --noEmit

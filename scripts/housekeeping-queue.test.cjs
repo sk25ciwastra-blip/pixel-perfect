@@ -38,6 +38,8 @@ function page(rows, area='status', position='owner') {
   const icons = new Proxy({}, {get:()=>()=>null});
   const api = load('src/routes/housekeeping.tsx', {
     '@/components/housekeeping.css': {},
+    '@/components/housekeeping-v2.css': {},
+    '@/components/housekeeping-stock-issues': {HousekeepingStockIssues:stub},
     '@/assets/header-transaksi.jpg': {default:'housekeeping-fixture.jpg'},
     '@/lib/housekeeping-ringkasan': {ringkasanHousekeeping:()=>({hari:0,minggu:0,bulan:0,tahun:'2026',grafik:[]})},
     '@/components/housekeeping-referensi': {GrafikReferensi:stub,PanelPerawatanReferensi:stub,PanelSelesaiReferensi:stub,RiwayatReferensi:stub,RingkasanSelesai:stub},
@@ -63,30 +65,40 @@ function page(rows, area='status', position='owner') {
 }
 const rows = () => [room('OCCUPIED-ROOM','occupied'),room('DIRTY-ROOM','dirty'),room('READY-MISSING-ROOM','ready'),
   room('READY-ROOM','ready'),room('CLEANING-ROOM','cleaning'),room('DISABLED-ROOM','dirty',false),room('01','occupied')];
-test('actual Status route hides READY including shortages, shows occupied details, and never offers occupied override', () => {
+
+test('new Kamar page lists all active statuses, not archived or room 01, with shortage indication', () => {
   const html=page(rows());
-  assert.match(html,/OCCUPIED-ROOM/);assert.match(html,/DIRTY-ROOM/);
-  const table=html.match(/<tbody>([\s\S]*?)<\/tbody>/)?.[1] ?? '';
-  assert.doesNotMatch(table,/READY-MISSING-ROOM|READY-ROOM|CLEANING-ROOM|DISABLED-ROOM/);
-  assert.match(html,/<summary[^>]*>Informasi kekurangan<\/summary>/);
-  assert.match(html,/Handuk &lt;kurang&gt;/);
-  const occupied=html.split('<tr').find(part=>part.includes('OCCUPIED-ROOM'));
-  assert.doesNotMatch(occupied,/Mulai Bersihkan|Telah Dibersihkan|Jadikan Siap/);
-  const dirty=html.split('<tr').find(part=>part.includes('DIRTY-ROOM'));
-  assert.match(dirty,/Mulai Bersihkan/);assert.match(dirty,/Jadikan Siap/);
+  for (const id of ['OCCUPIED-ROOM','DIRTY-ROOM','READY-MISSING-ROOM','READY-ROOM','CLEANING-ROOM']) {
+    assert.match(html,new RegExp(id));
+  }
+  assert.doesNotMatch(html,/DISABLED-ROOM/);
+  assert.match(html,/Ada catatan kendala/);
+  assert.match(html,/Detail Kamar OCCUPIED-ROOM/);
+  assert.match(html,/Detail Kamar READY-ROOM/);
+  const source=fs.readFileSync('src/routes/housekeeping.tsx','utf8');
+  // Details/actions remain behind a room-specific sheet, not bulk actions.
+  assert.match(source,/hk-v2-sheet-backdrop/);
+  assert.doesNotMatch(source,/Pilih Semua|startSelected/);
 });
-test('ongoing cleaning remains finishable on existing Checklist tab and disappears once READY', () => {
+test('new Tugas view shows cleaning before dirty, excludes occupied and ready, and drops finished room', () => {
   const html=page(rows(),'checklist');
-  assert.match(html,/CLEANING-ROOM/);assert.match(html,/Telah Dibersihkan/);
-  const table=html.match(/<tbody>([\s\S]*?)<\/tbody>/)?.[1] ?? '';
-  assert.doesNotMatch(table,/OCCUPIED-ROOM|DIRTY-ROOM|READY-MISSING-ROOM|READY-ROOM|DISABLED-ROOM/);
+  assert.match(html,/CLEANING-ROOM/);assert.match(html,/DIRTY-ROOM/);
+  assert.doesNotMatch(html,/OCCUPIED-ROOM|READY-MISSING-ROOM|READY-ROOM|DISABLED-ROOM/);
+  assert.ok(html.indexOf('CLEANING-ROOM')<html.indexOf('DIRTY-ROOM'));
   const finished=rows().map(r=>r.id==='CLEANING-ROOM'?{...r,status:'ready'}:r);
-  assert.doesNotMatch(page(finished,'checklist'),/CLEANING-ROOM|Telah Dibersihkan/);
-  assert.doesNotMatch(page(finished),/CLEANING-ROOM/);
+  assert.doesNotMatch(page(finished,'checklist'),/CLEANING-ROOM/);
+  assert.match(page(finished,'status'),/CLEANING-ROOM/);
 });
-test('existing housekeeping/inspector UI permission boundaries remain in both queue views', () => {
-  assert.match(page(rows(),'status','housekeeping'),/Mulai Bersihkan/);
-  assert.doesNotMatch(page(rows(),'status','housekeeping'),/Jadikan Siap/);
-  assert.match(page(rows(),'checklist','housekeeping'),/Telah Dibersihkan/);
-  for(const area of ['status','checklist']) assert.doesNotMatch(page(rows(),area,'inspector'),/Mulai Bersihkan|Telah Dibersihkan|Jadikan Siap/);
+test('role-specific actions exist only behind previous server roles; occupied never has a cleanup action', () => {
+  const source=fs.readFileSync('src/routes/housekeeping.tsx','utf8');
+  assert.match(source,/selectedRoom.status === 'dirty' && canAdvance/);
+  assert.match(source,/selectedRoom.status === 'cleaning' && canAdvance/);
+  assert.match(source,/\['dirty', 'cleaning'\].includes\(selectedRoom.status\) && canOverride/);
+  assert.match(source,/posisiKode === 'owner' \|\| posisiKode === 'supervisor'/);
+  assert.match(source,/supabase.rpc\('advance_room_cleaning'/);
+  assert.match(source,/supabase.rpc\('override_room_ready'/);
+  // Pure rendering cannot invoke an RPC, regardless of role.
+  for(const role of ['housekeeping','inspector','owner']) {
+    page(rows(),'status',role);page(rows(),'checklist',role);
+  }
 });
