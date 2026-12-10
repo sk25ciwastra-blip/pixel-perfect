@@ -210,3 +210,111 @@
   .ci-kelurahan-options {max-height:190px;}
 }
 @media(prefers-reduced-motion:reduce){.ci-kelurahan-loading{animation:none;}}
+
+
+/* P29 — typography-only visual standard for check-in & reservation.
+ * CSS text casing does not rewrite guest names, addresses, RPC data or values.
+ * Keep the separate technical warnings when availability truly changes. */
+.checkin-reference.ci-uppercase {
+  text-transform:uppercase;
+  border:1px solid #d6b77e;
+  border-radius:16px;
+  box-shadow:0 25px 60px #0c0a0780,inset 0 1px 0 #fff9e7;
+}
+.checkin-reference.ci-uppercase .ci-header {
+  background:linear-gradient(125deg,#151b25,#0d1015 78%);
+  border-bottom:2px solid #caab70;
+}
+.checkin-reference.ci-uppercase .ci-header h2 {
+  font-size:clamp(22px,3vw,29px);font-weight:850;letter-spacing:.015em;
+}
+.checkin-reference.ci-uppercase .ci-header-id {
+  padding:6px 11px;border:1px solid #a9874d;border-radius:9px;
+  color:#f5e1b8;background:#292825;font-size:11px;font-weight:700;
+}
+.checkin-reference.ci-uppercase .ci-pane {
+  padding:10px 15px 15px;border-radius:14px;border:1px solid #dbc7a8;
+  background:linear-gradient(140deg,#fffefa,#fdf7ed);
+  box-shadow:inset 0 1px 0 #fff,0 3px 0 #cbaa7145,0 7px 13px -11px #291f16;
+}
+.checkin-reference.ci-uppercase .ci-pane h3 {
+  min-height:45px;margin-bottom:11px;font-size:clamp(17px,2.4vw,22px);
+  letter-spacing:.005em;font-weight:850;
+}
+.checkin-reference.ci-uppercase .ci-pane h3 svg {
+  padding:4px;border:1px solid #e7c994;border-radius:9px;
+  width:36px;height:36px;color:#b98017;
+  background:linear-gradient(145deg,#fffefa,#f2dfbe);
+  box-shadow:inset 0 1px 0 #fff,0 3px 7px #56381218;
+}
+.checkin-reference.ci-uppercase .ci-pane h3::after {
+  left:49px;bottom:2px;width:83px;height:4px;
+}
+.checkin-reference.ci-uppercase .ci-grid {gap:14px;}
+.checkin-reference.ci-uppercase .ci-fields {gap:11px;}
+.checkin-reference.ci-uppercase .ci-pane label > span:first-child,
+.checkin-reference.ci-uppercase .ci-method-label {
+  text-transform:uppercase;font-size:12px;line-height:1.35;font-weight:850;
+}
+.checkin-reference.ci-uppercase .ci-pane input,
+.checkin-reference.ci-uppercase .ci-pane select,
+.checkin-reference.ci-uppercase .ci-pane textarea,
+.checkin-reference.ci-uppercase .ci-pane input::placeholder {
+  text-transform:uppercase;
+}
+.checkin-reference.ci-uppercase .ci-pane input,
+.checkin-reference.ci-uppercase .ci-pane select {
+  min-height:36px;height:36px;border:1px solid #d2c3ae;
+  background:#fffdfa;box-shadow:inset 0 2px 4px #32200f12;
+}
+.checkin-reference.ci-uppercase .ci-pane label > div[aria-readonly] {
+  min-height:36px;border-radius:8px;padding-top:7px;padding-bottom:7px;
+  background:#f8e9cd;box-shadow:inset 0 2px 4px #32200f12;
+}
+.checkin-reference.ci-uppercase .ci-kelurahan-helper {
+  font-size:10px;line-height:1.35;
+}
+.checkin-reference.ci-uppercase .ci-extra-guest-input small {
+  text-transform:uppercase;font-size:10px;line-height:1.3;
+}
+.checkin-reference.ci-uppercase .ci-methods {margin:11px 0 18px;}
+.checkin-reference.ci-uppercase .ci-methods button {
+  border-radius:11px;min-height:41px;font-size:13px;font-weight:850;
+}
+.checkin-reference.ci-uppercase .ci-methods button[aria-pressed="true"] {
+  background:linear-gradient(160deg,#ffe8ad,#e1ac4b);
+  border:1px solid #c28a37;
+  box-shadow:inset 0 1px 0 #fff5d7,0 3px 0 #a67e3f55,0 5px 9px #3f2d1528;
+}
+.checkin-reference.ci-uppercase .ci-summary > div {
+  padding:5px 9px;align-items:center;font-size:13px;
+}
+.checkin-reference.ci-uppercase .ci-summary .ci-total,
+.checkin-reference.ci-uppercase .ci-summary .ci-balance {
+  border-radius:9px;background:#fbe7c7;font-size:16px;
+}
+.checkin-reference.ci-uppercase .ci-footer {
+  padding-top:17px;border-color:#dfcaa9;
+}
+.checkin-reference.ci-uppercase .ci-reminder {
+  font-size:12px;font-weight:750;letter-spacing:.01em;
+}
+.checkin-reference.ci-uppercase .ci-footer-actions button {
+  border-radius:11px;text-transform:uppercase;font-size:15px;
+}
+.checkin-reference.ci-uppercase .ci-footer-actions button[type="submit"] {
+  background:linear-gradient(160deg,#ffe9ae,#d8a54b);
+  border:1px solid #c39042;
+}
+@media(max-width:700px) {
+  .checkin-reference.ci-uppercase .ci-pane {padding:10px 12px 14px;}
+  .checkin-reference.ci-uppercase .ci-header h2 {font-size:23px;}
+  .checkin-reference.ci-uppercase .ci-pane h3 {font-size:19px;}
+  .checkin-reference.ci-uppercase .ci-pane label > span:first-child {font-size:11px;}
+}
+@media(max-width:420px) {
+  .checkin-reference.ci-uppercase .ci-pane label {grid-template-columns:minmax(0,1fr);gap:5px;}
+  .checkin-reference.ci-uppercase .ci-reminder {font-size:11px;}
+  .checkin-reference.ci-uppercase .ci-footer-actions {width:100%;}
+  .checkin-reference.ci-uppercase .ci-footer-actions button {flex:1;min-width:0;}
+}
