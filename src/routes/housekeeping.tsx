@@ -45,7 +45,7 @@ function priorityOrder(a: Room, b: Room) {
 }
 
 export const Route = createFileRoute('/housekeeping')({
-  validateSearch: (search: Record<string, unknown>): { bagian?: BagianHk } => ({
+  validateSearch: (search: Record<string, unknown>): { bagian?: BagianHk | undefined } => ({
     bagian: sections.some((item) => item.kode === search['bagian'])
       ? search['bagian'] as BagianHk : undefined,
   }),
@@ -187,7 +187,7 @@ function Halaman() {
           </Link>)}
         </nav>
 
-        {message && <div role="status" className="hk-v2-message">
+        {message && !selectedRoom && <div role="status" className="hk-v2-message">
           <Info aria-hidden="true" /> <span>{message}</span>
           <button type="button" aria-label="Tutup pesan" onClick={() => setMessage('')}><X /></button>
         </div>}
@@ -199,8 +199,7 @@ function Halaman() {
               { key: 'cleaning', icon: Clock3 },
               { key: 'ready', icon: CheckCircle2 },
               { key: 'occupied', icon: BedDouble },
-              ...(activeRooms.some(room => room.status === 'maintenance')
-                ? [{ key: 'maintenance', icon: Wrench }] : []),
+
             ].map(({ key, icon: Icon }) => <div key={key} className="hk-v2-stat" data-state={key}>
               <div className="hk-v2-stat-top"><span><Icon aria-hidden="true" /></span>
                 <strong>{rooms.loading ? '—' : activeRooms.filter(room => room.status === key).length}</strong></div>
