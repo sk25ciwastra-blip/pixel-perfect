@@ -24,6 +24,12 @@ const temaHeader: Record<string, { tema: string; gambar: string; posisi: string 
   '/tipe-kamar': { tema: 'pendopo', gambar: pengaturan, posisi: 'object-[60%_45%] lg:object-[50%_45%]' },
   '/daftar-pengeluaran': { tema: 'pendopo', gambar: pengaturan, posisi: 'object-[60%_45%] lg:object-[50%_45%]' },
   '/pengaturan-keuangan': { tema: 'pendopo', gambar: pengaturan, posisi: 'object-[60%_45%] lg:object-[50%_45%]' },
+  '/pengaturan-keamanan': { tema: 'pendopo', gambar: pengaturan, posisi: 'object-[60%_45%] lg:object-[50%_45%]' },
+  '/pengaturan-profil-homestay': { tema: 'pendopo', gambar: pengaturan, posisi: 'object-[60%_45%] lg:object-[50%_45%]' },
+  '/pengaturan-manajemen-kamar': { tema: 'pendopo', gambar: pengaturan, posisi: 'object-[60%_45%] lg:object-[50%_45%]' },
+  '/pengaturan-template-whatsapp': { tema: 'pendopo', gambar: pengaturan, posisi: 'object-[60%_45%] lg:object-[50%_45%]' },
+  '/pengaturan-rekening-owner': { tema: 'pendopo', gambar: pengaturan, posisi: 'object-[60%_45%] lg:object-[50%_45%]' },
+  '/pengaturan-metode-pembayaran': { tema: 'pendopo', gambar: pengaturan, posisi: 'object-[60%_45%] lg:object-[50%_45%]' },
 };
 
 export function LatarHeader({ path }: { path: string; dashboard?: boolean }) {
