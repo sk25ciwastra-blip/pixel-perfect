@@ -615,6 +615,18 @@ export function FormulirPemesanan({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-navy-deep/75 p-4 backdrop-blur-sm"
       onMouseDown={event => { if (event.target === event.currentTarget && !pending.current) onClose(); }}
+      onKeyDown={event => {
+        if (event.key !== 'Escape' || saving || pending.current || event.defaultPrevented) return;
+        // Let a native select or an expanded autocomplete dismiss its own options first.
+        const target = event.target;
+        if (target instanceof HTMLElement && (
+          target.tagName === 'SELECT' ||
+          (target.getAttribute('role') === 'combobox' && target.getAttribute('aria-expanded') === 'true')
+        )) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
     >
       <div
         role="dialog"
@@ -623,12 +635,14 @@ export function FormulirPemesanan({
         className={`max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-2xl border border-gold/20 bg-background p-5 shadow-lembut ${savedNumber ? 'max-w-sm' : isOffer ? 'checkin-reference ci-uppercase ci-offer border-[#c7aa75] bg-[#fffaf0] text-[#2a2119] shadow-[0_24px_65px_rgba(15,12,9,0.3)]' : 'checkin-reference ci-uppercase'}`}
       >
         {!savedNumber ? <div className="ci-header">
-          <p>{isOffer ? 'BATURADEN 25 HOMESTAY / PERMINTAAN RESERVASI' : 'OPERASIONAL / TRANSAKSI BARU'}</p>
+          <div className="ci-header-top">
+            <p>{isOffer ? 'BATURADEN 25 HOMESTAY / PERMINTAAN RESERVASI' : 'OPERASIONAL / TRANSAKSI BARU'}</p>
+            <span className="ci-header-season" data-season={dayModeReady ? dayMode : 'pending'}
+              role="status" aria-label="Season berdasarkan tanggal check-in">
+              {dayModeReady ? dayMode.toUpperCase() : '—'}
+            </span>
+          </div>
           <div className="ci-header-title"><h2>{isOffer ? 'Buat Reservasi' : mode === 'booking' ? 'Reservasi' : 'Check-in Langsung'}</h2><span className={isOffer ? 'ci-header-id rounded-full border border-[#d7bc85] bg-[#f8eaca] px-3 py-1 text-[#6a4c24]' : 'ci-header-id'}>{isOffer ? 'Belum mengunci kamar' : 'ID otomatis setelah disimpan'}</span></div>
-          <span className="ci-header-season" role="status" aria-label="Season berdasarkan tanggal check-in">
-            {dayModeReady ? dayMode.toUpperCase() : '—'}
-          </span>
-          <Button type="button" variant="ghost" size="icon" aria-label="Tutup" disabled={saving} onClick={onClose}><X /></Button>
         </div> : <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-lg font-bold">{savedNumber && mode === 'check_in' ? 'Check-in Berhasil' : judul}</h2>
           <Button type="button" variant="ghost" size="icon" aria-label="Tutup" onClick={onClose}>
@@ -705,17 +719,17 @@ export function FormulirPemesanan({
                 <Bidang label="Tipe Kamar"><select required disabled={Boolean(offer)||!dayModeReady||slotStartMs===null}
                   value={activeTypeId} onChange={event=>{setTypeChoice(event.target.value);handleRoomChange('');}}
                   className={fieldClass}>
-                  <option value="">Pilih tipe kamar tersedia</option>
+                  <option value="">—</option>
                   {typesWithRooms.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
                 </select></Bidang>
                 <Bidang label="No. Kamar"><select required disabled={!activeTypeId||Boolean(offer)}
                   value={roomId} onChange={event=>handleRoomChange(event.target.value)} className={fieldClass}>
-                  <option value="">{activeTypeId?'Pilih kamar tersedia':'Pilih tipe kamar dahulu'}</option>
+                  <option value="">—</option>
                   {roomsOfType.map(room=><option key={room.id} value={room.id}>Kamar {room.room_number}</option>)}
                 </select></Bidang>
                 <Bidang label="Pilih Paket"><select required disabled={!selectedRoomType?.pricing_group||Boolean(offer)||!dayModeReady||slotStartMs===null}
                   value={packageId} onChange={event=>handlePackageChange(event.target.value)} className={fieldClass}>
-                  <option value="">Pilih paket sesuai waktu</option>
+                  <option value="">—</option>
                   {paketUrut.map(pack=><option key={pack.id} value={pack.id}>{pack.name}</option>)}
                 </select></Bidang>
                 <Bidang label="Harga Kamar"><div className={readClass} aria-readonly="true">
