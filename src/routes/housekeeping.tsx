@@ -93,15 +93,19 @@ function Halaman() {
     .filter(room => room.status === 'dirty' || room.status === 'cleaning')
     .sort(priorityOrder), [activeRooms]);
   const selectedRoom = activeRooms.find(room => room.id === selectedRoomId);
+  // Room detail must remain usable before any linen history exists.
+  const lastLinenChange = selectedRoom ? maintenance.rows
+    .filter(item => item.room_id === selectedRoom.id && item.work_type === 'linen')
+    .sort((a,b)=>b.performed_at.localeCompare(a.performed_at))[0] : undefined;
+  const lastLinenCheck = selectedRoom ? linenChecks.rows
+    .filter(item => item.room_id === selectedRoom.id)
+    .sort((a,b)=>String(b.inspected_at).localeCompare(String(a.inspected_at)))[0] : undefined;
   const statusRooms = selectedSummaryStatus
     ? activeRooms.filter(room => room.status === selectedSummaryStatus).sort(roomOrder) : [];
   const checklistRoom = activeRooms.find(room => room.id === checklistRoomId);
   const getType = (room: Room) => roomTypes.rows.find(type => type.id === room.room_type_id)?.name ?? 'Tipe belum tersedia';
   const roomHistory = (id: string) => history.rows.filter(row => row.room_id === id)
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
-  const linenChanges = (id: string) => maintenance.rows
-    .filter(item => item.room_id === id && item.work_type === 'linen')
-    .sort((a,b) => b.performed_at.localeCompare(a.performed_at));
   const linenRoomChecks = (id: string) => linenChecks.rows
     .filter(item => item.room_id === id)
     .sort((a,b) => String(b.inspected_at).localeCompare(String(a.inspected_at)));
@@ -391,14 +395,12 @@ function Halaman() {
               <div className="hk-v3-linen-detail-title"><ClipboardCheck aria-hidden="true" />
                 <strong>Informasi Sprei</strong></div>
               <div><span>Terakhir Ganti Sprei</span>
-                <strong>{linenChanges(selectedRoom.id)[0]
-                  ? todayWib(linenChanges(selectedRoom.id)[0].performed_at) + ' WIB'
+                <strong>{lastLinenChange ? todayWib(lastLinenChange.performed_at) + ' WIB'
                   : 'Belum ada riwayat penggantian'}</strong></div>
               <div><span>Pemeriksaan Terakhir</span>
-                <strong>{linenRoomChecks(selectedRoom.id)[0]
-                  ? (linenRoomChecks(selectedRoom.id)[0].choice === 'changed'
-                    ? 'Ganti Sprei' : 'Masih Bersih')
-                    + ' · ' + todayWib(linenRoomChecks(selectedRoom.id)[0].inspected_at) + ' WIB'
+                <strong>{lastLinenCheck
+                  ? (lastLinenCheck.choice === 'changed' ? 'Ganti Sprei' : 'Masih Bersih')
+                    + ' · ' + todayWib(lastLinenCheck.inspected_at) + ' WIB'
                   : 'Belum tercatat'}</strong></div>
               {selectedRoom.status === 'cleaning' && <p>
                 Pemeriksaan sprei 72 jam merupakan tahap pertama sebelum tujuh Checklist Kamar.</p>}
