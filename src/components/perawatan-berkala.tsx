@@ -25,6 +25,18 @@ export function PerawatanBerkala({
   readOnly = false, mode = 'tasks', canAssign = false,
 }: { readOnly?: boolean; mode?: 'tasks' | 'history'; canAssign?: boolean }) {
   const todayWib = useWibCalendarDate();
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const sync = () => setNowMs(Date.now());
+    const interval = window.setInterval(sync, 60_000);
+    window.addEventListener('focus', sync);
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', sync);
+      document.removeEventListener('visibilitychange', sync);
+    };
+  }, []);
   const maintenance = useTable('housekeeping_maintenance');
   const rooms = useTable('rooms');
   const roomTypes = useTable('room_types');
@@ -71,8 +83,8 @@ export function PerawatanBerkala({
     maintenance: maintenance.rows,
     transactions: checkoutEvents,
     issues: issues.rows,
-    todayWib, nowMs: Date.now(),
-  }), [rooms.rows, typeNames, maintenance.rows, checkoutEvents, issues.rows, todayWib]);
+    todayWib, nowMs,
+  }), [rooms.rows, typeNames, maintenance.rows, checkoutEvents, issues.rows, todayWib, nowMs]);
   const task = tasks.find(item => item.key === selectedKey);
   const loadFailed = Boolean(rooms.error || maintenance.error || roomTypes.error);
   const loading = rooms.loading || maintenance.loading || roomTypes.loading;
