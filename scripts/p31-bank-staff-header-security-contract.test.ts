@@ -33,7 +33,7 @@ test('Only Owner renders account mutation UI, all staff have read-only cards',()
 });
 
 test('AlloBank framed mark and Mandiri official navy-yellow identity',()=>{
-  expect(route).toContain('isAlloBank?<img src="/assets/banks/allobank-official-96.webp"');
+  expect(route).toContain("isAlloBank?'/assets/banks/allobank-official-96.webp'");
   expect(route).toContain('owner-account-mark--allo');
   expect(route).toContain('owner-account-mark--mandiri');
   expect(route).toContain('/assets/banks/mandiri-owner-96.webp');
