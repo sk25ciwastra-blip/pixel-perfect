@@ -685,3 +685,104 @@
 @media(prefers-reduced-motion:reduce) {
   .checkin-reference .ci-header-season {animation:none;transition:none;}
 }
+
+
+/* P36 — one consistent, readable operational-form template.
+ * Same label/input scale across Check-in Langsung, Reservasi, and Pengeluaran.
+ * Keep existing navy/gold 3D panels, guest values and finance logic intact. */
+:is(.checkin-reference.ci-uppercase,.expense-reference) .ci-pane label.ci-operational-field {
+  display:grid;
+  grid-template-columns:156px minmax(0,1fr);
+  align-items:center;
+  gap:10px;
+  min-width:0;
+  font-family:var(--font-sans);
+}
+:is(.checkin-reference.ci-uppercase,.expense-reference) .ci-pane label.ci-operational-field > .ci-operational-label {
+  display:block;
+  align-self:center;
+  min-width:0;
+  margin:0;
+  font-family:var(--font-sans);
+  font-size:15.5px;
+  font-weight:800;
+  line-height:1.32;
+  letter-spacing:-.008em;
+  text-transform:none;
+  color:#252019;
+  text-shadow:0 1px 0 #fff,0 1px 1px #b5a07b38;
+}
+:is(.checkin-reference.ci-uppercase,.expense-reference) .ci-pane label.ci-operational-field input,
+:is(.checkin-reference.ci-uppercase,.expense-reference) .ci-pane label.ci-operational-field select,
+:is(.checkin-reference.ci-uppercase,.expense-reference) .ci-pane label.ci-operational-field textarea {
+  min-height:42px;
+  height:42px;
+  font-family:var(--font-sans);
+  font-size:15.5px;
+  font-weight:650;
+  line-height:1.4;
+  letter-spacing:-.005em;
+  text-transform:none;
+  color:#27221c;
+  background:#fffdfa;
+  border-color:#d1bfa6;
+  box-shadow:inset 0 2px 5px #4d321617,0 1px 0 #ffffff;
+}
+:is(.checkin-reference.ci-uppercase,.expense-reference) .ci-pane label.ci-operational-field input::placeholder,
+:is(.checkin-reference.ci-uppercase,.expense-reference) .ci-pane label.ci-operational-field textarea::placeholder {
+  font-family:var(--font-sans);
+  font-size:14px;
+  font-weight:550;
+  color:#766957;
+  opacity:1;
+}
+:is(.checkin-reference.ci-uppercase,.expense-reference) .ci-pane label.ci-operational-field .ci-operational-select[data-placeholder="true"] {
+  color:#6c5a43;
+  font-size:15px;
+  font-weight:600;
+}
+:is(.checkin-reference.ci-uppercase,.expense-reference) .ci-pane label.ci-operational-field .ci-operational-select:not([data-placeholder="true"]) {
+  color:#221e19;
+  font-weight:750;
+}
+:is(.checkin-reference.ci-uppercase,.expense-reference) .ci-pane label.ci-operational-field .ci-operational-select option:not([hidden]) {
+  color:#24201a;
+  background:#fffdf8;
+  font-size:15px;
+  font-weight:650;
+}
+:is(.checkin-reference.ci-uppercase,.expense-reference) .ci-pane label.ci-operational-field > div[aria-readonly] {
+  min-height:42px;
+  font-family:var(--font-sans);
+  font-size:15.5px;
+  font-weight:750;
+  color:#29221b;
+  text-transform:none;
+}
+:is(.checkin-reference.ci-uppercase,.expense-reference) .ci-pane .ci-fields {
+  gap:11px;
+}
+/* Preserve readable labels without clipping on compact/two-column dashboards. */
+@media(max-width:1080px) and (min-width:701px) {
+  :is(.checkin-reference.ci-uppercase,.expense-reference) .ci-pane label.ci-operational-field {
+    grid-template-columns:142px minmax(0,1fr);
+    gap:8px;
+  }
+  :is(.checkin-reference.ci-uppercase,.expense-reference) .ci-pane label.ci-operational-field > .ci-operational-label {
+    font-size:15px;
+  }
+}
+@media(max-width:700px) {
+  :is(.checkin-reference.ci-uppercase,.expense-reference) .ci-pane label.ci-operational-field {
+    grid-template-columns:minmax(0,1fr);
+    gap:5px;
+  }
+  :is(.checkin-reference.ci-uppercase,.expense-reference) .ci-pane label.ci-operational-field > .ci-operational-label {
+    font-size:15px;
+  }
+  :is(.checkin-reference.ci-uppercase,.expense-reference) .ci-pane label.ci-operational-field input,
+  :is(.checkin-reference.ci-uppercase,.expense-reference) .ci-pane label.ci-operational-field select,
+  :is(.checkin-reference.ci-uppercase,.expense-reference) .ci-pane label.ci-operational-field textarea {
+    font-size:15px;
+  }
+}

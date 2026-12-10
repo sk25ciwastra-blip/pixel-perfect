@@ -39,8 +39,8 @@ type MetodePembayaran = 'Cash' | 'QRIS' | 'Transfer';
 
 function Bidang({ label, children, lebar }: { label: string; children: ReactNode; lebar?: boolean }) {
   return (
-    <label className={`block text-sm ${lebar ? 'sm:col-span-2' : ''}`}>
-      <span className="text-xs font-semibold text-muted-foreground">{label}</span>
+    <label className={`ci-operational-field ${lebar ? 'sm:col-span-2' : ''}`}>
+      <span className="ci-operational-label">{label}</span>
       {children}
     </label>
   );
@@ -718,18 +718,20 @@ export function FormulirPemesanan({
                 </>}
                 <Bidang label="Tipe Kamar"><select required disabled={Boolean(offer)||!dayModeReady||slotStartMs===null}
                   value={activeTypeId} onChange={event=>{setTypeChoice(event.target.value);handleRoomChange('');}}
-                  className={fieldClass}>
-                  <option value="">—</option>
+                  data-placeholder={!activeTypeId} className={`${fieldClass} ci-operational-select`}>
+                  <option value="" disabled hidden>Pilih kamar tersedia</option>
                   {typesWithRooms.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
                 </select></Bidang>
                 <Bidang label="No. Kamar"><select required disabled={!activeTypeId||Boolean(offer)}
-                  value={roomId} onChange={event=>handleRoomChange(event.target.value)} className={fieldClass}>
-                  <option value="">—</option>
+                  value={roomId} onChange={event=>handleRoomChange(event.target.value)}
+                  data-placeholder={!roomId} className={`${fieldClass} ci-operational-select`}>
+                  <option value="" disabled hidden>Pilih nomor kamar tersedia</option>
                   {roomsOfType.map(room=><option key={room.id} value={room.id}>Kamar {room.room_number}</option>)}
                 </select></Bidang>
                 <Bidang label="Pilih Paket"><select required disabled={!selectedRoomType?.pricing_group||Boolean(offer)||!dayModeReady||slotStartMs===null}
-                  value={packageId} onChange={event=>handlePackageChange(event.target.value)} className={fieldClass}>
-                  <option value="">—</option>
+                  value={packageId} onChange={event=>handlePackageChange(event.target.value)}
+                  data-placeholder={!packageId} className={`${fieldClass} ci-operational-select`}>
+                  <option value="" disabled hidden>Pilih paket sesuai waktu</option>
                   {paketUrut.map(pack=><option key={pack.id} value={pack.id}>{pack.name}</option>)}
                 </select></Bidang>
                 <Bidang label="Harga Kamar"><div className={readClass} aria-readonly="true">
