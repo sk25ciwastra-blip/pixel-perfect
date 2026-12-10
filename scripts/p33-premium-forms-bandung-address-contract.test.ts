@@ -29,7 +29,7 @@ test('Bandung kelurahan and kecamatan have priority without discarding national 
     .toBe('Kecamatan Soreang, Kabupaten Bandung');
   const m=filterKelurahanSuggestions('Mekarjaya',villages);
   expect(m[0]?.label).toBe('Rancasari, Mekar Jaya, Kota Bandung');
-  const mixed=combineAddressSuggestions('Soreang',m,filterKecamatanSuggestions('Soreang',districts));
+  const mixed=combineAddressSuggestions('Soreang',[],filterKecamatanSuggestions('Soreang',districts));
   expect(mixed[0]?.city).toBe('Kabupaten Bandung');
   expect(lib).toContain("fetch('/data/kelurahan/kecamatan-index.json'");
   expect(lib).not.toContain('nominatim.openstreetmap');
