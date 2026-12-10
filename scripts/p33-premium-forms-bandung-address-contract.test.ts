@@ -79,8 +79,8 @@ test('check-in, reservasi, and expense use larger premium sans-serif legible typ
   expect(css).toContain('.expense-reference .ci-pane label > span:first-child');
   expect(css).toContain('font-size:13.5px');
   expect(css).toContain('font-size:14.5px');
-  expect(expense).toContain('const judulLabel = "text-[14px]');
-  expect(expense).toContain('const kelasLabel = "block text-[14px]"');
+  expect(expense).toContain('const judulLabel = "ci-operational-label"');
+  expect(expense).toContain('const kelasLabel = "ci-operational-field"');
   expect(css).toContain('box-shadow:inset 0 2px 4px');
 });
 test('BCA and Mandiri use current Owner-provided logos in 3D frames',()=>{
