@@ -67,9 +67,9 @@ test('Never show a second auto-deposit action after split FINAL, regardless of T
 });
 
 
-test('New Closing requires full Wajib Setor and legacy carried cash has audited Owner approval',()=>{
+test('Deferred mandatory Setor migration remains intact in archive for separate LIVE release',()=>{
  const route=readFileSync('src/routes/keuangan.tsx','utf8');
- const migration=readFileSync('drizzle/migrations/0023_closing_mandatory_setor_legacy_carry_owner.sql','utf8');
+ const migration=readFileSync('supabase/pending/finance_0023_archive/0023_closing_mandatory_setor_legacy_carry_owner.sql','utf8');
  const review=readFileSync('src/lib/finance-deposit-approval-review.ts','utf8');
  expect(route).toContain("allocation.setor !== details.requiredCash || allocation.dibawa !== 0");
  expect(route).toContain("Setor Cash</Button>");

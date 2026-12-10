@@ -1,0 +1,22 @@
+name: B25 P27 Preserve Pending Finance During HK Release
+
+on:
+  pull_request:
+    paths:
+      - 'drizzle/migrations/**'
+      - 'supabase/pending/finance_0023_archive/**'
+      - 'scripts/hk-finance-0023-dequeue.test.ts'
+      - '.github/workflows/b25-p27-hk-finance-dequeue.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  confirm-finance-unapplied:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun test scripts/hk-finance-0023-dequeue.test.ts
+      - run: bunx tsc --noEmit

@@ -1,1 +1,7 @@
-{'idx': 23, 'version': '7', 'when': 1796797800000, 'tag': '0023_closing_mandatory_setor_legacy_carry_owner', 'breakpoints': True}
+{
+  "idx": 23,
+  "version": "7",
+  "when": 1796797800000,
+  "tag": "0023_closing_mandatory_setor_legacy_carry_owner",
+  "breakpoints": true
+}
