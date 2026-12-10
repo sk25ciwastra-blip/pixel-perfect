@@ -63,7 +63,7 @@ test('fan due at 14d, early cleaning issue, room occupancy guard and history unc
   assert.equal(newer.some(x=>x.workType==='fan'),false);
   const early=tasks({maintenance:[fan('08','2026-12-01T09:00:00+07:00')],
     issues:[{room_id:'r08',category:'kebersihan',description:'Kipas berdebu',
-      status:'DILAPORKAN'}]});
+      status:'DILAPORKAN',created_at:'2026-12-09T09:00:00+07:00'}]});
   assert.equal(early.find(x=>x.workType==='fan').reason,'early');
   const blocked=tasks({rooms:[room('08','occupied')],
     maintenance:[fan('08','2026-11-20T09:00:00+07:00')]});
