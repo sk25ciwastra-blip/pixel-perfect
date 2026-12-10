@@ -1,6 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
-import { Landmark, ShieldCheck, Pencil, Power } from 'lucide-react';
+import { Landmark, ShieldCheck, Pencil, Power, WalletCards, Building2, CreditCard } from 'lucide-react';
+import {ownerAccountChannel, ownerAccountLogoKey, bankProviders, ewalletProviders,ownerBankCode,accountMonogram,type OwnerAccountChannel} from '@/lib/owner-account-channel';
+import '@/components/owner-account-cards.css';
 import { ActionResultDialog, type ActionResultState } from '@/components/action-result-dialog';
 import { matchesOwnerBankReadback, type OwnerBankReadback } from '@/lib/owner-bank-readback';
 import { supabase } from '@/integrations/supabase/client';
@@ -23,6 +25,7 @@ function RekeningOwner() {
   const banks = useTable('finance_bank_accounts', owner);
   const [selected, setSelected] = useState<Bank | null>(null);
   const [bankName, setBankName] = useState('');
+  const [channel,setChannel]=useState<OwnerAccountChannel>('bank');
   const [accountName, setAccountName] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
   const [busy, setBusy] = useState(false);
@@ -41,6 +44,7 @@ function RekeningOwner() {
 
   function edit(bank: Bank) {
     setSelected(bank);
+    setChannel(ownerAccountChannel(bank.bank_name,bank.logo_key));
     setBankName(bank.bank_name);
     setAccountName(bank.account_name);
     setAccountNumber(bank.account_number);
@@ -48,6 +52,7 @@ function RekeningOwner() {
   }
   function reset() {
     setSelected(null);
+    setChannel('bank');
     setBankName('');
     setAccountName('');
     setAccountNumber('');
@@ -59,8 +64,12 @@ function RekeningOwner() {
     const name = bankName.trim();
     const holder = accountName.trim();
     const number = accountNumber.replace(/\s/g, '');
-    if (!name || !holder || !/^[0-9]{5,30}$/.test(number)) {
-      const detail = 'Periksa nama bank, nama pemilik rekening, dan nomor rekening (5–30 digit).';
+    const logoKey=ownerAccountLogoKey(channel,name,selected?.logo_key ?? '');
+    const numberValid=channel==='bank' ? /^[0-9]{5,30}$/.test(number) : /^[0-9]{8,20}$/.test(number);
+    if (!name || !holder || !numberValid) {
+      const detail = channel==='bank'
+        ? 'Periksa nama bank, nama pemilik rekening, dan nomor rekening (5–30 digit).'
+        : 'Periksa penyedia e-wallet, nama pemilik, dan nomor akun (8–20 digit).';
       setError(detail);
       setActionResult({ kind: 'error', title: 'Rekening belum dapat disimpan', description: detail });
       return;
@@ -72,7 +81,7 @@ function RekeningOwner() {
     try {
       const { data: writtenId, error: writeError } = await rpc('upsert_finance_bank_account', {
         _id: selected?.id ?? null, _bank_name: name, _account_name: holder,
-        _account_number: number, _logo_key: selected?.logo_key ?? '',
+        _account_number: number, _logo_key: logoKey,
         _active: selected?.active ?? true,
       });
       if (writeError) throw new Error(writeError.message);
@@ -84,7 +93,7 @@ function RekeningOwner() {
         bank_name: name,
         account_name: holder,
         account_number: number,
-        logo_key: (selected?.logo_key ?? '').trim(),
+        logo_key: logoKey.trim(),
         active: selected?.active ?? true,
       });
       if (!verified) throw new Error('Saved bank values not verified');
@@ -155,57 +164,88 @@ function RekeningOwner() {
     }
   }
 
+  const bankRows=banks.rows.filter(row=>ownerAccountChannel(row.bank_name,row.logo_key)==='bank');
+  const walletRows=banks.rows.filter(row=>ownerAccountChannel(row.bank_name,row.logo_key)==='ewallet');
+
   if (!siap) return <Kerangka judul="Rekening Owner"><SubPengaturan><p>Memeriksa akses…</p></SubPengaturan></Kerangka>;
   if (!owner) return <Kerangka judul="Rekening Owner"><SubPengaturan><p role="alert">Halaman ini khusus Owner.</p></SubPengaturan></Kerangka>;
 
   return (
     <Kerangka judul="Rekening Owner" keterangan="Rekening tujuan transfer milik Owner.">
       <SubPengaturan>
-        <div className="mx-auto max-w-2xl space-y-5">
-          <section className="panel-mewah p-5 sm:p-7" aria-labelledby="rekening-owner-title">
-            <div className="mb-5 flex items-start gap-3">
-              <span className="ikon-bulat flex size-11 shrink-0 items-center justify-center text-gold"><Landmark size={22} aria-hidden="true" /></span>
-              <div>
-                <h1 id="rekening-owner-title" className="font-serif text-xl font-bold">{selected ? 'Ubah Rekening Owner' : 'Tambah Rekening Owner'}</h1>
-                <p className="mt-1 text-sm text-muted-foreground">Rekening resmi yang digunakan sebagai tujuan transfer. Hanya Owner yang dapat mengelolanya.</p>
-              </div>
+        <div className="mx-auto max-w-6xl space-y-5">
+          <header className="owner-accounts-intro">
+            <span className="owner-accounts-heading-icon"><Landmark aria-hidden="true"/></span>
+            <div><h1>Rekening & E-Wallet Owner</h1>
+              <p>Pilih rekening tujuan transfer resmi. Setiap kartu menggunakan data rekening asli yang terdaftar.</p></div>
+          </header>
+
+          <section className="panel-mewah owner-accounts-form" aria-labelledby="rekening-owner-title">
+            <div className="mb-4 flex items-start gap-3">
+              <span className="ikon-bulat flex size-11 shrink-0 items-center justify-center text-gold">
+                {channel==='bank'?<Landmark aria-hidden="true"/>:<WalletCards aria-hidden="true"/>}</span>
+              <div><h2 id="rekening-owner-title" className="font-serif text-xl font-bold">
+                {selected?'Ubah':'Tambah'} {channel==='bank'?'Rekening Bank':'E-Wallet'}</h2>
+                <p className="mt-1 text-xs text-muted-foreground">Hanya Owner dapat menambah, mengubah, dan mengaktifkan rekening.</p></div>
             </div>
-            <form onSubmit={e => void save(e)} className="space-y-4">
-              <label className="block text-sm font-semibold">Nama bank
-                <input required maxLength={100} value={bankName} onChange={e => setBankName(e.target.value)} disabled={busy} placeholder="Contoh: BCA" className="mt-1.5 h-11 w-full rounded-lg border border-input bg-background/70 px-3 text-sm" />
+            <div className="owner-accounts-channel" role="group" aria-label="Jenis rekening">
+              <button type="button" aria-pressed={channel==='bank'} disabled={busy} onClick={()=>{setChannel('bank');setBankName('');setError('');}}>
+                <Building2 aria-hidden="true"/> Rekening Bank</button>
+              <button type="button" aria-pressed={channel==='ewallet'} disabled={busy} onClick={()=>{setChannel('ewallet');setBankName('');setError('');}}>
+                <WalletCards aria-hidden="true"/> E-Wallet</button>
+            </div>
+            <form onSubmit={e=>void save(e)} className="owner-accounts-form-fields">
+              <label>{channel==='bank'?'Nama Bank':'Penyedia E-Wallet'}
+                <input required list={channel==='bank'?'owner-bank-providers':'owner-wallet-providers'}
+                  maxLength={100} value={bankName}
+                  onChange={e=>setBankName(e.target.value)} disabled={busy}
+                  placeholder={channel==='bank'?'Contoh: BCA, BRI, Mandiri':'Contoh: DANA, GoPay, OVO'} />
               </label>
-              <label className="block text-sm font-semibold">Nama pemilik rekening
-                <input required maxLength={150} value={accountName} onChange={e => setAccountName(e.target.value)} disabled={busy} className="mt-1.5 h-11 w-full rounded-lg border border-input bg-background/70 px-3 text-sm" />
+              <datalist id="owner-bank-providers">{bankProviders.map(p=><option key={p} value={p}/>)}</datalist>
+              <datalist id="owner-wallet-providers">{ewalletProviders.map(p=><option key={p} value={p}/>)}</datalist>
+              <label>Nama Pemilik
+                <input required maxLength={150} value={accountName} onChange={e=>setAccountName(e.target.value)} disabled={busy} placeholder="Nama sesuai rekening atau akun"/>
               </label>
-              <label className="block text-sm font-semibold">Nomor rekening
-                <input required inputMode="numeric" maxLength={30} value={accountNumber} onChange={e => setAccountNumber(e.target.value)} disabled={busy} className="mt-1.5 h-11 w-full rounded-lg border border-input bg-background/70 px-3 text-sm" />
+              <label>{channel==='bank'?'No. Rekening':'No. E-Wallet'}
+                <input required inputMode="numeric" maxLength={30} value={accountNumber}
+                  onChange={e=>setAccountNumber(e.target.value.replace(/[^0-9\s]/g,''))} disabled={busy}
+                  placeholder={channel==='bank'?'Nomor rekening resmi':'Nomor akun/HP yang terdaftar'} />
               </label>
-              <p className="flex items-start gap-2 text-xs text-muted-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-gold" />Cek kembali nomor rekening sebelum disimpan. Rekening lama tidak dihapus otomatis.</p>
-              {(error || banks.error) && <p role="alert" className="rounded-lg border border-destructive/30 p-3 text-sm text-destructive">{error || banks.error}</p>}
-              <Button className="w-full" disabled={busy || banks.loading || !!banks.error}>{busy ? 'Menyimpan…' : selected ? 'Simpan Perubahan Rekening' : 'Tambah Rekening'}</Button>
-              {selected && <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={reset}>Batal Mengubah</Button>}
+              <p className="owner-accounts-help"><ShieldCheck aria-hidden="true"/> Periksa kembali nama dan nomor tujuan pembayaran sebelum disimpan.</p>
+              {(error||banks.error)&&<p role="alert" className="text-sm text-destructive">{error||banks.error}</p>}
+              <div className="owner-accounts-form-actions">
+                <Button disabled={busy||banks.loading||!!banks.error}>
+                  {busy?'Menyimpan…':selected?'Simpan Perubahan':'Tambah '+(channel==='bank'?'Rekening':'E-Wallet')}
+                </Button>
+                {selected&&<Button type="button" variant="outline" disabled={busy} onClick={reset}>Batal Mengubah</Button>}
+              </div>
             </form>
           </section>
 
-          <section className="panel-mewah p-5 sm:p-7" aria-label="Daftar rekening Owner">
-            <h2 className="font-serif text-lg font-bold">Daftar Rekening Owner</h2>
-            <p className="mt-1 mb-4 text-xs text-muted-foreground">Rekening aktif maupun nonaktif tetap ditampilkan untuk pengawasan Owner.</p>
-            {banks.loading && <p role="status" className="text-sm">Memuat rekening…</p>}
-            {!banks.loading && !banks.error && banks.rows.length === 0 && <p className="text-sm text-muted-foreground">Belum ada rekening yang tercatat.</p>}
-            <div className="space-y-3">
-              {banks.rows.map(bank => <div key={bank.id} className="rounded-xl border border-gold/20 bg-background/60 p-4">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-semibold">{bank.bank_name} <span className="ml-2 text-xs font-normal text-muted-foreground">{bank.active ? 'Aktif' : 'Nonaktif'}</span></p>
-                    <p className="mt-1 break-all font-mono text-sm">{bank.account_number}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">a.n. {bank.account_name}</p>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => edit(bank)}><Pencil className="mr-1 size-3.5" />Ubah</Button>
-                    <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void toggle(bank)}><Power className="mr-1 size-3.5" />{bank.active ? 'Nonaktifkan' : 'Aktifkan'}</Button>
-                  </div>
-                </div>
-              </div>)}
+          <section aria-label="Daftar rekening bank" className="owner-accounts-section">
+            <div className="owner-accounts-section-title">
+              <span className="owner-accounts-section-icon"><Building2 aria-hidden="true"/></span>
+              <div><h2>Rekening Bank</h2><p>Tujuan transfer bank resmi milik Owner</p></div>
+              <span className="owner-accounts-count">{bankRows.length} rekening</span>
+            </div>
+            {banks.loading&&<p role="status">Memuat rekening…</p>}
+            {!banks.loading&&!banks.error&&bankRows.length===0&&<p className="owner-accounts-empty">Belum ada rekening bank.</p>}
+            <div className="owner-accounts-grid">
+              {bankRows.map(bank=><AccountCard key={bank.id} bank={bank} channel="bank"
+                busy={busy} edit={edit} toggle={toggle}/>)}
+            </div>
+          </section>
+
+          <section aria-label="Daftar e-wallet" className="owner-accounts-section">
+            <div className="owner-accounts-section-title">
+              <span className="owner-accounts-section-icon"><WalletCards aria-hidden="true"/></span>
+              <div><h2>E-Wallet</h2><p>Dompet digital tujuan pembayaran</p></div>
+              <span className="owner-accounts-count">{walletRows.length} akun</span>
+            </div>
+            {!banks.loading&&!banks.error&&walletRows.length===0&&<p className="owner-accounts-empty">Belum ada akun e-wallet.</p>}
+            <div className="owner-accounts-grid">
+              {walletRows.map(bank=><AccountCard key={bank.id} bank={bank} channel="ewallet"
+                busy={busy} edit={edit} toggle={toggle}/>)}
             </div>
           </section>
         </div>
@@ -213,4 +253,30 @@ function RekeningOwner() {
       </SubPengaturan>
     </Kerangka>
   );
+}
+
+function AccountCard({bank,channel,busy,edit,toggle}:{
+  bank:Bank;channel:OwnerAccountChannel;busy:boolean;
+  edit:(bank:Bank)=>void;toggle:(bank:Bank)=>Promise<void>;
+}){
+  const code=channel==='bank'?ownerBankCode(bank.bank_name):null;
+  return <article className="owner-account-card" data-channel={channel} data-active={bank.active}>
+    <header className="owner-account-card-head">
+      <span className="owner-account-mark">{channel==='bank'?<Landmark aria-hidden="true"/>:<WalletCards aria-hidden="true"/>}</span>
+      <span className="owner-account-brand">{bank.bank_name}</span>
+      <span className="owner-account-status">{bank.active?'Aktif':'Nonaktif'}</span>
+    </header>
+    <div className="owner-account-card-details">
+      <p className="owner-account-holder">{bank.account_name}</p>
+      <div className="owner-account-type-code"><span>{channel==='bank'?'REKENING BANK':'E-WALLET'}</span>
+        {code&&<span>Kode Bank <strong>{code}</strong></span>}</div>
+      <p className="owner-account-number"><CreditCard aria-hidden="true"/>{bank.account_number}</p>
+    </div>
+    <footer className="owner-account-card-actions">
+      <Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>edit(bank)}>
+        <Pencil aria-hidden="true"/> Ubah</Button>
+      <Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>void toggle(bank)}>
+        <Power aria-hidden="true"/> {bank.active?'Nonaktifkan':'Aktifkan'}</Button>
+    </footer>
+  </article>;
 }
