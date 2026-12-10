@@ -150,6 +150,13 @@
   color: #13603d;
   border-color: #9accac;
 }
+.kf-halaman .kf-setoran-allocation-badge[data-status="TERCAKUP_DI_PENERUS"] {
+  background: #eaf3f7;
+  color: #225c73;
+  border-color: #a7c7d8;
+  white-space: normal;
+  text-align: center;
+}
 .kf-halaman .kf-setoran-allocation-badge[data-status="MENUNGGU"],
 .kf-halaman .kf-setoran-history-badge[data-status="MENUNGGU_KONFIRMASI_OWNER"] {
   background: #fff1ce;
@@ -852,4 +859,40 @@
   .kf-halaman .kf-owner-pending-banner-amount {
     white-space: normal;
   }
+}
+
+
+/* P24: visible cash carry-chain proof in FINAL Closing history only. */
+.kf-closing-history-dialog .kf-closing-carry-lineage {
+  margin-top: 12px;
+  padding: 13px 15px;
+  color: #382c1e;
+  background: linear-gradient(120deg,#fffaf1,#f4ebd8);
+  border: 1px solid #d8c39e;
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 #fff;
+}
+.kf-closing-history-dialog .kf-closing-carry-lineage h3 {
+  margin-bottom: 7px;
+  font-size: 13px;
+  font-weight: 850;
+  color: #4d3415;
+}
+.kf-closing-history-dialog .kf-closing-carry-lineage p {
+  margin: 0;
+  padding: 7px 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: #5c4b37;
+  overflow-wrap: anywhere;
+}
+.kf-closing-history-dialog .kf-closing-carry-lineage p + p {
+  border-top: 1px solid #e4d6ba;
+}
+.kf-closing-history-dialog .kf-closing-carry-lineage strong {
+  font-weight: 850;
+  color: #352619;
+}
+@media(max-width:740px) {
+  .kf-closing-history-dialog .kf-closing-carry-lineage { padding: 12px; }
 }

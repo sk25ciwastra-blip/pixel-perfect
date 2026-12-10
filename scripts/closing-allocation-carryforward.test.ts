@@ -2,6 +2,7 @@ import { test, expect } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { calculateClosingAllocation } from '../src/lib/finance-closing-allocation';
 import { canRequestLegacyRemittance, legacyRemittanceErrorMessage } from '../src/lib/finance-legacy-remittance-ui';
+import { closingCarryLineage, ownerDepositStatusText } from '../src/lib/finance-closing-carry-lineage';
 
 const obligation=1232500;
 test('Setor first: owner request 900k, next shift carries 332.5k without creating revenue',()=>{
@@ -119,4 +120,99 @@ test('Owner review is separate from Receptionist remittance; historical full car
   expect(route).toContain("legacyRemittanceErrorMessage(err)");
   expect(route).toContain("submitted = true;");
   expect(route).toContain("selected={isOwner ? deposits.rows.find");
+});
+
+// P24: the carry from 8 Dec to 9 Dec is already part of 9 Dec's Cash obligation.
+type ClosingLineageSession = NonNullable<Parameters<typeof closingCarryLineage>[0]>;
+type ClosingLineageDeposit = Parameters<typeof closingCarryLineage>[2][number];
+const prior = {
+  id: 'session-08',
+  status: 'FINAL', operational_date: '2026-12-08',
+  opening_cash: 0, opening_source_session_id: null,
+  closing_snapshot: {
+    settlement_mode: 'SYSTEM_CALCULATED',
+    wajib_setor_cash: 105000, expected_cash: 105000,
+    dibawa: 105000, setoran_terencana: 0, opening_cash_carried: 0,
+  },
+} as ClosingLineageSession;
+const following = {
+  id: 'session-09',
+  status: 'FINAL', operational_date: '2026-12-09',
+  opening_cash: 105000, opening_source_session_id: 'session-08',
+  closing_snapshot: {
+    settlement_mode: 'SYSTEM_CALCULATED',
+    wajib_setor_cash: 242500, expected_cash: 242500,
+    dibawa: 0, setoran_terencana: 242500, opening_cash_carried: 105000,
+  },
+} as ClosingLineageSession;
+const pendingRemittance = {
+  session_id: 'session-09', amount: 242500, method: 'CASH',
+  status: 'MENUNGGU_KONFIRMASI_OWNER',
+} as ClosingLineageDeposit;
+
+test('Closing 9 Dec shows Rp105k carried from 8 Dec and Rp137.5k current net, never adds the carry twice',()=>{
+  const history=closingCarryLineage(following,[prior,following],[pendingRemittance],true);
+  expect(history.incoming).toEqual({
+    fromDate:'2026-12-08', amount:105000, currentSessionNetCash:137500, totalRequired:242500,
+  });
+  expect(history.outgoing).toBeNull();
+  expect(history.incoming!.amount + history.incoming!.currentSessionNetCash).toBe(242500);
+});
+
+test('Closing 8 Dec shows that Rp105k is part of successor Rp242.5k pending Owner, not a second request',()=>{
+  const history=closingCarryLineage(prior,[prior,following],[pendingRemittance],true);
+  expect(history.incoming).toBeNull();
+  expect(history.outgoing).toEqual({
+    amount:105000, toDate:'2026-12-09', successorStatus:'FINAL',
+    includedInNextSetoran:true, successorSetoran:242500,
+    depositStatus:'MENUNGGU_KONFIRMASI_OWNER',
+  });
+  expect(ownerDepositStatusText(history.outgoing!.depositStatus)).toBe('Menunggu keputusan Owner');
+});
+
+test('An accepted successor deposit is displayed only from real matching Owner deposit records',()=>{
+  const accepted={...pendingRemittance,status:'DITERIMA'} as ClosingLineageDeposit;
+  expect(closingCarryLineage(prior,[prior,following],[accepted],true).outgoing?.depositStatus).toBe('DITERIMA');
+  expect(closingCarryLineage(prior,[prior,following],[accepted],false).outgoing?.depositStatus).toBe('BELUM_TERVERIFIKASI');
+  expect(closingCarryLineage(prior,[prior,following],[],true).outgoing?.depositStatus).toBe('BELUM_TERVERIFIKASI');
+  expect(closingCarryLineage(prior,[prior,following],[pendingRemittance,pendingRemittance],true).outgoing?.depositStatus).toBe('BELUM_TERVERIFIKASI');
+});
+
+test('Carry lineage fails closed for missing, inconsistent, non-FINAL or duplicate successor links',()=>{
+  const alteredOpening={...following,opening_cash:105001} as ClosingLineageSession;
+  expect(closingCarryLineage(alteredOpening,[prior,alteredOpening],[],true).incoming).toBeNull();
+  const noSource={...following,opening_source_session_id:null} as ClosingLineageSession;
+  expect(closingCarryLineage(noSource,[prior,noSource],[],true).incoming).toBeNull();
+  const wrongCarry={...prior,closing_snapshot:{...prior.closing_snapshot as object,dibawa:100000}} as ClosingLineageSession;
+  expect(closingCarryLineage(following,[wrongCarry,following],[],true).incoming).toBeNull();
+  const notFinal={...following,status:'OPEN'} as ClosingLineageSession;
+  expect(closingCarryLineage(prior,[prior,notFinal],[],true).outgoing?.includedInNextSetoran).toBe(false);
+  const duplicate={...following,id:'session-09-copy'} as ClosingLineageSession;
+  expect(closingCarryLineage(prior,[prior,following,duplicate],[],true).outgoing?.toDate).toBeNull();
+  const differentSnapshot={...following,closing_snapshot:{
+    ...following.closing_snapshot as object,setoran_terencana:137500, dibawa:105000,
+  }} as ClosingLineageSession;
+  expect(closingCarryLineage(prior,[prior,differentSnapshot],[],true).outgoing?.includedInNextSetoran).toBe(false);
+  const manual={...following,closing_snapshot:{
+    ...following.closing_snapshot as object,settlement_mode:'MANUAL',
+  }} as ClosingLineageSession;
+  expect(closingCarryLineage(manual,[prior,manual],[],true).incoming).toBeNull();
+});
+
+test('Closing detail renders carried Cash and source/destination explanation without changing database',()=>{
+  const route=readFileSync('src/routes/keuangan.tsx','utf8');
+  const style=readFileSync('src/components/keuangan-sesi-setoran-layout.css','utf8');
+  expect(route).toContain('const closingDetailCarry = closingCarryLineage(');
+  expect(route).toContain('Saldo Dibawa dari Sesi');
+  expect(route).toContain('Hasil Kas Bersih Sesi Ini');
+  expect(route).toContain('Saldo Dibawa ke Sesi');
+  expect(route).toContain('Jejak Saldo Antar Sesi');
+  expect(route).toContain('sudah termasuk');
+  expect(route).toContain('ownerDepositStatusText(closingDetailCarry.outgoing.depositStatus)');
+  expect(route).toContain("const includedInSuccessorSetoran = linkedSetoran !== null");
+  expect(route).toContain("'TERCAKUP_DI_PENERUS'");
+  expect(route).toContain('Termasuk Setoran Penerus');
+  expect(route).toContain('Bukan kewajiban setor kedua.');
+  expect(style).toContain('.kf-closing-carry-lineage');
+  expect(style).toContain('[data-status="TERCAKUP_DI_PENERUS"]');
 });

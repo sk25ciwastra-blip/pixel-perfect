@@ -23,6 +23,7 @@ import { nomorDenganArsip } from '@/lib/demo-archive';
 import { canRefundTransactionStatus, canSourceRefundFromSession } from '@/lib/finance-refund-eligibility';
 import { parseClosingAutoPreview } from '@/lib/finance-auto-closing';
 import { closingCommissionFigures, useFinalClosingCommission } from '@/lib/finance-closing-commission-history';
+import { closingCarryLineage, ownerDepositStatusText } from '@/lib/finance-closing-carry-lineage';
 import { calculateClosingAllocation, type ClosingAllocationPriority, type ClosingRemittanceMethod } from '@/lib/finance-closing-allocation';
 import { canRequestLegacyRemittance, legacyRemittanceErrorMessage } from '@/lib/finance-legacy-remittance-ui';
 import '@/components/keuangan.css';
@@ -758,6 +759,10 @@ function HalamanKeuangan() {
       && row.status === 'DITERIMA' && (row.method === 'CASH' || row.method === 'Transfer'))
       .reduce((sum,row)=>sum + Number(row.amount),0)
     : null;
+  // Verified through immutable FINAL snapshots and the linked session ID.
+  // The incoming amount is part of required Cash, never a new receipt.
+  const closingDetailCarry = closingCarryLineage(closingDetailSession, sessions.rows,
+    deposits.rows, !deposits.loading && !deposits.error);
   const tanggalPanjang = selectedSession
     ? new Date(`${selectedSession.operational_date}T00:00:00+07:00`).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' })
     : '';
@@ -1052,7 +1057,14 @@ function HalamanKeuangan() {
                     row.opening_source_session_id === session.id && row.status === 'OPEN' &&
                     Number(row.opening_cash) >= carryAmount) : undefined;
                   const due = allCarried ? carryAmount : amount;
+                  const carryChain = allCarried ? closingCarryLineage(
+                    session, sessions.rows, deposits.rows, !deposits.loading && !deposits.error) : null;
+                  const linkedSetoran = carryChain?.outgoing?.includedInNextSetoran &&
+                    carryChain.outgoing.toDate && carryChain.outgoing.successorSetoran !== null
+                    ? carryChain.outgoing : null;
+                  const includedInSuccessorSetoran = linkedSetoran !== null;
                   const status = accepted ? 'DITERIMA' : pending ? 'MENUNGGU' :
+                    includedInSuccessorSetoran ? 'TERCAKUP_DI_PENERUS' :
                     allCarried && !successor ? 'PERLU_REKONSILIASI' : 'BELUM_DIAJUKAN';
                   return <div key={session.id} className="kf-setoran-allocation" data-status={status}>
                     <div className="kf-setoran-allocation-session">
@@ -1061,12 +1073,14 @@ function HalamanKeuangan() {
                       {split && Number.isSafeInteger(carryAmount) && carryAmount > 0 && <small>Dibawa saat Closing: {rupiah(carryAmount)}</small>}
                     </div>
                     <div className="kf-setoran-allocation-money">
-                      <span>{allCarried ? 'Wajib Setor Cash' : split ? 'Alokasi Setoran' : 'Wajib Setor Cash'}</span>
+                      <span>{includedInSuccessorSetoran ? 'Saldo Dibawa ke Sesi Penerus' : allCarried ? 'Wajib Setor Cash' : split ? 'Alokasi Setoran' : 'Wajib Setor Cash'}</span>
                       <strong className="tabular-nums">{validAmount ? rupiah(due) : 'Belum terverifikasi'}</strong>
                     </div>
                     <div className="kf-setoran-allocation-decision">
                       <span className="kf-setoran-allocation-badge" data-status={status}>
-                        {accepted ? 'Diterima Owner' : pending ? 'Menunggu keputusan' : allCarried && !successor ? 'Perlu rekonsiliasi' : 'Wajib setor · Belum diajukan'}
+                        {accepted ? 'Diterima Owner' : pending ? 'Menunggu keputusan' :
+                          includedInSuccessorSetoran ? 'Termasuk Setoran Penerus' :
+                          allCarried && !successor ? 'Perlu rekonsiliasi' : 'Wajib setor · Belum diajukan'}
                       </span>
                       {allCarried && !accepted && !pending && successor && canRequestClosingDeposit && !sessions.loading && !sessions.error && !deposits.loading && !deposits.error && (
                         <div className="mt-2 flex flex-wrap gap-2" aria-label="Ajukan Wajib Setor Closing lama">
@@ -1076,7 +1090,12 @@ function HalamanKeuangan() {
                             onClick={() => void submitLegacyCarriedDeposit(session.id, 'TRANSFER')}>Setor Transfer</Button>
                         </div>
                       )}
-                      {allCarried && !accepted && !pending && !successor && <small className="block text-xs">Saldo sudah diteruskan ke sesi lain. Tidak dapat diajukan tanpa rekonsiliasi.</small>}
+                      {linkedSetoran && <small className="block max-w-[290px] text-xs leading-relaxed">
+                        Sudah termasuk alokasi Setoran {rupiah(linkedSetoran.successorSetoran!)}
+                        {' '}sesi {linkedSetoran.toDate}. {ownerDepositStatusText(linkedSetoran.depositStatus)}.
+                        Bukan kewajiban setor kedua.
+                      </small>}
+                      {allCarried && !accepted && !pending && !successor && !includedInSuccessorSetoran && <small className="block text-xs">Saldo sudah diteruskan ke sesi lain. Belum dapat dibuktikan termasuk dalam alokasi setoran penerus; perlu rekonsiliasi.</small>}
                       {!split && canRequestClosingDeposit && !accepted && !pending && validAmount && amount > 0 && <Button type="button"
                         disabled={busy || autoDepositInFlight.current || deposits.loading || Boolean(deposits.error)}
                         onClick={() => void submitAutoDeposit(session.id)}>Ajukan Setoran Wajib</Button>}
@@ -1380,15 +1399,47 @@ function HalamanKeuangan() {
                         ['Komisi Resmi',closingDetailCommission?.official===null||!closingDetailCommission?'Belum terverifikasi':rupiah(closingDetailCommission.official),Percent],
                         ['Komisi Dibayar Cash (Tercatat)',closingDetailCommission?.cashPaid===null||!closingDetailCommission?'Belum terverifikasi':rupiah(closingDetailCommission.cashPaid),Wallet],
                         ['Sisa Komisi',closingDetailCommission?.remaining===null||!closingDetailCommission?'Belum terverifikasi':rupiah(closingDetailCommission.remaining),Coins],
+                        ...(closingDetailCarry.incoming ? [
+                          [`Saldo Dibawa dari Sesi ${closingDetailCarry.incoming.fromDate}`, rupiah(closingDetailCarry.incoming.amount), Wallet] as const,
+                          ['Hasil Kas Bersih Sesi Ini', rupiah(closingDetailCarry.incoming.currentSessionNetCash), Coins] as const,
+                        ] : []),
+                        ...(closingDetailCarry.outgoing ? [
+                          [closingDetailCarry.outgoing.toDate
+                            ? `Saldo Dibawa ke Sesi ${closingDetailCarry.outgoing.toDate}`
+                            : 'Saldo Dibawa ke Sesi Berikutnya', rupiah(closingDetailCarry.outgoing.amount), ArrowUpRight] as const,
+                        ] : []),
                         [closingDetailAutomatic?'Wajib Setor Cash Sistem':'Cash Fisik',closingDetailAmount(closingDetailAutomatic?'wajib_setor_cash':'physical_cash_count'),Upload],
                         ['Alokasi Setoran Cash/Transfer',closingDetailAmount(closingDetailAutomatic&&closingDetailSnapshot?.['allocation_mode']==='SETOR_DIBAWA'?'setoran_terencana':'setor_cash'),ArrowUpRight],
                         ['Setoran Diterima Owner',closingDetailAccepted===null?'Belum terverifikasi':rupiah(closingDetailAccepted),Landmark],
                         ['Selisih Cash',closingDetailAutomatic?'Tidak dihitung dalam Closing otomatis':closingDetailAmount('cash_difference'),ClipboardCheck],
-                      ] as const).map(([label,value,RowIcon],index)=><div key={label} className={'kf-closing-history-ledger-row'+(index===4?' kf-closing-history-highlight':'')}>
+                      ] as const).map(([label,value,RowIcon])=><div key={label} className={'kf-closing-history-ledger-row'+(label === (closingDetailAutomatic ? 'Wajib Setor Cash Sistem' : 'Cash Fisik') ? ' kf-closing-history-highlight' : '')}>
                         <span className="kf-closing-history-row-icon"><RowIcon size={19} aria-hidden="true"/></span>
                         <dt>{label}</dt><dd className="tabular-nums">{value}</dd>
                       </div>)}
                     </dl>
+                    {(closingDetailCarry.incoming || closingDetailCarry.outgoing) && (
+                      <section className="kf-closing-carry-lineage" aria-label="Jejak saldo antar sesi">
+                        <h3>Jejak Saldo Antar Sesi</h3>
+                        {closingDetailCarry.incoming && <p>
+                          <strong>Asal saldo:</strong> {rupiah(closingDetailCarry.incoming.amount)} dari sesi {closingDetailCarry.incoming.fromDate}
+                          {' '}sudah masuk sebagai saldo awal sesi ini. Hasil kas bersih sesi ini {rupiah(closingDetailCarry.incoming.currentSessionNetCash)},
+                          sehingga Wajib Setor Cash {rupiah(closingDetailCarry.incoming.totalRequired)}.
+                          Saldo bawaan bukan pendapatan baru dan tidak dihitung ulang sebagai komisi.
+                        </p>}
+                        {closingDetailCarry.outgoing && <p>
+                          <strong>Saldo diteruskan:</strong> {rupiah(closingDetailCarry.outgoing.amount)}
+                          {closingDetailCarry.outgoing.toDate
+                            ? ` ke sesi ${closingDetailCarry.outgoing.toDate}`
+                            : ' ke sesi berikutnya (belum dapat diverifikasi)'}.
+                          {closingDetailCarry.outgoing.includedInNextSetoran && closingDetailCarry.outgoing.successorSetoran !== null
+                            ? <> Nilai ini <strong>sudah termasuk</strong> dalam alokasi Setoran {rupiah(closingDetailCarry.outgoing.successorSetoran)}
+                                {' '}pada sesi penerus, bukan kewajiban setor kedua.
+                                {' '}Status: {ownerDepositStatusText(closingDetailCarry.outgoing.depositStatus)}.</>
+                            : <> Pengajuan setoran dari sesi penerus belum dapat dipastikan.
+                                {' '}Jangan membuat setoran ganda sebelum rekonsiliasi.</>}
+                        </p>}
+                      </section>
+                    )}
                     <div className="kf-closing-history-notes">
                       {closingDetailCommission && <p className="kf-closing-history-detail-note"><Info size={18} aria-hidden="true"/><span><strong>Status Komisi:</strong> {closingDetailCommission.status}. Sisa komisi bukan penerimaan atau pengeluaran baru.</span></p>}
                       {closingDetailAutomatic && <p className="kf-closing-history-detail-note"><Info size={18} aria-hidden="true"/><span><strong>Alokasi Closing</strong> adalah kewajiban setor; nominal diterima Owner berasal dari pengajuan Setoran berstatus DITERIMA.</span></p>}
