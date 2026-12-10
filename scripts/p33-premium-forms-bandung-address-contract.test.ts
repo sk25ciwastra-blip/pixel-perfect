@@ -44,13 +44,16 @@ test('guest address input offers suggestions without noisy source or helper text
   expect(statSync('public/data/kelurahan/ATTRIBUTION.md').size).toBeGreaterThan(100);
 });
 
-test('Season follows verified business calendar in header near close X; no body row',()=>{
+test('Season follows verified business calendar in header without close X; no body row',()=>{
   expect(form).toContain('className="ci-header-season"');
   expect(form).toContain("dayModeReady ? dayMode.toUpperCase() : '—'");
   expect(form).toContain("rpc('get_operational_day_mode'");
   expect(form).not.toContain('<Bidang label="Season">');
   expect(css).toContain('.ci-header-season');
-  expect(form).toContain('aria-label="Tutup"');
+  expect(form).toContain("data-season={dayModeReady ? dayMode : 'pending'}");
+  const header=form.slice(form.indexOf('{!savedNumber ? <div className="ci-header">'),form.indexOf('</div> : <div className="mb-4'));
+  expect(header).not.toContain('aria-label="Tutup"');
+  expect(form).toContain('>Batal</Button>');
 });
 test('extra guest price is inside its numeric field without changing backend charge logic',()=>{
   expect(form).toContain('className="ci-extra-guest-unit"');
