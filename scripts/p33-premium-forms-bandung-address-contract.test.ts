@@ -28,7 +28,7 @@ test('Bandung kelurahan and kecamatan have priority without discarding national 
   expect(formatKecamatanSuggestion(['Soreang','Kabupaten Bandung']))
     .toBe('Kecamatan Soreang, Kabupaten Bandung');
   const m=filterKelurahanSuggestions('Mekarjaya',villages);
-  expect(m[0]?.label).toBe('Rancasari, Mekar Jaya, Kota Bandung');
+  expect(m[0]?.label).toBe('Mekar Jaya, Rancasari, Kota Bandung');
   const mixed=combineAddressSuggestions('Soreang',[],filterKecamatanSuggestions('Soreang',districts));
   expect(mixed[0]?.city).toBe('Kabupaten Bandung');
   expect(lib).toContain("fetch('/data/kelurahan/kecamatan-index.json'");
@@ -44,20 +44,21 @@ test('guest address input offers suggestions without noisy source or helper text
   expect(statSync('public/data/kelurahan/ATTRIBUTION.md').size).toBeGreaterThan(100);
 });
 
-test('Season follows verified business calendar in header without close X; no body row',()=>{
+test('Season only appears for a verified direct check-in, not an undated reservation',()=>{
   expect(form).toContain('className="ci-header-season"');
-  expect(form).toContain("dayModeReady ? dayMode.toUpperCase() : '—'");
+  expect(form).toContain("mode === 'check_in' && dayModeReady");
+  expect(form).toContain('const dayModeReady=Boolean(operatingDate)&&dayModeDate===operatingDate');
   expect(form).toContain("rpc('get_operational_day_mode'");
   expect(form).not.toContain('<Bidang label="Season">');
   expect(css).toContain('.ci-header-season');
-  expect(form).toContain("data-season={dayModeReady ? dayMode : 'pending'}");
+  expect(form).toContain('data-season={dayMode}');
   const header=form.slice(form.indexOf('{!savedNumber ? <div className="ci-header">'),form.indexOf('</div> : <div className="mb-4'));
   expect(header).not.toContain('aria-label="Tutup"');
   expect(form).toContain('>Batal</Button>');
 });
 test('extra guest price is inside its numeric field without changing backend charge logic',()=>{
   expect(form).toContain('className="ci-extra-guest-unit"');
-  expect(form).toContain('× Rp 50.000/TAMU');
+  expect(form).toContain('Rp. 50.000/Orang');
   expect(form).toContain('aria-describedby="tarif-tamu-tambahan"');
   expect(form).toContain('setExtraGuests(event.target.value)');
   expect(form).toContain('biayaTamuTambahan');
