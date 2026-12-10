@@ -36,7 +36,7 @@ test('AlloBank framed mark and Mandiri official navy-yellow identity',()=>{
   expect(route).toContain("isAlloBank?'/assets/banks/allobank-official-96.webp'");
   expect(route).toContain('owner-account-mark--allo');
   expect(route).toContain('owner-account-mark--mandiri');
-  expect(route).toContain('/assets/banks/mandiri-hd-vector.svg');
+  expect(route).toContain('/assets/banks/mandiri-bingkai-putih-144.png');
   expect(route).toContain('<span className="owner-account-brand">{displayName}</span>');
   expect(css).toContain('--provider-from:#0e2b5c');
   expect(css).toContain('border-bottom:2px solid #ffcd18');
