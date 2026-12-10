@@ -337,7 +337,7 @@ function Halaman() {
                 </span>
                 <ChevronRight aria-hidden="true" />
               </button>
-            )) : <p className="hk-v2-empty">Tidak ada kamar {statusLabel[selectedSummaryStatus].toLowerCase()}.</p>}
+            )) : <p className="hk-v2-empty">Tidak ada kamar {statusLabel[selectedSummaryStatus]?.toLowerCase() ?? 'pada status ini'}.</p>}
           </div>
         </section>
       </div>}
