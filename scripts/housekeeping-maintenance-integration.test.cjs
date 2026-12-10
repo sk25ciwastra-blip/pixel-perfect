@@ -13,8 +13,10 @@ function load(file, deps = {}) {
   return module.exports;
 }
 const calendar = load('src/lib/maintenance-calendar.ts');
+const policy = load('src/lib/housekeeping-linen-policy.ts');
 const { deriveMaintenanceTasks } = load('src/lib/housekeeping-maintenance-tasks.ts',{
   './maintenance-calendar':calendar,
+  './housekeeping-linen-policy':policy,
 });
 const room=(number,status='dirty')=>({id:'r'+number,room_number:number,
   room_type_id:'type',status,active:true});
@@ -33,25 +35,19 @@ function tasks(data={}) {
     nowMs:data.nowMs||Date.parse('2026-12-10T10:00:00+07:00'),
   });
 }
-test('each checkout after previous linen replacement creates a new room-specific linen duty',()=>{
+test('checkout linen is inspected inside checklist, not duplicated as a separate task',()=>{
   const a=tasks({transactions:[checkout('08','2026-12-10T08:00:00+07:00')],
     maintenance:[linen('08','2026-12-09T12:00:00+07:00')]});
-  const first=a.find(x=>x.workType==='linen');
-  assert.equal(first.reason,'checkout');
-  assert.equal(first.blocked,false);
-  const cleared=tasks({transactions:[checkout('08','2026-12-10T08:00:00+07:00')],
-    maintenance:[linen('08','2026-12-10T09:00:00+07:00')]});
-  assert.equal(cleared.some(x=>x.workType==='linen'),false);
-  const second=tasks({transactions:[checkout('08','2026-12-10T08:00:00+07:00'),
-    checkout('08','2026-12-10T12:00:00+07:00')],
-    maintenance:[linen('08','2026-12-10T09:00:00+07:00')]});
-  assert.equal(second.find(x=>x.workType==='linen').reason,'checkout');
+  assert.equal(a.some(x=>x.workType==='linen'),false);
+  const b=tasks({transactions:[checkout('08','2026-12-10T08:00:00+07:00'),
+    checkout('08','2026-12-10T12:00:00+07:00')]});
+  assert.equal(b.some(x=>x.workType==='linen'),false);
 });
-test('48h linen obligation is visible but never actionable while room is occupied',()=>{
-  const stay={room_id:'r08',status:'check_in',started_at:'2026-12-08T09:00:00+07:00',checked_out_at:null};
+test('72h occupied linen appears as a blocked task only when it reaches the exact hour',()=>{
+  const stay={room_id:'r08',status:'check_in',started_at:'2026-12-07T10:00:00+07:00',checked_out_at:null};
   const due=tasks({rooms:[room('08','occupied')],transactions:[stay]});
   const item=due.find(x=>x.workType==='linen');
-  assert.equal(item.reason,'stay'); assert.equal(item.blocked,true);
+  assert.equal(item.reason,'stay');assert.equal(item.blocked,true);
   const notDue=tasks({rooms:[room('08','occupied')],transactions:[stay],
     maintenance:[linen('08','2026-12-09T12:00:00+07:00')]});
   assert.equal(notDue.some(x=>x.workType==='linen'),false);
@@ -78,18 +74,21 @@ test('all preapproved toilet intervals preserved and room 01 remains excluded',(
   assert.equal(all.some(x=>x.intervalDays===15),true);
 });
 
-test('read-only HK transaction context and checkout linen READY gate stay review-only',()=>{
-  const sql=fs.readFileSync('supabase/pending/20261210_hk_checkout_sprei_readiness_REVIEW_ONLY.sql','utf8');
-  assert.match(sql,/REVIEW-ONLY, NOT APPLIED TO LIVE/);
-  assert.match(sql,/hk_checkout_linen_obligations/);
-  assert.match(sql,/hk_track_checkout_linen_obligation/);
-  assert.match(sql,/hk_fulfill_checkout_linen_obligation/);
-  assert.match(sql,/hk_guard_ready_requires_linen/);
-  assert.match(sql,/NEW.status::text = 'ready'/);
-  assert.match(sql,/fulfilled_by_maintenance_id IS NULL/);
-  assert.match(sql,/hk_maintenance_transaction_events/);
-  assert.match(sql,/public.can_housekeeping\(auth.uid\(\)\)/);
-  assert.match(sql,/REVOKE ALL ON FUNCTION public.hk_maintenance_transaction_events/);
+test('new 72h atomic linen RPC, readback, protected READY guard and retired old proposal',()=>{
+  const sql=fs.readFileSync('supabase/pending/20261210_housekeeping_sprei_72h_checklist_REVIEW_ONLY.sql','utf8');
+  const old=fs.readFileSync('supabase/pending/20261210_hk_checkout_sprei_readiness_REVIEW_ONLY.sql','utf8');
+  assert.match(old,/DEPRECATED/);
+  assert.doesNotMatch(old,/CREATE\s+TRIGGER|CREATE\s+TABLE/i);
+  for(const key of ['hk_linen_inspections','hk_linen_status',
+    'complete_housekeeping_checklist_with_linen','hk_guard_ready_linen_72h',
+    'hk_linen_inspection_status','needs_action','72 hours','still_clean','changed']) {
+      assert.ok(sql.includes(key),'SQL missing '+key);
+  }
+  assert.match(sql,/current_cycle\.id/);
+  assert.match(sql,/all_passed/);
+  assert.match(sql,/public\.record_housekeeping_maintenance/);
+  assert.match(sql,/public\.complete_housekeeping_checklist/);
+  assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.hk_linen_status/);
+  assert.match(sql,/REVOKE ALL ON FUNCTION public\.hk_linen_status/);
   assert.doesNotMatch(sql,/SELECT t\.\*/);
-  assert.doesNotMatch(sql,/t\.guest_id|t\.price_snapshot|t\.guest_count/);
 });
