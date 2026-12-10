@@ -615,6 +615,18 @@ export function FormulirPemesanan({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-navy-deep/75 p-4 backdrop-blur-sm"
       onMouseDown={event => { if (event.target === event.currentTarget && !pending.current) onClose(); }}
+      onKeyDown={event => {
+        if (event.key !== 'Escape' || saving || pending.current || event.defaultPrevented) return;
+        // Let a native select or an expanded autocomplete dismiss its own options first.
+        const target = event.target;
+        if (target instanceof HTMLElement && (
+          target.tagName === 'SELECT' ||
+          (target.getAttribute('role') === 'combobox' && target.getAttribute('aria-expanded') === 'true')
+        )) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
     >
       <div
         role="dialog"
