@@ -1,0 +1,40 @@
+import {test,expect} from 'bun:test';
+import {readFileSync} from 'node:fs';
+import {deriveMaintenanceTasks} from '../src/lib/housekeeping-maintenance-tasks';
+const sql=readFileSync('supabase/pending/20261210_housekeeping_sprei_72h_checklist_REVIEW_ONLY.sql','utf8');
+const route=readFileSync('src/routes/housekeeping.tsx','utf8');
+
+test('initial deployment leaves old PWA ready transitions working until cutover',()=>{
+  expect(sql).toContain('hk_linen_policy_config');
+  expect(sql).toContain('enforce_ready boolean NOT NULL DEFAULT false');
+  expect(sql).toContain('IF NOT COALESCE((SELECT enforce_ready');
+  expect(sql).toContain('GRANT EXECUTE ON FUNCTION public.hk_maintenance_transaction_events()');
+  expect(sql).toContain("t.status::text='check_in'");
+  expect(sql).toContain('t.demo_archived_at IS NULL');
+  expect(sql).toContain('public.can_housekeeping(auth.uid())');
+  expect(sql).not.toContain('SELECT t.*');
+});
+test('room detail refreshes real physical changes and inspection decisions after saving',()=>{
+  expect(route).toContain('linenChecks.refresh({ throwOnError: true })');
+  expect(route).toContain('maintenance.refresh({ throwOnError: true })');
+});
+test('occupied stay deadline is anchored to linen replacement, never latest check-in',()=>{
+  const args={
+    rooms:[{id:'r07',room_number:'07',room_type_id:'standard',active:true,status:'occupied'}],
+    roomTypeNames:{standard:'Standard'},
+    maintenance:[{room_id:'r07',work_type:'linen',location_code:'07',
+      operational_date:'2026-12-01',performed_at:'2026-12-01T08:00:00+07:00',
+      performed_by_name:'HK'}],
+    transactions:[{room_id:'r07',status:'check_in',started_at:'2026-12-09T14:00:00+07:00',
+      checked_out_at:null}],
+    issues:[],todayWib:'2026-12-10',nowMs:Date.parse('2026-12-10T17:00:00+07:00')
+  };
+  const due=deriveMaintenanceTasks(args);
+  expect(due.find(task=>task.workType==='linen')).toMatchObject({blocked:true,reason:'stay'});
+  const fresh=deriveMaintenanceTasks({...args,maintenance:[
+    {...args.maintenance[0],performed_at:'2026-12-10T08:00:00+07:00',
+      operational_date:'2026-12-10'}]});
+  expect(fresh.some(task=>task.workType==='linen')).toBe(false);
+  const missing=deriveMaintenanceTasks({...args,maintenance:[]});
+  expect(missing.find(task=>task.workType==='linen')?.blocked).toBe(true);
+});
