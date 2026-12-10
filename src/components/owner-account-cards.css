@@ -94,3 +94,20 @@
  .owner-account-number{font-size:17px;}
  .owner-accounts-form-actions button{flex:1;min-width:0;}}
 @media(prefers-reduced-motion:reduce){.owner-account-card,.owner-accounts-channel button{transition:none;}}
+
+
+/* Respect each institution's recognizable wordmark color. These are typographic
+   brand labels, not downloaded third-party logo images. */
+.owner-account-card[data-provider="bca"] .owner-account-brand,
+.owner-account-card[data-provider="bri"] .owner-account-brand {color:#00549e;}
+.owner-account-card[data-provider="bni"] .owner-account-brand {color:#cb682c;}
+.owner-account-card[data-provider="mandiri"] .owner-account-brand {color:#173e74;}
+.owner-account-card[data-provider="bsi"] .owner-account-brand {color:#129b86;}
+.owner-account-card[data-provider="ocbc-nisp"] .owner-account-brand,
+.owner-account-card[data-provider="cimb-niaga"] .owner-account-brand {color:#bd1c27;}
+.owner-account-card[data-provider="seabank"] .owner-account-brand {color:#d15c0b;}
+.owner-account-card[data-provider="bank-mega"] .owner-account-brand {color:#a17922;}
+.owner-account-card[data-provider="dana"] .owner-account-brand {color:#1489cf;}
+.owner-account-card[data-provider="ovo"] .owner-account-brand {color:#6f409f;}
+.owner-account-card[data-provider="gopay"] .owner-account-brand {color:#16864d;}
+.owner-account-card[data-provider="shopeepay"] .owner-account-brand {color:#ec6428;}
