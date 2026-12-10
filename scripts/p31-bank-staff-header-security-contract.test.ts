@@ -36,12 +36,13 @@ test('AlloBank framed mark and Mandiri official navy-yellow identity',()=>{
   expect(route).toContain('isAlloBank?<img src="/assets/banks/allobank-official-96.webp"');
   expect(route).toContain('owner-account-mark--allo');
   expect(route).toContain('owner-account-mark--mandiri');
-  expect(route).toContain('/assets/banks/mandiri-official-mark-96.webp');
+  expect(route).toContain('/assets/banks/mandiri-owner-96.webp');
   expect(route).toContain('<span className="owner-account-brand">{displayName}</span>');
   expect(css).toContain('--provider-from:#0e2b5c');
   expect(css).toContain('border-bottom:2px solid #ffcd18');
   expect(css).toContain('.owner-account-mark--allo');
-  for(const asset of ['allobank-official-96.webp','mandiri-official-mark-96.webp']){
+  for(const asset of ['allobank-official-96.webp','mandiri-official-mark-96.webp',
+    'mandiri-owner-96.webp','bca-owner-96.webp','danamon-owner-96.webp']){
     const path='public/assets/banks/'+asset;
     expect(statSync(path).size).toBeLessThan(10000);
     expect(readFileSync(path).subarray(0,4).toString('ascii')).toBe('RIFF');
