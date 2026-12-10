@@ -27,8 +27,8 @@ test('valid reservation cannot be blocked by optional guest suggestions',()=>{
  expect(offer).toContain("supabase.rpc('create_reservation_offer'");
 });
 test('changing date, time, or typed guest fields clears old error',()=>{
- expect(code).toContain("setDayModeDate(''); setScheduledDate(event.target.value)");
- expect(code).toContain("setScheduledTime(event.target.value); setError('')");
+ expect(code).toContain("setDayModeDate('');setScheduledDate(event.target.value)");
+ expect(code).toContain("setScheduledTime(event.target.value);setError('')");
  expect(code).toContain("formatGuestWhatsAppInput(event.target.value)");
  expect(code).toContain("setPhone(nextPhone); setError('')");
  expect(code).toContain("setName(event.target.value); setError('')");
