@@ -19,6 +19,7 @@ on:
       - 'src/routes/pengaturan.tsx'
       - 'src/routes/__root.tsx'
       - 'scripts/p32-owner-bank-logos-staff-navigation-contract.test.ts'
+      - 'supabase/migrations/20261211010000_finance_bank_inspector_active_read.sql'
       - 'src/components/latar-header.tsx'
       - 'supabase/pending/20261211_owner_bank_accounts_inspector_read_only.sql'
       - 'supabase/rollback/20261211_owner_bank_accounts_inspector_read_only_rollback.sql'
