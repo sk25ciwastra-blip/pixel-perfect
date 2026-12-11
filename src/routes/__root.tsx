@@ -21,6 +21,7 @@ import logoBaturaden from "../assets/logo-baturaden-25.png.asset.json";
 import { installLiveAutoCapitalization } from "../lib/live-auto-capitalization";
 import { Toaster } from "../components/ui/sonner";
 import { registerOfflineSafePwa } from "../lib/pwa";
+import { PremiumConfirmationProvider } from "@/components/premium-confirmation";
 import { OperationalNotificationProvider } from "../components/notifikasi-operasional";
 
 function NotFoundComponent() {
@@ -161,7 +162,7 @@ function RootComponent() {
       <PeranProvider>
         <OperationalNotificationProvider>
           <Opening />
-          <AccessGate><Outlet /></AccessGate>
+          <PremiumConfirmationProvider><AccessGate><Outlet /></AccessGate></PremiumConfirmationProvider>
           <Toaster position="top-right" richColors closeButton />
         </OperationalNotificationProvider>
       </PeranProvider>

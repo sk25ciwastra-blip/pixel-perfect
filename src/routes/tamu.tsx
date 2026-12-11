@@ -1,3 +1,4 @@
+import { usePremiumConfirmation } from '@/components/premium-confirmation';
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { Eye, Search, Plus, ArrowDownUp, UserRound, NotebookPen, CalendarDays, Users, BedDouble, FileText, X, Clock, Layers, CircleCheck, Info, ReceiptText, Save, Star, TriangleAlert, Pin, Check, PenLine } from 'lucide-react';
@@ -66,6 +67,7 @@ function IkonWhatsApp({ className = "size-5" }: { className?: string }) {
 }
 
 function HalamanTamu() {
+  const askConfirmation = usePremiumConfirmation();
   const { posisiKode, masuk } = usePeran();
   const access = guestDetailPermissions(posisiKode, masuk);
   const canReadOffers = access.canView && canPreviewBookingQuote('booking', posisiKode, masuk);
@@ -307,7 +309,7 @@ function HalamanTamu() {
                 </li>)}</ul> : <p className="ct-kosong">Belum ada catatan tamu.</p>}
               </section>
               <footer className="ct-footer">
-                <Button type="button" variant="outline" className="ct-batal" disabled={saving} onClick={() => { if (catatan.trim() && !window.confirm("Catatan belum disimpan. Yakin ingin membatalkan?")) return; setOpen(false); setEditing(null); }}>Batal</Button>
+                <Button type="button" variant="outline" className="ct-batal" disabled={saving} onClick={async () => { if (catatan.trim() && (await askConfirmation({ title: "Catatan Belum Disimpan", description: "Catatan belum disimpan. Yakin ingin membatalkan?", cancelLabel: "Lanjutkan Mengisi", confirmLabel: "Ya, Keluar", danger: true })) === null) return; setOpen(false); setEditing(null); }}>Batal</Button>
                 <Button type="submit" className="ct-simpan" disabled={saving || notes.loading || Boolean(notes.error) || !catatan.trim()}><Save />{saving ? 'Menyimpan…' : 'Simpan Catatan'}</Button>
               </footer>
             </form> : open && !readOnly ? <form onSubmit={save}>
