@@ -1,4 +1,5 @@
-export type ConfirmationWhatsAppWindow = { navigate: (phone: string) => void; close: () => void };
+import { whatsAppReservationRecipient, whatsAppContactUrl } from './whatsapp';
+export type ConfirmationWhatsAppWindow = { navigate: (phone: string, message?: string) => void; close: () => void };
 
 /** Call directly from the click, before any await. No guest data enters this tab yet. */
 export function reserveConfirmationWhatsAppWindow(): ConfirmationWhatsAppWindow {
@@ -18,11 +19,14 @@ export function reserveConfirmationWhatsAppWindow(): ConfirmationWhatsAppWindow 
   } catch (error) { close(); throw error; }
   return {
     close,
-    navigate(phone) {
+    navigate(phone, message) {
       if (popup.closed) throw new Error('Tab WhatsApp sudah ditutup; klik Buka WhatsApp kembali.');
-      if (!/^62\d{8,13}$/.test(phone)) throw new Error('Nomor WhatsApp belum valid.');
-      // Navigate only this reserved tab; no second window.open, message or attachment.
-      popup.location.replace(`https://web.whatsapp.com/send?phone=${phone}`);
+      const recipient = whatsAppReservationRecipient(phone);
+      if (!recipient) throw new Error('Nomor WhatsApp belum valid.');
+      const mobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+      const url = whatsAppContactUrl(recipient, mobile ? message : undefined);
+      if (!url) throw new Error('Nomor WhatsApp belum valid.');
+      popup.location.replace(url);
     },
   };
 }

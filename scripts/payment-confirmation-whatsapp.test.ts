@@ -178,3 +178,30 @@ test('browser adapter opens a neutral blank tab, severs opener, suppresses refer
     expect(() => reserveConfirmationWhatsAppWindow()).toThrow('diblokir');
   } finally { globalThis.window = original; }
 });
+
+test('explicit digital JPG chat verifies the exact saved document and does not unlock legacy PDF-only action', async () => {
+  const {actions,deps,events}=setup();
+  const data={...document(),transactionStatus:'check_in',transactionNumber:'BTRDTRX-000001',guest:{name:'Tamu Uji',phone:'081234567890'}} as ConfirmationDocument;
+  deps.load=async()=>data;
+  await expect(actions.openDigitalWhatsApp('fixture')).rejects.toThrow('Unduh PDF atau JPG');
+  await actions.downloadJpg('fixture');
+  await expect(actions.openWhatsApp('fixture')).rejects.toThrow('Unduh PDF dahulu');
+  await expect(actions.openDigitalWhatsApp('other')).rejects.toThrow('Unduh PDF atau JPG');
+  const result=await actions.openDigitalWhatsApp('fixture');
+  expect(result.format).toBe('jpg');
+  expect(result.message).toContain('BTRDTRX-000001');
+  expect(events).toContain('navigate:6281234567890');
+});
+test('booking digital chat uses only the active official booking message, and rejects stale document before navigation', async () => {
+  const {actions,deps,events}=setup();
+  const data={...document(),transactionStatus:'booking',transactionNumber:'BTRDTRX-000001',guest:{name:'Tamu Uji',phone:'081234567890'}} as ConfirmationDocument;
+  deps.load=async()=>data;
+  deps.bookingMessage=async()=> 'Template booking ACTIVE';
+  await actions.download('fixture');
+  const result=await actions.openDigitalWhatsApp('fixture');
+  expect(result.message).toBe('Template booking ACTIVE');
+  expect(result.format).toBe('pdf');
+  deps.load=async()=>({...data,transactionStatus:'check_in'}) as ConfirmationDocument;
+  await expect(actions.openDigitalWhatsApp('fixture')).rejects.toThrow('berubah');
+  expect(events.filter(x=>x.startsWith('navigate:'))).toHaveLength(1);
+});
