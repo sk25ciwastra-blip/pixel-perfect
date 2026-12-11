@@ -37,6 +37,8 @@ function page(rows, area='status', position='owner') {
   const stub = ({children}) => React.createElement('span',null,children);
   const icons = new Proxy({}, {get:()=>()=>null});
   const api = load('src/routes/housekeeping.tsx', {
+    // Static rendering must not authorize an action or open a confirmation.
+    '@/components/premium-confirmation': {usePremiumConfirmation:()=>async()=>{throw Error('Unexpected confirmation during render');}},
     '@/components/housekeeping.css': {},
     '@/components/housekeeping-v2.css': {},
     '@/components/housekeeping-stock-issues': {HousekeepingStockIssues:stub},
