@@ -7,6 +7,9 @@ on:
       - feat/pos58-official-physical-gdi-20261205
   pull_request:
     paths:
+      - 'supabase/pending/pos58_live_compatibility_REVIEW.sql'
+      - 'supabase/rollback/pos58_live_compatibility_REVIEW_rollback.sql'
+      - 'scripts/pos58-live-compatibility.test.cjs'
       - 'src/lib/pos58-official-package.server.ts'
       - 'src/lib/pos58-official.functions.ts'
       - 'src/lib/pos58-official-download.ts'
@@ -51,6 +54,8 @@ jobs:
         run: node --test scripts/pos58-issuance.test.cjs
       - name: POS58 RPC access and transition hardening tests
         run: node --test scripts/pos58-rpc-hardening.test.cjs
+      - name: LIVE-shaped POS58 compatibility and rollback (disposable only)
+        run: node --test scripts/pos58-live-compatibility.test.cjs
       - name: Operational booking, checkout and Extra Guest integration tests
         run: node scripts/operational-readiness-integration.cjs
       - name: Receipt 58mm renderer regression
