@@ -5,6 +5,12 @@ on:
       - feat/pos58-official-gdi-local
       - fix/detail-transaksi-riwayat-pembayaran-20261205
       - feat/pos58-official-physical-gdi-20261205
+  pull_request:
+    paths:
+      - 'scripts/pos58-gdi-demo.ps1'
+      - 'scripts/pos58-spool-evidence.ps1'
+      - 'scripts/pos58-physical-contract.test.cjs'
+      - '.github/workflows/b25-pos58-pr303-code-only.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -61,7 +67,7 @@ jobs:
       - name: Parse PowerShell scripts; never start printer
         shell: powershell
         run: |
-          foreach ($file in @('scripts/pos58-print-companion.ps1','scripts/pos58-gdi-demo.ps1')) {
+          foreach ($file in @('scripts/pos58-print-companion.ps1','scripts/pos58-gdi-demo.ps1','scripts/pos58-spool-evidence.ps1')) {
             $tokens = $null
             $errors = $null
             [void][System.Management.Automation.Language.Parser]::ParseFile($file,[ref]$tokens,[ref]$errors)
