@@ -1,0 +1,31 @@
+name: B25 Functional Remember Me Authentication
+on:
+  pull_request:
+    paths:
+      - 'src/routes/auth.tsx'
+      - 'src/integrations/supabase/client.ts'
+      - 'src/integrations/supabase/previewAuthStorage.ts'
+      - 'src/lib/remember-me-auth-storage.ts'
+      - 'scripts/p38-remember-me-auth-storage.test.ts'
+      - '.github/workflows/b25-remember-me-auth-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  remember-me-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Remember-me, tab isolation and PKCE security tests
+        run: bun test scripts/p38-remember-me-auth-storage.test.ts
+      - name: Existing recovery and employee password regressions
+        run: node scripts/password-recovery-flow.test.cjs && node scripts/own-password-security-tests.cjs
+      - name: Production build
+        run: bun run build
+      - name: TypeScript
+        run: bunx tsc --noEmit
