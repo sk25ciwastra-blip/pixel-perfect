@@ -1,0 +1,80 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { PGlite } = require(path.join(os.tmpdir(), 'BTRD25-pdf-db-test/node_modules/@electric-sql/pglite'));
+const read = file => fs.readFileSync(path.join(__dirname, '../supabase/pending', file), 'utf8');
+const uid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const terminal = Buffer.alloc(32, 2).toString('base64');
+const another = Buffer.alloc(32, 3).toString('base64');
+
+
+test('LIVE compatibility review preserves legacy issuance and receipt records, rejects cross-route and fake GDI evidence', async () => {
+  const db=new PGlite();
+  try {
+    await db.exec("create role anon; create role authenticated; create role service_role; create schema auth;");
+    await db.exec(`
+      create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('test.actor',true),'')::uuid$$;
+      create function public.can_frontdesk(uuid) returns boolean language sql as $$select $1 in ('${uid(1)}'::uuid,'${uid(2)}'::uuid)$$;
+      create type public.app_role as enum ('owner','employee');
+      create function public.has_role(uuid,public.app_role) returns boolean language sql as $$select $1='${uid(1)}'::uuid and $2='owner'$$;
+      create table public.transactions(id uuid primary key,transaction_number text not null);
+      create table public.payments(id uuid primary key,transaction_id uuid not null references public.transactions(id));
+    `);
+    await db.exec(read('20261204000000_pos58_receipt_staging_foundation.sql'));
+    await db.exec(`
+      alter table public.receipt_print_requests drop constraint receipt_print_requests_status_check;
+      alter table public.receipt_print_requests drop constraint receipt_print_requests_check;
+      alter table public.receipt_print_requests add constraint receipt_print_requests_status_check check(status in ('REQUESTED','PRINT_DIALOG_OPENED','CONFIRMED','FAILED','UNKNOWN'));
+      grant execute on function public.issue_payment_receipt(uuid) to authenticated;
+      grant execute on function public.request_receipt_print(uuid,uuid) to authenticated;
+      grant execute on function public.record_receipt_print_result(uuid,text,text,text,boolean) to authenticated;
+      insert into public.transactions values ('${uid(10)}','BTRD-SYNTHETIC');
+      insert into public.payments values ('${uid(30)}','${uid(10)}'),('${uid(31)}','${uid(10)}');
+      insert into public.payment_receipts(id,payment_id,transaction_id,payment_amount,total_paid_at_issue,outstanding_at_issue,payment_status_at_issue,receipt_kind,receipt_snapshot,template_snapshot,served_by)
+      values ('${uid(20)}','${uid(30)}','${uid(10)}',50000,80000,0,'PAID IN FULL','FINAL_PAYMENT',
+      '{"registration_number":"BTRD-SYNTHETIC","payment_reference":"${uid(30)}","current_payment":{"method":"Cash","amount":50000}}','{}','${uid(1)}'),
+      ('${uid(21)}','${uid(31)}','${uid(10)}',30000,80000,0,'PAID IN FULL','FINAL_PAYMENT',
+      '{"registration_number":"BTRD-SYNTHETIC","payment_reference":"${uid(31)}","current_payment":{"method":"QRIS","amount":30000}}','{}','${uid(1)}');
+    `);
+    const signatures=['issue_payment_receipt(uuid)','request_receipt_print(uuid,uuid)','record_receipt_print_result(uuid,text,text,text,boolean)'];
+    let patch=read('pos58_live_compatibility_REVIEW.sql');
+    const hashes=['1eeb33688214987a20063522725b593d','717e5feb976d69d619c7a34706ad8477','600b9d6fe8145f2044a745deb73a27c1'];
+    const before=(await db.query('select * from public.payment_receipts order by id')).rows;
+    for(let i=0;i<signatures.length;i++){
+      const actual=(await db.query("select md5(pg_get_functiondef($1::regprocedure)) as hash",['public.'+signatures[i]])).rows[0].hash;
+      assert.ok(patch.includes(hashes[i])); patch=patch.replace(hashes[i],actual);
+    }
+    await db.exec(patch);
+    assert.deepEqual((await db.query('select * from public.payment_receipts order by id')).rows,before);
+    await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/rollback/pos58_live_compatibility_REVIEW_rollback.sql'),'utf8'));
+    assert.deepEqual((await db.query('select * from public.payment_receipts order by id')).rows,before);
+    await db.exec(patch);
+    await db.query('insert into b25_receipt_internal.gdi_terminals values ($1,$2),($3,$2),($1,$4)',[uid(1),terminal,uid(2),another]);
+    await db.exec('set role authenticated');
+    const actor=n=>db.query('select set_config($1,$2,false)',['test.actor',uid(n)]);
+    const prep=async(p,k,t=terminal)=>(await db.query('select public.prepare_receipt_gdi($1,$2,$3) as data',[uid(p),uid(k),t])).rows[0].data;
+    await actor(3); await assert.rejects(prep(30,40),{code:'42501'});
+    await actor(1);
+    const browser=(await db.query('select public.request_receipt_print($1,$2) as data',[uid(20),uid(40)])).rows[0].data;
+    await assert.rejects(prep(30,40),{code:'22023'});
+    const gdi=await prep(30,41);assert.equal(gdi.print_no,2);
+    assert.deepEqual(await prep(30,41),gdi);
+    await assert.rejects(prep(31,41),{code:'22023'});
+    await assert.rejects(prep(30,41,another),{code:'22023'});
+    await assert.rejects(db.query('select public.request_receipt_print($1,$2)',[uid(20),uid(41)]),{code:'42501'});
+    await assert.rejects(db.query("select public.record_receipt_print_result($1,'CONFIRMED',null,null,true)",[gdi.print_request_id]),{code:'42501'});
+    await db.query("select public.record_receipt_print_result($1,'PRINT_DIALOG_OPENED',null,null,false)",[browser.print_request_id]);
+    await actor(2); await assert.rejects(prep(30,41),{code:'22023'});
+    await db.exec('reset role; set role service_role');
+    await db.query("select public.record_receipt_gdi_evidence($1,$2,$3,17,'SPOOL_SUBMITTED',null,'test')",[uid(61),gdi.print_request_id,terminal]);
+    const queue=(await db.query('select public.list_pos58_pending_owner_confirmation($1,25) as data',[uid(1)])).rows[0].data;
+    assert.equal(queue[0].transaction_number,'BTRD-SYNTHETIC');
+    await assert.rejects(db.query('select public.confirm_pos58_owner_evidence($1,$2,$3,$4)',[gdi.print_request_id,uid(61),uid(62),uid(2)]),{code:'42501'});
+    await db.query('select public.confirm_pos58_owner_evidence($1,$2,$3,$4)',[gdi.print_request_id,uid(61),uid(62),uid(1)]);
+    await db.exec('reset role');
+    assert.deepEqual((await db.query('select * from public.payment_receipts order by id')).rows,before);
+    assert.equal((await db.query('select status from public.receipt_print_requests where id=$1',[gdi.print_request_id])).rows[0].status,'PHYSICAL_CONFIRMED');
+  } finally { await db.close(); }
+});
