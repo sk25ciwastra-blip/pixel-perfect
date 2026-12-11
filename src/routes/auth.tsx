@@ -71,16 +71,22 @@ function Auth() {
 
               <form onSubmit={submit} className="mt-4 space-y-3">
                 <div>
-                  <label htmlFor="login-email" className="flex items-center gap-3 text-[15px] font-bold text-foreground"><Mail className="h-5 w-5 text-gold" />Email</label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="login-email" className="flex items-center gap-3 text-[15px] font-bold text-foreground"><Mail className="h-5 w-5 text-gold" />Email</label>
+                    {!lupa && <span id="petunjuk-email" className="text-right text-xs text-gold">Registered Account</span>}
+                  </div>
                   <div className="relative mt-1.5">
                     <Mail className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gold" />
                     <input id="login-email" required type="email" autoComplete="username" placeholder="nama@email.com" aria-describedby="petunjuk-email" value={email} onChange={e => setEmail(e.target.value)} className={input} />
                   </div>
-                  <p id="petunjuk-email" className="mt-1.5 pl-6 text-[13px] text-foreground/85">Gunakan email yang terdaftar pada akun karyawan.</p>
+                  {lupa && <p id="petunjuk-email" className="mt-1.5 pl-6 text-[13px] text-foreground/85">Gunakan email yang terdaftar pada akun karyawan.</p>}
                 </div>
                 {!lupa && (
                   <div>
-                    <label htmlFor="login-password" className="flex items-center gap-3 text-[15px] font-bold text-foreground"><Lock className="h-5 w-5 text-gold" />Password</label>
+                    <div className="flex items-center justify-between gap-2">
+                      <label htmlFor="login-password" className="flex items-center gap-3 text-[15px] font-bold text-foreground"><Lock className="h-5 w-5 text-gold" />Password</label>
+                      <button type="button" onClick={() => { setMode('lupa'); setError(''); }} className="text-right text-[12px] font-bold text-gold hover:underline">Lupa password?</button>
+                    </div>
                     <div className="relative mt-1.5">
                       <Lock className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gold" />
                       <input id="login-password" required minLength={8} type={lihat ? 'text' : 'password'} autoComplete="current-password" placeholder="Masukkan password" value={password} onChange={e => setPassword(e.target.value)} className={`${input} pr-12`} />
@@ -90,9 +96,9 @@ function Auth() {
                     </div>
                   </div>
                 )}
-                <div className="flex justify-end">
-                  <button type="button" onClick={() => { setMode(lupa ? 'masuk' : 'lupa'); setError(''); }} className="text-[14px] font-bold text-gold hover:underline">{lupa ? 'Kembali ke Masuk' : 'Lupa password?'}</button>
-                </div>
+                {lupa && <div className="flex justify-end">
+                  <button type="button" onClick={() => { setMode('masuk'); setError(''); }} className="text-[14px] font-bold text-gold hover:underline">Kembali ke Masuk</button>
+                </div>}
                 {mode === 'masuk' && (
                   <label htmlFor="login-remember-me" className="flex cursor-pointer items-start gap-3">
                     <span className="relative mt-0.5 grid h-5 w-5 shrink-0 place-items-center">
@@ -107,7 +113,7 @@ function Auth() {
                     <span>
                       <span className="block text-[15px] font-bold text-foreground">Ingat saya</span>
                       <span id="login-remember-help" className="block text-[13px] leading-relaxed text-foreground/85">
-                        {rememberMe ? 'Tetap masuk saat aplikasi dibuka kembali di perangkat ini.' : 'Sesi hanya tersimpan selama tab ini terbuka.'}
+                        {rememberMe ? 'Tetap masuk pada perangkat ini.' : 'Sesi hanya tersimpan selama tab ini terbuka.'}
                       </span>
                     </span>
                   </label>
