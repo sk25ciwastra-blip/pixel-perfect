@@ -225,7 +225,7 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
     const rendered = text(api.DetailTransaksi({ transactionId: 'tx', onClose() {} }));
     assert.deepEqual(queries[0], ['transactions', true, 'id', 'tx']);
     assert.deepEqual(queries[1], ['payments', true, 'transaction_id', 'tx']);
-    assert.match(rendered, /Tamu Tambahan\s*\(1 orang\)\s+50000/);
+    assert.match(rendered, /Tamu Tambahan\s*\(\s*1\s+orang\s*\)\s+50000/);
     assert.match(rendered, /80000/);
     assert.match(rendered, /Total Transaksi\s+130000/);
     assert.match(rendered, /Riwayat Pembayaran/);
