@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { BedDouble, Box, CalendarDays, Check, ChevronDown, ChevronRight, FileText, Image, Layers, Printer, ShieldCheck, UserRoundPlus, Users, X } from 'lucide-react';
+import { BedDouble, Box, CalendarDays, Check, ChevronDown, ChevronRight, FileText, Image, MessageCircle, Layers, Printer, ShieldCheck, UserRoundPlus, Users, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ReceiptTransactionButton } from '@/components/receipt-actions';
@@ -45,6 +45,8 @@ export function CheckInBerhasil({ transactionNumber, room, roomType, packageName
     return () => media.removeEventListener('change', update);
   }, []);
   const [message, setMessage] = useState('');
+  const [downloaded, setDownloaded] = useState(false);
+  const [draft, setDraft] = useState('');
   const result = useQuery({
     queryKey: ['check-in-result', transactionNumber],
     queryFn: async () => {
@@ -72,13 +74,24 @@ export function CheckInBerhasil({ transactionNumber, room, roomType, packageName
   const time = timestamp ? new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(timestamp)) + ' WIB' : '';
   const download = async (format: 'pdf' | 'jpg') => {
     if (!t || busy) return;
-    setBusy(format); setMessage('');
+    setBusy(format); setMessage(''); setDownloaded(false); setDraft('');
     try {
       if (format === 'pdf') await hook.download(t.id); else await hook.downloadJpg(t.id);
+      setDownloaded(true);
       setMessage(`${format.toUpperCase()} berhasil diunduh. Lampirkan berkas secara manual melalui WhatsApp.`);
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Bukti pembayaran belum dapat diunduh.'); }
     finally { setBusy(''); }
   };
+  async function openDigitalChat() {
+    if (!t || !downloaded || busy) return;
+    setBusy('wa'); setMessage(''); setDraft('');
+    try {
+      const result = await hook.openDigitalWhatsApp(t.id);
+      setDraft(result.message);
+      setMessage('Chat tujuan dibuka. Pada desktop, salin pesan di bawah; lampirkan bukti secara manual.');
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'WhatsApp gagal dibuka.'); }
+    finally { setBusy(''); }
+  }
   const rows = [
     { icon: BedDouble, label: 'Kamar / Tipe', value: `${room} / ${roomType}` },
     { icon: Box, label: 'Paket', value: packageName },
@@ -107,7 +120,9 @@ export function CheckInBerhasil({ transactionNumber, room, roomType, packageName
             <p>Pilih format bukti pembayaran untuk dikirim kepada tamu.</p>
             <Button type="button" variant="outline" className="cib-format cib-format-pdf" disabled={!!busy} onClick={() => void download('pdf')}><FileText /><span><b>{busy === 'pdf' ? 'Menyiapkan…' : 'Unduh PDF'}</b><small>Format dokumen (PDF)</small></span><ChevronRight /></Button>
             <Button type="button" variant="outline" className="cib-format cib-format-jpg" disabled={!!busy} onClick={() => void download('jpg')}><Image /><span><b>{busy === 'jpg' ? 'Menyiapkan…' : 'Unduh JPG'}</b><small>Format gambar (JPG)</small></span><ChevronRight /></Button>
-            <p>Unduh bukti pembayaran dalam format PDF atau JPG, lalu bagikan kepada tamu melalui WhatsApp.</p>
+            <Button type="button" variant="outline" className="cib-format" disabled={!!busy || !downloaded || !hook.pdfAvailable} onClick={() => void openDigitalChat()}><MessageCircle /><span><b>{busy === 'wa' ? 'Memverifikasi…' : 'Buka WhatsApp'}</b><small>{booking ? 'Konfirmasi Booking' : 'Bukti pembayaran'}</small></span><ChevronRight /></Button>
+            {draft && <textarea aria-label="Draf WhatsApp" readOnly value={draft} rows={5} className="w-full rounded-md border p-2 text-xs" />}
+            <p>Unduh PDF atau JPG, buka chat tamu, salin draf bila perlu, lalu lampirkan berkas dan kirim secara manual.</p>
             {message && <p role="status">{message}</p>}
           </PopoverContent>
         </Popover>

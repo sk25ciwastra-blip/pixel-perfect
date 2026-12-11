@@ -6,7 +6,7 @@ import { DetailTransaksi } from '@/components/detail-transaksi';
 import { TombolHapusDemo } from '@/components/hapus-data-demo';
 import { IkonWhatsApp } from '@/components/ikon-whatsapp';
 import { bolehHubungiTamu } from '@/lib/aksi-operasional';
-import { openWhatsApp } from '@/lib/whatsapp';
+import { openWhatsApp, contextualTransactionDraft } from '@/lib/whatsapp';
 import { Kerangka } from '@/components/kerangka';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -262,7 +262,7 @@ function Halaman() {
                     <Button variant="outline" size="icon" className="tx-action-whatsapp" title="Hubungi tamu via WhatsApp" aria-label={'WhatsApp tamu ' + tr.transaction_number}
                       disabled={!bolehHubungiTamu(posisiKode, tr.guests?.phone)} onClick={() => {
                         if (!bolehHubungiTamu(posisiKode, tr.guests?.phone) || !tr.guests?.phone) return;
-                        openWhatsApp(tr.guests.phone);
+                        openWhatsApp(tr.guests.phone, contextualTransactionDraft(tr, tr.guests.full_name, tr.rooms?.room_number, tr.rooms?.room_types?.name));
                       }}><IkonWhatsApp /></Button>
                     <TombolHapusDemo kind="transaction" id={tr.id} code={tr.transaction_number}
                       name={tr.guests?.full_name ?? 'Tamu'} amount={tr.price_snapshot === null ? 'Nominal belum tercatat' : rupiah(tr.price_snapshot)}

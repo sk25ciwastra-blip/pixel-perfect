@@ -2,7 +2,7 @@ import { test, expect } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { reservationCardFields, reservationCardFilename, RESERVATION_CARD_CAPTION } from '../src/lib/reservation-card';
-import { whatsAppReservationChatUrl, whatsAppReservationRecipient, whatsAppReservationWebUrl } from '../src/lib/whatsapp';
+import { whatsAppReservationChatUrl, whatsAppReservationRecipient, whatsAppReservationWebUrl, whatsAppContactUrl, contextualTransactionDraft } from '../src/lib/whatsapp';
 import type { OfferDetail } from '../src/lib/reservation-offers';
 import { renderPendingReservationMessage, pendingReservationMessageFingerprint } from '../src/lib/reservation-whatsapp-message';
 import { OWNER_APPROVED_QUOTE_TEMPLATE } from '../src/lib/whatsapp-template-approved';
@@ -142,4 +142,39 @@ test('official reservation template uses saved price, guest count and 50 percent
   expect(pendingReservationMessageFingerprint(pending)).not.toBe(
     pendingReservationMessageFingerprint({ ...pending, total: 140000 }),
   );
+});
+
+test('shared contact route rejects malformed numbers and adapts desktop/mobile with the same draft', () => {
+  for(const phone of ['081234567890','+6281234567890','6281234567890','81234567890']){
+    const desktop = new URL(whatsAppContactUrl(phone, 'Halo & terima kasih', 'Windows NT')!);
+    const mobile = new URL(whatsAppContactUrl(phone, 'Halo & terima kasih', 'Android Mobile')!);
+    expect(desktop.origin).toBe('https://web.whatsapp.com');
+    expect(desktop.searchParams.get('phone')).toBe('6281234567890');
+    expect(mobile.origin).toBe('https://wa.me');
+    expect(mobile.pathname).toBe('/6281234567890');
+    expect(desktop.searchParams.get('text')).toBe(mobile.searchParams.get('text'));
+  }
+  for(const invalid of ['0812','62081234567890','081234abc567','++6281234567890','']){
+    expect(whatsAppContactUrl(invalid, 'Halo', 'Windows NT')).toBeUndefined();
+    expect(whatsAppContactUrl(invalid, 'Halo', 'Android')).toBeUndefined();
+  }
+});
+test('transaction contact follows the clicked transaction, status and WIB timestamps, not financial claims', () => {
+  const trx={transaction_number:'BTRDTRX-000001',status:'booking',scheduled_check_in:'2026-12-11T06:00:00Z',scheduled_check_out:'2026-12-11T08:00:00Z',started_at:'2026-12-11T06:30:00Z',ends_at:'2026-12-11T08:30:00Z',checked_out_at:'2026-12-11T08:20:00Z'};
+  const booking=contextualTransactionDraft(trx,'Tamu Uji','02','Standard','Paket 2 Jam');
+  expect(booking).toContain('jadwal Booking');
+  expect(booking).toContain('13.00');
+  expect(booking).toContain('15.00');
+  expect(booking).not.toContain('13.30');
+  const stay=contextualTransactionDraft({...trx,status:'check_in'},'Tamu Uji','02');
+  expect(stay).toContain('Batas Check-out');
+  expect(stay).toContain('15.30');
+  expect(stay).not.toContain('Jadwal Check-in');
+  expect(contextualTransactionDraft({...trx,status:'check_out'})).toContain('15.20');
+  expect(contextualTransactionDraft({...trx,status:'cancelled'})).not.toContain('Jadwal Check-in');
+  for(const s of [booking,stay]) {
+    expect(s).toContain('BTRDTRX-000001');
+    expect(s).not.toContain('Rp');
+    expect(s).not.toContain('overtime');
+  }
 });

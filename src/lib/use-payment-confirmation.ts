@@ -3,6 +3,7 @@ import { usePeran } from './peran';
 import { featureFlags } from './feature-flags';
 import { loadCheckInSuccess, loadPaymentConfirmation, revalidatePaymentConfirmation } from './payment-confirmation-data';
 import { CLOSED_CONFIRMATION, createPaymentConfirmationActions, type ConfirmationState } from './payment-confirmation-actions';
+import { renderConfirmationTemplate } from './whatsapp-confirmation-template';
 import { reserveConfirmationWhatsAppWindow } from './payment-confirmation-whatsapp';
 import { openReceiptPrintWindow, receiptPaymentIds, printReceiptBatch } from './receipt-print';
 import { openPos58OfficialPreview, openPos58OfficialPrint, selectPos58Inbox } from './pos58-official-download';
@@ -51,6 +52,16 @@ export function usePaymentConfirmation() {
       return () => downloadConfirmationJpg(jpg, data);
     },
     reserveWhatsApp: reserveConfirmationWhatsAppWindow,
+    bookingMessage: async (document) => {
+      if (!pdfAccess.current || document.transactionStatus !== 'booking') throw new Error('Konfirmasi Booking tidak tersedia.');
+      const response = await supabase.rpc('read_active_whatsapp_template', { _kind: 'KONFIRMASI_BOOKING' });
+      const template = response.data?.[0];
+      if (response.error || !template?.body || !Number.isSafeInteger(template.revision) || template.revision <= 0) throw new Error('Template Konfirmasi Booking belum aktif.');
+      const message = renderConfirmationTemplate('KONFIRMASI_BOOKING', template.body, document);
+      const fresh = await supabase.rpc('read_active_whatsapp_template', { _kind: 'KONFIRMASI_BOOKING' });
+      if (!pdfAccess.current || fresh.error || fresh.data?.[0]?.revision !== template.revision || fresh.data?.[0]?.body !== template.body) throw new Error('Template resmi berubah. Coba lagi.');
+      return message;
+    },
     thermalEnabled: () => featureFlags.receipt58mm,
     print: async (number) => {
       if (!active.current) throw new Error('Akses belum siap atau ditolak.');

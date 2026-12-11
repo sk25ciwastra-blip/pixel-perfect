@@ -52,7 +52,7 @@ test('Payment, Booking and historical statuses are preserved rather than modifie
 test('All operational actions and daily navigation remain accessible',()=>{
   assert.match(list,/onClick=\{\(\) => setDetail\(tr\.id\)\}/);
   assert.match(list,/bolehHubungiTamu\(posisiKode, tr\.guests\?\.phone\)/);
-  assert.match(list,/openWhatsApp\(tr\.guests\.phone\)/);
+  assert.match(list,/openWhatsApp\(tr\.guests\.phone, contextualTransactionDraft\(tr,/);
   assert.match(list,/TombolHapusDemo kind="transaction"/);
   assert.match(list,/TombolHapusDemo kind="archive"/);
   assert.match(list,/onDeleted=\{\(\) => refreshSetelahHapus\(tr\.id\)\}/);

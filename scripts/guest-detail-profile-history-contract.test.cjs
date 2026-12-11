@@ -54,7 +54,7 @@ const checks=[
   ['WhatsApp numbers are functional buttons, but read-only roles cannot initiate contact',
     detail.includes('onClick={() => openWhatsApp(detail.phone)}') &&
     detail.includes('aria-label={`Hubungi ${detail.full_name} melalui WhatsApp`}') &&
-    detail.includes('disabled={readOnly}') &&
+    detail.includes('disabled={readOnly || !whatsAppReservationRecipient(detail.phone)}') &&
     styles.includes('button.dt-telepon:focus-visible')],
   ['Favorite details only use actual visits',
     detail.includes('guestVisitOnly(riwayat)') &&

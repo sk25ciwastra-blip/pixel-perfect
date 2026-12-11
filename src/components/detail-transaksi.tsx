@@ -9,7 +9,7 @@ import '@/components/operasional-krem.css';
 import '@/components/detail-transaksi.css';
 import { IkonWhatsApp } from '@/components/ikon-whatsapp';
 import { bolehHubungiTamu } from '@/lib/aksi-operasional';
-import { openWhatsApp } from '@/lib/whatsapp';
+import { openWhatsApp, contextualTransactionDraft } from '@/lib/whatsapp';
 import { usePeran } from '@/lib/peran';
 import { usePaymentConfirmation } from '@/lib/use-payment-confirmation';
 import { AksiPdfStruk } from '@/components/konfirmasi-pembayaran';
@@ -260,7 +260,7 @@ export function DetailTransaksi({
             <div className="dtx-kolom">
               <Panel judul="Identitas Tamu" ikon={UserRound}>
                 <Baris label="Nama">{guest?.full_name ?? 'Tamu'}</Baris>
-                <Baris label="No. HP"><span className="dtx-hp"><span>{guest?.phone ?? '—'}</span><button type="button" className="dtx-hubungi" disabled={!bolehHubungi} aria-label="Hubungi tamu via WhatsApp" title={guest?.phone ? 'Hubungi tamu via WhatsApp' : 'Nomor WhatsApp belum lengkap'} onClick={() => guest?.phone && openWhatsApp(guest.phone)}><IkonWhatsApp />Hubungi</button></span></Baris>
+                <Baris label="No. HP"><span className="dtx-hp"><span>{guest?.phone ?? '—'}</span><button type="button" className="dtx-hubungi" disabled={!bolehHubungi} aria-label="Hubungi tamu via WhatsApp" title={guest?.phone ? 'Hubungi tamu via WhatsApp' : 'Nomor WhatsApp belum lengkap'} onClick={() => guest?.phone && openWhatsApp(guest.phone, contextualTransactionDraft(transaction, guest.full_name, room?.room_number))}><IkonWhatsApp />Hubungi</button></span></Baris>
                 <Baris label="Alamat">{guest?.address || '—'}</Baris>
               </Panel>
 

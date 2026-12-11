@@ -220,6 +220,7 @@ test('payment confirmation print honors physical gate for Receptionist and never
     './payment-confirmation-data': {},
     './payment-confirmation-actions': { CLOSED_CONFIRMATION:{},createPaymentConfirmationActions: d => d },
     './payment-confirmation-whatsapp': {},
+    './whatsapp-confirmation-template': {renderConfirmationTemplate: () => { throw Error('Print must not invoke WhatsApp template'); }},
     './payment-confirmation-access': {canUseConfirmationPdf: () => true},
     '@/integrations/supabase/client': {supabase:{}},
     './receipt-print': {

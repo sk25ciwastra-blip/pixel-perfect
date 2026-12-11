@@ -1,7 +1,7 @@
 import { PremiumDateTime } from '@/components/premium-date-time';
 import { PremiumSelect } from '@/components/premium-select';
 import { rpc } from "@/lib/data-live";
-import { openWhatsApp } from '@/lib/whatsapp';
+import { openWhatsApp, whatsAppReservationRecipient, contextualTransactionDraft } from '@/lib/whatsapp';
 import { DetailTransaksi } from '@/components/detail-transaksi';
 import { PindahKamarBerhasil, type RoomTransferSuccess } from '@/components/pindah-kamar-berhasil';
 import '@/components/tambah-tamu-reference.css';
@@ -752,19 +752,7 @@ function judulTanggal(value: string) {
               const sisa = booking.price_snapshot === null ? null : Math.max(0,Number(booking.price_snapshot)-dibayar);
               const hubungi = () => {
                 if (!guest?.phone) return;
-                const formatJadwal = (value: string | null) => {
-                  if (!value) return '—';
-                  return new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
-                    .format(new Date(value)).replace(' pukul ', ', ');
-                };
-                const pesan = `Halo Kak ${guest.full_name}, kami dari Baturaden 25 Homestay.
-Kami mengingatkan reservasi Anda:
-Room: ${(roomType?.name ?? '—').toUpperCase()} · ${room?.room_number ?? '—'}
-Paket: ${kodePaket(packageItem?.name)}
-Check-in: ${formatJadwal(booking.scheduled_check_in)}
-Check-out: ${formatJadwal(booking.scheduled_check_out)}
-No. Transaksi: ${booking.transaction_number}
-Terima kasih.`;
+                const pesan = contextualTransactionDraft(booking, guest.full_name, room?.room_number, roomType?.name, packageItem?.name);
                 openWhatsApp(guest.phone, pesan);
               };
 
@@ -812,7 +800,7 @@ Terima kasih.`;
                   <div className="bk-actions" role="group" aria-label={'Aksi Booking ' + booking.transaction_number}>
                     {booking.status === 'booking' && !readOnly && <>
                       <button type="button" className="bk-action bk-action-whatsapp" title="Hubungi melalui WhatsApp"
-                        aria-label={'Hubungi ' + booking.transaction_number} disabled={!guest?.phone} onClick={hubungi}><Phone className="size-4" aria-hidden="true"/>WhatsApp</button>
+                        aria-label={'Hubungi ' + booking.transaction_number} disabled={!whatsAppReservationRecipient(guest?.phone ?? '')} onClick={hubungi}><Phone className="size-4" aria-hidden="true"/>WhatsApp</button>
                       <button type="button" className="bk-action bk-action-transfer"
                         disabled={!canTransferBooking || rooms.loading || Boolean(rooms.error) || arrival.kind === 'action' || arrival.kind === 'verify'}
                         title={canTransferBooking ? 'Pindahkan Booking ke kamar READY bertipe sama' : 'Akses pindah kamar tidak tersedia'}

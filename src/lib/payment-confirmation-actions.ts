@@ -1,5 +1,5 @@
 import type { PaymentConfirmation } from './payment-confirmation';
-import { normalizeWhatsAppNumber } from './whatsapp';
+import { whatsAppReservationRecipient } from './whatsapp';
 import type { ConfirmationWhatsAppWindow } from './payment-confirmation-whatsapp';
 
 export type CheckInIdentity = { transactionId: string; transactionNumber: string };
@@ -25,6 +25,7 @@ export type ConfirmationDependencies = {
   download: (data: ConfirmationDocument) => Promise<() => void>;
   downloadJpg: (data: ConfirmationDocument) => Promise<() => void>;
   reserveWhatsApp: () => ConfirmationWhatsAppWindow;
+  bookingMessage?: (data: ConfirmationDocument) => Promise<string>;
   print: (number: string) => Promise<void>;
   thermalEnabled: () => boolean;
   changed: (state: ConfirmationState) => void;
@@ -34,6 +35,7 @@ export type ConfirmationDependencies = {
 export function createPaymentConfirmationActions(deps: ConfirmationDependencies) {
   let generation = 0;
   let downloaded: { id: string; phone: string | null; ledgerRevision: string } | null = null;
+  let digital: { document: ConfirmationDocument; format: 'pdf' | 'jpg' } | null = null;
   let busy = false;
   let pendingWhatsApp: ConfirmationWhatsAppWindow | null = null;
   function cancelWhatsApp() {
@@ -43,12 +45,14 @@ export function createPaymentConfirmationActions(deps: ConfirmationDependencies)
   function clear() {
     generation++;
     downloaded = null;
+    digital = null;
     cancelWhatsApp();
     deps.changed(CLOSED_CONFIRMATION);
   }
   async function captureCheckInSuccess(identity: CheckInIdentity) {
     const current = ++generation;
     downloaded = null;
+    digital = null;
     cancelWhatsApp();
     deps.changed({ identity, status: 'loading', checkIn: null, error: '' });
     try {
@@ -67,6 +71,7 @@ export function createPaymentConfirmationActions(deps: ConfirmationDependencies)
     const current = generation;
     busy = true;
     downloaded = null;
+    digital = null;
     try {
       const data = await deps.load(transactionId);
       if (data.transactionId !== transactionId) throw new Error('Dokumen transaksi tidak cocok.');
@@ -82,7 +87,10 @@ export function createPaymentConfirmationActions(deps: ConfirmationDependencies)
           latest.guest.phone !== data.guest.phone) throw new Error('Data atau sesi berubah; unduh PDF kembali.');
       }
       save();
-      if (generation === current) downloaded = { id: transactionId, phone: data.guest.phone, ledgerRevision: data.ledgerRevision };
+      if (generation === current) {
+        downloaded = { id: transactionId, phone: data.guest.phone, ledgerRevision: data.ledgerRevision };
+        digital = { document: data, format: 'pdf' };
+      }
       return data;
     } finally { busy = false; }
   }
@@ -90,6 +98,7 @@ export function createPaymentConfirmationActions(deps: ConfirmationDependencies)
     if (busy) throw new Error('Dokumen sedang disiapkan.');
     const current = generation;
     busy = true;
+    digital = null;
     try {
       const data = await deps.load(transactionId);
       if (data.transactionId !== transactionId) throw new Error('Dokumen transaksi tidak cocok.');
@@ -105,6 +114,7 @@ export function createPaymentConfirmationActions(deps: ConfirmationDependencies)
           latest.guest.phone !== data.guest.phone) throw new Error('Data atau sesi berubah; unduh JPG kembali.');
       }
       save();
+      if (generation === current) digital = { document: data, format: 'jpg' };
       return data;
     } finally { busy = false; }
   }
@@ -122,9 +132,60 @@ export function createPaymentConfirmationActions(deps: ConfirmationDependencies)
         data.guest.phone !== downloaded.phone || data.ledgerRevision !== downloaded.ledgerRevision) {
         throw new Error('Data atau sesi berubah; unduh PDF kembali.');
       }
-      const phone = normalizeWhatsAppNumber(data.guest.phone ?? '');
-      if (!/^62\d{8,13}$/.test(phone)) throw new Error('Nomor WhatsApp tamu belum valid atau akses tidak tersedia.');
+      const phone = whatsAppReservationRecipient(data.guest.phone ?? '');
+      if (!phone) throw new Error('Nomor WhatsApp tamu belum valid atau akses tidak tersedia.');
       popup.navigate(phone); // Chat only, after validation. Attachment remains manual.
+    } catch (error) {
+      popup?.close();
+      throw error;
+    } finally {
+      if (pendingWhatsApp === popup) pendingWhatsApp = null;
+      busy = false;
+    }
+  }
+  /** Explicit PDF/JPG workflow. The legacy PDF-only action remains intact. */
+  async function openDigitalWhatsApp(transactionId: string) {
+    const saved = digital;
+    if (!saved || saved.document.transactionId !== transactionId) throw new Error('Unduh PDF atau JPG transaksi ini dahulu.');
+    if (busy) throw new Error('Dokumen sedang disiapkan.');
+    const current = generation;
+    busy = true;
+    let popup: ConfirmationWhatsAppWindow | null = null;
+    // Compare the actual rendered content, excluding only generatedAt.
+    const fingerprint = (data: ConfirmationDocument) => {
+      const { generatedAt: _generatedAt, ...stable } = data;
+      return JSON.stringify(stable);
+    };
+    try {
+      popup = deps.reserveWhatsApp();
+      pendingWhatsApp = popup;
+      const data = await deps.load(transactionId);
+      if (generation !== current || digital !== saved || fingerprint(data) !== fingerprint(saved.document)) {
+        throw new Error('Data atau sesi berubah; unduh bukti digital kembali.');
+      }
+      if (data.transactionStatus === 'cancelled') throw new Error('Transaksi dibatalkan; periksa bukti di Detail Transaksi.');
+      const phone = whatsAppReservationRecipient(data.guest.phone ?? '');
+      if (!phone) throw new Error('Nomor WhatsApp tamu belum valid.');
+      const booking = data.transactionStatus === 'booking';
+      let message: string;
+      if (booking) {
+        if (!deps.bookingMessage) throw new Error('Template resmi Booking belum tersedia.');
+        message = await deps.bookingMessage(data);
+      } else {
+        message = [
+          `Halo Kak ${data.guest.name}, kami dari Baturaden 25 Homestay.`,
+          `Berikut bukti pembayaran untuk transaksi ${data.transactionNumber}.`,
+          'Terima kasih.'
+        ].join('\n');
+      }
+      const latest = await deps.load(transactionId);
+      if (generation !== current || digital !== saved || fingerprint(latest) !== fingerprint(data)) {
+        throw new Error('Data atau sesi berubah; unduh bukti digital kembali.');
+      }
+      // Desktop uses the known working recipient-only URL. The caller shows
+      // a copyable draft; mobile may prefill the same text in click-to-chat.
+      popup.navigate(phone, message);
+      return { message, format: saved.format };
     } catch (error) {
       popup?.close();
       throw error;
@@ -137,5 +198,5 @@ export function createPaymentConfirmationActions(deps: ConfirmationDependencies)
     if (!deps.thermalEnabled()) throw new Error('Cetak struk 58mm belum diaktifkan.');
     return deps.print(transactionNumber);
   }
-  return { captureCheckInSuccess, download, downloadJpg, openWhatsApp, print, clear };
+  return { captureCheckInSuccess, download, downloadJpg, openWhatsApp, openDigitalWhatsApp, print, clear };
 }
