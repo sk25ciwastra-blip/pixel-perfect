@@ -1,3 +1,4 @@
+import { PremiumDateTime } from '@/components/premium-date-time';
 import { PremiumSelect } from '@/components/premium-select';
 import { rpc } from "@/lib/data-live";
 import { openWhatsApp } from '@/lib/whatsapp';
@@ -932,7 +933,7 @@ Terima kasih.`;
         </label>
         <label className="bk-filter-field flex h-10 items-center gap-2.5 rounded-lg border border-gold/25 px-3">
           <CalendarDays className="size-3.5 shrink-0 text-gold" />
-          <input
+          <PremiumDateTime
             type="date"
             aria-label="Pilih Tanggal"
             value={tanggalPilih}
@@ -1125,7 +1126,7 @@ Terima kasih.`;
             ) : (
               <label className="block text-sm">
                 Jadwal Check-in baru (WIB)
-                <input type="datetime-local" value={adminNewCheckIn} disabled={adminBusy} onChange={(e) => setAdminNewCheckIn(e.target.value)}
+                <PremiumDateTime aria-label="Jadwal Check-in baru (WIB)" type="datetime-local" value={adminNewCheckIn} disabled={adminBusy} onChange={(e) => setAdminNewCheckIn(e.target.value)}
                   className="mt-1 block h-11 w-full rounded-lg border border-foreground/20 bg-white px-3" />
                 <span className="mt-1 block text-xs text-muted-foreground">Konfirmasi paling lambat 2 jam sebelum jadwal lama. Jadwal baru dihitung otomatis menurut paket; perubahan harga Weekday/Weekend akan ditolak.</span>
                 {adminRescheduleWindowClosed && (

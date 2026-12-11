@@ -1,3 +1,4 @@
+import { PremiumDateTime } from '@/components/premium-date-time';
 import { PremiumSelect } from '@/components/premium-select';
 import { usePremiumConfirmation } from '@/components/premium-confirmation';
 import { useEffect, useRef, useState } from 'react';
@@ -126,7 +127,7 @@ export function FormKaryawan({ item, posisiAwal, semua, onSelesai }: { item: Emp
           <div className="fk-baris3">
             <label className="fk-field"><span>NIK (16 digit) {wajib}</span><div className="fk-input"><IdCard /><input required disabled={Boolean(item)} inputMode="numeric" maxLength={16} placeholder="Masukkan 16 digit NIK" value={p.nik} onChange={e => setP(v => ({ ...v, nik: e.target.value.replace(/\D/g, '') }))} /></div></label>
             <label className="fk-field"><span>Tempat Lahir {wajib}</span><div className="fk-input"><MapPin /><input required disabled={Boolean(item)} placeholder="Masukkan tempat lahir" value={p.birth_place} onChange={ubah('birth_place')} /></div></label>
-            <label className="fk-field"><span>Tanggal Lahir {wajib}</span><div className="fk-input"><CalendarDays /><input required disabled={Boolean(item)} type="date" value={p.birth_date} onChange={ubah('birth_date')} /></div></label>
+            <label className="fk-field"><span>Tanggal Lahir {wajib}</span><div className="fk-input"><CalendarDays /><PremiumDateTime aria-label="Tanggal lahir" required disabled={Boolean(item)} type="date" value={p.birth_date} onChange={ubah('birth_date')} /></div></label>
           </div>
           <div className="fk-baris2 fk-rapat">
             <label className="fk-field"><span>Jenis Kelamin {wajib}</span><div className="fk-input"><Users /><PremiumSelect aria-label="Jenis kelamin" disabled={Boolean(item)} required value={p.gender} onChange={ubah('gender')}><option value="" disabled>Pilih jenis kelamin</option><option>Laki-laki</option><option>Perempuan</option></PremiumSelect></div></label>

@@ -1,3 +1,4 @@
+import { PremiumDateTime } from '@/components/premium-date-time';
 import { useEffect, useRef, useState } from 'react';
 import { ClipboardCheck, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -144,12 +145,12 @@ export function OwnerBookingHistoricalCorrection({ transactionId, onClose, onCom
         </p> : <>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm font-semibold">Check-in aktual (WIB)
-              <input type="datetime-local" value={actualCheckIn} disabled={busy}
+              <PremiumDateTime aria-label="Check-in aktual (WIB)" type="datetime-local" value={actualCheckIn} disabled={busy}
                 onChange={event => {setActualCheckIn(event.target.value);changed();}}
                 className="mt-1 h-11 w-full rounded-lg border border-gold/25 bg-background px-2 text-sm"/>
             </label>
             <label className="text-sm font-semibold">Check-out aktual (WIB)
-              <input type="datetime-local" value={actualCheckOut} disabled={busy}
+              <PremiumDateTime aria-label="Check-out aktual (WIB)" type="datetime-local" value={actualCheckOut} disabled={busy}
                 onChange={event => {setActualCheckOut(event.target.value);changed();}}
                 className="mt-1 h-11 w-full rounded-lg border border-gold/25 bg-background px-2 text-sm"/>
             </label>

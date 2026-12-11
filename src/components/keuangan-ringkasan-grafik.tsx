@@ -1,3 +1,4 @@
+import { PremiumDateTime } from '@/components/premium-date-time';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -185,7 +186,7 @@ export function KeuanganRingkasanGrafik({isTraining}:{isTraining:boolean}) {
             onClick={()=>setPeriod(value)}>{value}</button>)}
         </div>
         <label className="kf-overview-date"><CalendarDays size={15} aria-hidden="true"/>
-          <input type="date" aria-label="Tanggal acuan grafik WIB" min="2020-01-01" max={today} value={day}
+          <PremiumDateTime type="date" aria-label="Tanggal acuan grafik WIB" min="2020-01-01" max={today} value={day}
             onChange={event=>{const next=event.target.value;if(/^\d{4}-\d{2}-\d{2}$/.test(next)&&next>='2020-01-01'&&next<=today) setDay(next);}} />
         </label>
       </div>

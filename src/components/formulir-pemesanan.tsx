@@ -1,3 +1,4 @@
+import { PremiumDateTime } from '@/components/premium-date-time';
 import { PremiumSelect } from '@/components/premium-select';
 import { usePremiumConfirmation } from '@/components/premium-confirmation';
 import { RupiahInput } from '@/components/rupiah-input';
@@ -740,9 +741,9 @@ export function FormulirPemesanan({
               </div>{matchedGuest && <p className="ci-notice">Tamu terdaftar: <strong>{matchedGuest.full_name}</strong> . Perubahan alamat akan tersimpan saat formulir berhasil disimpan.</p>}</section>
               <section className="ci-pane"><h3><BedDouble />Rincian Menginap</h3><div className="ci-fields">
                 {scheduled && <>
-                  <Bidang label="Tanggal Check-in"><input required type="date" readOnly={Boolean(offer)}
+                  <Bidang label="Tanggal Check-in"><PremiumDateTime aria-label="Tanggal Check-in" required type="date" readOnly={Boolean(offer)}
                     value={scheduledDate} onChange={event=>{setError('');setDayModeDate('');setScheduledDate(event.target.value);}} className={fieldClass}/></Bidang>
-                  <Bidang label="Jam Check-in"><input required type="time" readOnly={Boolean(offer)}
+                  <Bidang label="Jam Check-in"><PremiumDateTime aria-label="Jam Check-in" required type="time" readOnly={Boolean(offer)}
                     value={scheduledTime} onChange={event=>{setScheduledTime(event.target.value);setError('');}} className={fieldClass}/></Bidang>
                 </>}
                 <Bidang label="Tipe Kamar"><PremiumSelect aria-label="Tipe Kamar" required disabled={Boolean(offer)||!dayModeReady||slotStartMs===null}
