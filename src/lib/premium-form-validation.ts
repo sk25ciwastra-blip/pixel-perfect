@@ -8,8 +8,8 @@ type Constraint = Pick<ValidityState, 'valueMissing' | 'typeMismatch' | 'pattern
   'tooShort' | 'tooLong' | 'rangeUnderflow' | 'rangeOverflow' | 'stepMismatch' |
   'badInput' | 'customError'>;
 type Details = {
-  type: string; minLength?: number; maxLength?: number;
-  min?: string; max?: string;
+  type: string; minLength?: number | undefined; maxLength?: number | undefined;
+  min?: string | undefined; max?: string | undefined;
 };
 
 export function premiumValidationMessage(validity: Constraint, details: Details): string {
