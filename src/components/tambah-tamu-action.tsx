@@ -5,6 +5,7 @@ import { CheckCircle2, CreditCard, FileText, Printer, UserRoundPlus } from 'luci
 import { Button } from '@/components/ui/button';
 import { RupiahInput } from '@/components/rupiah-input';
 import { rpc } from '@/lib/data-live';
+import { pos58GdiRoute } from '@/lib/pos58-official-download';
 import { rupiah } from '@/lib/data-contoh';
 import { usePaymentConfirmation } from '@/lib/use-payment-confirmation';
 import { extraGuestPaymentIds, issueExtraGuestReceipts, printExtraGuestReceipts } from '@/lib/extra-guest-receipt';
@@ -52,7 +53,7 @@ export function TambahTamuAction({
   const [finalGuestCount, setFinalGuestCount] = useState(guestCount);
   const [confirmedCharge, setConfirmedCharge] = useState(0);
   const [newPaymentIds, setNewPaymentIds] = useState<string[]>([]);
-  const [receiptStatus, setReceiptStatus] = useState<'idle' | 'issuing' | 'ready' | 'failed' | 'not_required'>('idle');
+  const [receiptStatus, setReceiptStatus] = useState<'idle' | 'issuing' | 'ready' | 'failed' | 'not_required' | 'deferred'>('idle');
   const [receiptError, setReceiptError] = useState('');
   const [actionBusy, setActionBusy] = useState<'' | 'pdf' | 'print'>('');
   const [actionMessage, setActionMessage] = useState('');
@@ -129,8 +130,11 @@ export function TambahTamuAction({
       if (quote.biaya > 0) {
         try {
           if (paymentIds.length !== parts.length) throw new Error('Referensi pembayaran belum lengkap.');
-          await issueExtraGuestReceipts(paymentIds);
-          setReceiptStatus('ready');
+          if (pos58GdiRoute()) setReceiptStatus('deferred');
+          else {
+            await issueExtraGuestReceipts(paymentIds);
+            setReceiptStatus('ready');
+          }
         } catch (receiptFailure) {
           setReceiptStatus('failed');
           setReceiptError(receiptFailure instanceof Error ? receiptFailure.message : 'Struk belum dapat diterbitkan.');
@@ -185,7 +189,7 @@ export function TambahTamuAction({
     setActionBusy('print');
     setActionMessage('');
     try {
-      await printExtraGuestReceipts(newPaymentIds, printKeys.current, {
+      const route = await printExtraGuestReceipts(newPaymentIds, printKeys.current, {
         addedCount: paidGuestCount,
         currentGuestCount: finalGuestCount,
         chargeTotal: confirmedCharge,
@@ -193,7 +197,7 @@ export function TambahTamuAction({
       });
       setReceiptStatus('ready');
       setReceiptError('');
-      setActionMessage('Dialog cetak struk resmi dibuka. Periksa hasil fisik printer; sistem tidak bisa memastikan kertas tercetak.');
+      setActionMessage(route === 'physical' ? 'Paket resmi diserahkan ke Pendamping POS58. Periksa hasil fisik printer.' : route === 'preview' ? 'Paket pratinjau diserahkan. Tidak ada cetak fisik.' : 'Dialog cetak struk resmi dibuka. Periksa hasil fisik printer; sistem tidak bisa memastikan kertas tercetak.');
     } catch (failure) {
       setActionMessage(failure instanceof Error ? failure.message : 'Struk belum dapat disiapkan.');
     } finally { setActionBusy(''); }
@@ -245,6 +249,7 @@ export function TambahTamuAction({
                 <div><dt>Jumlah tamu sekarang</dt><dd>{finalGuestCount} orang</dd></div>
                 <div><dt>Pembayaran tambahan</dt><dd>{rupiah(confirmedCharge)}</dd></div>
               </dl>
+              {receiptStatus === 'deferred' && <p className="extra-guest-success-note" role="status">Struk diterbitkan saat tombol Cetak Struk Ringkas ditekan.</p>}
               {receiptStatus === 'issuing' && <p className="extra-guest-success-note" role="status">Sedang menerbitkan struk resmi…</p>}
               {receiptStatus === 'ready' && <p className="extra-guest-success-note" role="status">Struk pembayaran resmi telah diterbitkan.</p>}
               {receiptStatus === 'failed' && <p className="extra-guest-success-warning" role="alert">

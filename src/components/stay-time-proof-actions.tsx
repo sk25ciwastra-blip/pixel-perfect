@@ -48,13 +48,13 @@ export function StayTimeProofActions({ transactionId, transactionNumber, result,
     if (!proofAvailable || actionBusy) return;
     setActionBusy('print'); setMessage('');
     try {
-      await printStayTimeReceipts(ids, printKeys.current, {
+      const route = await printStayTimeReceipts(ids, printKeys.current, {
         kind: result.kind,
         newDeadline: result.newDeadline,
         chargeTotal: result.charge,
         paymentCount: ids.length,
       });
-      setMessage('Dialog cetak struk 58 mm sudah dibuka. Periksa hasil fisik printer.');
+      setMessage(route === 'physical' ? 'Paket resmi diserahkan ke Pendamping POS58. Periksa hasil fisik printer.' : route === 'preview' ? 'Paket pratinjau diserahkan. Tidak ada cetak fisik.' : 'Dialog cetak struk 58 mm sudah dibuka. Periksa hasil fisik printer.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Struk resmi belum siap dicetak.');
     } finally {

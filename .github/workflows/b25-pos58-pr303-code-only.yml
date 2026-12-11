@@ -7,6 +7,12 @@ on:
       - feat/pos58-official-physical-gdi-20261205
   pull_request:
     paths:
+      - 'src/lib/pos58-official-package.server.ts'
+      - 'src/lib/pos58-official.functions.ts'
+      - 'src/lib/pos58-official-download.ts'
+      - 'src/lib/extra-guest-receipt.ts'
+      - 'src/lib/stay-time-receipt.ts'
+      - 'scripts/pos58-print-companion.ps1'
       - 'src/lib/use-payment-confirmation.ts'
       - 'src/components/konfirmasi-pembayaran.tsx'
       - 'scripts/pos58-gdi-demo.ps1'

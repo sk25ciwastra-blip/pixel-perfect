@@ -1,4 +1,5 @@
 import { rpc } from '@/lib/data-live';
+import { pos58GdiRoute, selectPos58Inbox, openPos58OfficialPrint, openPos58OfficialPreview } from '@/lib/pos58-official-download';
 import {
   openReceiptPrintPreview,
   openReceiptPrintWindow,
@@ -44,12 +45,20 @@ export async function printExtraGuestReceipts(
   paymentIds: string[],
   keys: Map<string, string>,
   compact: CompactExtraGuestPrint,
-): Promise<void> {
+): Promise<'physical' | 'preview' | 'browser'> {
   if (!paymentIds.length || paymentIds.length > 2 ||
       extraGuestPaymentIds(paymentIds).length !== paymentIds.length ||
       compact.paymentCount !== paymentIds.length ||
       !Number.isSafeInteger(compact.chargeTotal) || compact.chargeTotal <= 0) {
     throw new Error('Rincian pembayaran Tambah Tamu untuk dicetak belum valid.');
+  }
+  const route = pos58GdiRoute();
+  if (route) {
+    const folder = await selectPos58Inbox();
+    const expected = {kind:'extra_guest' as const, amount:compact.chargeTotal};
+    if (route === 'physical') await openPos58OfficialPrint(paymentIds, folder, expected);
+    else await openPos58OfficialPreview(paymentIds, folder, expected);
+    return route;
   }
   const popup = openReceiptPrintWindow();
   try {
@@ -81,6 +90,7 @@ export async function printExtraGuestReceipts(
     const failure = reports.find(report => report.error)?.error;
     if (failure) throw new Error(failure.message);
     keys.clear();
+    return 'browser';
   } catch (error) {
     if (!popup.closed) popup.close();
     throw error;

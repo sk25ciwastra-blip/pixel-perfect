@@ -7,6 +7,38 @@ export function pos58RequestKey(paymentId: string, storage: Pick<Storage, 'getIt
   return key;
 }
 
+export type Pos58ExpectedCharge = { kind: 'extra_guest' | 'extend' | 'overtime'; amount: number };
+
+export function pos58GdiRoute(): 'physical' | 'preview' | null {
+  return import.meta.env['VITE_POS58_OFFICIAL_PHYSICAL_ENABLED'] === 'true' ? 'physical'
+    : import.meta.env['VITE_POS58_OFFICIAL_PREVIEW_ENABLED'] === 'true' ? 'preview' : null;
+}
+
+// Cross-check the immutable signed response before any file is written. Windows
+// independently verifies the RSA signature, terminal, expiry and package schema.
+// Never use caller amounts to construct printable financial information.
+function assertChargePackages(packages: {paymentId: string; contents: string}[], expected: Pos58ExpectedCharge, mode: 'preview' | 'physical') {
+  let total = 0;
+  let transaction: string | undefined;
+  for (const item of packages) {
+    const [marker, encoded, signature, ...extra] = item.contents.split('.');
+    if (marker !== (mode === 'physical' ? 'B25POS58P1' : 'B25POS58O1') || !encoded || !signature || extra.length) throw new Error('Paket biaya POS58 tidak sah.');
+    const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(encoded), c => c.charCodeAt(0))));
+    const payment = data.current_payment;
+    if (data.layout !== 'compact_charge' || data.payment_id !== item.paymentId.toLowerCase()
+        || payment?.charge_kind !== expected.kind || !Number.isSafeInteger(payment.amount) || payment.amount <= 0
+        || typeof data.transaction_number !== 'string' || !data.transaction_number
+        || (transaction !== undefined && transaction !== data.transaction_number)) {
+      throw new Error('Snapshot pembayaran tambahan tidak sesuai. Tidak ada paket yang dikirim.');
+    }
+    transaction = data.transaction_number;
+    total += payment.amount;
+  }
+  if (!Number.isSafeInteger(expected.amount) || expected.amount <= 0 || total !== expected.amount) {
+    throw new Error('Nominal snapshot pembayaran tambahan tidak sesuai. Tidak ada paket yang dikirim.');
+  }
+}
+
 type InboxHandle = {
   getFileHandle(name: string, options: { create: true }): Promise<{
     createWritable(): Promise<{ write(value: string): Promise<void>; close(): Promise<void>; abort(): Promise<void> }>;
@@ -30,16 +62,17 @@ export function selectPos58Inbox() {
   return selecting;
 }
 
-export async function openPos58OfficialPreview(paymentIds: readonly string[], folder: InboxHandle) {
+export async function openPos58OfficialPreview(paymentIds: readonly string[], folder: InboxHandle, expected?: Pos58ExpectedCharge) {
   if (paymentIds.length < 1 || paymentIds.length > 2 || new Set(paymentIds).size !== paymentIds.length) {
     throw new Error('Pilih satu atau dua pembayaran berbeda untuk pratinjau GDI.');
   }
   const { downloadPos58OfficialPreview } = await import('./pos58-official.functions');
   const packages = await Promise.all(paymentIds.map(async paymentId => {
     const requestKey = pos58RequestKey(paymentId);
-    const result = await downloadPos58OfficialPreview({ data: { paymentId, requestKey } });
-    return { requestKey, contents: result.contents };
+    const result = await downloadPos58OfficialPreview({ data: { paymentId, requestKey, ...(expected ? {layout: 'compact_charge' as const} : {}) } });
+    return { requestKey, paymentId, contents: result.contents };
   }));
+  if (expected) assertChargePackages(packages, expected, 'preview');
   for (const item of packages) {
     if (!/^[0-9a-f-]{36}$/i.test(item.requestKey)) throw new Error('ID permintaan lokal tidak valid.');
     const file = await folder.getFileHandle(`baturaden-struk-preview-${item.requestKey}.pos58`, { create: true });
@@ -67,16 +100,17 @@ export function pos58PhysicalRequestKey(paymentId: string, storage: Pick<Storage
   return key;
 }
 
-export async function openPos58OfficialPrint(paymentIds: readonly string[], folder: InboxHandle) {
+export async function openPos58OfficialPrint(paymentIds: readonly string[], folder: InboxHandle, expected?: Pos58ExpectedCharge) {
   if (paymentIds.length < 1 || paymentIds.length > 2 || new Set(paymentIds).size !== paymentIds.length) {
     throw new Error('Pilih satu atau dua pembayaran berbeda untuk cetak resmi.');
   }
   const { downloadPos58OfficialPhysical } = await import('./pos58-official.functions');
   const packages = await Promise.all(paymentIds.map(async paymentId => {
     const requestKey = pos58PhysicalRequestKey(paymentId);
-    const result = await downloadPos58OfficialPhysical({ data: { paymentId, requestKey } });
-    return { requestKey, contents: result.contents };
+    const result = await downloadPos58OfficialPhysical({ data: { paymentId, requestKey, ...(expected ? {layout: 'compact_charge' as const} : {}) } });
+    return { requestKey, paymentId, contents: result.contents };
   }));
+  if (expected) assertChargePackages(packages, expected, 'physical');
   for (const item of packages) {
     if (!/^[0-9a-f-]{36}$/i.test(item.requestKey)) throw new Error('ID cetak lokal tidak valid.');
     const file = await folder.getFileHandle(`baturaden-struk-resmi-${item.requestKey}.pos58`, { create: true });

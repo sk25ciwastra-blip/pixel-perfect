@@ -250,3 +250,41 @@ test('payment confirmation print honors physical gate for Receptionist and never
   await hook.print('TEST');
   assert.deepEqual(calls.splice(0), ['browser','lookup:TEST','batch']);
 });
+
+
+test('compact layout is signed and only available for a positive additional charge', () => {
+  assert.throws(() => signature.signPos58OfficialPhysical(fixture, terminal, printPem, 0, 'compact_charge'), /biaya tambahan/);
+  for (const kind of ['extra_guest','extend','overtime']) {
+    const charge = {...fixture, receipt_snapshot: {...fixture.receipt_snapshot,
+      current_payment: {...fixture.receipt_snapshot.current_payment, charge_kind:kind, amount:50000}}};
+    const signed=unpack(signature.signPos58OfficialPhysical(charge,terminal,printPem,0,'compact_charge'));
+    assert.equal(signed.payload.layout,'compact_charge');
+    assert.equal(signed.payload.current_payment.charge_kind,kind);
+    assert.equal(signed.payload.current_payment.amount,50000);
+    assert(verify('RSA-SHA256',signed.raw,printKeys.publicKey,signed.signatureBytes));
+    assert.equal(unpack(signature.signPos58OfficialPhysical(charge,terminal,printPem,0)).payload.layout,undefined);
+  }
+});
+
+test('compact batch rejects incorrect amount or charge kind before writing and keeps split payments separate', async () => {
+  const ids=[randomUUID(),randomUUID()],writes=[],keys=new Map();
+  let wrong=false;
+  const download=load('src/lib/pos58-official-download.ts',{
+    './pos58-official.functions':{async downloadPos58OfficialPhysical({data}) {
+      assert.equal(data.layout,'compact_charge');
+      const snapshot={...fixture,payment_id:data.paymentId,receipt_snapshot:{...fixture.receipt_snapshot,
+        current_payment:{...fixture.receipt_snapshot.current_payment,charge_kind:wrong?'extend':'extra_guest',amount:25000}}};
+      return {contents:signature.signPos58OfficialPhysical(snapshot,terminal,printPem,Date.now(),'compact_charge')};
+    }}
+  },{sessionStorage:{getItem:k=>keys.get(k),setItem:(k,v)=>keys.set(k,v)},crypto:{randomUUID},atob,TextDecoder,Uint8Array});
+  const folder={async getFileHandle(name){return{async createWritable(){return{async write(contents){writes.push({name,contents})},async close(){},async abort(){}}}}}};
+  await assert.rejects(download.openPos58OfficialPrint(ids,folder,{kind:'extra_guest',amount:60000}),/Nominal snapshot/);
+  assert.equal(writes.length,0);
+  wrong=true;
+  await assert.rejects(download.openPos58OfficialPrint(ids,folder,{kind:'extra_guest',amount:50000}),/Snapshot pembayaran tambahan/);
+  assert.equal(writes.length,0);
+  wrong=false;
+  await download.openPos58OfficialPrint(ids,folder,{kind:'extra_guest',amount:50000});
+  assert.equal(writes.length,2);
+  assert.deepEqual(writes.map(x=>unpack(x.contents).payload.payment_id),ids);
+});

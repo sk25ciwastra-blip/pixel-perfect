@@ -172,6 +172,8 @@ function Assert-OfficialPreview($data, [switch]$Physical) {
         'transaction_number','registration_number','payment_reference','transaction_type','room','room_type',
         'package_name','check_in','check_out','current_payment','payment_history','total_bill','total_paid',
         'outstanding_balance','extra_guest_charge','payment_status','expires_at_ms')
+    $hasLayout = 'layout' -cin @($data.PSObject.Properties.Name)
+    if ($hasLayout) { $fields += 'layout' }
     $optionalCharges = @('room_transfer_charge','extend_charge','overtime_charge')
     foreach ($optionalCharge in $optionalCharges) {
         if ($optionalCharge -cin @($data.PSObject.Properties.Name)) { $fields += $optionalCharge }
@@ -214,6 +216,11 @@ function Assert-OfficialPreview($data, [switch]$Physical) {
     if ($hasRefund -and -not (Test-OfficialMoney $data.refund_total)) { throw 'Nominal refund tidak valid.' }
     if (-not (Test-OfficialTime $data.check_in) -or ($null -ne $data.check_out -and -not (Test-OfficialTime $data.check_out))) {
         throw 'Waktu pratinjau tidak valid.'
+    }
+    if ($hasLayout -and ($data.layout -cne 'compact_charge' -or
+        $data.current_payment.charge_kind -cnotin @('extra_guest','extend','overtime') -or
+        -not (Test-OfficialMoney $data.current_payment.amount) -or $data.current_payment.amount -le 0)) {
+        throw 'Layout pembayaran tambahan tidak sah.'
     }
     if ($data.payment_history -isnot [array] -or $data.payment_history.Count -gt 20) { throw 'Riwayat pratinjau tidak valid.' }
     foreach ($payment in @($data.current_payment) + $data.payment_history) {
@@ -293,6 +300,20 @@ function Invoke-DemoRender($data, [switch]$Submit, [string]$OutputPath) {
     if ($data.schema -cin @('pos58-official-preview-v1','pos58-official-print-v1')) {
         $copy = if ($data.print_no -gt 1) { 'SALINAN ' + ($data.print_no - 1) } else { '' }
         $payment = $data.current_payment
+        if ($data.layout -ceq 'compact_charge') {
+            $labels = @{ extra_guest = 'TAMBAH TAMU'; extend = 'EXTEND'; overtime = 'OVERTIME' }
+            $lines = @(
+                "BUKTI $($labels[$payment.charge_kind])",
+                "No. transaksi: $($data.transaction_number)", "Referensi: $($data.payment_reference)",
+                "Kamar $($data.room) - $($data.room_type)",
+                "Waktu bayar: $($payment.created_at)",
+                "DIBAYAR - $($payment.method): Rp $($payment.amount.ToString('N0',$culture))",
+                "Pembayaran ini saja, bukan total kamar.", "Nomor cetak: $($data.print_no)"
+            )
+            if ($payment.charge_kind -ceq 'extend' -and $data.check_out) {
+                $lines += "Check-out snapshot: $($data.check_out)"
+            }
+        } else {
         $lines = @(
             "No. transaksi: $($data.transaction_number)", "Registrasi: $($data.registration_number)",
             "Referensi: $($data.payment_reference)", "Jenis: $($data.transaction_type)",
@@ -324,6 +345,7 @@ function Invoke-DemoRender($data, [switch]$Submit, [string]$OutputPath) {
         }
         foreach ($entry in $data.payment_history) {
             $lines += "Riwayat: $($entry.kind) $($entry.method) Rp $($entry.amount.ToString('N0',$culture)) $($entry.created_at)"
+        }
         }
         if ($data.schema -ceq 'pos58-official-print-v1' -and $Submit) {
             & $renderer -OfficialPrint -PrintOnce -ReceiptLines $lines -CopyLabel $copy -RequestId ([guid]$data.print_request_id)
