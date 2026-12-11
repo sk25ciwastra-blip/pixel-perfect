@@ -88,7 +88,7 @@ export function CheckInBerhasil({ transactionNumber, room, roomType, packageName
     try {
       const result = await hook.openDigitalWhatsApp(t.id);
       setDraft(result.message);
-      setMessage('Chat tujuan dibuka. Pada desktop, salin pesan di bawah; lampirkan bukti secara manual.');
+      setMessage('Tujuan WhatsApp disiapkan. Periksa nomor pada chat; lampirkan bukti secara manual.');
     } catch (error) { setMessage(error instanceof Error ? error.message : 'WhatsApp gagal dibuka.'); }
     finally { setBusy(''); }
   }

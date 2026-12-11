@@ -23,7 +23,7 @@ export function AksiPdfStruk({ hook, transactionId, ringkas = false }: { hook: H
     try {
       if (jenis === 'pdf') { const data = await hook.download(transactionId); setLedgerRevisiPdf(data.ledgerRevision); setUnduh(true); setDigitalReady(true); setPesan('PDF dibuat. Periksa folder unduhan perangkat.'); }
       else if (jenis === 'jpg') { await hook.downloadJpg(transactionId); setDigitalReady(true); setPesan('JPG dibuat. Periksa folder unduhan perangkat.'); }
-      else if (ringkas) { const result = await hook.openDigitalWhatsApp(transactionId); setDraft(result.message); setPesan('Chat tujuan dibuka. Salin draf bila perlu dan lampirkan bukti manual.'); }
+      else if (ringkas) { const result = await hook.openDigitalWhatsApp(transactionId); setDraft(result.message); setPesan('Tujuan WhatsApp disiapkan. Periksa nomor, salin draf bila perlu dan lampirkan bukti manual.'); }
       else await hook.openWhatsApp(transactionId);
     } catch (e) { if (jenis === 'pdf') { setUnduh(false); setLedgerRevisiPdf(''); } setPesan(e instanceof Error ? e.message : 'Gagal.'); }
     finally { setBusy(''); }
