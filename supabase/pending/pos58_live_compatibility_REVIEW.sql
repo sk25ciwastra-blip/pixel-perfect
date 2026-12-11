@@ -31,6 +31,31 @@ alter table public.receipt_print_requests add constraint receipt_print_requests_
 create schema if not exists b25_receipt_internal;
 revoke all on schema b25_receipt_internal from public, anon, authenticated;
 
+-- Preserve original issuer definition and ACL. Only new snapshots gain a frozen deadline.
+create table b25_receipt_internal.issuer_backup (
+  singleton boolean primary key check (singleton),
+  definition text not null,
+  patched_hash text not null
+);
+alter table b25_receipt_internal.issuer_backup enable row level security;
+revoke all on b25_receipt_internal.issuer_backup from public,anon,authenticated;
+do $issuer$
+declare original text; revised text;
+  needle text := $needle$'actual_check_out',CASE WHEN v_template_kind='WALK_IN' THEN payment_row.checked_out_at ELSE NULL END,$needle$;
+  replacement text := $replacement$'actual_check_out',CASE WHEN v_template_kind='WALK_IN' THEN payment_row.checked_out_at ELSE NULL END,
+    'estimated_check_out',CASE WHEN v_template_kind='WALK_IN' THEN payment_row.ends_at ELSE NULL END,$replacement$;
+begin
+  select pg_get_functiondef('public.issue_payment_receipt(uuid)'::regprocedure) into strict original;
+  if (length(original)-length(replace(original,needle,''))) <> length(needle)
+    then raise exception 'LIVE issuer checkout anchor drift'; end if;
+  revised := replace(original,needle,replacement);
+  execute revised;
+  insert into b25_receipt_internal.issuer_backup values
+    (true, original, md5(pg_get_functiondef('public.issue_payment_receipt(uuid)'::regprocedure)));
+end
+$issuer$;
+
+
 create table b25_receipt_internal.gdi_terminals (
   actor_id uuid not null,
   terminal_id text not null check (terminal_id ~ '^[A-Za-z0-9+/]{43}=$'),
@@ -177,7 +202,7 @@ begin
   return jsonb_build_object(
     'receipt_id', receipt.id, 'payment_id', receipt.payment_id, 'actor_id', actor,
     'transaction_number', transaction_number, 'print_request_id', request->>'print_request_id',
-    'print_no', request->'print_no', 'receipt_snapshot', receipt.receipt_snapshot
+    'print_no', request->'print_no', 'receipt_snapshot', receipt.receipt_snapshot || jsonb_build_object('total_paid_basis','gross')
   );
 end;
 $$;

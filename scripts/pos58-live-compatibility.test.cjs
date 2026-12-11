@@ -27,6 +27,20 @@ test('LIVE compatibility review preserves legacy issuance and receipt records, r
       alter table public.receipt_print_requests drop constraint receipt_print_requests_status_check;
       alter table public.receipt_print_requests drop constraint receipt_print_requests_check;
       alter table public.receipt_print_requests add constraint receipt_print_requests_status_check check(status in ('REQUESTED','PRINT_DIALOG_OPENED','CONFIRMED','FAILED','UNKNOWN'));
+      create or replace function public.issue_payment_receipt(_payment_id uuid) returns uuid
+      language plpgsql security definer set search_path=pg_catalog,public as $$
+      declare payment_row record; v_template_kind text := 'WALK_IN'; snapshot jsonb; receipt uuid;
+      begin
+        if not coalesce(public.can_frontdesk(auth.uid()),false) then raise exception 'Access denied' using errcode='42501'; end if;
+        select null::timestamptz as checked_out_at,'2026-12-11T16:00:00+07:00'::timestamptz as ends_at into payment_row;
+        snapshot := jsonb_build_object(
+          'actual_check_out',CASE WHEN v_template_kind='WALK_IN' THEN payment_row.checked_out_at ELSE NULL END,
+          'fixture',true);
+        select id into receipt from public.payment_receipts where payment_id=_payment_id;
+        if receipt is null then raise exception 'Missing fixture' using errcode='22023'; end if;
+        return receipt;
+      end;
+      $$;
       grant execute on function public.issue_payment_receipt(uuid) to authenticated;
       grant execute on function public.request_receipt_print(uuid,uuid) to authenticated;
       grant execute on function public.record_receipt_print_result(uuid,text,text,text,boolean) to authenticated;
@@ -46,9 +60,13 @@ test('LIVE compatibility review preserves legacy issuance and receipt records, r
       const actual=(await db.query("select md5(pg_get_functiondef($1::regprocedure)) as hash",['public.'+signatures[i]])).rows[0].hash;
       assert.ok(patch.includes(hashes[i])); patch=patch.replace(hashes[i],actual);
     }
+    const originalIssuer=(await db.query("select pg_get_functiondef('public.issue_payment_receipt(uuid)'::regprocedure) as body")).rows[0].body;
     await db.exec(patch);
+    const patchedIssuer=(await db.query("select pg_get_functiondef('public.issue_payment_receipt(uuid)'::regprocedure) as body")).rows[0].body;
+    assert.ok(patchedIssuer.includes("'estimated_check_out',CASE WHEN v_template_kind='WALK_IN' THEN payment_row.ends_at ELSE NULL END"));
     assert.deepEqual((await db.query('select * from public.payment_receipts order by id')).rows,before);
     await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/rollback/pos58_live_compatibility_REVIEW_rollback.sql'),'utf8'));
+    assert.equal((await db.query("select pg_get_functiondef('public.issue_payment_receipt(uuid)'::regprocedure) as body")).rows[0].body,originalIssuer);
     assert.deepEqual((await db.query('select * from public.payment_receipts order by id')).rows,before);
     await db.exec(patch);
     await db.query('insert into b25_receipt_internal.gdi_terminals values ($1,$2),($3,$2),($1,$4)',[uid(1),terminal,uid(2),another]);
@@ -60,6 +78,8 @@ test('LIVE compatibility review preserves legacy issuance and receipt records, r
     const browser=(await db.query('select public.request_receipt_print($1,$2) as data',[uid(20),uid(40)])).rows[0].data;
     await assert.rejects(prep(30,40),{code:'22023'});
     const gdi=await prep(30,41);assert.equal(gdi.print_no,2);
+    assert.equal(gdi.receipt_snapshot.total_paid_basis,'gross');
+    assert.equal(before[0].receipt_snapshot.total_paid_basis,undefined);
     assert.deepEqual(await prep(30,41),gdi);
     await assert.rejects(prep(31,41),{code:'22023'});
     await assert.rejects(prep(30,41,another),{code:'22023'});

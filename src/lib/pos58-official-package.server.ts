@@ -31,6 +31,9 @@ const snapshot = z.object({
   payment_history: z.array(payment).max(20).default([]),
   total_bill: money,
   total_paid: money,
+  // LIVE adapter explicitly identifies its legacy gross total; STAGING uses net.
+  total_paid_basis: z.enum(['gross', 'net']).default('net'),
+  gross_paid: money.optional(),
   outstanding_balance: money,
   extra_guest_charge: money.default(0),
   room_transfer_charge: money.default(0),
@@ -69,6 +72,14 @@ function signPos58Official(input: unknown, terminalId: string, privateKeyPem: st
   if (layout === 'compact_charge' && (!['extra_guest', 'extend', 'overtime'].includes(receipt.current_payment.charge_kind ?? '') || receipt.current_payment.amount <= 0)) {
     throw new Error('Snapshot bukan pembayaran biaya tambahan yang sah.');
   }
+  const netPaid = receipt.total_paid_basis === 'gross'
+    ? receipt.total_paid - receipt.refund_total : receipt.total_paid;
+  const grossPaid = netPaid + receipt.refund_total;
+  if (netPaid < 0 || !Number.isSafeInteger(grossPaid) || grossPaid > 999_999_999 ||
+      (receipt.gross_paid !== undefined && receipt.gross_paid !== grossPaid) ||
+      netPaid > receipt.total_bill || receipt.outstanding_balance !== receipt.total_bill - netPaid) {
+    throw new Error('Total pembayaran dan refund snapshot tidak cocok.');
+  }
   const booking = receipt.transaction_type === 'BOOKING';
   const checkIn = booking ? receipt.scheduled_check_in : receipt.actual_check_in;
   const checkOut = receipt.actual_check_out ?? (booking ? receipt.scheduled_check_out : receipt.estimated_check_out);
@@ -94,7 +105,7 @@ function signPos58Official(input: unknown, terminalId: string, privateKeyPem: st
     current_payment: cleanPayment(receipt.current_payment),
     payment_history: receipt.payment_history.map(cleanPayment),
     total_bill: receipt.total_bill,
-    total_paid: receipt.total_paid,
+    total_paid: netPaid,
     outstanding_balance: receipt.outstanding_balance,
     extra_guest_charge: receipt.extra_guest_charge,
     ...(receipt.room_transfer_charge > 0 ? { room_transfer_charge: receipt.room_transfer_charge } : {}),

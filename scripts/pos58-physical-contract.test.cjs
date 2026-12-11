@@ -288,3 +288,21 @@ test('compact batch rejects incorrect amount or charge kind before writing and k
   assert.equal(writes.length,2);
   assert.deepEqual(writes.map(x=>unpack(x.contents).payload.payment_id),ids);
 });
+
+
+test('LIVE gross refund and STAGING net refund normalize once; missing historical checkout stays null', () => {
+  const snapshot = fixture.receipt_snapshot;
+  const signFixture = patch => unpack(signature.signPos58OfficialPhysical(
+    {...fixture, receipt_snapshot:{...snapshot,...patch}},terminal,printPem,0)).payload;
+  const live=signFixture({total_paid:80000,refund_total:20000,total_paid_basis:'gross',outstanding_balance:20000,payment_status:'BALANCE DUE'});
+  assert.equal(live.total_paid,60000);
+  assert.equal(live.refund_total,20000);
+  const staging=signFixture({total_paid:60000,gross_paid:80000,refund_total:20000,outstanding_balance:20000,payment_status:'BALANCE DUE'});
+  assert.equal(staging.total_paid,60000);
+  assert.equal(staging.refund_total,20000);
+  assert.throws(()=>signFixture({total_paid:80000,refund_total:20000,total_paid_basis:'gross',outstanding_balance:0}),/refund snapshot/);
+  assert.throws(()=>signFixture({total_paid:10000,refund_total:20000,total_paid_basis:'gross',outstanding_balance:90000}),/refund snapshot/);
+  assert.throws(()=>signFixture({total_paid:60000,gross_paid:70000,refund_total:20000,outstanding_balance:20000}),/refund snapshot/);
+  assert.equal(signFixture({estimated_check_out:null,actual_check_out:null}).check_out,null);
+  assert.equal(signFixture({actual_check_out:'2026-12-05T15:55:00+07:00'}).check_out,'2026-12-05T15:55:00+07:00');
+});
