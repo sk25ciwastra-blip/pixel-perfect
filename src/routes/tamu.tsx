@@ -12,7 +12,7 @@ import { usePeran } from '@/lib/peran';
 import { guestDetailPermissions } from '@/lib/guest-detail-access';
 import { OfferHistory } from '@/components/reservation-offer-queue';
 import { canPreviewBookingQuote } from '@/lib/booking-quote';
-import { openWhatsApp } from '@/lib/whatsapp';
+import { openWhatsApp, whatsAppReservationRecipient } from '@/lib/whatsapp';
 import { DetailTransaksi } from '@/components/detail-transaksi';
 import '@/components/tamu.css';
 import '@/components/detail-tamu.css';
@@ -244,7 +244,7 @@ function HalamanTamu() {
               <td className="pemisah-kolom border-b border-border/60 px-2 py-3"><span className="tamu-status-pill text-xs text-muted-foreground" title="Status dihitung dari riwayat Booking dan Check-in/Check-out">{transactions.loading ? 'Memuat…' : transactions.error ? 'Belum dapat dimuat' : guestVisitStatus(transactions.rows.filter(tr => tr.guest_id === t.id))}</span></td>
               <td className="border-b border-border/60 px-2 py-2"><div className="tamu-aksi flex justify-center gap-0">
                 <Button size="icon" variant="ghost" className="size-10 text-gold-light" title={`Lihat detail ${t.full_name}`} aria-label={`Lihat detail ${t.full_name}`} onClick={event => { detailTrigger.current = event.currentTarget; setOpen(false); setDetailTamu(t); }}><Eye className="size-[21px]!" /></Button>
-                {!readOnly && <Button size="icon" variant="ghost" className="size-10 text-siap-foreground" title={`WhatsApp ${t.full_name}`} aria-label={`WhatsApp ${t.full_name}`} onClick={() => openWhatsApp(t.phone)}><IkonWhatsApp className="size-[21px]!" /></Button>}
+                {!readOnly && <Button size="icon" variant="ghost" className="size-10 text-siap-foreground" title={`WhatsApp ${t.full_name}`} aria-label={`WhatsApp ${t.full_name}`} disabled={!whatsAppReservationRecipient(t.phone)} onClick={() => openWhatsApp(t.phone)}><IkonWhatsApp className="size-[21px]!" /></Button>}
                  {!readOnly && <Button size="icon" variant="ghost" className="size-10 text-gold-light" title={`Tambah catatan ${t.full_name}`} aria-label={`Tambah catatan ${t.full_name}`} onClick={event => { detailTrigger.current = event.currentTarget; setDetailTamu(t); edit(t, true); }}><NotebookPen className="size-[21px]!" /></Button>}
               </div></td>
             </tr>)}</tbody>
@@ -331,7 +331,7 @@ function HalamanTamu() {
                 <span className="dt-avatar"><UserRound aria-hidden="true" /></span>
                 <div className="dt-identitas">
                   <h3>{detail.full_name.toUpperCase()} · {empatDigitWA(detail.phone)}</h3>
-                  <button type="button" className="dt-telepon" disabled={readOnly} onClick={() => openWhatsApp(detail.phone)} aria-label={`Hubungi ${detail.full_name} melalui WhatsApp`} title="Buka WhatsApp tamu"><IkonWhatsApp className="size-[19px]" />{detail.phone}</button>
+                  <button type="button" className="dt-telepon" disabled={readOnly || !whatsAppReservationRecipient(detail.phone)} onClick={() => openWhatsApp(detail.phone)} aria-label={`Hubungi ${detail.full_name} melalui WhatsApp`} title="Buka WhatsApp tamu"><IkonWhatsApp className="size-[19px]" />{detail.phone}</button>
                   <span className="dt-pill-status" title="Dihitung dari Booking dan Check-in/Check-out yang tercatat">{transactions.loading ? 'Memuat status…' : transactions.error ? 'Status belum dapat dimuat' : statusTamu}</span>
                 </div>
                 <div className="dt-statistik">
@@ -344,7 +344,7 @@ function HalamanTamu() {
                 <h3 className="dt-bagian-judul"><Info aria-hidden="true" />Informasi Tamu</h3>
                 <dl className="dt-info-grid">
                   <div><dt>Nama Lengkap</dt><dd>{detail.full_name.toUpperCase()}</dd></div>
-                  <div><dt>No. HP / WhatsApp</dt><dd><button type="button" className="dt-telepon-inline" disabled={readOnly} onClick={() => openWhatsApp(detail.phone)} aria-label={`Kirim WhatsApp ke ${detail.full_name}`} title="Buka WhatsApp"><IkonWhatsApp className="size-[17px]" />{detail.phone}</button></dd></div>
+                  <div><dt>No. HP / WhatsApp</dt><dd><button type="button" className="dt-telepon-inline" disabled={readOnly || !whatsAppReservationRecipient(detail.phone)} onClick={() => openWhatsApp(detail.phone)} aria-label={`Kirim WhatsApp ke ${detail.full_name}`} title="Buka WhatsApp"><IkonWhatsApp className="size-[17px]" />{detail.phone}</button></dd></div>
                   <div><dt>Tercatat Sejak</dt><dd>{tanggalPendekWib(detail.created_at)}</dd></div>
                   <div><dt>Pembaruan Terakhir</dt><dd>{tanggalPendekWib(detail.updated_at)}</dd></div>
                   <div><dt>Email</dt><dd>{detail.email ? <a href={`mailto:${detail.email}`} className="underline underline-offset-2">{detail.email}</a> : 'Belum dicatat'}</dd></div>

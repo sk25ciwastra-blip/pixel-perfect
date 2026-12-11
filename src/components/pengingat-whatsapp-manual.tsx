@@ -6,7 +6,7 @@ import { rpc } from '@/lib/data-live';
 import { usePeran } from '@/lib/peran';
 import { manualReminderEligibility, reminderTimeWib, type ReminderCandidate } from '@/lib/whatsapp-manual-reminders';
 import { renderWhatsAppTemplate } from '@/lib/whatsapp-template-core';
-import { whatsAppDraftUrl } from '@/lib/whatsapp';
+import { whatsAppContactUrl, whatsAppReservationRecipient } from '@/lib/whatsapp';
 
 type ReminderRow = ReminderCandidate & { guest_id: string; room_id: string };
 type GuestBrief = { id: string; full_name: string; phone: string | null };
@@ -102,7 +102,7 @@ export function ManualWhatsAppReminders({ transactions, guests, rooms, roomTypes
       if (manualReminderEligibility(fresh, Date.now()) !== kind) {
         throw new Error('Jendela waktu pengingat sudah berakhir. Tidak ada pesan disiapkan.');
       }
-      const url = whatsAppDraftUrl(guest.phone, message);
+      const url = whatsAppContactUrl(guest.phone, message);
       if (!url) throw new Error('Nomor WhatsApp tamu tidak valid.');
       tab.location.replace(url);
     } catch (failure) {
@@ -124,7 +124,7 @@ export function ManualWhatsAppReminders({ transactions, guests, rooms, roomTypes
             <strong>{kind === 'PENGINGAT_BOOKING_30_MENIT' ? 'Booking 30 menit lagi' : kind === 'PENGINGAT_WAKTU_HABIS' ? 'Waktu menginap habis · toleransi 15 menit' : 'Waktu overtime · konfirmasi admin'}</strong>
             <p>{transaction.transaction_number} · {guest?.full_name ?? 'Tamu'}</p>
           </div>
-          <Button type="button" size="sm" disabled={busy !== null || !guest?.phone}
+          <Button type="button" size="sm" disabled={busy !== null || !whatsAppReservationRecipient(guest?.phone ?? '')}
             onClick={() => void send(transaction)}>
             {busy === transaction.id ? 'Memverifikasi…' : 'Kirim WhatsApp'}
           </Button>
