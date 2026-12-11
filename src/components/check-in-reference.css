@@ -944,3 +944,59 @@
   .checkin-reference.ci-uppercase .ci-pane .ci-extra-guest-input input {padding-right:150px;}
   .checkin-reference .ci-extra-guest-unit {font-size:12px;right:8px;}
 }
+
+/* Reservation footer: long action labels must fit the modal at every width. */
+.checkin-reference.ci-offer .ci-footer > .ci-reminder {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.checkin-reference.ci-offer .ci-footer-actions {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+.checkin-reference.ci-offer .ci-footer-actions button {
+  min-width: 0;
+  height: auto;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  line-height: 1.25;
+}
+.checkin-reference.ci-offer .ci-footer-actions button[type='button'] {
+  flex: 0 0 auto;
+  min-width: 80px;
+}
+.checkin-reference.ci-offer .ci-footer-actions button[type='submit'] {
+  flex: 1 1 auto;
+}
+@media (max-width: 700px) {
+  .checkin-reference.ci-offer .ci-footer {
+    flex-direction: column;
+    align-items: stretch;
+    padding-inline: 0;
+  }
+  .checkin-reference.ci-offer .ci-footer > .ci-reminder {
+    flex: none;
+  }
+  .checkin-reference.ci-offer .ci-footer-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
+    width: 100%;
+    margin-left: 0;
+    gap: 8px;
+  }
+  .checkin-reference.ci-offer .ci-footer-actions button {
+    min-width: 0;
+    width: 100%;
+    padding-inline: 8px;
+    font-size: 14px;
+  }
+  .checkin-reference.ci-offer .ci-footer-actions button[type='button'] {
+    min-width: 0;
+  }
+}
