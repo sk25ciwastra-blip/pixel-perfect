@@ -60,11 +60,12 @@ const transferForm=booking.slice(transferStart,successStart);
 assert.ok(booking.includes("import '@/components/tambah-tamu-reference.css'") &&
   booking.includes("import '@/components/pindah-kamar-reference.css'"),'Shared official form styles imported');
 for(const token of ['extra-guest-reference transfer-room-reference','extra-guest-heading',
-  'extra-guest-subtitle','extra-guest-close','extra-guest-field-label',
+  'extra-guest-subtitle','extra-guest-field-label',
   'extra-guest-input','extra-guest-summary','extra-guest-payment-title',
   'extra-guest-footer','extra-guest-cancel','extra-guest-primary']){
   assert.ok(transferForm.includes(token),'Transfer form follows Tambah Tamu style '+token);
 }
+assert.ok(!transferForm.includes('extra-guest-close') && transferForm.includes('onClick={closeRoomTransfer}>Batal</Button>'), 'Owner-approved controlled close uses Batal instead of a duplicate X');
 assert.ok(transferForm.includes('max-w-lg space-y-4 overflow-y-auto rounded-2xl border p-5') &&
   transferForm.includes("style={{maxHeight:'90dvh'}}"),
   'Owner-approved current popup width, padding and maximum height are untouched');
