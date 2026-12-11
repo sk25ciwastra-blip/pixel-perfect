@@ -62,7 +62,7 @@ export function DialogCheckInBerhasil({ hook }: { hook: Hook }) {
   const selesai = () => { setKirim(false); hook.clear(); };
   return (
     <Dialog open onOpenChange={(o) => { if (!o) selesai(); }}>
-      <DialogContent className="max-w-md">
+      <DialogContent hideCloseButton className="max-w-md">
         <DialogHeader className="items-center text-center">
           <span className="grid size-11 place-items-center rounded-full border border-gold/50 text-gold"><CheckCircle2 className="size-6" strokeWidth={1.6} /></span>
           <DialogTitle className="font-serif text-xl">Check-in Berhasil</DialogTitle>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ClipboardCheck, ShieldCheck, X } from 'lucide-react';
+import { ClipboardCheck, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { rpc } from '@/lib/data-live';
@@ -122,9 +122,7 @@ export function OwnerBookingHistoricalCorrection({ transactionId, onClose, onCom
           <h2 className="mt-1 font-serif text-xl font-bold">Selesaikan Booking Historis</h2>
           <p className="mt-1 text-sm text-muted-foreground">{review?.transaction_number ?? 'Memverifikasi transaksi…'}</p>
         </div>
-        <Button type="button" variant="ghost" size="icon" disabled={busy} onClick={onClose} aria-label="Tutup rekonsiliasi">
-          <X className="size-4"/>
-        </Button>
+        
       </header>
       {loading && <p role="status" className="text-sm">Memeriksa status Booking resmi…</p>}
       {!loading && !owner && <p role="alert" className="text-sm text-destructive">Akses hanya untuk Owner.</p>}

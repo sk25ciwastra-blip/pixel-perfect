@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, ClockAlert, CreditCard, FileText, X } from 'lucide-react';
+import { CalendarDays, ClockAlert, CreditCard, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RupiahInput } from '@/components/rupiah-input';
 import { rpc } from '@/lib/data-live';
@@ -189,8 +189,7 @@ export function CheckoutTimeResolution({
     <section role="dialog" aria-modal="true"
       aria-label={mode === 'overtime' ? 'Penanganan Overtime' : 'Penanganan Extend'}
       className="cib-popup co-popup co-time-payment">
-      <Button type="button" variant="ghost" size="icon" className="cib-close" disabled={busy}
-        aria-label="Tutup penanganan" onClick={onClose}><X className="size-4"/></Button>
+      
       <div className="cib-logo">
         <img src={logoPopup.url} alt="Baturaden 25 Homestay"/>
         <div className="cib-manajemen" aria-hidden="true"><span/><b>MANAGEMENT</b><span/></div>

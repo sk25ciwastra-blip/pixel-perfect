@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
-import { Plus, X, Users, CircleCheck, GraduationCap, CirclePause, List, ShieldCheck, History, Search, Eye, Pencil, UserRound, Brush, Crown } from 'lucide-react';
+import { Plus, Users, CircleCheck, GraduationCap, CirclePause, List, ShieldCheck, History, Search, Eye, Pencil, UserRound, Brush, Crown } from 'lucide-react';
 import { Kerangka } from '@/components/kerangka';
 import { TombolHapusDemo } from '@/components/hapus-data-demo';
 import { Button } from '@/components/ui/button';
@@ -19,7 +19,6 @@ function Halaman(){const {bagian}=Route.useSearch();const semua=useTable('employ
  const hasil=rows.filter(k=>`${k.name} ${k.employee_id} ${labelPosisi[k.position]}`.toLocaleLowerCase('id-ID').includes(cari.toLocaleLowerCase('id-ID'))&&(status==='semua'||k.active===(status==='aktif'))&&(posisi==='semua'||k.position===posisi)).sort((a,b)=>urutan==='nama'?a.name.localeCompare(b.name,'id'):urutan==='terlama'?a.created_at.localeCompare(b.created_at):b.created_at.localeCompare(a.created_at));
  const tanggal=(iso:string)=>new Date(iso).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',day:'2-digit',month:'short',year:'numeric'});
  function edit(k?:Employee){setItem(k??null);setOpen(true)}
- function tutup(){setOpen(false)}
  return <Kerangka judul={bagian?`Tim & Akses · ${labelPosisi[bagian]}`:'Tim & Akses'} keterangan="Kelola data karyawan, peran, dan hak akses operasional.">
  {error&&<p role="alert">{error}</p>}
  <div className="ta-halaman">
@@ -63,4 +62,4 @@ function Halaman(){const {bagian}=Route.useSearch();const semua=useTable('employ
  </div>}
  </section></div>
  {detail&&<DetailKaryawan key={detail.id} item={detail} posisi={labelPosisi[detail.position]} onClose={()=>setDetail(null)}/>}
- {open&&<div className="fk-modal" onMouseDown={e=>{if(e.target===e.currentTarget)tutup()}}><section className="fk-modal-panel" role="dialog" aria-modal="true" aria-labelledby="fk-modal-judul"><header className="fk-modal-kepala"><div><h2 id="fk-modal-judul">{item?'Ubah Data Karyawan':'Pendaftaran Karyawan Baru'}</h2><p>{item?'Perbarui data anggota tim dan akses sistemnya.':'Tambah anggota tim baru dan atur akses sistemnya.'}</p></div><Button type="button" variant="ghost" size="icon" aria-label="Tutup" onClick={tutup}><X className="size-4"/></Button></header><div className="fk-modal-isi"><FormKaryawan key={item?.id??'baru'} item={item} posisiAwal={bagian??'receptionist'} semua={semua.rows} onSelesai={async s=>{setOpen(false);if(s)await refresh()}}/></div></section></div>}</Kerangka>}
+ {open&&<div className="fk-modal"><section className="fk-modal-panel" role="dialog" aria-modal="true" aria-labelledby="fk-modal-judul"><header className="fk-modal-kepala"><div><h2 id="fk-modal-judul">{item?'Ubah Data Karyawan':'Pendaftaran Karyawan Baru'}</h2><p>{item?'Perbarui data anggota tim dan akses sistemnya.':'Tambah anggota tim baru dan atur akses sistemnya.'}</p></div></header><div className="fk-modal-isi"><FormKaryawan key={item?.id??'baru'} item={item} posisiAwal={bagian??'receptionist'} semua={semua.rows} onSelesai={async s=>{setOpen(false);if(s)await refresh()}}/></div></section></div>}</Kerangka>}

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { OwnerBookingHistoricalCorrection } from '@/components/owner-booking-historical-correction';
-import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RupiahInput } from '@/components/rupiah-input';
 import { rupiah } from '@/lib/data-contoh';
@@ -215,7 +214,7 @@ export function DashboardBookingCheckIn({ transactionId, onClose, onSuccess, onU
       <header className="flex items-start justify-between gap-3">
         <div><h2 className="text-lg font-bold">Pelunasan & Check-in Booking</h2>
           <p className="text-sm text-muted-foreground">{tx?.transaction_number ?? 'Verifikasi transaksi…'}</p></div>
-        <Button type="button" variant="ghost" size="icon" aria-label="Tutup" disabled={busy} onClick={onClose}><X className="size-4"/></Button>
+        
       </header>
       {loading && <p role="status" className="text-sm">Memverifikasi status transaksi dan histori pembayaran…</p>}
       {!loading && tx && tx.status !== 'booking' && <div role="status" className="rounded-xl border border-amber-500/30 bg-amber-50 p-4 text-sm text-amber-950">
@@ -288,8 +287,8 @@ export function DashboardBookingCheckIn({ transactionId, onClose, onSuccess, onU
         Pembayaran telah diproses; verifikasi riwayat sebelum melakukan tindakan lain.
       </p>}
       {message && <p role="alert" className="rounded-xl border border-gold/25 px-3 py-2 text-sm">{message}</p>}
-      {!loading && <Button type="button" variant="outline" className="w-full" disabled={busy}
-        onClick={onClose}>Tutup Popup</Button>}
+      <Button type="button" variant="outline" className="w-full" disabled={busy}
+        onClick={onClose}>Tutup Popup</Button>
     </section>
   </div>;
 }
