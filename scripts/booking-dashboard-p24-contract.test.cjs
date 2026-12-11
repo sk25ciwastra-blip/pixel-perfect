@@ -13,7 +13,12 @@ assert.ok(dashboard.includes('bookingCheckInReason'),'Booking readiness/role gua
 assert.ok(dashboard.includes('room.status !== "ready"'),'Housekeeping readiness gate');
 assert.ok(dashboard.includes('disabled={Boolean(bookingCheckInReason)}'));
 assert.ok(dashboard.includes('label={bookingCheckInReason || "Check-in Booking"}'));
-assert.ok(dashboard.includes('to: "/booking", search: { bagian: "semua", checkin: booking.id }'));
+// The Dashboard now opens its dedicated local modal (approved earlier).
+const dashboardModal=read('src/components/dashboard-booking-checkin.tsx');
+assert.ok(dashboard.includes('onClick={() => setBookingCheckInId(booking.id)}'), 'Booking row opens Dashboard modal');
+assert.ok(dashboard.includes('<DashboardBookingCheckIn') && dashboard.includes('transactionId={bookingCheckInId}'), 'Selected booking reaches local modal');
+assert.ok(dashboardModal.includes('if (busy || !actionable || !bill || bill.sisa > 0) return;'), 'Dashboard modal blocks check-in until full payment');
+assert.ok(dashboardModal.includes("isTraining ? 'check_in_training_booking' : 'check_in_booking'"), 'Dashboard modal uses secured booking RPC');
 assert.ok(!dashboard.includes('check_in_booking'), 'Dashboard must not write transaction or start a second RPC flow');
 assert.ok(booking.includes('checkin?: string'),'Deep link is validated');
 assert.ok(booking.includes('dashboardCheckInOpened.current === bookingToCheckIn'),'No duplicated modal entry');
