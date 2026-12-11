@@ -42,8 +42,8 @@ export function createRememberMeAuthStorage({
   persistent,local,tab,sessionKey,
 }:{
   persistent:PreviewAuthStorage;
-  local?:WritableStorage;
-  tab?:WritableStorage;
+  local?:WritableStorage|undefined;
+  tab?:WritableStorage|undefined;
   sessionKey:string;
 }) {
   let remember=readPreference(local);
