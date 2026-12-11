@@ -25,7 +25,6 @@ import {
   Sparkles,
   ChevronRight,
   ChevronLeft,
-  ChevronDown,
   Receipt,
   BarChart3,
   Target,
@@ -2010,9 +2009,7 @@ function TargetOmzet({ realisasi, standard, bonus, targetLegacy, canEdit, onUbah
   );
 }
 
-// Keep the native <PremiumSelect aria-label="Pilihan pengeluaran"> mounted across the Dashboard's 1-second timer updates.
-// A component declared inside FormulirPengeluaran would get a new identity on each
-// parent render and force Android's native choice sheet to close unexpectedly.
+// Keep the premium dropdown mounted across Dashboard timer updates.
 function PilihPengeluaran({ nilai, ubah, daftar, kosong, daftarSiap, loading, kelasInput }: {
   nilai: string;
   ubah: (v: string) => void;
@@ -2024,7 +2021,7 @@ function PilihPengeluaran({ nilai, ubah, daftar, kosong, daftarSiap, loading, ke
 }) {
   return (
     <div className="relative mt-1">
-      <select required disabled={!daftarSiap || daftar.length === 0} value={nilai}
+      <PremiumSelect aria-label={kosong} required disabled={!daftarSiap || daftar.length === 0} value={nilai}
         onChange={(e) => ubah(e.target.value)} data-placeholder={!nilai}
         className={`${kelasInput} ci-operational-select appearance-none pr-10 disabled:opacity-60`}>
         <option value="" disabled hidden>{!daftarSiap ? (loading ? "Memuat…" : "Belum tersedia") : daftar.length ? kosong : "Daftar belum dibuat Owner"}</option>

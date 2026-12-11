@@ -91,6 +91,15 @@ const fixture = async function () {
   change(room, '');
   await submit();
   check(Boolean(feedback()), 'Feedback works after form changes');
+  const proxyTrigger = document.createElement('button');
+  proxyTrigger.type = 'button'; proxyTrigger.id = 'premium-test-trigger'; proxyTrigger.textContent = 'Pilih kamar';
+  room.parentElement.insertBefore(proxyTrigger, room);
+  room.setAttribute('data-b25-select-proxy', proxyTrigger.id);
+  room.hidden = true; room.style.display = 'none';
+  await submit();
+  check(document.activeElement === proxyTrigger && proxyTrigger.getAttribute('aria-invalid') === 'true' && Boolean(feedback()), 'Hidden native proxy blocks submission and focuses visible custom trigger');
+  change(room, '02'); await settle();
+  check(!feedback() && !proxyTrigger.hasAttribute('data-b25-invalid'), 'Valid proxy clears visible error');
   stop();
   check(!feedback() && !room.hasAttribute('data-b25-invalid'), 'Unmount cleans up feedback and field state');
 };
