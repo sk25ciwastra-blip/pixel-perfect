@@ -1,3 +1,4 @@
+import { PremiumSelect } from '@/components/premium-select';
 import { useRef, useState } from 'react';
 import { AlertTriangle, Pencil, Trash2 } from 'lucide-react';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -116,14 +117,14 @@ export function ExpenseMutationDialog({ selected, categoryChoices, purposeChoice
       </div>
       <div className="expense-mutation-fields">
         <label className="expense-mutation-label">Jenis pengeluaran
-          <select value={category} disabled={busy} onChange={e => setCategory(e.target.value)} className="expense-mutation-input">
+          <PremiumSelect aria-label="Jenis pengeluaran" value={category} disabled={busy} onChange={e => setCategory(e.target.value)} className="expense-mutation-input">
             {[...new Set([expense.category, ...categoryChoices])].map(value=><option key={value} value={value}>{value}</option>)}
-          </select>
+          </PremiumSelect>
         </label>
         <label className="expense-mutation-label">Keperluan
-          <select value={purpose} disabled={busy} onChange={e => setPurpose(e.target.value)} className="expense-mutation-input">
+          <PremiumSelect aria-label="Keperluan" value={purpose} disabled={busy} onChange={e => setPurpose(e.target.value)} className="expense-mutation-input">
             {[...new Set([initial.keperluan, ...purposeChoices])].filter(Boolean).map(value=><option key={value} value={value}>{value}</option>)}
-          </select>
+          </PremiumSelect>
         </label>
         <label className="expense-mutation-label">Catatan
           <textarea value={note} disabled={busy} onChange={e => setNote(e.target.value)}

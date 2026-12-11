@@ -34,7 +34,7 @@ test('empty room type/room/package shows helpful closed text, not a selectable m
   expect(form).toContain('typesWithRooms.map');
   expect(form).toContain('roomsOfType.map');
   expect(form).toContain('paketUrut.map');
-  expect(form).toContain('select required');
+  expect(form).toContain('<PremiumSelect aria-label="Tipe Kamar" required');
   expect(form).toContain('selectedPackageUnavailable');
 });
 

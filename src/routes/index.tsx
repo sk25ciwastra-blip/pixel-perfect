@@ -1,3 +1,4 @@
+import { PremiumSelect } from '@/components/premium-select';
 import { usePremiumConfirmation } from '@/components/premium-confirmation';
 import { rpc } from "@/lib/data-live";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -2009,7 +2010,7 @@ function TargetOmzet({ realisasi, standard, bonus, targetLegacy, canEdit, onUbah
   );
 }
 
-// Keep the native <select> mounted across the Dashboard's 1-second timer updates.
+// Keep the native <PremiumSelect aria-label="Pilihan pengeluaran"> mounted across the Dashboard's 1-second timer updates.
 // A component declared inside FormulirPengeluaran would get a new identity on each
 // parent render and force Android's native choice sheet to close unexpectedly.
 function PilihPengeluaran({ nilai, ubah, daftar, kosong, daftarSiap, loading, kelasInput }: {
@@ -2028,8 +2029,7 @@ function PilihPengeluaran({ nilai, ubah, daftar, kosong, daftarSiap, loading, ke
         className={`${kelasInput} ci-operational-select appearance-none pr-10 disabled:opacity-60`}>
         <option value="" disabled hidden>{!daftarSiap ? (loading ? "Memuat…" : "Belum tersedia") : daftar.length ? kosong : "Daftar belum dibuat Owner"}</option>
         {daftar.map((o) => <option key={o.id} value={o.name}>{o.name}</option>)}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      </PremiumSelect>
     </div>
   );
 }

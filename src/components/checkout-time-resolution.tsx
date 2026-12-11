@@ -1,3 +1,4 @@
+import { PremiumSelect } from '@/components/premium-select';
 import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, ClockAlert, CreditCard, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -206,12 +207,12 @@ export function CheckoutTimeResolution({
       </dl>
       {mode === 'extend' && <label className="co-time-field">
         PILIH PAKET TAMBAHAN
-        <select className="co-time-control" value={packageId} disabled={busy} onChange={e => {
+        <PremiumSelect aria-label="Paket tambahan" className="co-time-control" value={packageId} disabled={busy} onChange={e => {
           setPackageId(e.target.value); setSplit(''); resetRequest();
         }}>
           <option value="">Pilih durasi Extend</option>
           {available.map(p => <option key={p.id} value={p.id}>{p.name} · {p.duration_minutes} menit</option>)}
-        </select>
+        </PremiumSelect>
       </label>}
       {mode === 'overtime' && <p className="co-time-info">
         Overtime dikenakan Rp50.000 per jam berjalan setelah toleransi 15 menit.
