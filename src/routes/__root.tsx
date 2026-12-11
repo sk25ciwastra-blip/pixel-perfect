@@ -19,6 +19,8 @@ import { PeranProvider } from "../lib/peran";
 import { Opening } from "../components/opening";
 import logoBaturaden from "../assets/logo-baturaden-25.png.asset.json";
 import { installLiveAutoCapitalization } from "../lib/live-auto-capitalization";
+import { installPremiumFormValidation } from "../lib/premium-form-validation";
+import "../components/premium-form-validation.css";
 import { Toaster } from "../components/ui/sonner";
 import { registerOfflineSafePwa } from "../lib/pwa";
 import { PremiumConfirmationProvider } from "@/components/premium-confirmation";
@@ -154,6 +156,7 @@ function RootComponent() {
   // Covers all operational screens and Radix portals, including raw <input>
   // controls not rendered through the shared Input component.
   useEffect(() => installLiveAutoCapitalization(document), []);
+  useEffect(() => installPremiumFormValidation(document), []);
   useEffect(() => registerOfflineSafePwa(), []);
 
   return (
