@@ -36,3 +36,9 @@
   .b25-select-content[data-state="open"] { animation:b25-select-in 120ms ease-out; }
 }
 @keyframes b25-select-in { from {opacity:0;transform:translateY(-2px)} to {opacity:1;transform:translateY(0)} }
+
+.fk-input > .b25-select-trigger { padding-left:40px; font-size:13px; min-height:36px; border-radius:6px; }
+.ta-filtres > .b25-select-trigger { width:auto; flex:1 1 0; min-height:36px; font-size:13px; }
+.lp-select > .b25-select-trigger { flex:1; }
+.b25-select-trigger[data-state="open"] .b25-select-chevron { transform:rotate(180deg); }
+@media(max-width:600px) { .ta-filtres > .b25-select-trigger { font-size:11px; padding-inline:5px; } }

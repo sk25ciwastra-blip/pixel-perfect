@@ -1,3 +1,4 @@
+import { PremiumSelect } from '@/components/premium-select';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, ChevronRight, Clock3, Fan, Info, Layers, ShieldAlert, Wrench, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -242,11 +243,11 @@ export function PerawatanBerkala({
             Untuk layanan saat tamu menginap, diperlukan mekanisme izin akses yang diaudit.</p>}
           {!readOnly && !task.blocked && <>
             {canAssign && <label className="hk-v3-maintenance-field">Pelaksana
-              <select value={performedBy} onChange={event=>setPerformedBy(event.target.value)}>
+              <PremiumSelect aria-label="Petugas Housekeeping" value={performedBy} onChange={event=>setPerformedBy(event.target.value)}>
                 <option value="">{mustAssign ? 'Pilih petugas Housekeeping' : 'Saya sendiri'}</option>
                 {employees.rows.filter(item => item.active && item.position==='housekeeping')
                   .map(item=><option value={item.user_id} key={item.user_id}>{item.name}</option>)}
-              </select></label>}
+              </PremiumSelect></label>}
             <label className="hk-v3-maintenance-field">Catatan (opsional)
               <textarea rows={2} value={note} disabled={busy || uncertain} onChange={event=>setNote(event.target.value)}
                 placeholder="Catat kondisi setelah pekerjaan dilakukan" /></label>

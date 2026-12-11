@@ -8,7 +8,7 @@ assert.ok(component.includes('!option.props.hidden'));
 assert.ok(component.includes('!item.props.disabled'));
 assert.ok(component.includes('data-b25-select-proxy={id}'));
 assert.ok(component.includes('required={required ?? false}') && component.includes('disabled={disabled ?? false}'));
-assert.ok(component.includes('value={value}') && component.includes('onChange({ target: { value: option.props.value } })'));
+assert.ok(component.includes("value={selected ? value : ''}") && component.includes('change(optionValue(option))') && component.includes('onChange?.({ target: { value: next } })'));
 const validation = read('src/lib/premium-form-validation.ts');
 assert.ok(validation.includes("field.getAttribute('data-b25-select-proxy')"));
 assert.ok(validation.includes('target.focus({ preventScroll: true })'));

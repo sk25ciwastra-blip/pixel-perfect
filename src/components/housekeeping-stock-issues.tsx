@@ -1,3 +1,4 @@
+import { PremiumSelect } from '@/components/premium-select';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -80,8 +81,8 @@ function Pager({ page, count, change }: { page: number; count: number; change: (
   </div>;
 }
 
-function Options({ values }: { values: Record<string, string> }) {
-  return <>{Object.entries(values).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</>;
+function optionRows(values: Record<string, string>) {
+  return Object.entries(values).map(([value, label]) => <option key={value} value={value}>{label}</option>);
 }
 
 const field = 'grid min-w-0 gap-1';
@@ -208,9 +209,9 @@ function ItemRow({ item, owner, scope }: { item: Item; owner: boolean; scope: st
     {owner && <>
       <details><summary className="cursor-pointer text-gold">Sesuaikan stok</summary>
         <ActionForm action="adjust" fields={<div className="grid gap-3 sm:grid-cols-2">
-          <label className={field}>Jenis perubahan<select name="direction" className={select}>
+          <label className={field}>Jenis perubahan<PremiumSelect aria-label="Jenis perubahan" name="direction" className={select}>
             <option value="add">Tambah</option><option value="subtract">Kurangi</option>
-          </select></label>
+          </PremiumSelect></label>
           <label className={field}>Jumlah ({item.unit})<Input className="text-foreground" name="quantity" type="number" required min={1} max={2147483647} step={1} /></label>
         </div>} payload={form => ({
           supplyId: item.id, quantity: Number(textValue(form, 'quantity')) * (textValue(form, 'direction') === 'subtract' ? -1 : 1),
@@ -230,19 +231,19 @@ function ItemRow({ item, owner, scope }: { item: Item; owner: boolean; scope: st
 function ReportForm({ rooms, items }: { rooms: RoomOption[]; items: Item[] }) {
   const [category, setCategory] = useState('');
   return <ActionForm action="report" label="Kirim laporan" onReset={() => setCategory('')} fields={<div className="grid gap-3 sm:grid-cols-2">
-    <label className={field}>Kategori<select name="category" required className={select}
+    <label className={field}>Kategori<PremiumSelect aria-label="Kategori" name="category" required className={select}
       value={category} onChange={event => setCategory(event.target.value)}>
-      <option value="">Pilih kategori</option><Options values={categories} />
-    </select></label>
-    <label className={field}>Prioritas<select name="priority" className={select} defaultValue="normal"><Options values={priorities} /></select></label>
-    <label className={field}>Nomor kamar (opsional)<select name="roomId" className={select}>
+      <option value="">Pilih kategori</option>{optionRows(categories)}
+    </PremiumSelect></label>
+    <label className={field}>Prioritas<PremiumSelect aria-label="Prioritas" name="priority" className={select} defaultValue="normal">{optionRows(priorities)}</PremiumSelect></label>
+    <label className={field}>Nomor kamar (opsional)<PremiumSelect aria-label="Nomor kamar" name="roomId" className={select}>
       <option value="">Pilih kamar</option>{rooms.map(room => <option key={room.id} value={room.id}>{room.room_number}</option>)}
-    </select></label>
+    </PremiumSelect></label>
     <label className={field}>Area (opsional)<Input className="text-foreground" name="area" maxLength={100} /></label>
     {(category === 'pemakaian' || category === 'kekurangan') &&
-      <label className={field}>Perlengkapan (opsional)<select name="supplyId" className={select}>
+      <label className={field}>Perlengkapan (opsional)<PremiumSelect aria-label="Perlengkapan" name="supplyId" className={select}>
         <option value="">Pilih perlengkapan</option>{items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-      </select></label>}
+      </PremiumSelect></label>}
   </div>} payload={form => ({
     category: textValue(form, 'category'), priority: textValue(form, 'priority'), roomId: optional(form, 'roomId'),
     area: optional(form, 'area'), supplyId: optional(form, 'supplyId'), note: textValue(form, 'note'),
@@ -263,9 +264,9 @@ function IssueRow({ issue, items, review, scope }: { issue: Issue; items: Item[]
     {review && issue.status !== 'SELESAI' &&
       <details><summary className="cursor-pointer text-gold">Tindak lanjuti</summary>
         <ActionForm action="follow_up" key={issue.status} fields={<label className={field}>Status
-          <select name="status" className={select}>
+          <PremiumSelect aria-label="Status tindak lanjut" name="status" className={select}>
             <option value={issue.status}>Tetap {statuses[issue.status]}</option><option value={next}>{statuses[next]}</option>
-          </select>
+          </PremiumSelect>
         </label>} payload={form => ({
           issueId: issue.id, expectedStatus: issue.status, status: textValue(form, 'status'), note: textValue(form, 'note'),
         })} />
@@ -336,10 +337,10 @@ export function HousekeepingStockIssues({ summary, owner, review, rooms, mainten
           {issues.isSuccess && <details><summary className="cursor-pointer text-gold">Laporkan kendala, pemakaian, atau kekurangan</summary>
             <ReportForm rooms={rooms} items={items} />
           </details>}
-          <label className={field}>Status laporan<select className={select} value={status} onChange={event => {
+          <label className={field}>Status laporan<PremiumSelect aria-label="Status laporan" className={select} value={status} onChange={event => {
             setStatus(event.target.value as Issue['status']);
             setPage(0);
-          }}><Options values={statuses} /></select></label>
+          }}>{optionRows(statuses)}</PremiumSelect></label>
           {issues.isSuccess && <>
             {issues.data.rows.length === 0 && <p>Belum ada laporan pada halaman ini untuk status tersebut.</p>}
             <ul className="space-y-2">{issues.data.rows.map(issue => <IssueRow key={issue.id} issue={issue} items={items} review={review} scope={scope} />)}</ul>

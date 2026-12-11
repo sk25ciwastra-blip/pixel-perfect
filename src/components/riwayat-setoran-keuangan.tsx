@@ -1,3 +1,4 @@
+import { PremiumSelect } from '@/components/premium-select';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ClipboardList, CheckCircle2, Clock3 } from 'lucide-react';
@@ -67,12 +68,12 @@ export function RiwayatSetoranKeuangan({ deposits, sessions, employees, banks, l
         </div>
       </div>
       <div className="kf-setoran-history-filters">
-        <select aria-label="Filter status Setoran" value={filter}
+        <PremiumSelect aria-label="Filter status Setoran" value={filter}
           onChange={e=>{setFilter(e.target.value);setPage(0);}}>
           <option value="SEMUA">Semua status</option>
           {(['DITERIMA', 'MENUNGGU_KONFIRMASI_OWNER'] as const).map(status =>
             <option key={status} value={status}>{labels[status]}</option>)}
-        </select>
+        </PremiumSelect>
         <input aria-label="Cari Setoran" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}
           placeholder="Cari tanggal sesi, petugas, metode, atau referensi" />
       </div>

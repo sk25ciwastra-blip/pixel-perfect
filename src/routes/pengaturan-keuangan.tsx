@@ -1,3 +1,4 @@
+import { PremiumSelect } from '@/components/premium-select';
 import { RupiahInput } from '@/components/rupiah-input';
 import { createFileRoute } from '@tanstack/react-router';
 import { SubPengaturan } from '@/components/pengaturan-sub';
@@ -105,9 +106,9 @@ function HalamanPengaturanKeuangan() {
           {(financeSettings.error || commissionConfigs.error) && <p role="alert" className="mb-3 text-sm text-destructive">{financeSettings.error || commissionConfigs.error}</p>}
           <div className="space-y-4">
             <label className="block text-sm font-semibold">Ketentuan minimum DP
-              <select value={minimumDpMode} onChange={e => setMinimumDpMode(e.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-input bg-background/70 px-3 text-sm">
+              <PremiumSelect aria-label="Mode minimum DP" value={minimumDpMode} onChange={e => setMinimumDpMode(e.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-input bg-background/70 px-3 text-sm">
                 <option value="AMOUNT">Minimum nominal</option><option value="PERCENTAGE">Minimum persentase</option>
-              </select>
+              </PremiumSelect>
             </label>
             <label className="block text-sm font-semibold">Nilai minimum DP {minimumDpMode === 'PERCENTAGE' ? '(%)' : '(Rp)'}
               {minimumDpMode === 'PERCENTAGE' ? (
@@ -118,9 +119,9 @@ function HalamanPengaturanKeuangan() {
             </label>
             <div className="h-px bg-gold/20" />
             <label className="block text-sm font-semibold">Ketentuan komisi
-              <select value={commissionMode} onChange={e => setCommissionMode(e.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-input bg-background/70 px-3 text-sm">
+              <PremiumSelect aria-label="Mode komisi" value={commissionMode} onChange={e => setCommissionMode(e.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-input bg-background/70 px-3 text-sm">
                 <option value="OFF">Komisi OFF</option><option value="PERCENTAGE">Persentase</option><option value="PER_ROOM">Per kamar</option>
-              </select>
+              </PremiumSelect>
             </label>
             {commissionMode === 'PERCENTAGE' && <label className="block text-sm font-semibold">Tarif komisi (%)
               <input value={commissionRate} onChange={e => setCommissionRate(e.target.value)} type="number" min="0" max="100" step="0.01" className="mt-1.5 h-11 w-full rounded-lg border border-input bg-background/70 px-3 text-sm" />
