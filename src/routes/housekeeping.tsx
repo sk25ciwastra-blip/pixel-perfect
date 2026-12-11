@@ -3,7 +3,7 @@ import { usePremiumConfirmation } from '@/components/premium-confirmation';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BedDouble, Brush, CheckCircle2, ChevronDown, ChevronRight, ClipboardCheck,
+  BedDouble, Brush, CheckCircle2, ChevronRight, ClipboardCheck,
   ClipboardList, Clock3, History, Info, Package, TriangleAlert, X,
 } from 'lucide-react';
 import { Kerangka } from '@/components/kerangka';
@@ -274,12 +274,12 @@ function Halaman() {
               <option value="all">Semua Status</option>
               {Object.entries(statusLabel).map(([value, label]) =>
                 <option key={value} value={value}>{label}</option>)}
-            </PremiumSelect><ChevronDown aria-hidden="true" /></span></label>
+            </PremiumSelect></span></label>
             <label>Tipe Kamar <span><PremiumSelect aria-label="Tipe kamar" value={typeFilter} onChange={event => setTypeFilter(event.target.value)}>
               <option value="all">Semua Tipe</option>
               {roomTypes.rows.filter(type => activeRooms.some(room => room.room_type_id === type.id))
                 .map(type => <option key={type.id} value={type.id}>{type.name}</option>)}
-            </PremiumSelect><ChevronDown aria-hidden="true" /></span></label>
+            </PremiumSelect></span></label>
           </div>}
           {rooms.loading ? <p className="hk-v2-empty">Memuat status kamar…</p> :
             rooms.error ? <p role="alert" className="hk-v2-empty">Data kamar gagal dimuat. Muat ulang halaman.</p> :
