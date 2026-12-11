@@ -242,7 +242,7 @@ export function receiptHtml(data: ReceiptPrintData) {
         ? row("Scheduled Check-in", s.scheduled_check_in) +
           row("Scheduled Check-out", s.scheduled_check_out)
         : row("Actual Check-in", s.actual_check_in) +
-          row("Estimated Check-out", s.actual_check_out || "—")),
+          row("Estimated Check-out", s.estimated_check_out || s.actual_check_out || "—")),
     description:
       '<table class="description"><colgroup><col class="item-col"><col class="package-col"><col class="amount-col"></colgroup>' +
       '<thead><tr><th scope="col">DESCRIPTION</th><th scope="col">PACKAGE</th><th scope="col">AMOUNT</th></tr></thead><tbody>' +

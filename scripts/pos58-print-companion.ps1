@@ -214,6 +214,7 @@ function Assert-OfficialPreview($data, [switch]$Physical) {
     }
     if ($sumCharges -gt [long]$data.total_bill) { throw 'Rincian biaya melebihi total tagihan.' }
     if ($hasRefund -and -not (Test-OfficialMoney $data.refund_total)) { throw 'Nominal refund tidak valid.' }
+    if ($data.total_paid -gt $data.total_bill -or $data.outstanding_balance -ne ($data.total_bill - $data.total_paid)) { throw 'Total bersih dan sisa tagihan tidak cocok.' }
     if (-not (Test-OfficialTime $data.check_in) -or ($null -ne $data.check_out -and -not (Test-OfficialTime $data.check_out))) {
         throw 'Waktu pratinjau tidak valid.'
     }
@@ -300,6 +301,7 @@ function Invoke-DemoRender($data, [switch]$Submit, [string]$OutputPath) {
     if ($data.schema -cin @('pos58-official-preview-v1','pos58-official-print-v1')) {
         $copy = if ($data.print_no -gt 1) { 'SALINAN ' + ($data.print_no - 1) } else { '' }
         $payment = $data.current_payment
+        $checkoutText = if ($data.check_out) { $data.check_out } else { 'Tidak tercatat' }
         if ($data.layout -ceq 'compact_charge') {
             $labels = @{ extra_guest = 'TAMBAH TAMU'; extend = 'EXTEND'; overtime = 'OVERTIME' }
             $lines = @(
@@ -318,11 +320,11 @@ function Invoke-DemoRender($data, [switch]$Submit, [string]$OutputPath) {
             "No. transaksi: $($data.transaction_number)", "Registrasi: $($data.registration_number)",
             "Referensi: $($data.payment_reference)", "Jenis: $($data.transaction_type)",
             "Kamar $($data.room) - $($data.room_type)", "Paket: $($data.package_name)",
-            "Check-in: $($data.check_in)", "Check-out snapshot: $($data.check_out)",
+            "Check-in: $($data.check_in)", "Check-out snapshot: $checkoutText",
             "Pembayaran: $($payment.kind) - $($payment.method)",
             "Nominal: Rp $($payment.amount.ToString('N0',$culture))", "Waktu bayar: $($payment.created_at)",
             "Total tagihan: Rp $($data.total_bill.ToString('N0',$culture))",
-            "Total dibayar: Rp $($data.total_paid.ToString('N0',$culture))",
+            "Total dibayar bersih: Rp $($data.total_paid.ToString('N0',$culture))",
             "Sisa tagihan: Rp $($data.outstanding_balance.ToString('N0',$culture))",
             "Tamu tambahan: Rp $($data.extra_guest_charge.ToString('N0',$culture))",
             "Status: $($data.payment_status)", "Nomor cetak: $($data.print_no)"

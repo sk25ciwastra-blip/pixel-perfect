@@ -22,6 +22,17 @@ grant execute on function public.record_receipt_print_result(uuid,text,text,text
 drop table b25_receipt_internal.gdi_evidence;
 drop table b25_receipt_internal.gdi_request_terminal;
 drop table b25_receipt_internal.gdi_terminals;
+-- Restore only the exact patched issuer, refuse drift.
+do $restore$
+declare saved b25_receipt_internal.issuer_backup%rowtype;
+begin
+  select * into strict saved from b25_receipt_internal.issuer_backup where singleton;
+  if md5(pg_get_functiondef('public.issue_payment_receipt(uuid)'::regprocedure)) <> saved.patched_hash
+    then raise exception 'Issuer changed since migration; stop rollback'; end if;
+  execute saved.definition;
+end
+$restore$;
+drop table b25_receipt_internal.issuer_backup;
 drop schema b25_receipt_internal;
 alter table public.receipt_print_requests drop constraint receipt_print_requests_status_check;
 alter table public.receipt_print_requests add constraint receipt_print_requests_status_check
