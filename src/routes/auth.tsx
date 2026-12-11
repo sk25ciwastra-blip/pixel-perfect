@@ -71,7 +71,7 @@ function Auth() {
 
               <form onSubmit={submit} className="mt-4 space-y-3">
                 <div>
-                  <label htmlFor="login-email" className="flex items-center gap-3 text-[15px] font-bold text-foreground"><Mail className="h-5 w-5 text-gold" />Email Karyawan</label>
+                  <label htmlFor="login-email" className="flex items-center gap-3 text-[15px] font-bold text-foreground"><Mail className="h-5 w-5 text-gold" />Email</label>
                   <div className="relative mt-1.5">
                     <Mail className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gold" />
                     <input id="login-email" required type="email" autoComplete="username" placeholder="nama@email.com" aria-describedby="petunjuk-email" value={email} onChange={e => setEmail(e.target.value)} className={input} />
