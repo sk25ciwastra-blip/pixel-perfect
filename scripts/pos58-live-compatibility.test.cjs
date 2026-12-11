@@ -28,7 +28,7 @@ test('LIVE compatibility review preserves legacy issuance and receipt records, r
       alter table public.receipt_print_requests drop constraint receipt_print_requests_check;
       alter table public.receipt_print_requests add constraint receipt_print_requests_status_check check(status in ('REQUESTED','PRINT_DIALOG_OPENED','CONFIRMED','FAILED','UNKNOWN'));
       create or replace function public.issue_payment_receipt(_payment_id uuid) returns uuid
-      language plpgsql security definer set search_path=pg_catalog,public as $
+      language plpgsql security definer set search_path=pg_catalog,public as $$
       declare payment_row record; v_template_kind text := 'WALK_IN'; snapshot jsonb; receipt uuid;
       begin
         if not coalesce(public.can_frontdesk(auth.uid()),false) then raise exception 'Access denied' using errcode='42501'; end if;
@@ -40,7 +40,7 @@ test('LIVE compatibility review preserves legacy issuance and receipt records, r
         if receipt is null then raise exception 'Missing fixture' using errcode='22023'; end if;
         return receipt;
       end;
-      $;
+      $$;
       grant execute on function public.issue_payment_receipt(uuid) to authenticated;
       grant execute on function public.request_receipt_print(uuid,uuid) to authenticated;
       grant execute on function public.record_receipt_print_result(uuid,text,text,text,boolean) to authenticated;
