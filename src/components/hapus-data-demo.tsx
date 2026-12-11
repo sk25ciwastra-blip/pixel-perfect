@@ -82,7 +82,7 @@ export function TombolHapusDemo({ kind, id, code, name, amount, onDeleted }: Pro
       <Button type="button" variant="ghost" size="icon" className={arsip ? 'size-8 shrink-0' : 'size-8 shrink-0 text-destructive'} data-owner-delete={!arsip || undefined}
         aria-label={`${aksi} ${code}`} title={aksi}>{arsip ? <Archive className="size-4" /> : <Trash2 className="size-4" />}</Button>
     </DialogTrigger>
-    <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-xl">
+    <DialogContent hideCloseButton onInteractOutside={event => event.preventDefault()} onEscapeKeyDown={event => event.preventDefault()} className="w-[calc(100%-2rem)] max-w-md rounded-xl">
       <DialogTitle>{arsip ? 'Arsip DEMO' : `${aksi} ${karyawan ? 'karyawan' : 'transaksi'} DEMO`}</DialogTitle>
       <DialogDescription>
         {arsip ? 'Transaksi akan disembunyikan dari Daftar Transaksi, Booking, dan Dashboard. Keuangan dan Laporan tetap menyertakan riwayatnya, termasuk pembayaran dan saldo. Struk dan Housekeeping tetap tersimpan.'

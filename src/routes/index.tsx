@@ -1951,7 +1951,7 @@ function TargetOmzet({ realisasi, standard, bonus, targetLegacy, canEdit, onUbah
       </div>
 
       <Dialog open={canEdit && ubah} onOpenChange={setUbah}>
-        <DialogContent className="max-h-[90dvh] w-[calc(100vw-2rem)] max-w-[430px] gap-3 overflow-y-auto rounded-2xl border border-gold/35 bg-navy-deep p-5 text-foreground shadow-2xl sm:p-6">
+        <DialogContent hideCloseButton onInteractOutside={event => event.preventDefault()} onEscapeKeyDown={event => event.preventDefault()} className="max-h-[90dvh] w-[calc(100vw-2rem)] max-w-[430px] gap-3 overflow-y-auto rounded-2xl border border-gold/35 bg-navy-deep p-5 text-foreground shadow-2xl sm:p-6">
           <DialogHeader>
             <DialogTitle className="font-serif text-xl text-gold-light">Atur Target Omzet Bulanan</DialogTitle>
             <DialogDescription className="text-xs leading-relaxed text-muted-foreground">
@@ -1993,7 +1993,7 @@ function TargetOmzet({ realisasi, standard, bonus, targetLegacy, canEdit, onUbah
               Ini hanya indikator omzet, bukan pembayaran bonus otomatis. Pengaturan bersama disimpan oleh Owner untuk semua karyawan.
             </p>
             <DialogFooter className="gap-2 sm:gap-2">
-              <button type="button" onClick={() => setUbah(false)}
+              <button type="button" disabled={saving} onClick={() => setUbah(false)}
                 className="h-10 rounded-lg border border-gold/25 px-4 text-sm font-semibold text-foreground hover:border-gold/60">
                 Batal
               </button>

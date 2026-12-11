@@ -95,7 +95,7 @@ export function OfferQueue({ selected, select, owner, conversionAllowed, convert
     </button>
 
     <Dialog open={listOpen && !selected} onOpenChange={open => { if (!open) setListOpen(false); }}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-1.25rem)] max-w-4xl overflow-y-auto rounded-[22px] border border-[#deca9f] bg-[#fffaf0] text-[#2c251b] shadow-[0_22px_60px_rgba(22,17,12,.26)]">
+      <DialogContent hideCloseButton className="max-h-[calc(100dvh-2rem)] w-[calc(100%-1.25rem)] max-w-4xl overflow-y-auto rounded-[22px] border border-[#deca9f] bg-[#fffaf0] text-[#2c251b] shadow-[0_22px_60px_rgba(22,17,12,.26)]">
         <div className="rounded-xl bg-[#292119] px-4 py-4 text-[#fff5e5]"><p className="mb-1 text-[10px] font-semibold uppercase tracking-[.16em] text-[#dabc7e]">Baturaden 25 Homestay · Operasional</p><DialogTitle className="font-serif text-xl">Reservasi Menunggu</DialogTitle></div>
         <DialogDescription className="text-[var(--premium-ink)]">Antrean permintaan reservasi yang belum menjadi Booking resmi. Kamar tetap tersedia hingga pembayaran diverifikasi.</DialogDescription>
         {list.isPending && <p role="status" className="py-6 text-sm">Memuat reservasi…</p>}
