@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import '@/components/tambah-tamu-reference.css';
-import { CheckCircle2, CreditCard, FileText, Printer, UserRoundPlus, X } from 'lucide-react';
+import { CheckCircle2, CreditCard, FileText, Printer, UserRoundPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RupiahInput } from '@/components/rupiah-input';
 import { rpc } from '@/lib/data-live';
@@ -233,9 +233,7 @@ export function TambahTamuAction({
             <h2 className="extra-guest-heading">{success ? 'Tambah Tamu Berhasil!' : 'Tambah Tamu'}</h2>
             <p className="extra-guest-subtitle">{transactionNumber} · {status === 'booking' ? 'Booking' : 'Sedang Menginap'}</p>
           </div>
-          <Button type="button" variant="outline" size="icon" className="extra-guest-close" aria-label="Tutup" onClick={close} disabled={busy || Boolean(actionBusy)}>
-            <X className="size-4"/>
-          </Button>
+          
         </header>
         {success
           ? <div className="extra-guest-success space-y-3">

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { BedDouble, CalendarDays, CheckCircle2, Clock3, ClockAlert, FileText, LogOut, ShieldCheck, UserRound, X, RefreshCcw, CalendarPlus } from 'lucide-react';
+import { BedDouble, CalendarDays, CheckCircle2, Clock3, ClockAlert, FileText, LogOut, ShieldCheck, UserRound, RefreshCcw, CalendarPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PopupBerhasil } from '@/components/check-in-berhasil';
 import { checkoutTimeWindow } from '@/lib/checkout-time-policy';
@@ -50,11 +50,9 @@ export function KonfirmasiCheckout({ checkout, processing, error, onClose, onCon
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [processing, onClose]);
 
-  return <div className="cib-overlay" onMouseDown={e => {
-    if (!processing && e.target === e.currentTarget) onClose();
-  }}>
+  return <div className="cib-overlay">
     <section className="cib-popup co-popup co-confirm" role="dialog" aria-modal="true" aria-labelledby="co-title" aria-describedby="co-description">
-      <Button type="button" variant="ghost" size="icon" className="cib-close" aria-label="Tutup konfirmasi Check-out" disabled={processing} onClick={onClose}><X className="size-4" /></Button>
+      
       <div className="cib-logo">
         <img src={logoPopup.url} alt="Baturaden 25 Homestay" />
         <div className="cib-manajemen" aria-hidden="true"><span /><b>MANAGEMENT</b><span /></div>

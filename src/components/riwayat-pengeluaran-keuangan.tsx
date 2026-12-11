@@ -332,7 +332,7 @@ export function RiwayatPengeluaranKeuangan({ isTraining, position }: {
         aria-labelledby="expense-audit-title">
         <div className="expense-mutation-heading">
           <div><p>AUDIT KEUANGAN</p><h2 id="expense-audit-title"><History size={20}/>Riwayat Koreksi Pengeluaran</h2></div>
-          <Button type="button" variant="ghost" size="icon" onClick={() => setAuditOpen(false)} aria-label="Tutup Riwayat Koreksi"><X size={18}/></Button>
+          
         </div>
         {auditHistory.isLoading && <p className="py-4 text-sm">Memuat riwayat koreksi…</p>}
         {auditHistory.error && <p role="alert" className="expense-mutation-error">{auditHistory.error instanceof Error ? auditHistory.error.message : 'Riwayat audit tidak tersedia'}</p>}

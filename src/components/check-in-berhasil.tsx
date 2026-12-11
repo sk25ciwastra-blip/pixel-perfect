@@ -17,7 +17,7 @@ export function PopupBerhasil({ title, subtitle, number, children, onClose }: {
 }) {
   return <div className="cib-overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
     <section className="cib-popup" role="dialog" aria-modal="true" aria-labelledby="cib-title">
-      <Button type="button" variant="ghost" size="icon" className="cib-close" aria-label="Tutup" onClick={onClose}><X className="size-4" /></Button>
+      
       <div className="cib-logo">
         <img src={logoPopup.url} alt="Baturaden 25 Homestay" />
         <div className="cib-manajemen" aria-hidden="true"><span /><b>MANAGEMENT</b><span /></div>
@@ -113,5 +113,6 @@ export function CheckInBerhasil({ transactionNumber, room, roomType, packageName
         </Popover>
       </div>
       <p className="cib-reminder"><ShieldCheck />Pastikan setiap tamu menerima bukti pembayaran resmi, baik dalam bentuk digital maupun struk cetak.</p>
+      <div className="cib-actions cib-actions-single"><Button type="button" className="cib-digital" onClick={onClose}>Tutup</Button></div>
   </PopupBerhasil>;
 }

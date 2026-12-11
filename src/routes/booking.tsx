@@ -8,7 +8,7 @@ import '@/components/transaksi-warm.css';
 import '@/components/booking-transaksi-table.css';
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarPlus, X, Search, CalendarDays, ArrowUpDown, Phone, Circle, Settings2, ArrowLeftRight, Eye, History } from 'lucide-react';
+import { CalendarPlus, Search, CalendarDays, ArrowUpDown, Phone, Circle, Settings2, ArrowLeftRight, Eye, History } from 'lucide-react';
 import { Kerangka } from '@/components/kerangka';
 import { RupiahInput } from '@/components/rupiah-input';
 import { FormulirPemesanan } from '@/components/formulir-pemesanan';
@@ -989,7 +989,7 @@ Terima kasih.`;
                 <h2 className="extra-guest-heading">Pindah Kamar {transferBooking.status === 'booking' ? 'Booking' : 'Saat Menginap'}</h2>
                 <p className="extra-guest-subtitle">{transferBooking.transaction_number} · Kamar {transferSourceRoom?.room_number ?? '—'}</p>
               </div>
-              <Button type="button" variant="outline" size="icon" className="extra-guest-close" onClick={closeRoomTransfer} disabled={transferBusy} aria-label="Tutup pemindahan"><X className="size-4"/></Button>
+              
             </div>
             <p className="transfer-room-note">
               Tujuan wajib READY dan bebas bentrok. Tarif dihitung dari paket dan kategori hari transaksi.
@@ -1181,16 +1181,7 @@ Terima kasih.`;
   </p>
 </div>
 
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Tutup"
-                disabled={busy}
-                onClick={closeCheckIn}
-              >
-                <X className="h-4 w-4" />
-              </Button>
+              
             </div>
 
             <dl className="divide-y divide-border rounded-2xl border border-border bg-card text-sm">

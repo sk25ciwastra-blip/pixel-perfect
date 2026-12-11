@@ -1,6 +1,6 @@
 import { RupiahInput } from '@/components/rupiah-input';
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { BedDouble, CreditCard, FileText, Info, Printer, Send, UserRound, X } from 'lucide-react';
+import { BedDouble, CreditCard, FileText, Info, Printer, Send, UserRound } from 'lucide-react';
 import '@/components/check-in-reference.css';
 import { Button } from '@/components/ui/button';
 import { rupiah } from '@/lib/data-contoh';
@@ -609,6 +609,20 @@ export function FormulirPemesanan({
 
   const judul = isOffer ? 'Buat Reservasi' : mode === 'booking' ? 'Verifikasi Pembayaran' : 'Form Check-in Langsung';
 
+  function requestClose() {
+    if (saving || pending.current) return;
+    const dirty = name !== (offer?.guest_name ?? '') ||
+      phone !== formatGuestWhatsAppInput(offer?.phone ?? '') ||
+      address !== (offer?.address ?? '') || extraGuests !== '0' ||
+      roomId !== (offer?.room_id ?? initialRoomId) ||
+      packageId !== (offer?.package_id ?? '') ||
+      scheduledDate !== (initialSlot?.date ?? '') ||
+      scheduledTime !== (initialSlot?.time ?? '') ||
+      methods.length !== 1 || methods[0] !== 'QRIS' ||
+      Object.values(nominal).some(value => Boolean(value) && value !== '0');
+    if (!dirty || window.confirm('Perubahan belum disimpan. Yakin ingin menutup formulir?')) onClose();
+  }
+
   function kirimStruk() {
     const pesan = [
       'Baturaden 25 Homestay',
@@ -627,7 +641,6 @@ export function FormulirPemesanan({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-navy-deep/75 p-4 backdrop-blur-sm"
-      onMouseDown={event => { if (event.target === event.currentTarget && !pending.current) onClose(); }}
       onKeyDown={event => {
         if (event.key !== 'Escape' || saving || pending.current || event.defaultPrevented) return;
         // Let a native select or an expanded autocomplete dismiss its own options first.
@@ -638,7 +651,7 @@ export function FormulirPemesanan({
         )) return;
         event.preventDefault();
         event.stopPropagation();
-        onClose();
+        requestClose();
       }}
     >
       <div
@@ -658,9 +671,7 @@ export function FormulirPemesanan({
           <div className="ci-header-title"><h2>{isOffer ? 'Buat Reservasi' : mode === 'booking' ? 'Reservasi' : 'Check-in Langsung'}</h2><span className="ci-header-id">{isOffer ? 'Belum mengunci kamar' : 'ID otomatis setelah disimpan'}</span></div>
         </div> : <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-lg font-bold">{savedNumber && mode === 'check_in' ? 'Check-in Berhasil' : judul}</h2>
-          <Button type="button" variant="ghost" size="icon" aria-label="Tutup" onClick={onClose}>
-            <X className="h-4 w-4" />
-          </Button>
+          
         </div>}
 
 
@@ -802,7 +813,7 @@ export function FormulirPemesanan({
             {!isOffer && isTraining && <p className="ci-notice">Training {trainingStatus === 'ACTIVE' ? 'aktif' : 'menunggu validasi'}: transaksi memakai sesi kas Owner/Supervisor yang ditugaskan.</p>}
             {!isOffer && selectedPrice > 0 && <p className="ci-notice">{activeSession ? 'Sesi kas aktif terhubung otomatis ke pembayaran.' : needsAssistedContext ? 'Sesi bantuan belum ditentukan. Buka halaman Keuangan untuk memilih konteks sesi aktif.' : 'Belum ada sesi kas aktif. Buka sesi sebelum mencatat pembayaran.'}</p>}
             {error && <p role="alert" className="ci-notice text-destructive">{error}</p>}
-            <footer className="ci-footer"><p className="ci-reminder"><Info />{isOffer ? 'Kirim rincian harga dan lampiran QRIS resmi secara manual. Nomor TRX belum diterbitkan.' : 'Pastikan paket yang dipilih telah sesuai dengan waktu yang dibutuhkan'}</p><div className={isOffer ? 'ci-footer-actions max-w-full flex-wrap' : 'ci-footer-actions'}><Button type="button" variant="outline" disabled={saving} onClick={onClose}>Batal</Button><Button type="submit" disabled={saving || (isOffer ? quoteLoading : dataLoading) || !dayModeReady ||
+            <footer className="ci-footer"><p className="ci-reminder"><Info />{isOffer ? 'Kirim rincian harga dan lampiran QRIS resmi secara manual. Nomor TRX belum diterbitkan.' : 'Pastikan paket yang dipilih telah sesuai dengan waktu yang dibutuhkan'}</p><div className={isOffer ? 'ci-footer-actions max-w-full flex-wrap' : 'ci-footer-actions'}><Button type="button" variant="outline" disabled={saving} onClick={requestClose}>Batal</Button><Button type="submit" disabled={saving || (isOffer ? quoteLoading : dataLoading) || !dayModeReady ||
               slotStartMs===null || selectedRoomUnavailable || selectedPackageUnavailable ||
               (!offer && !paketUrut.some(pack=>pack.id===packageId))}>{saving ? 'Menyimpan…' : isOffer ? 'Simpan Reservasi & Lihat Kartu' : offer ? 'Verifikasi Pembayaran & Terbitkan TRX' : mode === 'booking' ? 'Booking' : 'Check-in'}</Button></div></footer>
           </form>

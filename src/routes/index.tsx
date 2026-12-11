@@ -2049,6 +2049,12 @@ function FormulirPengeluaran({ sessionId, namaSesi, isTraining, onClose, onSaved
   const [hasilPengeluaran, setHasilPengeluaran] = useState<{ category: string; note: string; method: string; amount: number } | null>(null);
   const [kunci] = useState(() => crypto.randomUUID());
 
+  function requestExpenseClose() {
+    if (simpan) return;
+    const dirty = Boolean(kategori || keperluan || untukApa || nominal);
+    if (!dirty || window.confirm('Perubahan belum disimpan. Yakin ingin menutup formulir?')) onClose();
+  }
+
   async function kirim(e: React.FormEvent) {
     e.preventDefault();
     if (!sessionId) { setPesan("Belum ada sesi kas terbuka. Buka sesi kas di halaman Keuangan terlebih dahulu."); return; }
@@ -2090,15 +2096,15 @@ function FormulirPengeluaran({ sessionId, namaSesi, isTraining, onClose, onSaved
   </PopupBerhasil>;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-deep/75 p-4 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-deep/75 p-4 backdrop-blur-sm">
       <form onSubmit={kirim} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="judul-pengeluaran" className={`max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-2xl border border-gold/20 bg-background p-5 shadow-lembut ${nomor !== null ? "max-w-sm" : "checkin-reference expense-reference"}`}>
         {nomor === null ? <div className="ci-header">
           <p>OPERASIONAL / PENGELUARAN BARU</p>
           <div className="ci-header-title"><h2 id="judul-pengeluaran">EXPENSE</h2><span className="ci-header-id">ID otomatis setelah disimpan</span></div>
-          <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Tutup"><X /></Button>
+          
         </div> : <div className="mb-4 flex items-center justify-between gap-3">
           <h2 id="judul-pengeluaran" className="text-lg font-bold">Form Kas Keluar</h2>
-          <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Tutup"><X className="size-4" /></Button>
+          
         </div>}
         {nomor !== null ? (
           <div className="mt-4 text-center">
@@ -2125,7 +2131,7 @@ function FormulirPengeluaran({ sessionId, namaSesi, isTraining, onClose, onSaved
             </div>
             {pesan && <p role="alert" className="ci-notice text-destructive">{pesan}</p>}
             <footer className="ci-footer"><p className="ci-reminder"><Info />Pastikan rincian dan nominal pengeluaran sudah sesuai.</p><div className="ci-footer-actions">
-              <Button type="button" variant="outline" onClick={onClose}>Batal</Button>
+              <Button type="button" variant="outline" disabled={simpan} onClick={requestExpenseClose}>Batal</Button>
               <Button type="submit" disabled={simpan || !daftarSiap}>{simpan ? "Menyimpan…" : "Simpan Pengeluaran"}</Button>
             </div></footer>
           </div>

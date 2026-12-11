@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { AlertTriangle, Pencil, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Pencil, Trash2 } from 'lucide-react';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { RupiahInput } from '@/components/rupiah-input';
@@ -112,9 +112,7 @@ export function ExpenseMutationDialog({ selected, categoryChoices, purposeChoice
           <h2 id="edit-expense-title"><Pencil className="size-5"/> Edit Pengeluaran</h2>
           <span>{mutationNumber}</span>
         </div>
-        <Button type="button" size="icon" variant="ghost" disabled={busy} onClick={onCancel} aria-label="Tutup Edit Pengeluaran">
-          <X className="size-4"/>
-        </Button>
+        
       </div>
       <div className="expense-mutation-fields">
         <label className="expense-mutation-label">Jenis pengeluaran
