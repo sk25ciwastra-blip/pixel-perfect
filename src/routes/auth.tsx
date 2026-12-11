@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { useEffect, useState } from 'react';
+import { configureRememberMeLogin, supabase } from '@/integrations/supabase/client';
+import { getRememberMePreference } from '@/lib/remember-me-auth-storage';
 import { Button } from '@/components/ui/button';
 import { Eye, EyeOff, Mail, Lock, LogIn, Building2, Check } from 'lucide-react';
 import { meta } from '@/lib/meta';
@@ -15,11 +16,26 @@ function Auth() {
   const navigate = useNavigate();
   const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
   const [error, setError] = useState(''); const [mode, setMode] = useState<'masuk'|'lupa'|'daftar'>('masuk'); const [busy, setBusy] = useState(false); const [lihat, setLihat] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
+  // Keep server/browser hydration consistent, then restore only the device's
+  // remember preference (no username, password or token is read into the form).
+  useEffect(() => { setRememberMe(getRememberMePreference()); }, []);
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError('');
     if (mode === 'lupa') { const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password?flow=recovery` }); setError(error?.message ?? 'Jika alamat terdaftar, tautan pengaturan ulang sudah dikirim.'); }
     else if (mode === 'daftar') { const { error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } }); setError(error?.message ?? 'Periksa email untuk mengonfirmasi akun. Pemilik perlu memberi akses sebelum Anda dapat masuk.'); }
-    else { const { error } = await supabase.auth.signInWithPassword({ email, password }); if (error) setError('Alamat email atau kata sandi tidak sesuai.'); else { await navigate({ to: '/' }); } }
+    else {
+      try {
+        // Select persistent or tab-only token storage BEFORE Supabase saves
+        // the authenticated session; never store the entered password.
+        await configureRememberMeLogin(rememberMe);
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) setError('Alamat email atau kata sandi tidak sesuai.');
+        else { setPassword(''); await navigate({ to: '/' }); }
+      } catch {
+        setError('Sesi login belum dapat disiapkan. Periksa penyimpanan browser lalu coba lagi.');
+      }
+    }
     setBusy(false);
   }
   const input = 'h-10 w-full rounded-xl border border-gold/70 bg-gradient-to-b from-background/90 to-navy-deep/80 pl-12 pr-4 text-[14px] text-foreground placeholder:text-foreground/70 shadow-[inset_0_2px_6px_color-mix(in_oklch,var(--background)_80%,transparent)] outline-none transition focus:border-gold focus:ring-4 focus:ring-gold/20';
@@ -77,29 +93,30 @@ function Auth() {
                 <div className="flex justify-end">
                   <button type="button" onClick={() => { setMode(lupa ? 'masuk' : 'lupa'); setError(''); }} className="text-[14px] font-bold text-gold hover:underline">{lupa ? 'Kembali ke Masuk' : 'Lupa password?'}</button>
                 </div>
-                {!lupa && (
-                  <div className="flex items-start gap-3">
-                    <span aria-hidden="true" className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded bg-gold text-background"><Check className="h-4 w-4" strokeWidth={3} /></span>
-                    <div>
-                      <p className="text-[15px] font-bold text-foreground">Ingat saya</p>
-                      <p className="text-[13px] text-foreground/85">Sesi tersimpan otomatis di perangkat ini untuk memudahkan akses.</p>
-                    </div>
-                  </div>
+                {mode === 'masuk' && (
+                  <label htmlFor="login-remember-me" className="flex cursor-pointer items-start gap-3">
+                    <span className="relative mt-0.5 grid h-5 w-5 shrink-0 place-items-center">
+                      <input id="login-remember-me" type="checkbox" checked={rememberMe}
+                        disabled={busy} onChange={event=>setRememberMe(event.target.checked)}
+                        aria-describedby="login-remember-help"
+                        className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed" />
+                      <span aria-hidden="true" className={`grid h-5 w-5 place-items-center rounded border border-gold/80 shadow-[inset_0_1px_0_#fff7,0_2px_4px_#0007] transition peer-focus-visible:ring-4 peer-focus-visible:ring-gold/40 ${rememberMe ? 'bg-gold text-background' : 'bg-navy-deep text-transparent'}`}>
+                        {rememberMe && <Check className="h-4 w-4" strokeWidth={3} />}
+                      </span>
+                    </span>
+                    <span>
+                      <span className="block text-[15px] font-bold text-foreground">Ingat saya</span>
+                      <span id="login-remember-help" className="block text-[13px] leading-relaxed text-foreground/85">
+                        {rememberMe ? 'Tetap masuk saat aplikasi dibuka kembali di perangkat ini.' : 'Sesi hanya tersimpan selama tab ini terbuka.'}
+                      </span>
+                    </span>
+                  </label>
                 )}
                 {error && <p role="status" className="rounded-lg border border-gold/30 bg-gold/5 px-3 py-2 text-sm text-gold-light">{error}</p>}
                 <button disabled={busy} className="flex h-12 w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-b from-gold-light via-gold to-gold-dark text-lg font-extrabold text-background shadow-[inset_0_1px_0_color-mix(in_oklch,var(--foreground)_50%,transparent),0_8px_24px_-8px_color-mix(in_oklch,var(--gold)_70%,transparent)] transition hover:brightness-110 disabled:opacity-70">
                   <LogIn className="h-6 w-6" />{busy ? 'Memproses…' : lupa ? 'Kirim Tautan' : 'Masuk'}
                 </button>
               </form>
-
-              <div className="mt-4 flex items-center gap-4 rounded-2xl border border-gold/70 bg-gradient-to-b from-gold/10 to-transparent px-5 py-2.5">
-                <Mail className="h-9 w-9 shrink-0 text-gold" strokeWidth={1.6} />
-                <span className="h-10 w-px shrink-0 bg-gold/60" />
-                <div className="min-w-0">
-                  <p className="text-[15px] font-bold text-foreground">Baru bergabung?</p>
-                  <p className="text-[13px] leading-snug text-foreground/85">Periksa email undangan dari Baturaden 25 Homestay untuk membuat password akun Anda.</p>
-                </div>
-              </div>
 
               <div className="mt-4 flex items-center gap-3">
                 <span className="h-px flex-1 bg-gradient-to-r from-transparent to-gold/70" />
