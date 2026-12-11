@@ -7,6 +7,8 @@ on:
       - feat/pos58-official-physical-gdi-20261205
   pull_request:
     paths:
+      - 'src/lib/use-payment-confirmation.ts'
+      - 'src/components/konfirmasi-pembayaran.tsx'
       - 'scripts/pos58-gdi-demo.ps1'
       - 'scripts/pos58-spool-evidence.ps1'
       - 'scripts/pos58-readiness-check.ps1'
