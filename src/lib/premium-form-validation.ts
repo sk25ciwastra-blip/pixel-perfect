@@ -44,6 +44,7 @@ export function installPremiumFormValidation(doc: Document = document): () => vo
   let pending: Field | null = null;
   let timer: number | undefined;
   let active: Field | null = null;
+  let anchor: HTMLElement | null = null;
   let bubble: HTMLDivElement | null = null;
   let oldInvalid: string | null = null;
   let errorId = '';
@@ -66,19 +67,20 @@ export function installPremiumFormValidation(doc: Document = document): () => vo
   function clear() {
     observer?.disconnect();
     observer = null;
-    if (active) {
-      const ids = (active.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(id => id && id !== errorId);
-      if (ids.length) active.setAttribute('aria-describedby', ids.join(' '));
-      else active.removeAttribute('aria-describedby');
-      if (active.getAttribute('aria-invalid') === 'true') {
-        if (oldInvalid === null) active.removeAttribute('aria-invalid');
-        else active.setAttribute('aria-invalid', oldInvalid);
+    if (anchor) {
+      const ids = (anchor.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(id => id && id !== errorId);
+      if (ids.length) anchor.setAttribute('aria-describedby', ids.join(' '));
+      else anchor.removeAttribute('aria-describedby');
+      if (anchor.getAttribute('aria-invalid') === 'true') {
+        if (oldInvalid === null) anchor.removeAttribute('aria-invalid');
+        else anchor.setAttribute('aria-invalid', oldInvalid);
       }
-      active.removeAttribute('data-b25-invalid');
+      anchor.removeAttribute('data-b25-invalid');
     }
     bubble?.remove();
     bubble = null;
     active = null;
+    anchor = null;
     errorId = '';
   }
   function cancelPending() {
@@ -87,10 +89,10 @@ export function installPremiumFormValidation(doc: Document = document): () => vo
     pending = null;
   }
   function position() {
-    if (!active || !bubble) return;
+    if (!active || !anchor || !bubble) return;
     if (!active.isConnected || !active.willValidate || active.validity.valid ||
-      !active.getClientRects().length) { clear(); return; }
-    const rect = active.getBoundingClientRect();
+      !anchor?.getClientRects().length) { clear(); return; }
+    const rect = anchor.getBoundingClientRect();
     const viewport = win!.visualViewport;
     const x = viewport?.offsetLeft ?? 0, y = viewport?.offsetTop ?? 0;
     const width = viewport?.width ?? win!.innerWidth, height = viewport?.height ?? win!.innerHeight;
@@ -114,7 +116,11 @@ export function installPremiumFormValidation(doc: Document = document): () => vo
     if (disposed || !field.isConnected || !field.willValidate || field.validity.valid || !doc.body) return;
     clear();
     active = field;
-    oldInvalid = field.getAttribute('aria-invalid');
+    const proxyId = field.getAttribute('data-b25-select-proxy');
+    const target = proxyId ? doc.getElementById(proxyId) : field;
+    if (!target) { active = null; return; }
+    anchor = target;
+    oldInvalid = target.getAttribute('aria-invalid');
     do { errorId = 'b25-validation-' + (++counter); } while (doc.getElementById(errorId));
     const panel = doc.createElement('div');
     panel.id = errorId;
@@ -124,19 +130,19 @@ export function installPremiumFormValidation(doc: Document = document): () => vo
     panel.textContent = message(field);
     bubble = panel;
     doc.body.appendChild(panel);
-    const described = (field.getAttribute('aria-describedby') ?? '').trim();
-    field.setAttribute('aria-describedby', [described, errorId].filter(Boolean).join(' '));
-    field.setAttribute('aria-invalid', 'true');
-    field.setAttribute('data-b25-invalid', 'true');
+    const described = (target.getAttribute('aria-describedby') ?? '').trim();
+    target.setAttribute('aria-describedby', [described, errorId].filter(Boolean).join(' '));
+    target.setAttribute('aria-invalid', 'true');
+    target.setAttribute('data-b25-invalid', 'true');
     observer = new view.MutationObserver(() => {
       if (!active?.isConnected || !active.willValidate || active.validity.valid ||
-        !active.getClientRects().length) clear();
+        !anchor?.getClientRects().length) clear();
       else position();
     });
     observer.observe(doc.body, { childList: true, subtree: true });
     // Default browser focus behavior was canceled with its tooltip.
-    field.focus({ preventScroll: true });
-    field.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     position();
   }
   function invalid(event: Event) {
@@ -167,7 +173,7 @@ export function installPremiumFormValidation(doc: Document = document): () => vo
     });
   }
   function focusChanged(event: Event) {
-    if (active && event.target !== active) clear();
+    if (active && event.target !== active && event.target !== anchor) clear();
   }
   function formFinished(event: Event) {
     if (pending?.form === event.target) cancelPending();

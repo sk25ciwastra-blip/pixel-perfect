@@ -42,7 +42,12 @@ test('empty dropdowns show collapsed hints that stay hidden from their opened op
   for(const label of ['Tipe Kamar','No. Kamar','Pilih Paket']) {
     expect(form).toContain('<Bidang label="'+label+'">');
   }
-  expect(form).toContain('select required');
+  for (const label of ['Tipe Kamar','No. Kamar','Pilih Paket']) {
+    expect(form).toContain('<PremiumSelect aria-label="'+label+'" required');
+  }
+  const shared=readFileSync('src/components/premium-select.tsx','utf8');
+  expect(shared).toContain('required={required ?? false}');
+  expect(shared).toContain('!option.props.hidden');
   expect(form).toContain('value={packageId}');
   expect(form).toContain('selectedPackageUnavailable');
 });

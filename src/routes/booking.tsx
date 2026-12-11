@@ -1,3 +1,4 @@
+import { PremiumSelect } from '@/components/premium-select';
 import { rpc } from "@/lib/data-live";
 import { openWhatsApp } from '@/lib/whatsapp';
 import { DetailTransaksi } from '@/components/detail-transaksi';
@@ -941,7 +942,7 @@ Terima kasih.`;
         </label>
         <label className="bk-filter-field flex h-10 items-center gap-2.5 rounded-lg border border-gold/25 px-3">
           <ArrowUpDown className="size-3.5 shrink-0 text-gold" />
-          <select
+          <PremiumSelect
             aria-label="Urutkan"
             value={urut}
             onChange={(e) => setUrut(e.target.value as 'dekat' | 'jauh')}
@@ -949,7 +950,7 @@ Terima kasih.`;
           >
             <option value="dekat">Urutkan: Tanggal (Terdekat)</option>
             <option value="jauh">Urutkan: Tanggal (Terjauh)</option>
-          </select>
+          </PremiumSelect>
         </label>
       </div>
 
@@ -996,14 +997,14 @@ Terima kasih.`;
               Kamar serta pembayaran lama tidak dihapus. {transferBooking.status === 'booking' ? 'Biaya mengikuti aturan sebelum Check-in.' : 'Kamar asal menjadi kotor untuk Housekeeping setelah pindah berhasil.'}
             </p>
             <label className="extra-guest-field-label">Kamar tujuan
-              <select value={transferTargetRoomId} className="extra-guest-input mt-1 h-11 px-3 normal-case"
+              <PremiumSelect aria-label="Kamar tujuan" value={transferTargetRoomId} className="extra-guest-input mt-1 h-11 px-3 normal-case"
                 disabled={transferBusy || rooms.loading || transactions.loading || packagePrices.loading}
                 onChange={e=>{setTransferTargetRoomId(e.target.value);setTransferError('');setTransferSplitAmount('');resetTransferRequest();}}>
                 <option value="">Pilih kamar READY</option>
                 {transferOptions.map(room=><option key={room.id} value={room.id}>
                   Kamar {room.room_number} · {roomTypes.rows.find(t=>t.id===room.room_type_id)?.name ?? 'Tipe tidak dikenal'}
                 </option>)}
-              </select>
+              </PremiumSelect>
             </label>
             {(rooms.error || transactions.error || packagePrices.error) && (
               <p role="alert" className="text-xs font-bold text-red-700">Kamar, transaksi, atau katalog harga gagal dimuat. Pemindahan dinonaktifkan.</p>
@@ -1023,17 +1024,17 @@ Terima kasih.`;
                 <p className="extra-guest-payment-title">Pembayaran biaya pemindahan</p>
                 <p className="extra-guest-note">Biaya wajib dibayar sebelum kamar dipindahkan. Dukung satu atau dua metode.</p>
                 <label className="extra-guest-field-label">Metode utama
-                  <select className="extra-guest-input mt-1 h-10 px-3 normal-case" value={transferPaymentMethod}
+                  <PremiumSelect aria-label="Metode utama" className="extra-guest-input mt-1 h-10 px-3 normal-case" value={transferPaymentMethod}
                     onChange={e=>{setTransferPaymentMethod(e.target.value as MetodePembayaran);setTransferSecondMethod('');setTransferSplitAmount('');resetTransferRequest();}}>
                     {(['Cash','QRIS','Transfer'] as const).map(m=><option key={m} value={m}>{m}</option>)}
-                  </select>
+                  </PremiumSelect>
                 </label>
                 <label className="extra-guest-field-label">Metode kedua (opsional)
-                  <select className="extra-guest-input mt-1 h-10 px-3 normal-case" value={transferSecondMethod}
+                  <PremiumSelect aria-label="Metode kedua" className="extra-guest-input mt-1 h-10 px-3 normal-case" value={transferSecondMethod}
                     onChange={e=>{setTransferSecondMethod(e.target.value as MetodePembayaran | '');setTransferSplitAmount('');resetTransferRequest();}}>
                     <option value="">Satu metode saja</option>
                     {(['Cash','QRIS','Transfer'] as const).filter(m=>m!==transferPaymentMethod).map(m=><option key={m} value={m}>{m}</option>)}
-                  </select>
+                  </PremiumSelect>
                 </label>
                 {transferSecondMethod && <label className="extra-guest-field-label">Nominal {transferPaymentMethod}
                   <RupiahInput value={transferSplitAmount} min="1" max={transferQuote.charge - 1}

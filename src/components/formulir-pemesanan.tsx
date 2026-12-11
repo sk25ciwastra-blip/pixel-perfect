@@ -1,3 +1,4 @@
+import { PremiumSelect } from '@/components/premium-select';
 import { usePremiumConfirmation } from '@/components/premium-confirmation';
 import { RupiahInput } from '@/components/rupiah-input';
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
@@ -744,24 +745,24 @@ export function FormulirPemesanan({
                   <Bidang label="Jam Check-in"><input required type="time" readOnly={Boolean(offer)}
                     value={scheduledTime} onChange={event=>{setScheduledTime(event.target.value);setError('');}} className={fieldClass}/></Bidang>
                 </>}
-                <Bidang label="Tipe Kamar"><select required disabled={Boolean(offer)||!dayModeReady||slotStartMs===null}
+                <Bidang label="Tipe Kamar"><PremiumSelect aria-label="Tipe Kamar" required disabled={Boolean(offer)||!dayModeReady||slotStartMs===null}
                   value={activeTypeId} onChange={event=>{setTypeChoice(event.target.value);handleRoomChange('');}}
                   data-placeholder={!activeTypeId} className={`${fieldClass} ci-operational-select`}>
                   <option value="" disabled hidden>Pilih kamar tersedia</option>
                   {typesWithRooms.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
-                </select></Bidang>
-                <Bidang label="No. Kamar"><select required disabled={!activeTypeId||Boolean(offer)}
+                </PremiumSelect></Bidang>
+                <Bidang label="No. Kamar"><PremiumSelect aria-label="No. Kamar" required disabled={!activeTypeId||Boolean(offer)}
                   value={roomId} onChange={event=>handleRoomChange(event.target.value)}
                   data-placeholder={!roomId} className={`${fieldClass} ci-operational-select`}>
                   <option value="" disabled hidden>Pilih nomor kamar tersedia</option>
                   {roomsOfType.map(room=><option key={room.id} value={room.id}>Kamar {room.room_number}</option>)}
-                </select></Bidang>
-                <Bidang label="Pilih Paket"><select required disabled={!selectedRoomType?.pricing_group||Boolean(offer)||!dayModeReady||slotStartMs===null}
+                </PremiumSelect></Bidang>
+                <Bidang label="Pilih Paket"><PremiumSelect aria-label="Pilih Paket" required disabled={!selectedRoomType?.pricing_group||Boolean(offer)||!dayModeReady||slotStartMs===null}
                   value={packageId} onChange={event=>handlePackageChange(event.target.value)}
                   data-placeholder={!packageId} className={`${fieldClass} ci-operational-select`}>
                   <option value="" disabled hidden>Pilih paket sesuai waktu</option>
                   {paketUrut.map(pack=><option key={pack.id} value={pack.id}>{pack.name}</option>)}
-                </select></Bidang>
+                </PremiumSelect></Bidang>
                 <Bidang label="Harga Kamar"><div className={readClass} aria-readonly="true">
                   {selectedPrice>0&&!selectedRoomUnavailable&&!selectedPackageUnavailable?rupiah(selectedPrice):'—'}
                 </div></Bidang>
