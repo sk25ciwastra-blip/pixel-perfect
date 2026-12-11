@@ -71,7 +71,7 @@ export const confirmPos58Physical = createServerFn({ method: 'POST' })
 
 export const downloadPos58OfficialPreview = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .validator(z.object({ paymentId: z.string().uuid(), requestKey: z.string().uuid() }).strict())
+  .validator(z.object({ paymentId: z.string().uuid(), requestKey: z.string().uuid(), layout: z.literal('compact_charge').optional() }).strict())
   .handler(async ({ data, context }) => {
     const origin = process.env['POS58_OFFICIAL_PREVIEW_ORIGIN'];
     const key = process.env['POS58_OFFICIAL_PREVIEW_PRIVATE_KEY_PEM'];
@@ -105,7 +105,7 @@ export const downloadPos58OfficialPreview = createServerFn({ method: 'POST' })
       throw new Error('Binding pembayaran atau operator tidak cocok.');
     }
     const { signPos58OfficialPreview } = await import('./pos58-official-package.server');
-    return { contents: signPos58OfficialPreview(bound, terminal, key) };
+    return { contents: signPos58OfficialPreview(bound, terminal, key, Date.now(), data.layout) };
   });
 
 
@@ -116,7 +116,7 @@ export const downloadPos58OfficialPreview = createServerFn({ method: 'POST' })
  */
 export const downloadPos58OfficialPhysical = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .validator(z.object({ paymentId: z.string().uuid(), requestKey: z.string().uuid() }).strict())
+  .validator(z.object({ paymentId: z.string().uuid(), requestKey: z.string().uuid(), layout: z.literal('compact_charge').optional() }).strict())
   .handler(async ({ data, context }) => {
     const origin = process.env['POS58_OFFICIAL_PHYSICAL_ORIGIN'];
     const key = process.env['POS58_OFFICIAL_PHYSICAL_PRIVATE_KEY_PEM'];
@@ -149,5 +149,5 @@ export const downloadPos58OfficialPhysical = createServerFn({ method: 'POST' })
       throw new Error('Pembayaran atau identitas operator tidak sesuai.');
     }
     const { signPos58OfficialPhysical } = await import('./pos58-official-package.server');
-    return { contents: signPos58OfficialPhysical(bound, terminal, key) };
+    return { contents: signPos58OfficialPhysical(bound, terminal, key, Date.now(), data.layout) };
   });

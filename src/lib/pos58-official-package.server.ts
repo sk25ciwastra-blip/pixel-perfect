@@ -54,7 +54,7 @@ const verifiedRequest = z.object({
  * Offline preparation only. A future authenticated server adapter must supply
  * the verified RPC bindings. Keep this off any browser-callable endpoint.
  */
-function signPos58Official(input: unknown, terminalId: string, privateKeyPem: string, mode: 'preview' | 'physical', now: number) {
+function signPos58Official(input: unknown, terminalId: string, privateKeyPem: string, mode: 'preview' | 'physical', now: number, layout?: 'compact_charge') {
   const request = verifiedRequest.parse(input);
   if (terminalId.length !== 44 || !/^[A-Za-z0-9+/]{43}=$/.test(terminalId)) {
     throw new Error('ID terminal tidak valid.');
@@ -66,12 +66,16 @@ function signPos58Official(input: unknown, terminalId: string, privateKeyPem: st
     throw new Error('Kunci pratinjau struk resmi tidak valid.');
   }
   const receipt = request.receipt_snapshot;
+  if (layout === 'compact_charge' && (!['extra_guest', 'extend', 'overtime'].includes(receipt.current_payment.charge_kind ?? '') || receipt.current_payment.amount <= 0)) {
+    throw new Error('Snapshot bukan pembayaran biaya tambahan yang sah.');
+  }
   const booking = receipt.transaction_type === 'BOOKING';
   const checkIn = booking ? receipt.scheduled_check_in : receipt.actual_check_in;
   const checkOut = receipt.actual_check_out ?? (booking ? receipt.scheduled_check_out : receipt.estimated_check_out);
   if (!checkIn) throw new Error('Waktu check-in snapshot tidak tersedia.');
   const payload = {
     schema: mode === 'preview' ? 'pos58-official-preview-v1' : 'pos58-official-print-v1',
+    ...(layout === 'compact_charge' ? { layout } : {}),
     terminal_id: terminalId,
     receipt_id: request.receipt_id,
     payment_id: request.payment_id,
@@ -107,11 +111,11 @@ function signPos58Official(input: unknown, terminalId: string, privateKeyPem: st
 }
 
 /** The preview signature is never a physical print authorization. */
-export function signPos58OfficialPreview(input: unknown, terminalId: string, privateKeyPem: string, now = Date.now()) {
-  return signPos58Official(input, terminalId, privateKeyPem, 'preview', now);
+export function signPos58OfficialPreview(input: unknown, terminalId: string, privateKeyPem: string, now = Date.now(), layout?: 'compact_charge') {
+  return signPos58Official(input, terminalId, privateKeyPem, 'preview', now, layout);
 }
 
 /** Separate signed authorization: server feature gate + physical-only key required. */
-export function signPos58OfficialPhysical(input: unknown, terminalId: string, privateKeyPem: string, now = Date.now()) {
-  return signPos58Official(input, terminalId, privateKeyPem, 'physical', now);
+export function signPos58OfficialPhysical(input: unknown, terminalId: string, privateKeyPem: string, now = Date.now(), layout?: 'compact_charge') {
+  return signPos58Official(input, terminalId, privateKeyPem, 'physical', now, layout);
 }

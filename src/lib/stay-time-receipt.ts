@@ -1,4 +1,5 @@
 import { rpc } from '@/lib/data-live';
+import { pos58GdiRoute, selectPos58Inbox, openPos58OfficialPrint, openPos58OfficialPreview } from '@/lib/pos58-official-download';
 import { extraGuestPaymentIds } from '@/lib/extra-guest-receipt';
 import {
   openReceiptPrintPreview,
@@ -37,12 +38,20 @@ export async function printStayTimeReceipts(
   ids: string[],
   keys: Map<string, string>,
   summary: CompactStayTimePrint,
-): Promise<void> {
+): Promise<'physical' | 'preview' | 'browser'> {
   if (!ids.length || ids.length > 2 || stayTimePaymentIds(ids).length !== ids.length ||
       !Number.isSafeInteger(summary.chargeTotal) || summary.chargeTotal <= 0 ||
       summary.paymentCount !== ids.length ||
       !['overtime', 'extend'].includes(summary.kind)) {
     throw new Error('Rincian struk Overtime/Extend tidak sah.');
+  }
+  const route = pos58GdiRoute();
+  if (route) {
+    const folder = await selectPos58Inbox();
+    const expected = {kind:summary.kind, amount:summary.chargeTotal};
+    if (route === 'physical') await openPos58OfficialPrint(ids, folder, expected);
+    else await openPos58OfficialPreview(ids, folder, expected);
+    return route;
   }
   const popup = openReceiptPrintWindow();
   try {
@@ -74,6 +83,7 @@ export async function printStayTimeReceipts(
     const failed = results.find(result => result.error)?.error;
     if (failed) throw new Error(failed.message);
     keys.clear();
+    return 'browser';
   } catch (error) {
     if (!popup.closed) popup.close();
     throw error;

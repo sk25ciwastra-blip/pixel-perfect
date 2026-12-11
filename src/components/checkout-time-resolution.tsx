@@ -6,6 +6,7 @@ import { RupiahInput } from '@/components/rupiah-input';
 import { rpc } from '@/lib/data-live';
 import { rupiah } from '@/lib/data-contoh';
 import { checkoutTimeWindow } from '@/lib/checkout-time-policy';
+import { pos58GdiRoute } from '@/lib/pos58-official-download';
 import { stayTimePaymentIds } from '@/lib/stay-time-receipt';
 import logoPopup from '@/assets/logo-popup-wordmark.png.asset.json';
 import '@/components/checkout-premium-popup.css';
@@ -166,7 +167,7 @@ export function CheckoutTimeResolution({
       // re-run or invalidate the recorded payment.
       let receiptWarning = '';
       try {
-        for (const paymentId of settledIds) {
+        if (!pos58GdiRoute()) for (const paymentId of settledIds) {
           const issued = await rpc('issue_payment_receipt', { _payment_id: paymentId });
           if (issued.error) throw issued.error;
         }
