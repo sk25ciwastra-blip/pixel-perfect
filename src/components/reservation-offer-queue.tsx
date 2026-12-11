@@ -193,8 +193,8 @@ function OfferDialog({ id, owner, canConvert, close, convert }: {
       toast.error('Penyalinan diblokir browser. Pilih dan salin teks yang ditampilkan secara manual.');
     }
   }
-  return <Dialog open onOpenChange={open => { if (!open) close(); }}>
-    <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-1.25rem)] max-w-xl overflow-y-auto rounded-[22px] border border-[#deca9f] bg-[#fffaf0] text-[#2c251b] shadow-[0_22px_60px_rgba(22,17,12,.26)]">
+  return <Dialog open onOpenChange={open => { if (!open && !busy) close(); }}>
+    <DialogContent hideCloseButton onInteractOutside={event => event.preventDefault()} onEscapeKeyDown={event => { if (busy) event.preventDefault(); }} className="max-h-[calc(100dvh-2rem)] w-[calc(100%-1.25rem)] max-w-xl overflow-y-auto rounded-[22px] border border-[#deca9f] bg-[#fffaf0] text-[#2c251b] shadow-[0_22px_60px_rgba(22,17,12,.26)]">
       <div className="rounded-xl bg-[#292119] px-4 py-4 text-[#fff5e5]"><p className="mb-1 text-[10px] font-semibold uppercase tracking-[.16em] text-[#dabc7e]">Baturaden 25 Homestay</p><DialogTitle className="font-serif text-xl">Detail Reservasi</DialogTitle></div>
       <DialogDescription className="text-[var(--premium-ink)]">Permintaan ini belum mengunci kamar. Kirim rincian harga dan instruksi pembayaran melalui WhatsApp sebelum menandai terkirim.</DialogDescription>
       {detail.isPending && <p role="status">Memuat reservasi…</p>}
@@ -243,6 +243,7 @@ function OfferDialog({ id, owner, canConvert, close, convert }: {
           </div>}
         </div>
       </>}
+      <div className="flex justify-end border-t border-[#e3d0af] pt-3"><Button type="button" variant="outline" disabled={busy} onClick={close}>Tutup</Button></div>
     </DialogContent>
   </Dialog>;
 }

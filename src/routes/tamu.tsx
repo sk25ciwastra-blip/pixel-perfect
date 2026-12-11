@@ -252,11 +252,11 @@ function HalamanTamu() {
       </div>
       <Dialog.Root open={(!!detail || open) && !detailTransactionId} onOpenChange={value => { if (!value && !saving && !detailTransactionId) tutup(); }}>
         <Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-navy-deep/75 backdrop-blur-sm" />
-          <Dialog.Content aria-describedby={undefined} onCloseAutoFocus={event => { if (detailTransactionId) { event.preventDefault(); return; } if (detailTrigger.current?.isConnected) { event.preventDefault(); detailTrigger.current.focus(); } }} className={open && catatanSaja ? "catatan-tamu-popup fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[800px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto text-base" : open ? "fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[720px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-gold/30 bg-background text-base shadow-lembut" : "detail-tamu-popup fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[1000px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto text-base"}>
+          <Dialog.Content aria-describedby={undefined} onInteractOutside={event => { if (open || saving) event.preventDefault(); }} onEscapeKeyDown={event => { if (open || saving) event.preventDefault(); }} onCloseAutoFocus={event => { if (detailTransactionId) { event.preventDefault(); return; } if (detailTrigger.current?.isConnected) { event.preventDefault(); detailTrigger.current.focus(); } }} className={open && catatanSaja ? "catatan-tamu-popup fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[800px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto text-base" : open ? "fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[720px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-gold/30 bg-background text-base shadow-lembut" : "detail-tamu-popup fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[1000px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto text-base"}>
             {open && catatanSaja ? <header className="ct-header">
               <span className="ct-ikon-header" aria-hidden="true"><NotebookPen /></span>
               <div className="ct-judul"><Dialog.Title asChild><h2>Catatan Tamu</h2></Dialog.Title><p>Catat informasi penting terkait tamu ini.</p></div>
-              <Dialog.Close asChild><button type="button" disabled={saving} className="ct-silang" aria-label="Tutup catatan tamu"><X /></button></Dialog.Close>
+              {(readOnly || !detail) && <Dialog.Close asChild><button type="button" disabled={saving} className="ct-silang" aria-label="Tutup catatan tamu"><X /></button></Dialog.Close>}
             </header> : open ? <header className="relative isolate overflow-hidden border-b border-gold/20 bg-navy-deep px-5 py-4 sm:px-7 sm:py-5">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0"><p className="text-[10px] font-semibold text-gold">BATURADEN 25 HOMESTAY</p>
@@ -264,7 +264,7 @@ function HalamanTamu() {
               </div>
             </header> : <header className="dt-header">
               <div className="dt-judul"><BedDouble aria-hidden="true" /><Dialog.Title asChild><h2>Detail Tamu</h2></Dialog.Title></div>
-              <Dialog.Close asChild><button type="button" className="dt-tutup-ikon" aria-label="Tutup detail tamu"><X className="size-5" /></button></Dialog.Close>
+              
             </header>}
             {open && catatanSaja && !readOnly && detail ? <form onSubmit={save}>
               <div className="ct-tamu">
@@ -307,7 +307,7 @@ function HalamanTamu() {
                 </li>)}</ul> : <p className="ct-kosong">Belum ada catatan tamu.</p>}
               </section>
               <footer className="ct-footer">
-                <Button type="button" variant="outline" className="ct-batal" disabled={saving} onClick={() => { setOpen(false); setEditing(null); }}>Batal</Button>
+                <Button type="button" variant="outline" className="ct-batal" disabled={saving} onClick={() => { if (catatan.trim() && !window.confirm("Catatan belum disimpan. Yakin ingin membatalkan?")) return; setOpen(false); setEditing(null); }}>Batal</Button>
                 <Button type="submit" className="ct-simpan" disabled={saving || notes.loading || Boolean(notes.error) || !catatan.trim()}><Save />{saving ? 'Menyimpan…' : 'Simpan Catatan'}</Button>
               </footer>
             </form> : open && !readOnly ? <form onSubmit={save}>

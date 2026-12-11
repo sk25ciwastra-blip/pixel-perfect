@@ -35,7 +35,7 @@ check("Real-time labels match the five current indicators", room.includes(
 ));
 check("If cleaning/action is outstanding, avoid false no-rooms-to-monitor claim",
   view.includes('indikator.persiapan > 0 || (indikator.perluTindakan ?? 0) > 0') &&
-  room.includes('adaKondisiKamarLain ? "Tidak ada kamar terisi atau Booking dalam 24 jam mendatang"')
+  room.includes('adaKondisiKamarLain ? "Tidak ada kamar terisi atau Booking yang perlu dipantau"')
 );
 check("Status indicators stay in the header, excluding retired Persiapan and Perlu Tindakan",
   room.includes('aria-label="Indikator status kamar" className="db-room-status-indicators') &&

@@ -167,6 +167,6 @@ export function FormKaryawan({ item, posisiAwal, semua, onSelesai }: { item: Emp
     </div>
     {message && <p role="alert" className="fk-pesan">{message}</p>}
     {!item && <p className="fk-ingat">Catat kata sandi awal di atas dan berikan kepada karyawan; kata sandi tidak ditampilkan lagi setelah disimpan.</p>}
-    <footer className="fk-kaki"><button type="button" className="fk-batal" onClick={() => onSelesai(false)}>Batal</button><button className="fk-simpan" disabled={busy}>{item ? <RefreshCw /> : <Save />}{busy ? 'Menyimpan…' : item ? 'Perbarui' : 'Simpan'}</button></footer>
+    <footer className="fk-kaki"><button type="button" className="fk-batal" disabled={busy} onClick={() => { if (!window.confirm("Tutup formulir tanpa menyimpan perubahan?")) return; onSelesai(false); }}>Batal</button><button className="fk-simpan" disabled={busy}>{item ? <RefreshCw /> : <Save />}{busy ? 'Menyimpan…' : item ? 'Perbarui' : 'Simpan'}</button></footer>
   </form>;
 }
