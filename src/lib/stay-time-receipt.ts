@@ -24,7 +24,7 @@ async function ensureOfficialReceipt(paymentId: string): Promise<string> {
 }
 
 /** Issuance is idempotent and must never redo the financial RPC. */
-export async function issueStayTimeReceipts(ids: string[]): Promise<'physical' | 'preview' | 'browser'> {
+export async function issueStayTimeReceipts(ids: string[]): Promise<void> {
   if (!ids.length || ids.length > 2 || stayTimePaymentIds(ids).length !== ids.length) {
     throw new Error('Referensi pembayaran Overtime/Extend tidak lengkap.');
   }
@@ -38,7 +38,7 @@ export async function printStayTimeReceipts(
   ids: string[],
   keys: Map<string, string>,
   summary: CompactStayTimePrint,
-): Promise<void> {
+): Promise<'physical' | 'preview' | 'browser'> {
   if (!ids.length || ids.length > 2 || stayTimePaymentIds(ids).length !== ids.length ||
       !Number.isSafeInteger(summary.chargeTotal) || summary.chargeTotal <= 0 ||
       summary.paymentCount !== ids.length ||
