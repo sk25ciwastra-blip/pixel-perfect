@@ -9,6 +9,7 @@ on:
     paths:
       - 'scripts/pos58-gdi-demo.ps1'
       - 'scripts/pos58-spool-evidence.ps1'
+      - 'scripts/pos58-readiness-check.ps1'
       - 'scripts/pos58-physical-contract.test.cjs'
       - '.github/workflows/b25-pos58-pr303-code-only.yml'
   workflow_dispatch:
@@ -67,7 +68,7 @@ jobs:
       - name: Parse PowerShell scripts; never start printer
         shell: powershell
         run: |
-          foreach ($file in @('scripts/pos58-print-companion.ps1','scripts/pos58-gdi-demo.ps1','scripts/pos58-spool-evidence.ps1')) {
+          foreach ($file in @('scripts/pos58-print-companion.ps1','scripts/pos58-gdi-demo.ps1','scripts/pos58-spool-evidence.ps1','scripts/pos58-readiness-check.ps1')) {
             $tokens = $null
             $errors = $null
             [void][System.Management.Automation.Language.Parser]::ParseFile($file,[ref]$tokens,[ref]$errors)
