@@ -1,0 +1,40 @@
+.b25-date-trigger {
+ display:flex;align-items:center;justify-content:space-between;gap:8px;
+ width:100%;min-width:0;min-height:42px;padding:8px 12px;
+ border:1px solid #d1bfa6;border-radius:8px;background:#fffdfa;color:#27221c;
+ font:650 15px/1.4 var(--font-sans,system-ui,sans-serif);text-align:left;
+ box-shadow:inset 0 2px 5px #4d321617,0 1px 0 #fff;
+}
+.b25-date-trigger span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.b25-date-trigger svg{flex:none;color:#89682d}
+.b25-date-trigger[data-empty=true]{color:#766957}
+.b25-date-trigger:disabled{opacity:.65;cursor:not-allowed}
+.b25-date-trigger:focus-visible{outline:2px solid #ac8745;outline-offset:2px}
+.b25-date-panel{
+ z-index:185;width:min(340px,calc(100vw - 16px));max-height:var(--radix-popover-content-available-height);
+ overflow-y:auto;box-sizing:border-box;padding:12px;border-radius:14px;border:1px solid #d1bfa6;
+ background:#fffaf1;color:#29221b;box-shadow:0 12px 30px #30241938;
+ font:600 13px/1.4 var(--font-sans,system-ui,sans-serif);
+}
+.b25-date-heading{font-weight:800;font-size:15px;margin-bottom:8px}
+.b25-date-year{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.b25-date-year input{width:78px;border:1px solid #d1bfa6;border-radius:7px;background:#fffdfa;padding:6px 8px;text-align:center;font:inherit}
+.b25-date-calendar{--rdp-accent-color:#8a6220;--rdp-accent-background-color:#ead9b6;--rdp-day-width:40px;--rdp-day-height:39px;--rdp-day_button-width:38px;--rdp-day_button-height:37px;margin:8px auto}
+.b25-date-calendar .rdp-months{max-width:100%;justify-content:center}
+.b25-date-calendar .rdp-month_grid{width:100%;table-layout:fixed}
+.b25-date-calendar .rdp-day_button{max-width:100%;border-radius:8px}
+.b25-date-calendar .rdp-selected .rdp-day_button{background:#ead9b6;border-color:#b99a5e;color:#382a13}
+.b25-date-preview{text-align:center;padding:5px;color:#765d34}
+.b25-time-fields{display:flex;align-items:center;justify-content:center;gap:12px;padding:12px 0}
+.b25-time-fields label{display:grid;gap:4px;text-align:center;font-size:11px;letter-spacing:.08em}
+.b25-time-fields input{width:88px;max-width:100%;padding:8px;border:1px solid #d1bfa6;border-radius:10px;background:#fffdfa;text-align:center;font-size:28px;font-weight:750;letter-spacing:0}
+.b25-time-fields>span{font-size:26px;padding-top:16px}
+.b25-date-error{color:#a33a33;font-size:12px;margin:6px 0}
+.b25-date-actions{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;border-top:1px solid #e5d8c1;padding-top:10px}
+.b25-date-actions button{min-height:40px;padding:8px 12px;border:1px solid #d1bfa6;border-radius:8px;background:#fffdfa}
+.b25-date-actions .b25-date-apply{background:#e2c78f;border-color:#bb9954;color:#302419;font-weight:800}
+.b25-date-actions .b25-date-clear{margin-right:auto;color:#862b29}
+.fk-input>.b25-date-trigger{padding-left:40px;min-height:36px;font-size:13px}
+.kf-overview-date>.b25-date-trigger,.bk-filter-field>.b25-date-trigger{min-height:32px;border:0;box-shadow:none;background:transparent;font-size:13px;padding:3px}
+.kf-overview-date>.b25-date-trigger svg,.bk-filter-field>.b25-date-trigger svg,.fk-input>.b25-date-trigger svg{display:none}
+@media(max-width:360px){.b25-date-calendar{--rdp-day-width:35px;--rdp-day_button-width:33px}.b25-date-panel{padding:8px}}
