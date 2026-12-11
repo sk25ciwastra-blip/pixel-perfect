@@ -1,0 +1,32 @@
+/* Premium validation feedback: local UI only; never suppress constraint checks. */
+[data-b25-invalid="true"] {
+  outline: 2px solid #c44c46 !important;
+  outline-offset: 1px;
+}
+.b25-validation-feedback {
+  position: fixed;
+  z-index: 190;
+  box-sizing: border-box;
+  visibility: hidden;
+  pointer-events: none;
+  border: 1px solid #d8a49a;
+  border-inline-start: 4px solid #b53b36;
+  border-radius: 12px;
+  background: #fff8f2;
+  color: #862b29;
+  box-shadow: 0 6px 18px rgb(45 22 16 / 18%);
+  padding: 9px 12px;
+  font-family: var(--font-sans, system-ui, sans-serif);
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 600;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .b25-validation-feedback { animation: b25-validation-in 120ms ease-out; }
+}
+@keyframes b25-validation-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
