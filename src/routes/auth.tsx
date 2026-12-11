@@ -126,7 +126,7 @@ function Auth() {
 
               <div className="mt-4 flex items-center gap-3">
                 <span className="h-px flex-1 bg-gradient-to-r from-transparent to-gold/70" />
-                <p className="flex items-center gap-2 text-[15px] font-bold text-foreground"><Building2 className="h-5 w-5 text-gold" />Management Homestay</p>
+                <p className="flex items-center gap-2 text-[15px] font-bold text-foreground"><Building2 className="h-5 w-5 shrink-0 text-gold" /><span className="whitespace-nowrap"><span className="text-gold">BTRD25</span> Management</span></p>
                 <span className="h-px flex-1 bg-gradient-to-l from-transparent to-gold/70" />
               </div>
               <p className="mt-2 text-center text-[13px] text-foreground/85">Restricted Access: Staff &amp; Crew Only.</p>
