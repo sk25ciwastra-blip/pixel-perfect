@@ -1,0 +1,20 @@
+name: B25 Premium Form Validation Browser Gate
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'scripts/premium-form-validation-browser.test.cjs'
+      - '.github/workflows/b25-premium-form-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: node scripts/premium-form-validation-browser.test.cjs
+      - run: bunx tsc --noEmit
