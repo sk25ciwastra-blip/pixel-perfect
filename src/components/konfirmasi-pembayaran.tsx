@@ -44,10 +44,12 @@ export function AksiPdfStruk({ hook, transactionId, ringkas = false }: { hook: H
 export function TombolCetakStruk({ hook, transactionNumber }: { hook: Hook; transactionNumber: string }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [notice, setNotice] = useState('');
   if (!hook.thermalAvailable) return <Button type="button" variant="outline" disabled className="w-full"><Printer />Cetak Struk belum aktif</Button>;
   return (
     <div className="space-y-1">
-      <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={async () => { if (busy) return; setBusy(true); setErr(''); try { await hook.print(transactionNumber); } catch (e) { setErr(e instanceof Error ? e.message : 'Cetak gagal.'); } finally { setBusy(false); } }}><Printer />{busy ? 'Mencetak...' : 'Cetak Struk'}</Button>
+      <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={async () => { if (busy) return; setBusy(true); setErr(''); setNotice(''); try { await hook.print(transactionNumber); setNotice(import.meta.env['VITE_POS58_OFFICIAL_PHYSICAL_ENABLED'] === 'true' ? 'Paket cetak diserahkan ke Pendamping POS58. Periksa hasil fisik; belum terkonfirmasi.' : import.meta.env['VITE_POS58_OFFICIAL_PREVIEW_ENABLED'] === 'true' ? 'Paket pratinjau diserahkan ke Pendamping POS58. Tidak ada cetak fisik.' : 'Dialog cetak dibuka. Periksa hasil fisik printer.'); } catch (e) { setErr(e instanceof Error ? e.message : 'Cetak gagal.'); } finally { setBusy(false); } }}><Printer />{busy ? 'Mencetak...' : 'Cetak Struk'}</Button>
+      {notice && <p role="status" className="text-xs text-muted-foreground">{notice}</p>}
       {err && <p role="alert" className="text-xs text-bahaya-foreground">{err}</p>}
     </div>
   );

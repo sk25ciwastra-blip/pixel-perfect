@@ -196,3 +196,57 @@ test('physical GDI document and spool observer use identical request-bound names
   assert.ok(renderer.includes('new PaperSize("DEMO 58 mm", 228, height)'));
   assert.ok(renderer.includes('VerifyMedia(dc, "Preflight", targetHeight, receipt)'));
 });
+
+
+test('official physical rendering includes full logo and never falls back to short demo', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'scripts/pos58-gdi-demo.ps1'), 'utf8');
+  assert.ok(source.includes('$logoPath = if ($FullReceipt -or $OfficialPreview -or $OfficialPrint)'));
+  assert.ok(source.includes('if (officialPreview && String.IsNullOrEmpty(logoPath))'));
+  assert.ok(source.includes('RunCore(true, false, logoPath, null, details, copyLabel, requestId, true)'));
+  assert.ok(source.includes('receipt = String.IsNullOrEmpty(logoPath) ? null : RenderReceipt'));
+});
+
+test('payment confirmation print honors physical gate for Receptionist and never falls back', async () => {
+  const calls = [];
+  let rejected = false, lookupChange = false;
+  const env = { VITE_POS58_OFFICIAL_PHYSICAL_ENABLED: 'true', VITE_POS58_OFFICIAL_PREVIEW_ENABLED: 'true' };
+  const refs = [];
+  let cursor = 0;
+  const api = load('src/lib/use-payment-confirmation.ts', {
+    react: { useState: v => [v, () => {}], useRef: v => { const i=cursor++; return refs[i] ?? (refs[i]={current:v}); },
+      useMemo: f => f(), useEffect: () => {} },
+    './peran': { usePeran: () => ({siap:true,masuk:true,posisiKode:'receptionist',training:{status:'off'}}) },
+    './feature-flags': {featureFlags:{receipt58mm:true}},
+    './payment-confirmation-data': {},
+    './payment-confirmation-actions': { CLOSED_CONFIRMATION:{},createPaymentConfirmationActions: d => d },
+    './payment-confirmation-whatsapp': {},
+    './payment-confirmation-access': {canUseConfirmationPdf: () => true},
+    '@/integrations/supabase/client': {supabase:{}},
+    './receipt-print': {
+      openReceiptPrintWindow: () => { calls.push('browser'); return {closed:false,close(){}}; },
+      receiptPaymentIds: async n => { calls.push('lookup:'+n); if (lookupChange) refs[0].current=false; return [fixture.payment_id]; },
+      printReceiptBatch: async () => calls.push('batch'),
+    },
+    './pos58-official-download': {
+      selectPos58Inbox: async () => { calls.push('folder'); return {}; },
+      openPos58OfficialPrint: async (ids) => { assert.equal(ids[0],fixture.payment_id); calls.push('physical'); if(rejected) throw Error('Status pengiriman tidak pasti.'); },
+      openPos58OfficialPreview: async () => calls.push('preview'),
+    },
+  }, {__env:env});
+  const hook = api.usePaymentConfirmation();
+  await hook.print('TEST');
+  assert.deepEqual(calls.splice(0), ['folder','lookup:TEST','physical']);
+  rejected=true;
+  await assert.rejects(hook.print('TEST'), /tidak pasti/);
+  assert.deepEqual(calls.splice(0), ['folder','lookup:TEST','physical']);
+  rejected=false; lookupChange=true;
+  await assert.rejects(hook.print('TEST'), /Sesi berubah/);
+  assert.deepEqual(calls.splice(0), ['folder','lookup:TEST']);
+  refs[0].current=true; lookupChange=false;
+  env.VITE_POS58_OFFICIAL_PHYSICAL_ENABLED='false';
+  await hook.print('TEST');
+  assert.deepEqual(calls.splice(0), ['folder','lookup:TEST','preview']);
+  env.VITE_POS58_OFFICIAL_PREVIEW_ENABLED='false';
+  await hook.print('TEST');
+  assert.deepEqual(calls.splice(0), ['browser','lookup:TEST','batch']);
+});

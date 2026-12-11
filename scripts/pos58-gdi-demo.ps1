@@ -199,6 +199,8 @@ public static class Pos58GdiDemo
     {
         if (previewOnly && printOnce)
             throw new InvalidOperationException("Preview Only: physical GDI submission is disabled.");
+        if (officialPreview && String.IsNullOrEmpty(logoPath))
+            throw new InvalidOperationException("Official POS58 requires the full receipt logo asset.");
 
         using (Bitmap receipt = String.IsNullOrEmpty(logoPath) ? null : RenderReceipt(logoPath, details, copyLabel, officialPreview, officialPreview && printOnce))
         using (var document = new PrintDocument())
@@ -300,7 +302,7 @@ if ($PrintOnce) {
         throw 'Printer atau antrean tidak sesuai untuk satu uji fisik.'
     }
 }
-$logoPath = if ($FullReceipt -or $OfficialPreview) {
+$logoPath = if ($FullReceipt -or $OfficialPreview -or $OfficialPrint) {
     Join-Path (Split-Path -Parent $PSScriptRoot) 'src/assets/receipt-thermal-logo-monochrome.png'
 } else { '' }
 if ($OfficialPreview) {
