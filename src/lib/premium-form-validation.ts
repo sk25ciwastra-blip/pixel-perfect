@@ -19,6 +19,7 @@ export function premiumValidationMessage(validity: Constraint, details: Details)
     if (details.type === 'checkbox' || details.type === 'radio') return 'Pilihan ini wajib dikonfirmasi.';
     if (details.type === 'date') return 'Silakan pilih tanggal.';
     if (details.type === 'time') return 'Silakan pilih waktu.';
+    if (details.type === 'datetime-local') return 'Silakan pilih tanggal dan waktu.';
     return 'Kolom ini wajib diisi.';
   }
   if (validity.typeMismatch) {
@@ -116,7 +117,7 @@ export function installPremiumFormValidation(doc: Document = document): () => vo
     if (disposed || !field.isConnected || !field.willValidate || field.validity.valid || !doc.body) return;
     clear();
     active = field;
-    const proxyId = field.getAttribute('data-b25-select-proxy');
+    const proxyId = field.getAttribute('data-b25-select-proxy') ?? field.getAttribute('data-b25-date-proxy');
     const target = proxyId ? doc.getElementById(proxyId) : field;
     if (!target) { active = null; return; }
     anchor = target;

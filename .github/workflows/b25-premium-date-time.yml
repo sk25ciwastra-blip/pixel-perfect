@@ -1,0 +1,21 @@
+name: B25 Premium Date Time Runtime Gate
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'scripts/premium-date-time*'
+      - '.github/workflows/b25-premium-date-time.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: node scripts/premium-date-time.test.cjs
+      - run: bunx tsc --noEmit
+      - run: bun run build
