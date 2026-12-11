@@ -66,7 +66,7 @@ function Auth() {
                 <p className="shrink-0 text-center text-[13px] font-semibold italic text-gold sm:text-[15px]">Guest Smiles Start with the Right System</p>
                 <span className="h-px flex-1 bg-gradient-to-l from-transparent to-gold/80" />
               </div>
-              <h1 className="mt-3 text-center text-[26px] font-extrabold leading-tight text-foreground sm:text-[30px]">WELCOME BACK, CREW!</h1>
+              <h1 className="mt-3 whitespace-nowrap text-center text-[clamp(14px,5.4vw,26px)] font-extrabold leading-tight tracking-tight text-foreground sm:text-[30px]">WELCOME BACK, CREW!</h1>
               <p className="mt-1 text-center text-[15px] text-foreground/90 sm:text-base">{lupa ? 'Atur ulang password akun Anda' : 'Sign in to start your shift.'}</p>
 
               <form onSubmit={submit} className="mt-4 space-y-3">
