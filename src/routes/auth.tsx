@@ -63,11 +63,11 @@ function Auth() {
               <div className="pointer-events-none absolute left-1/2 top-0 h-24 w-3/4 -translate-x-1/2 rounded-full bg-gold/10 blur-3xl" />
               <div className="flex items-center gap-3">
                 <span className="h-px flex-1 bg-gradient-to-r from-transparent to-gold/80" />
-                <p className="shrink-0 text-center text-[13px] font-semibold italic text-gold sm:text-[15px]">Senyum Tamu Dimulai dari Sistem yang Tepat</p>
+                <p className="shrink-0 text-center text-[13px] font-semibold italic text-gold sm:text-[15px]">Guest Smiles Start with the Right System</p>
                 <span className="h-px flex-1 bg-gradient-to-l from-transparent to-gold/80" />
               </div>
-              <h1 className="mt-3 text-center text-[26px] font-extrabold leading-tight text-foreground sm:text-[30px]">Selamat Datang Kembali</h1>
-              <p className="mt-1 text-center text-[15px] text-foreground/90 sm:text-base">{lupa ? 'Atur ulang password akun Anda' : 'Masuk ke Sistem Baturaden 25 Homestay'}</p>
+              <h1 className="mt-3 text-center text-[26px] font-extrabold leading-tight text-foreground sm:text-[30px]">WELCOME BACK, CREW!</h1>
+              <p className="mt-1 text-center text-[15px] text-foreground/90 sm:text-base">{lupa ? 'Atur ulang password akun Anda' : 'Sign in to start your shift.'}</p>
 
               <form onSubmit={submit} className="mt-4 space-y-3">
                 <div>
@@ -120,10 +120,10 @@ function Auth() {
 
               <div className="mt-4 flex items-center gap-3">
                 <span className="h-px flex-1 bg-gradient-to-r from-transparent to-gold/70" />
-                <p className="flex items-center gap-2 text-[15px] font-bold text-foreground"><Building2 className="h-5 w-5 text-gold" />Baturaden 25 Homestay</p>
+                <p className="flex items-center gap-2 text-[15px] font-bold text-foreground"><Building2 className="h-5 w-5 text-gold" />Management Homestay</p>
                 <span className="h-px flex-1 bg-gradient-to-l from-transparent to-gold/70" />
               </div>
-              <p className="mt-2 text-center text-[13px] text-foreground/85">Kamar <span className="text-gold">•</span> Tamu <span className="text-gold">•</span> Transaksi <span className="text-gold">•</span> Kas <span className="text-gold">•</span> Tim</p>
+              <p className="mt-2 text-center text-[13px] text-foreground/85">Restricted Access: Staff &amp; Crew Only.</p>
             </div>
           </div>
         </div>
