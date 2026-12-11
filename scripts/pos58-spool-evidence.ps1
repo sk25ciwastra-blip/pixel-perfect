@@ -25,7 +25,7 @@ $rsa = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSA
 if (-not $rsa) { throw 'Kunci terminal RSA tidak tersedia.' }
 
 try {
-    $name = 'POS58 OFFICIAL ' + $RequestId.ToString('D')
+    $name = 'B25 STRUK RESMI GDI ' + $RequestId.ToString('D')
     $end = [DateTimeOffset]::UtcNow.AddSeconds($TimeoutSeconds)
     $jobId = $null
     $submitted = $false

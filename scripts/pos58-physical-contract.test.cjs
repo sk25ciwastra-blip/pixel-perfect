@@ -180,3 +180,19 @@ test('Windows accepts a physical package only with its distinct pinned key, with
     fs.rmSync(folder, { recursive: true, force: true });
   }
 });
+
+
+test('physical GDI document and spool observer use identical request-bound names; actual receipt is not preview', () => {
+  const renderer = fs.readFileSync(path.join(__dirname, '..', 'scripts/pos58-gdi-demo.ps1'), 'utf8');
+  const observer = fs.readFileSync(path.join(__dirname, '..', 'scripts/pos58-spool-evidence.ps1'), 'utf8');
+  assert.match(renderer, /document\.DocumentName = officialPreview && printOnce \? "B25 STRUK RESMI GDI"/);
+  assert.match(renderer, /document\.DocumentName \+= " " \+ requestId\.ToString\("D"\)/);
+  assert.ok(observer.includes("$name = 'B25 STRUK RESMI GDI ' + $RequestId.ToString('D')"));
+  assert.ok(observer.includes('Where-Object DocumentName -ceq $name'));
+  assert.ok(renderer.includes('RenderReceipt(logoPath, details, copyLabel, officialPreview, officialPreview && printOnce)'));
+  assert.ok(renderer.includes('physicalPrint ? "BUKTI PEMBAYARAN" : officialPreview ? "PRATINJAU - BELUM DICETAK" : "DEMO - STRUK UJI"'));
+  assert.ok(renderer.includes('physicalPrint ? "AKHIR STRUK" : officialPreview ? "AKHIR PRATINJAU" : "AKHIR DEMO"'));
+  assert.ok(renderer.includes('const int bottomPadding = 48;'));
+  assert.ok(renderer.includes('new PaperSize("DEMO 58 mm", 228, height)'));
+  assert.ok(renderer.includes('VerifyMedia(dc, "Preflight", targetHeight, receipt)'));
+});

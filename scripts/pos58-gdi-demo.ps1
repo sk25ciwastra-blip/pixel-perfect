@@ -68,7 +68,7 @@ public static class Pos58GdiDemo
         return target;
     }
 
-    private static Bitmap RenderReceipt(string logoPath, string[] details, string copyLabel, bool officialPreview)
+    private static Bitmap RenderReceipt(string logoPath, string[] details, string copyLabel, bool officialPreview, bool physicalPrint)
     {
         const int width = 352;
         using (var logo = Image.FromFile(logoPath))
@@ -99,7 +99,7 @@ public static class Pos58GdiDemo
                 paint.Add(g => g.DrawLine(Pens.Black, 8, ruleY, width - 8, ruleY));
                 y += 10;
             };
-            line(officialPreview ? "PRATINJAU - BELUM DICETAK" : "DEMO - STRUK UJI", bold, centered);
+            line(physicalPrint ? "BUKTI PEMBAYARAN" : officialPreview ? "PRATINJAU - BELUM DICETAK" : "DEMO - STRUK UJI", bold, centered);
             if (!String.IsNullOrEmpty(copyLabel)) line(copyLabel, bold, centered);
             separator();
             if (officialPreview)
@@ -123,7 +123,7 @@ public static class Pos58GdiDemo
             }
             separator();
             line("Terima kasih atas kunjungan", regular, centered);
-            line(officialPreview ? "AKHIR PRATINJAU" : "AKHIR DEMO", bold, centered);
+            line(physicalPrint ? "AKHIR STRUK" : officialPreview ? "AKHIR PRATINJAU" : "AKHIR DEMO", bold, centered);
             using (var rendered = CreateReceiptBitmap(width, (int)Math.Ceiling(y) + 8))
             {
                 using (var graphics = Graphics.FromImage(rendered))
@@ -200,7 +200,7 @@ public static class Pos58GdiDemo
         if (previewOnly && printOnce)
             throw new InvalidOperationException("Preview Only: physical GDI submission is disabled.");
 
-        using (Bitmap receipt = String.IsNullOrEmpty(logoPath) ? null : RenderReceipt(logoPath, details, copyLabel, officialPreview))
+        using (Bitmap receipt = String.IsNullOrEmpty(logoPath) ? null : RenderReceipt(logoPath, details, copyLabel, officialPreview, officialPreview && printOnce))
         using (var document = new PrintDocument())
         {
             int height = receipt == null ? 138 : (int)Math.Ceiling(receipt.Height * 100.0 / 203);

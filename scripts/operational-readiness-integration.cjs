@@ -34,13 +34,13 @@ function saveHarness(overrides = {}) {
   const calls = [], messages = [];
   const context = {
     pending: { current: false }, isOffer: false, offer: null, bookingPhoneInput, addressEdited: false,
-    dataError: '', dataLoading: false, mode: 'booking', scheduledDate: '2026-12-01', scheduledTime: '13:00',
+    dataError: '', dataLoading: false, dayModeReady: true, slotStartMs: Date.parse('2026-12-01T13:00:00+07:00'), selectedRoomUnavailable: false, selectedPackageUnavailable: false, paketUrut: [{id:'package'}], mode: 'booking', scheduledDate: '2026-12-01', scheduledTime: '13:00',
     phone: '081234567890', name: 'Dummy', address: 'Local', matchedGuest: undefined,
     methods: ['Cash', 'QRIS'], nominal: { Cash: '80000', QRIS: '50000' }, amount: '80000', method: 'Cash',
     featureFlags: { combinedPayment: true }, extraGuestOn: true, extra: { tambahan: 1 },
     availableRooms: [{ id: 'room' }], roomId: 'room', packageId: 'package', selectedPackage: { active: true },
     selectedRoomType: { pricing_group: 'standard' }, selectedPrice: 80000, total: 130000, paymentTotal: 130000,
-    minimumDp: 52000, setting: { minimum_dp_mode: 'PERCENTAGE', minimum_dp_value: 40 },
+    minimumDp: 65000, setting: { minimum_dp_mode: 'PERCENTAGE', minimum_dp_value: 50 },
     sessionId: 'session', needsAssistedContext: false, jumlahTamu: 3, dayMode: 'weekday',
     lastRequestFingerprint: '', idempotencyKey: 'request', paymentIdempotencyKeys: { Cash: 'cash-key', QRIS: 'qris-key' },
     isTraining: false, setError: (m) => messages.push(m), setSaving() {}, setIdempotencyKey() {},
@@ -115,6 +115,12 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
     assert.equal(h.calls[0][1]._payments.reduce((sum, p) => sum + p.amount, 0), 130000);
     assert.equal(JSON.parse(h.calls[0][1]._request_fingerprint).guestCount, 3);
   });
+  await check('Unverified season, stale slot, unavailable room or package blocks booking before RPC', async () => {
+    for (const override of [{dayModeReady:false},{slotStartMs:null},{selectedRoomUnavailable:true},{selectedPackageUnavailable:true},{paketUrut:[]}]) {
+      const h=saveHarness(override); await h.run(); assert.equal(h.calls.length,0);
+      assert.match(h.messages.join(' '),/Season, kamar, atau paket belum tersedia/);
+    }
+  });
   await check('Booking submit exits without RPC while its pending ref is set', async () => {
     const h = saveHarness({ pending: { current: true } });
     await h.run();
@@ -135,7 +141,7 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
   });
   await check('Booking frontend enforces minimum DP on total including extra guests', async () => {
     const h = saveHarness({ methods: ['Cash'], nominal: { Cash: '51000' }, amount: '51000', paymentTotal: 51000 });
-    await h.run(); assert.equal(h.calls.length, 0); assert.match(h.messages.join(' '), /DP minimum.*52000/);
+    await h.run(); assert.equal(h.calls.length, 0); assert.match(h.messages.join(' '), /DP minimum.*65000/);
   });
   const auto = findNode(formFile, (n) => ts.isCallExpression(n) && n.expression.getText() === 'useEffect' && n.arguments[0]?.getText().includes('setNominal'));
   await check('Read-only single-method check-in autofill includes Extra Guest; split amounts preserved', () => {
@@ -197,13 +203,15 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
     const queries = [];
     const modules = {
       'react/jsx-runtime': { jsx, jsxs: jsx }, 'lucide-react': new Proxy({}, { get: (_, key) => key }),
-      react: { useState: value => [value, () => {}] },
-      '@/components/hapus-data-demo': {}, '@/components/operasional-krem.css': {}, '@/components/detail-transaksi.css': {},
+      react: { useState: value => [value, () => {}], useEffect: () => {} },
+      '@/components/tambah-tamu-action': {TambahTamuAction: () => null},
+      '@/lib/detail-transaksi-finance': load(read('src/lib/detail-transaksi-finance.ts')),
+      '@/components/hapus-data-demo': {TombolHapusDemo: () => null}, '@/components/operasional-krem.css': {}, '@/components/detail-transaksi.css': {},
       '@/lib/use-payment-confirmation': { usePaymentConfirmation: () => ({}) },
       '@/components/konfirmasi-pembayaran': {}, '@/lib/feature-flags': { featureFlags: { receipt58mm: false } },
       '@/components/pos58-demo-download': { Pos58DemoDownload: () => '' },
       '@/lib/transaction-checkout-deadline': { batasCheckoutTransaksi: () => null },
-      '@/components/detail-premium': {}, '@/components/kerangka': { LambangTeratai: 'logo' },
+      '@/components/detail-premium': {HeaderDetail: () => null, BagianDetail: ({children}) => children, NilaiDetail: ({children}) => children}, '@/components/kerangka': { LambangTeratai: 'logo' },
       '@/components/ikon-whatsapp': { IkonWhatsApp: 'whatsapp' }, '@/lib/aksi-operasional': { bolehHubungiTamu: () => false },
       '@/lib/whatsapp': {}, '@/lib/peran': { usePeran: () => ({ posisiKode: 'owner' }) },
       '@/lib/data-live': { useTable: (name, enabled, filter) => {
@@ -217,7 +225,7 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
     const rendered = text(api.DetailTransaksi({ transactionId: 'tx', onClose() {} }));
     assert.deepEqual(queries[0], ['transactions', true, 'id', 'tx']);
     assert.deepEqual(queries[1], ['payments', true, 'transaction_id', 'tx']);
-    assert.match(rendered, /Tamu Tambahan\s*×\s*1\s+50000/);
+    assert.match(rendered, /Tamu Tambahan\s*\(\s*1\s+orang\s*\)\s+50000/);
     assert.match(rendered, /80000/);
     assert.match(rendered, /Total Transaksi\s+130000/);
     assert.match(rendered, /Riwayat Pembayaran/);
