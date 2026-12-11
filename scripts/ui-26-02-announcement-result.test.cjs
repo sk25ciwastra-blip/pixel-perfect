@@ -14,10 +14,10 @@ const checks = [
   ['Owner-only edit/remove, existing operational read roles retained',
     file.includes("const owner = peran === 'owner';") &&
     file.includes("if (!owner || busy || !bolehDisimpan(body)) return;") &&
-    file.includes("if (!owner || busy || !window.confirm('Hapus pengumuman ini?')) return;") &&
+    file.includes("if (!owner || busy) return;") && file.includes("if ((await askConfirmation({ title: 'Hapus Pengumuman?'") &&
     file.includes("'receptionist', 'housekeeping', 'supervisor', 'inspector'")],
   ['Delete confirmation stays BEFORE mutation and separate from result popup',
-    file.indexOf("window.confirm('Hapus pengumuman ini?')") <
+    file.indexOf("await askConfirmation({ title: 'Hapus Pengumuman?'") <
     file.indexOf("supabase.from('operational_announcements').delete()") &&
     dialog.includes('AlertDialogPrimitive.Cancel asChild') &&
     dialog.includes('Tutup')],

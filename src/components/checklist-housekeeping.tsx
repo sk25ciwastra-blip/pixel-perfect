@@ -1,3 +1,4 @@
+import { usePremiumConfirmation } from '@/components/premium-confirmation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Clock3, Layers, LockKeyhole, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -44,6 +45,7 @@ export function ChecklistHousekeeping({
   onClose: () => void;
   onSaved: (result: 'passed' | 'needs_action') => Promise<void>;
 }) {
+  const askConfirmation = usePremiumConfirmation();
   const maintenance = useTable('housekeeping_maintenance');
   const [linenReading, setLinenReading] = useState<LinenReading | null>(null);
   const [linenChoice, setLinenChoice] = useState<LinenChoice | null>(null);
@@ -130,12 +132,12 @@ export function ChecklistHousekeeping({
     : linenReading && linenChoice && (linenChoice !== 'still_clean' || canStillClean)) &&
     answeredCount === items.length && !missingReason;
   const [retryNeedsCheck, setRetryNeedsCheck] = useState(false);
-  function attemptClose() {
+  async function attemptClose() {
     if (saving) return;
     if (!saved && (uncertain || answeredCount > 0 || linenChoice !== null) &&
-        !window.confirm(uncertain
+        (await askConfirmation({ title: 'Keluar dari Checklist?', description: uncertain
           ? 'Penyimpanan belum dapat dipastikan. Keluar dapat menyulitkan pemeriksaan hasil. Yakin keluar?'
-          : 'Pemeriksaan belum disimpan. Yakin ingin keluar?')) return;
+          : 'Pemeriksaan belum disimpan. Yakin ingin keluar?', cancelLabel: 'Lanjutkan', confirmLabel: 'Ya, Keluar', danger: true })) === null) return;
     onClose();
   }
 
@@ -220,8 +222,10 @@ export function ChecklistHousekeeping({
               .select('status').eq('id',roomId).single();
             if (roomError || room?.status !== 'cleaning')
               throw new Error('Status kamar bukan Sedang Dibersihkan. Muat ulang sebelum mencatat sprei.');
-            if (!window.confirm('Konfirmasi: Sprei Kamar ' + roomNumber +
-              ' BENAR-BENAR SUDAH DIGANTI secara fisik? Tindakan ini akan dicatat atas nama petugas.')) return;
+            if ((await askConfirmation({ title: 'Konfirmasi Ganti Sprei', description: 'Sprei Kamar ' + roomNumber +
+              ' BENAR-BENAR SUDAH DIGANTI secara fisik? Tindakan ini akan dicatat atas nama petugas.', confirmLabel: 'Ya, Sudah Diganti' })) === null) return;
+            const {data: currentRoom, error: currentRoomError} = await supabase.from('rooms').select('status').eq('id',roomId).single();
+            if (currentRoomError || currentRoom?.status !== 'cleaning') throw new Error('Status kamar bukan Sedang Dibersihkan. Muat ulang sebelum mencatat sprei.');
             setUncertain(true);
             const {error} = await rpc('record_housekeeping_maintenance', {
               _maintenance_id:checklistId.current,

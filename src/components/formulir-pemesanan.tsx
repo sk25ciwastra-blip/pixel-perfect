@@ -1,3 +1,4 @@
+import { usePremiumConfirmation } from '@/components/premium-confirmation';
 import { RupiahInput } from '@/components/rupiah-input';
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { BedDouble, CreditCard, FileText, Info, Printer, Send, UserRound } from 'lucide-react';
@@ -78,6 +79,7 @@ export function FormulirPemesanan({
   const transactions = useTransaksiOperasional();
   const financeSettings = useTable('finance_settings');
 
+  const askConfirmation = usePremiumConfirmation();
   const [name, setName] = useState(offer?.guest_name ?? '');
   const [phone, setPhone] = useState(formatGuestWhatsAppInput(offer?.phone ?? ''));
   const filledGuestRef = useRef<string | null>(null);
@@ -609,7 +611,7 @@ export function FormulirPemesanan({
 
   const judul = isOffer ? 'Buat Reservasi' : mode === 'booking' ? 'Verifikasi Pembayaran' : 'Form Check-in Langsung';
 
-  function requestClose() {
+  async function requestClose() {
     if (saving || pending.current) return;
     const dirty = name !== (offer?.guest_name ?? '') ||
       phone !== formatGuestWhatsAppInput(offer?.phone ?? '') ||
@@ -620,7 +622,7 @@ export function FormulirPemesanan({
       scheduledTime !== (initialSlot?.time ?? '') ||
       methods.length !== 1 || methods[0] !== 'QRIS' ||
       Object.values(nominal).some(value => Boolean(value) && value !== '0');
-    if (!dirty || window.confirm('Perubahan belum disimpan. Yakin ingin menutup formulir?')) onClose();
+    if (!dirty || (await askConfirmation({ title: 'Perubahan Belum Disimpan', description: 'Perubahan belum disimpan. Yakin ingin menutup formulir?', cancelLabel: 'Lanjutkan Mengisi', confirmLabel: 'Ya, Keluar', danger: true })) !== null) onClose();
   }
 
   function kirimStruk() {

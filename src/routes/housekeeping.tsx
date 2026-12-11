@@ -1,3 +1,4 @@
+import { usePremiumConfirmation } from '@/components/premium-confirmation';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -54,6 +55,7 @@ export const Route = createFileRoute('/housekeeping')({
 });
 
 function Halaman() {
+  const askConfirmation = usePremiumConfirmation();
   const { posisiKode } = usePeran();
   const { bagian: requestedSection } = Route.useSearch();
   const bagian = requestedSection ?? 'beranda';
@@ -175,14 +177,12 @@ function Halaman() {
   }
   async function overrideReady(room: Room) {
     if (!canOverride || !['dirty', 'cleaning'].includes(room.status) || processingId) return;
-    if (!window.confirm('OVERRIDE OWNER/SUPERVISOR — Kamar ' + room.room_number +
-      '\n\nTindakan ini melewati Checklist normal, termasuk Pemeriksaan Sprei 72 jam.' +
-      '\nGunakan hanya setelah memastikan kebersihan kamar secara langsung. Lanjutkan?')) return;
-    const reason = window.prompt('Alasan wajib untuk audit Override Kamar ' + room.room_number + ':');
-    if (!reason?.trim()) return;
     setProcessingId(room.id);
     setMessage('');
     try {
+      const reason = await askConfirmation({ title: 'Konfirmasi Override Kamar ' + room.room_number,
+        description: 'OWNER / SUPERVISOR — Tindakan ini melewati Checklist normal, termasuk Pemeriksaan Sprei 72 jam. Gunakan hanya setelah memastikan kebersihan kamar secara langsung.', reasonRequired: true, confirmLabel: 'Konfirmasi Override', danger: true });
+      if (!reason?.trim()) return;
       const { error } = await supabase.rpc('override_room_ready', { _room_id: room.id, _note: reason.trim() });
       if (error) { setMessage(error.message); return; }
       await refreshStatus();

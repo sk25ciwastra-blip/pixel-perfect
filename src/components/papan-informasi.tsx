@@ -1,3 +1,4 @@
+import { usePremiumConfirmation } from '@/components/premium-confirmation';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Megaphone, Pencil, Plus, Settings2, Sparkles, Trash2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -17,6 +18,7 @@ const waktu = (value: string) => new Intl.DateTimeFormat('id-ID', {
 
 
 export function PapanInformasi() {
+  const askConfirmation = usePremiumConfirmation();
   const { peran, posisiKode, siap, masuk } = usePeran();
   const owner = peran === 'owner';
   const enabled = siap && masuk && (owner || ['receptionist', 'housekeeping', 'supervisor', 'inspector'].includes(posisiKode ?? ''));
@@ -142,10 +144,12 @@ export function PapanInformasi() {
   }
   async function remove(row: Pengumuman) {
     // Confirmation BEFORE deletion remains separate from the result popup.
-    if (!owner || busy || !window.confirm('Hapus pengumuman ini?')) return;
-    setBusy(true); setActionResult(null);
+    if (!owner || busy) return;
+    setBusy(true);
     let writeAcknowledged = false;
     try {
+      if ((await askConfirmation({ title: 'Hapus Pengumuman?', description: 'Pengumuman ini akan dihapus dari Papan Informasi. Yakin ingin menghapus?', confirmLabel: 'Ya, Hapus', danger: true })) === null) return;
+      setActionResult(null);
       const result = await supabase.from('operational_announcements').delete().eq('id', row.id).select('id').single();
       if (result.error || !result.data?.id) throw new Error('Delete not confirmed');
       writeAcknowledged = true;

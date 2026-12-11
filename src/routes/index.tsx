@@ -1,3 +1,4 @@
+import { usePremiumConfirmation } from '@/components/premium-confirmation';
 import { rpc } from "@/lib/data-live";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -2035,6 +2036,7 @@ function PilihPengeluaran({ nilai, ubah, daftar, kosong, daftarSiap, loading, ke
 
 function FormulirPengeluaran({ sessionId, namaSesi, isTraining, onClose, onSaved }: { sessionId: string; namaSesi: string; isTraining: boolean; onClose: () => void; onSaved: () => Promise<void> }) {
   // Daftar dikelola Owner (menunggu persetujuan pembaruan database). Bila belum tersedia, pakai isian teks seperti sebelumnya.
+  const askConfirmation = usePremiumConfirmation();
   const opsi = useTable("finance_expense_options");
   const daftarSiap = !opsi.loading && !opsi.error;
   const daftarJenis = daftarSiap ? (opsi.rows as { id: string; kind: string; name: string; active: boolean }[]).filter((o) => o.active && o.kind === "jenis") : [];
@@ -2049,10 +2051,10 @@ function FormulirPengeluaran({ sessionId, namaSesi, isTraining, onClose, onSaved
   const [hasilPengeluaran, setHasilPengeluaran] = useState<{ category: string; note: string; method: string; amount: number } | null>(null);
   const [kunci] = useState(() => crypto.randomUUID());
 
-  function requestExpenseClose() {
+  async function requestExpenseClose() {
     if (simpan) return;
     const dirty = Boolean(kategori || keperluan || untukApa || nominal);
-    if (!dirty || window.confirm('Perubahan belum disimpan. Yakin ingin menutup formulir?')) onClose();
+    if (!dirty || (await askConfirmation({ title: 'Perubahan Belum Disimpan', description: 'Perubahan belum disimpan. Yakin ingin menutup formulir?', cancelLabel: 'Lanjutkan Mengisi', confirmLabel: 'Ya, Keluar', danger: true })) !== null) onClose();
   }
 
   async function kirim(e: React.FormEvent) {
