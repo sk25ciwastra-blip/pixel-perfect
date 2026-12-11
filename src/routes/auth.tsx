@@ -72,8 +72,8 @@ function Auth() {
               <form onSubmit={submit} className="mt-4 space-y-3">
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <label htmlFor="login-email" className="flex items-center gap-3 text-[15px] font-bold text-foreground"><Mail className="h-5 w-5 text-gold" />Email</label>
-                    {!lupa && <span id="petunjuk-email" className="text-right text-xs text-gold">Registered Account</span>}
+                    <label htmlFor="login-email" className="text-[15px] font-bold text-foreground">Email</label>
+                    {!lupa && <span id="petunjuk-email" className="text-right text-xs font-medium text-gold">Registered Account</span>}
                   </div>
                   <div className="relative mt-1.5">
                     <Mail className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gold" />
@@ -84,8 +84,8 @@ function Auth() {
                 {!lupa && (
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <label htmlFor="login-password" className="flex items-center gap-3 text-[15px] font-bold text-foreground"><Lock className="h-5 w-5 text-gold" />Password</label>
-                      <button type="button" onClick={() => { setMode('lupa'); setError(''); }} className="text-right text-[12px] font-bold text-gold hover:underline">Lupa password?</button>
+                      <label htmlFor="login-password" className="text-[15px] font-bold text-foreground">Password</label>
+                      <button type="button" onClick={() => { setMode('lupa'); setError(''); }} className="text-right text-xs font-medium text-gold hover:underline">Lupa password?</button>
                     </div>
                     <div className="relative mt-1.5">
                       <Lock className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gold" />
