@@ -1,3 +1,4 @@
+import { PremiumSelect } from '@/components/premium-select';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMemo, useState, type FormEvent } from 'react';
 import { BedDouble, Pencil, Plus, ShieldAlert, DoorOpen, CheckCircle2, Layers3 } from 'lucide-react';
@@ -232,10 +233,10 @@ function ManajemenKamar() {
             <div className="flex items-center gap-3"><BedDouble className="size-5 text-gold" /><h2 className="font-serif text-xl font-semibold">{dialog.room ? 'Ubah Kamar' : 'Tambah Kamar'}</h2></div>
             <label className="block text-sm">Nomor kamar<input className="mt-1 h-11 w-full rounded-lg border border-input bg-background px-3" required maxLength={20} value={nomor} onChange={e => setNomor(e.target.value)} /></label>
             <label className="block text-sm">Tipe kamar
-              <select className="mt-1 h-11 w-full rounded-lg border border-input bg-background px-3" value={tipeId} disabled={!!dialog.room} onChange={e => setTipeId(e.target.value)} required>
+              <PremiumSelect aria-label="Tipe kamar" className="mt-1 h-11 w-full rounded-lg border border-input bg-background px-3" value={tipeId} disabled={!!dialog.room} onChange={e => setTipeId(e.target.value)} required>
                 <option value="">Pilih tipe</option>
                 {types.rows.map(type => <option key={type.id} value={type.id}>{type.name}</option>)}
-              </select>
+              </PremiumSelect>
               {dialog.room && <p className="mt-1 text-xs text-muted-foreground">Tipe kamar tidak dapat diubah setelah kamar dibuat.</p>}
             </label>
             <label className="block text-sm">Lantai (opsional)<input className="mt-1 h-11 w-full rounded-lg border border-input bg-background px-3" type="number" min={1} step={1} value={lantai} onChange={e => setLantai(e.target.value)} /></label>

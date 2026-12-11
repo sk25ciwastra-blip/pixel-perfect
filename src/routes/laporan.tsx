@@ -1,3 +1,4 @@
+import { PremiumSelect } from '@/components/premium-select';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -144,9 +145,9 @@ function Halaman() {
         <div className="lp-contenu">
           <div className="lp-toolbar">
             <strong>Periode laporan</strong>
-            <label className="lp-select"><CalendarDays /><select aria-label="Periode laporan" value={pilihan} onChange={e => setPilihan(Number(e.target.value))}>
+            <label className="lp-select"><CalendarDays /><PremiumSelect aria-label="Periode laporan" value={pilihan} onChange={e => setPilihan(Number(e.target.value))}>
               <option value={1}>Hari Ini</option><option value={7}>7 Hari Terakhir</option><option value={30}>30 Hari Terakhir</option>
-            </select></label>
+            </PremiumSelect></label>
             <div className="lp-dates"><CalendarDays />{tanggalTeks(periode.awal)} – {tanggalTeks(periode.akhir)}</div>
             <Button className="lp-afficher" onClick={() => setPeriode(rentangLaporan(pilihan))}><Search />Tampilkan</Button>
             <Button className="lp-export" variant="outline" disabled={loading || Boolean(gagal)} onClick={exportCsv} title="Unduh rekap harian periode terpilih dalam CSV"><Download />Ekspor CSV</Button>
