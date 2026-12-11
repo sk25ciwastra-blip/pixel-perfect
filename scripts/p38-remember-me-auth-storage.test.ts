@@ -104,7 +104,7 @@ test('real login checkbox is accessible, switchable, and has no new employee inv
   expect(route).toContain('onChange={event=>setRememberMe(event.target.checked)}');
   expect(route).toContain('await configureRememberMeLogin(rememberMe)');
   expect(route.indexOf('await configureRememberMeLogin(rememberMe)')).toBeLessThan(route.indexOf('supabase.auth.signInWithPassword'));
-  expect(route).toContain('Tetap masuk saat aplikasi dibuka kembali');
+  expect(route).toContain('Tetap masuk pada perangkat ini.');
   expect(route).toContain('Sesi hanya tersimpan selama tab ini terbuka.');
   expect(route).not.toContain('Baru bergabung?');
   expect(route).not.toContain('Periksa email undangan');
