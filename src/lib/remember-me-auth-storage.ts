@@ -123,8 +123,7 @@ export function rememberMeAuthStorage(supabaseUrl:string):PreviewAuthStorage|und
 }
 
 /** Call just before signInWithPassword; never store or copy the password. */
-export async function prepareRememberMeLogin(value:boolean,supabaseUrl:string):Promise<void> {
-  rememberMeAuthStorage(supabaseUrl);
+export async function prepareRememberMeLogin(value:boolean):Promise<void> {
   if(!adapter)throw new Error('Penyimpanan sesi tidak tersedia.');
   await adapter.setRememberMe(value);
 }
