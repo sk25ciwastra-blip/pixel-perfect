@@ -1,3 +1,4 @@
+import { PremiumSelect } from '@/components/premium-select';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
@@ -80,13 +81,13 @@ export function PesanTemplateKonfirmasi({ transactionId, pdfReady, expectedLedge
     <p className="font-semibold">Pesan WhatsApp resmi (opsional)</p>
     <p className="text-xs text-muted-foreground">Setelah unduh PDF, buat teks dari data keuangan terverifikasi. Salin lalu tempel ke chat WhatsApp. Lampirkan PDF sendiri; belum otomatis terkirim.</p>
     <label className="block text-xs" htmlFor="wa-confirmation-kind">Jenis konfirmasi</label>
-    <select id="wa-confirmation-kind" className="min-h-9 w-full rounded-md border border-input bg-background px-2"
+    <PremiumSelect aria-label="Jenis konfirmasi" id="wa-confirmation-kind" className="min-h-9 w-full rounded-md border border-input bg-background px-2"
       disabled={busy || !pdfReady} value={kind} onChange={event => {
         setKind(event.target.value as Kind); setMessage(''); setPreviewVersion(null); setCopied(false); setError('');
       }}>
       <option value="KONFIRMASI_PEMBAYARAN">Konfirmasi Pembayaran</option>
       <option value="KONFIRMASI_BOOKING">Konfirmasi Booking (hanya reservasi)</option>
-    </select>
+    </PremiumSelect>
     <Button type="button" variant="outline" size="sm" disabled={!pdfReady || busy}
       onClick={() => void preview()}>{busy ? 'Memverifikasi ledger…' : 'Preview Pesan'}</Button>
     {message && <>

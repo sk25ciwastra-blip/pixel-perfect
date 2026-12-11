@@ -1,3 +1,4 @@
+import { PremiumSelect } from '@/components/premium-select';
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -318,7 +319,7 @@ export function MenuProfil({ ringkas }: { ringkas?: boolean }) {
           {isSessionHelper && !isTraining && !yakin && (
             <div className="mt-3 space-y-2 rounded-lg border border-gold/20 bg-background/40 p-2.5">
               <label htmlFor={ringkas ? "sesi-bantu-mobile" : "sesi-bantu-desktop"} className="block text-xs font-bold text-gold-light">Bantu Sesi Aktif</label>
-              <select
+              <PremiumSelect
                 id={ringkas ? "sesi-bantu-mobile" : "sesi-bantu-desktop"}
                 aria-label="Pilih sesi kas untuk dibantu"
                 className="w-full rounded-lg border border-gold/25 bg-background px-2 py-2 text-xs text-foreground"
@@ -332,7 +333,7 @@ export function MenuProfil({ ringkas }: { ringkas?: boolean }) {
                     {namaPemilik(session.opened_by)} · {session.id.slice(0, 8)}
                   </option>
                 ))}
-              </select>
+              </PremiumSelect>
               <p className="text-xs text-muted-foreground">
                 {sesiLoading ? "Memuat sesi aktif…" : assistedSessionId && !openSessions.some((session) => session.id === assistedSessionId)
                   ? "Sesi pilihan sudah ditutup. Pilih sesi OPEN lain atau keluar dari mode bantu."

@@ -1,3 +1,4 @@
+import { PremiumSelect } from '@/components/premium-select';
 import { usePremiumConfirmation } from '@/components/premium-confirmation';
 import { useEffect, useRef, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
@@ -47,7 +48,7 @@ export function FormKaryawan({ item, posisiAwal, semua, onSelesai }: { item: Emp
     });
   }, [item]);
 
-  const ubah = (k: keyof typeof kosong) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setP(v => ({ ...v, [k]: e.target.value }));
+  const ubah = (k: keyof typeof kosong) => (e: { target: { value: string } }) => setP(v => ({ ...v, [k]: e.target.value }));
   function pilihFoto(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0]; if (!f) return;
     const validationError = validateEmployeePhoto(f);
@@ -107,7 +108,7 @@ export function FormKaryawan({ item, posisiAwal, semua, onSelesai }: { item: Emp
           <header className="fk-kepala"><span className="fk-ikon"><UserRound /></span><div><h3>Data Akun & Akses</h3><p>Informasi akun, posisi, dan akses sistem karyawan.</p></div></header>
           <div className="fk-baris2">
             <label className="fk-field"><span>Nama Lengkap {wajib}</span><div className="fk-input"><UserRound /><input required disabled={Boolean(item)} placeholder="Masukkan nama lengkap" value={name} onChange={e => setName(e.target.value)} /></div></label>
-            <label className="fk-field"><span>Posisi {wajib}</span><div className="fk-input"><Layers /><select value={position} onChange={e => setPosition(e.target.value as Posisi)}>{posisiOpsi.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div></label>
+            <label className="fk-field"><span>Posisi {wajib}</span><div className="fk-input"><Layers /><PremiumSelect aria-label="Peran karyawan" value={position} onChange={e => setPosition(e.target.value as Posisi)}>{posisiOpsi.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</PremiumSelect></div></label>
             {item ? <div className="fk-field"><span>Email</span><div className="fk-input fk-kunci"><Mail /><input disabled value="Tersimpan pada akun" /></div></div>
               : <label className="fk-field"><span>Email {wajib}</span><div className="fk-input"><Mail /><input required type="email" placeholder="contoh: nama@baturaden25.com" value={email} onChange={e => setEmail(e.target.value)} /></div></label>}
             <div className="fk-field"><span>Status Akun {wajib}</span><div className="fk-status" role="radiogroup">
@@ -128,7 +129,7 @@ export function FormKaryawan({ item, posisiAwal, semua, onSelesai }: { item: Emp
             <label className="fk-field"><span>Tanggal Lahir {wajib}</span><div className="fk-input"><CalendarDays /><input required disabled={Boolean(item)} type="date" value={p.birth_date} onChange={ubah('birth_date')} /></div></label>
           </div>
           <div className="fk-baris2 fk-rapat">
-            <label className="fk-field"><span>Jenis Kelamin {wajib}</span><div className="fk-input"><Users /><select disabled={Boolean(item)} required value={p.gender} onChange={ubah('gender')}><option value="" disabled>Pilih jenis kelamin</option><option>Laki-laki</option><option>Perempuan</option></select></div></label>
+            <label className="fk-field"><span>Jenis Kelamin {wajib}</span><div className="fk-input"><Users /><PremiumSelect aria-label="Jenis kelamin" disabled={Boolean(item)} required value={p.gender} onChange={ubah('gender')}><option value="" disabled>Pilih jenis kelamin</option><option>Laki-laki</option><option>Perempuan</option></PremiumSelect></div></label>
             <label className="fk-field"><span>Nomor HP {wajib}</span><div className="fk-input"><Phone /><input required disabled={Boolean(item)} type="tel" inputMode="tel" placeholder="contoh: 0812 3456 7890" value={p.phone} onChange={ubah('phone')} /></div></label>
           </div>
           <label className="fk-field fk-rapat"><span>Alamat Lengkap {wajib}</span><div className="fk-input fk-area"><Home /><textarea required rows={3} placeholder="Masukkan alamat lengkap (jalan, nomor, RT/RW, kelurahan, kecamatan, kota/kabupaten)" value={p.address} onChange={ubah('address')} /></div></label>
@@ -137,7 +138,7 @@ export function FormKaryawan({ item, posisiAwal, semua, onSelesai }: { item: Emp
           <header className="fk-kepala"><span className="fk-ikon"><Users /></span><div><h3>Kontak Darurat</h3><p>Informasi yang dapat dihubungi dalam keadaan darurat.</p></div></header>
           <div className="fk-baris3">
             <label className="fk-field"><span>Nama Kontak Darurat {wajib}</span><div className="fk-input"><UserRound /><input required placeholder="Masukkan nama kontak darurat" value={p.emergency_name} onChange={ubah('emergency_name')} /></div></label>
-            <label className="fk-field"><span>Hubungan {wajib}</span><div className="fk-input"><Link2 /><select required value={p.emergency_relation} onChange={ubah('emergency_relation')}><option value="" disabled>Pilih hubungan</option>{['Orang Tua', 'Suami/Istri', 'Saudara Kandung', 'Anak', 'Kerabat', 'Lainnya'].map(h => <option key={h}>{h}</option>)}</select></div></label>
+            <label className="fk-field"><span>Hubungan {wajib}</span><div className="fk-input"><Link2 /><PremiumSelect aria-label="Hubungan kontak darurat" required value={p.emergency_relation} onChange={ubah('emergency_relation')}><option value="" disabled>Pilih hubungan</option>{['Orang Tua', 'Suami/Istri', 'Saudara Kandung', 'Anak', 'Kerabat', 'Lainnya'].map(h => <option key={h}>{h}</option>)}</PremiumSelect></div></label>
             <label className="fk-field"><span>Nomor HP Kontak Darurat {wajib}</span><div className="fk-input"><Phone /><input required type="tel" inputMode="tel" placeholder="contoh: 0812 3456 7890" value={p.emergency_phone} onChange={ubah('emergency_phone')} /></div></label>
           </div>
         </section>

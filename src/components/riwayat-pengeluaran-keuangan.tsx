@@ -1,3 +1,4 @@
+import { PremiumSelect } from '@/components/premium-select';
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, CalendarDays, ChevronLeft, ChevronRight, FileClock, Filter, History, Pencil, Search, Trash2, Wallet } from 'lucide-react';
@@ -222,16 +223,16 @@ export function RiwayatPengeluaranKeuangan({ isTraining, position }: {
       </label>
       <label className="text-xs text-muted-foreground">Jenis pengeluaran
         <div className="relative mt-1"><Filter size={15} className="pointer-events-none absolute left-3 top-3 text-gold" />
-          <select aria-label="Jenis pengeluaran" value={category} onChange={e => setCategory(e.target.value)}
+          <PremiumSelect aria-label="Jenis pengeluaran" value={category} onChange={e => setCategory(e.target.value)}
             className="h-10 w-full rounded-lg border border-gold/20 bg-background/65 pl-9 pr-2 text-sm text-foreground">
             <option value="">Semua jenis</option>{categories.map(value=><option key={value} value={value}>{value}</option>)}
-          </select></div>
+          </PremiumSelect></div>
       </label>
       <label className="text-xs text-muted-foreground">Metode pembayaran
-        <select aria-label="Metode pengeluaran" value={method} onChange={e => setMethod(e.target.value)}
+        <PremiumSelect aria-label="Metode pengeluaran" value={method} onChange={e => setMethod(e.target.value)}
           className="mt-1 h-10 w-full rounded-lg border border-gold/20 bg-background/65 px-2 text-sm text-foreground">
           <option value="">Semua metode</option><option value="CASH">Cash</option><option value="QRIS">QRIS</option><option value="TRANSFER">Transfer</option>
-        </select>
+        </PremiumSelect>
       </label>
       <label className="text-xs text-muted-foreground sm:col-span-2 xl:col-span-4">Cari pengeluaran
         <div className="relative mt-1"><Search size={16} className="pointer-events-none absolute left-3 top-3 text-gold"/>
