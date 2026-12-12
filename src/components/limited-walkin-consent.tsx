@@ -23,8 +23,8 @@ const rupiah=(n:number)=>new Intl.NumberFormat('id-ID',{style:'currency',currenc
 /** Review component only. Parent must get a server quote and commit via a
  * consent-bound atomic RPC. Never call old create_reservation with a cap.
  * Remount/reset consent when any quote field changes. */
-export function LimitedWalkInConsent({quote,onCancel,onConfirm,busy=false,error='',canCancel=true}:{
-  quote:LimitedWalkInQuote;onCancel:()=>void;onConfirm:(quote:LimitedWalkInQuote)=>void;busy?:boolean;error?:string;canCancel?:boolean
+export function LimitedWalkInConsent({quote,onCancel,onConfirm,busy=false,error='',canCancel=true,onReconcile,recoveryError=''}:{
+  quote:LimitedWalkInQuote;onCancel:()=>void;onConfirm:(quote:LimitedWalkInQuote)=>void;busy?:boolean;error?:string;canCancel?:boolean;onReconcile?:(()=>void)|undefined;recoveryError?:string
 }){
   const key=JSON.stringify(quote);
   const [accepted,setAccepted]=useState('');
@@ -53,6 +53,8 @@ export function LimitedWalkInConsent({quote,onCancel,onConfirm,busy=false,error=
         <span>Tamu telah mengetahui harga, durasi dan batas Check-out serta menyetujui penyesuaian.</span>
       </label></>:<p role="alert" className="text-sm text-destructive">Penawaran durasi tidak valid. Pilih ulang kamar atau paket.</p>}
       {!canCancel&&<p role="alert" className="text-xs text-destructive">Hasil transaksi belum pasti. Ulangi permintaan yang sama; jangan buat transaksi baru.</p>}
+      {onReconcile&&!canCancel&&<Button type="button" variant="outline" disabled={busy} onClick={onReconcile}>Periksa Hasil Transaksi</Button>}
+      {recoveryError&&<p role="alert" className="text-sm text-destructive">{recoveryError}</p>}
       {error&&<p role="alert" className="text-sm text-destructive break-words">{error}</p>}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Button type="button" variant="outline" disabled={busy||!canCancel} onClick={onCancel} className="min-h-11 whitespace-normal">Pilih Kamar Lain</Button>

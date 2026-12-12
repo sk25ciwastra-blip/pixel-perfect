@@ -47,6 +47,7 @@ test('isolated quote, consent, payment, audit, retry, role and schedule guards',
  await db.exec(rollback); await db.exec(patch);
  const actor=async n=>db.query("select set_config('test.actor',$1,false)",[uid(n)]);
  const quote=async()=>(await db.query('select public.quote_limited_walkin($1,$2,$3,2) as q',[uid(5),uid(30),uid(40)])).rows[0].q;
+ const reconcile=async(q,key=60)=>(await db.query('select public.reconcile_limited_walkin($1,$2) as r',[q.quote_id,uid(key)])).rows[0].r;
  const ready=async()=>(await db.query('select public.limited_walkin_ready() as r')).rows[0].r;
  const commit=async(q,consent=true,key=60,amount=100000)=>{
    const payments=[{method:'Cash',amount:amount-40000,idempotency_key:uid(key+100)},{method:'QRIS',amount:40000,idempotency_key:uid(key+101)}];
@@ -59,10 +60,17 @@ test('isolated quote, consent, payment, audit, retry, role and schedule guards',
  const stale=await quote();
  await db.exec("reset role; update public.transactions set scheduled_check_in=scheduled_check_in+interval '1 minute' where id='"+uid(50)+"'; set role authenticated");
  await assert.rejects(commit(stale),/Jadwal atau harga berubah/);
+ const expired=await quote();
+ assert.equal((await reconcile(expired,80)).status,'PENDING');
+ await db.exec("reset role; update b25_limited_walkin.quotes set expires_at=now()-interval '1 second' where id='"+expired.quote_id+"'; set role authenticated");
+ assert.equal((await reconcile(expired,80)).status,'EXPIRED_NOT_COMMITTED');
+ await assert.rejects(commit(expired,true,80),/kedaluwarsa/);
  const q=await quote(); await assert.rejects(commit(q,false),/Persetujuan/);
- await actor(2); await assert.rejects(commit(q),/Penawaran durasi/);
+ await actor(2); await assert.rejects(commit(q),/Penawaran durasi/); await assert.rejects(reconcile(q),/Penawaran tidak ditemukan/);
  await actor(1); await assert.rejects(commit(q,true,61,99999),/dibayar lunas/);
  const result=await commit(q);assert.equal(result.payment_ids.length,2);assert.deepEqual(await commit(q),result);
+ assert.deepEqual(await reconcile(q),{status:'COMMITTED',transaction_number:result.transaction_number});
+ await assert.rejects(reconcile(q,70),/Permintaan tidak cocok/);
  await assert.rejects(commit(q,true,70),/Penawaran durasi/);
  await assert.rejects(db.query('select * from b25_limited_walkin.quotes'),/permission denied/);
  await db.exec('reset role');

@@ -33,3 +33,24 @@ test('schedule guard preserves adjusted active stays on other schedule changes e
  expect(sql).toContain('new_start<t.ends_at and t.started_at<new_end');
  expect(sql).toContain('own_limited and new.status=\'check_in\'');
 });
+
+import {limitedRecoveryKey,readLimitedRecovery,rememberLimitedRecovery,clearLimitedRecovery} from '../src/lib/limited-walkin-recovery';
+test('recovery survives remount without storing guest data and refuses overwrite',()=>{
+ const m=new Map<string,string>();const store={getItem:(k:string)=>m.get(k)??null,setItem:(k:string,v:string)=>{m.set(k,v)},removeItem:(k:string)=>{m.delete(k)}};
+ const actor='00000000-0000-4000-8000-000000000001',other='00000000-0000-4000-8000-000000000002';
+ const r={quoteId:'00000000-0000-4000-8000-000000000003',requestKey:'00000000-0000-4000-8000-000000000004'};
+ rememberLimitedRecovery(store,actor,r);expect(readLimitedRecovery(store,actor)).toEqual(r);
+ expect(readLimitedRecovery(store,other)).toBeNull();
+ expect(Object.keys(JSON.parse(m.get(limitedRecoveryKey(actor))!)).sort()).toEqual(['quoteId','requestKey']);
+ expect(()=>rememberLimitedRecovery(store,actor,{...r,requestKey:other})).toThrow();
+ clearLimitedRecovery(store,actor,{...r,requestKey:other});expect(readLimitedRecovery(store,actor)).toEqual(r);
+ clearLimitedRecovery(store,actor,r);expect(readLimitedRecovery(store,actor)).toBeNull();
+});
+test('server reconciliation shares quote row lock; only definitive outcomes clear marker',()=>{
+ expect(sql).toContain('where id=_quote_id and actor=auth.uid() for update');
+ expect(sql).toContain("jsonb_build_object('status','EXPIRED_NOT_COMMITTED')");
+ const form=readFileSync('src/components/formulir-pemesanan.tsx','utf8');
+ expect(form.indexOf('rememberLimitedRecovery(window.localStorage')).toBeLessThan(form.indexOf("rpc('commit_limited_walkin'"));
+ expect(form).toContain("rpc('reconcile_limited_walkin'");
+ expect(form).toContain("r.data?.status==='EXPIRED_NOT_COMMITTED'");
+});

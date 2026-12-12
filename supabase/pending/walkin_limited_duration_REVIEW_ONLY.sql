@@ -158,6 +158,31 @@ grant execute on function public.limited_walkin_ready() to authenticated;
 grant execute on function public.quote_limited_walkin(uuid,uuid,uuid,integer) to authenticated;
 grant execute on function public.commit_limited_walkin(uuid,boolean,text,uuid,uuid,text,text,text,jsonb,text,timestamptz,uuid,text,uuid,integer) to authenticated;
 
+
+-- Reconcile a lost reply without storing guest/payment payloads in browser.
+-- Lock the same quote row as commit. Before expiry absence is not proof of
+-- rollback. After expiry a waiting commit cannot pass the server time check.
+create function public.reconcile_limited_walkin(_quote_id uuid,_request_key uuid)
+returns jsonb language plpgsql security definer set search_path='' as $fn$
+declare q b25_limited_walkin.quotes; n text;
+begin
+ if auth.uid() is null or not coalesce(public.finance_is_booking_operator(auth.uid()),false)
+    or coalesce(public.finance_training_is_restricted(auth.uid()),true)
+    or _quote_id is null or _request_key is null then raise exception 'Akses ditolak'; end if;
+ select * into q from b25_limited_walkin.quotes where id=_quote_id and actor=auth.uid() for update;
+ if not found then raise exception 'Penawaran tidak ditemukan'; end if;
+ if q.consumed_transaction_id is not null then
+   if q.request_key is distinct from _request_key then raise exception 'Permintaan tidak cocok'; end if;
+   select transaction_number into n from public.transactions where id=q.consumed_transaction_id;
+   if n is null then raise exception 'Transaksi perlu diperiksa Owner'; end if;
+   return jsonb_build_object('status','COMMITTED','transaction_number',n);
+ end if;
+ if clock_timestamp()>=q.expires_at then return jsonb_build_object('status','EXPIRED_NOT_COMMITTED'); end if;
+ return jsonb_build_object('status','PENDING');
+end $fn$;
+revoke all on function public.reconcile_limited_walkin(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.reconcile_limited_walkin(uuid,uuid) to authenticated;
+
 -- Narrow guard: protect active shortened stays, including when the feature
 -- is disabled after a successful transaction. Do not impose a buffer.
 -- Existing ordinary schedules retain their prior validation.
