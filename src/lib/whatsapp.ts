@@ -22,7 +22,27 @@ export function whatsAppDraftUrl(phone: string, message?: string) {
 }
 
 export function openWhatsApp(phone: string, message?: string) {
-  const url = whatsAppContactUrl(phone, message);
+  const target = whatsAppTargetLinks(phone);
+  if (!target) return;
+  if (isWindowsWhatsApp()) {
+    // Keep the app and the exact recipient available even if Windows merely
+    // focuses WhatsApp, or the external protocol is not registered.
+    const prior = document.getElementById('b25-whatsapp-target');
+    if (prior instanceof HTMLDialogElement) prior.close();
+    prior?.remove();
+    const dialog = document.createElement('dialog');
+    dialog.id = 'b25-whatsapp-target';
+    dialog.style.cssText = 'width:min(420px,92vw);max-height:85dvh;overflow:auto;border:1px solid #cfb475;border-radius:16px;padding:20px;background:#fffdf8;color:#29231a;box-shadow:0 14px 50px #0005';
+    renderWhatsAppTarget(dialog, target, message, () => dialog.close());
+    dialog.addEventListener('close', () => dialog.remove(), { once:true });
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    // A direct external-protocol navigation from the original click, with
+    // no HTTPS redirect and no long message parameter. Never auto retry.
+    try { window.location.assign(target.native); } catch { /* recovery links remain visible */ }
+    return;
+  }
+  const url = whatsAppContactUrl(target.number, message);
   if (url) window.open(url, '_blank', 'noopener,noreferrer');
 }
 
@@ -113,4 +133,86 @@ export function contextualTransactionDraft(transaction: ContactTransaction, gues
   }
   if(transaction.status !== 'check_out') lines.push('Terima kasih.');
   return lines.join('\n');
+}
+
+export function isWindowsWhatsApp(userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : '') {
+  return /Windows NT/i.test(userAgent) && !/Android|iPhone|iPad|iPod|Mobile/i.test(userAgent);
+}
+
+/** Each alternative retains the same validated recipient. No message in the
+ * desktop protocol or fallback URL: historical Edge long links failed. */
+export function whatsAppTargetLinks(phone: string) {
+  const number = whatsAppReservationRecipient(phone);
+  if (!number) return undefined;
+  return {
+    number,
+    native: `whatsapp://send?phone=${number}`,
+    web: `https://web.whatsapp.com/send?phone=${number}`,
+    official: `https://wa.me/${number}`,
+  };
+}
+
+/** Recovery surface for a Windows handler that opens only the home screen.
+ * The operator sees the actual destination and may explicitly try another
+ * route; we never assert that a cross-origin chat was successfully opened.
+ * Text and data are DOM properties, never HTML interpolation. */
+export function renderWhatsAppTarget(root: HTMLElement, target: NonNullable<ReturnType<typeof whatsAppTargetLinks>>, message?: string, close?: () => void) {
+  const doc = root.ownerDocument;
+  const panel = doc.createElement('section');
+  panel.style.cssText = 'display:grid;gap:12px;font:14px/1.5 system-ui,sans-serif;max-width:440px;margin:auto;color:#29231a';
+  const heading = doc.createElement('h2');
+  heading.textContent = 'Buka chat WhatsApp';
+  heading.style.cssText = 'font-size:20px;margin:0;font-weight:700';
+  const number = doc.createElement('input');
+  number.readOnly = true; number.value = '+' + target.number;
+  number.setAttribute('aria-label','Nomor WhatsApp tujuan');
+  number.style.cssText = 'font:600 18px system-ui;padding:10px;border:1px solid #d6c9ac;border-radius:8px;width:100%;box-sizing:border-box;background:#fff';
+  const hint = doc.createElement('p');
+  hint.textContent = 'Pastikan nomor di chat cocok. Jika hanya muncul beranda, gunakan jalur lain di bawah. Tidak ada pesan terkirim otomatis.';
+  hint.style.margin = '0';
+  panel.append(heading,number,hint);
+  const makeLink = (label: string, href: string, external = true) => {
+    const link = doc.createElement('a');
+    link.textContent = label; link.href = href;
+    link.target = external ? '_blank' : '_self'; link.rel = 'noopener noreferrer';
+    link.style.cssText = 'display:block;text-align:center;padding:11px;border-radius:9px;border:1px solid #168844;color:#116238;text-decoration:none;font-weight:600;background:#fff';
+    panel.appendChild(link);
+  };
+  makeLink('Buka WhatsApp Desktop',target.native,false);
+  makeLink('Buka chat di WhatsApp Web',target.web);
+  makeLink('Buka melalui tautan resmi wa.me',target.official);
+  const status = doc.createElement('p');
+  status.setAttribute('role','status'); status.style.margin='0';
+  const copyButton = (label: string, field: HTMLInputElement | HTMLTextAreaElement) => {
+    const button = doc.createElement('button');
+    button.type='button'; button.textContent=label;
+    button.style.cssText='padding:9px;border:1px solid #cbb98f;border-radius:8px;background:#f8f0dc;color:#342819;cursor:pointer;font:600 14px system-ui';
+    button.addEventListener('click',async()=>{
+      field.select();
+      try {
+        const clipboard=doc.defaultView?.navigator.clipboard;
+        if(!clipboard) throw new Error('Clipboard unavailable');
+        await clipboard.writeText(field.value);
+        status.textContent='Disalin. Tempel pada WhatsApp secara manual.';
+      } catch { status.textContent='Teks dipilih. Tekan Ctrl+C untuk menyalin.'; }
+    });
+    panel.appendChild(button);
+  };
+  copyButton('Salin nomor tujuan',number);
+  if(message) {
+    const draft=doc.createElement('textarea');
+    draft.readOnly=true; draft.value=message; draft.rows=5;
+    draft.setAttribute('aria-label','Draf pesan WhatsApp');
+    draft.style.cssText='width:100%;box-sizing:border-box;padding:10px;border:1px solid #d6c9ac;border-radius:8px;resize:vertical;font:13px/1.5 system-ui';
+    panel.appendChild(draft); copyButton('Salin pesan sesuai transaksi',draft);
+  }
+  panel.appendChild(status);
+  if(close) {
+    const done=doc.createElement('button');
+    done.type='button'; done.textContent='Tutup';
+    done.style.cssText='padding:9px;border:1px solid #d6c9ac;border-radius:8px;background:white;color:#342819;cursor:pointer';
+    done.addEventListener('click',close);
+    panel.appendChild(done);
+  }
+  root.replaceChildren(panel);
 }
