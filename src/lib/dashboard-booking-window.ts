@@ -48,3 +48,32 @@ export function buatBarisPantauanStatusKamar<
     ];
   });
 }
+
+/** Sort by the same deadline displayed by the Timer column, globally across
+ * rooms and bookings. Overdue deadlines first (longest overdue first), then
+ * shortest remaining time. Unknown schedule last; stable ID tie-breaker.
+ * This never changes Booking eligibility or any operational status. */
+type TimerRow = {
+  room: {id:string};
+  terisi?: {transaksi: {id:string;ends_at?:string|null}};
+  booking?: {id:string;scheduled_check_in:string|null;scheduled_check_out?:string|null};
+};
+export function batasTimerStatusKamar(row: TimerRow, nowMs:number):number {
+  if (!Number.isFinite(nowMs)) return Infinity;
+  if (row.terisi) {
+    const end=Date.parse(row.terisi.transaksi.ends_at ?? '');
+    return Number.isFinite(end)?end:Infinity;
+  }
+  const ci=Date.parse(row.booking?.scheduled_check_in ?? '');
+  const co=Date.parse(row.booking?.scheduled_check_out ?? '');
+  if (!Number.isFinite(ci)||!Number.isFinite(co)||co<=ci) return Infinity;
+  return nowMs<=ci?ci:co;
+}
+export function urutkanBarisStatusKamar<T extends TimerRow>(rows:readonly T[],nowMs:number):T[] {
+  return [...rows].sort((a,b)=>{
+    const x=batasTimerStatusKamar(a,nowMs),y=batasTimerStatusKamar(b,nowMs);
+    if(x!==y)return x<y?-1:1;
+    const key=(r:TimerRow)=>r.terisi?.transaksi.id??r.booking?.id??r.room.id;
+    return key(a).localeCompare(key(b));
+  });
+}

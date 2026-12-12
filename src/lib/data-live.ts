@@ -34,6 +34,7 @@ export function useTable<T extends string>(
   enabled = true,
   scope?: { column: string; value: string },
   transaksiOperasional = false,
+  readAllPages = false,
 ) {
   const scopeColumn = scope?.column;
   const scopeValue = scope?.value;
@@ -51,15 +52,29 @@ export function useTable<T extends string>(
       return;
     }
 
-    const baca = (filterArsip: boolean) => {
+    const baca = (filterArsip: boolean, offset?: number) => {
       let query = supabase.from(table as keyof Tabel).select('*');
       if (table === 'guest_profile_history') query = query.order('changed_at', { ascending: true });
       else if (table !== 'finance_settings') query = query.order('created_at', { ascending: true });
       if (scopeColumn && scopeValue) query = query.eq(scopeColumn, scopeValue);
       if (filterArsip) query = query.is('demo_archived_at', null);
+      if (offset !== undefined) query = query.order('id', { ascending: true }).range(offset, offset + 499);
       return query;
     };
-    const { data, error: failure } = await (transaksiOperasional ? bacaTransaksiOperasional(baca) : baca(false));
+    // Opt-in for dashboard expenses: avoid silently truncating the most
+    // recent records at the Data API's default row limit. RLS stays in force.
+    const read = async () => {
+      if (!readAllPages) return transaksiOperasional ? bacaTransaksiOperasional(baca) : baca(false);
+      const all: Baris<T>[] = [];
+      for (let offset = 0; ; offset += 500) {
+        const page = await baca(false, offset);
+        if (page.error) return { data: null, error: page.error };
+        const batch = (page.data ?? []) as unknown as Baris<T>[];
+        all.push(...batch);
+        if (batch.length < 500) return { data: all, error: null };
+      }
+    };
+    const { data, error: failure } = await read();
 
     setRows(
       (data ?? []) as unknown as Baris<T>[],
@@ -67,7 +82,7 @@ export function useTable<T extends string>(
     setError(failure?.message ?? '');
     setLoading(false);
     if (failure && options?.throwOnError) throw new Error(failure.message);
-  }, [table, enabled, scopeColumn, scopeValue, transaksiOperasional]);
+  }, [table, enabled, scopeColumn, scopeValue, transaksiOperasional, readAllPages]);
 
   useEffect(() => {
     if (!enabled) {
