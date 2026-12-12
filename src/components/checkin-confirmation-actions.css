@@ -1,0 +1,42 @@
+/* Only the payment-confirmation actions; no global button override. */
+.b25-checkin-confirmation {
+  box-sizing:border-box;
+  width:calc(100% - 32px);
+  max-width:448px;
+  max-height:calc(100dvh - 32px);
+  min-width:0;
+  grid-template-columns:minmax(0,1fr);
+  overflow-y:auto;
+}
+.b25-confirmation-actions {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  align-items:start;
+  gap:8px;
+  width:100%;
+  min-width:0;
+}
+.b25-confirmation-print-cell {width:100%;min-width:0;}
+button.b25-confirmation-action {
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  min-height:44px;
+  height:auto;
+  padding:8px 6px;
+  gap:5px;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  line-height:1.2;
+  text-align:center;
+  justify-self:stretch;
+}
+.b25-confirmation-action > span {min-width:0;overflow-wrap:anywhere;}
+.b25-confirmation-action > svg {flex:0 0 16px;}
+.b25-confirmation-actions .b25-confirmation-action {font-size:12px;min-height:44px;}
+.b25-confirmation-print-cell p {overflow-wrap:anywhere;}
+@media (max-width:639px) {
+  .b25-confirmation-actions {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .b25-confirmation-actions > .b25-confirmation-done {grid-column:1 / -1;}
+}
