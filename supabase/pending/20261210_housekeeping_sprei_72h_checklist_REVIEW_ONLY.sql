@@ -4,6 +4,8 @@
 -- Coordinated rollout: gate is OFF initially, preserving old UI until 72h frontend
 -- is verified; then turn enforcement ON to block skipping the linen check.
 BEGIN;
+SET LOCAL lock_timeout='5s';
+SET LOCAL statement_timeout='60s';
 DO $preflight$
 BEGIN
   IF to_regclass('public.housekeeping_history') IS NULL
@@ -13,6 +15,11 @@ BEGIN
     OR to_regprocedure('public.record_housekeeping_maintenance(uuid,text,uuid,text,uuid,text)') IS NULL
     OR to_regprocedure('public.can_housekeeping(uuid)') IS NULL THEN
     RAISE EXCEPTION 'P26 preflight: prerequisite tables or RPCs missing';
+  END IF;
+  IF md5(pg_get_functiondef('public.complete_housekeeping_checklist(uuid,uuid,boolean,boolean,boolean,boolean,boolean,boolean,boolean,text)'::regprocedure)) <> '0472f445c458d2496962f11374eefc80'
+    OR md5(pg_get_functiondef('public.record_housekeeping_maintenance(uuid,text,uuid,text,uuid,text)'::regprocedure)) <> '2175f333b7d46960827ac18ec9ecccd3'
+    OR md5(pg_get_functiondef('public.can_housekeeping(uuid)'::regprocedure)) <> '5afe3ee13081581008abb83ef10d04cc' THEN
+    RAISE EXCEPTION 'P26: LIVE housekeeping contract drift';
   END IF;
   IF to_regclass('public.hk_checkout_linen_obligations') IS NOT NULL THEN
     RAISE EXCEPTION 'P26: old mandatory-per-checkout proposal is installed, reconcile before activating 72h policy';
@@ -50,7 +57,7 @@ RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public
 AS $fn$
 DECLARE latest record; inspected record;
 BEGIN
-  IF auth.uid() IS NULL OR NOT public.can_housekeeping(auth.uid()) THEN
+  IF auth.uid() IS NULL OR NOT COALESCE(public.can_housekeeping(auth.uid()),false) THEN
     RAISE EXCEPTION 'Akses ditolak';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.rooms WHERE id=_room_id AND active) THEN
@@ -96,7 +103,7 @@ REVOKE ALL ON TABLE public.hk_linen_policy_config FROM PUBLIC,anon,authenticated
 CREATE OR REPLACE FUNCTION public.hk_guard_ready_linen_72h()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
 AS $fn$
-DECLARE cycle_id uuid; valid_check boolean;
+DECLARE cycle_id uuid; valid_check boolean; latest_change timestamptz; checked_at timestamptz := clock_timestamp();
 BEGIN
   IF OLD.status::text <> 'cleaning' OR NEW.status::text <> 'ready' THEN
     RETURN NEW;
@@ -118,6 +125,9 @@ BEGIN
   SELECT h.id INTO cycle_id FROM public.housekeeping_history h
     WHERE h.room_id=NEW.id AND h.action='start_cleaning'
     ORDER BY h.created_at DESC,h.id DESC LIMIT 1;
+  SELECT m.performed_at INTO latest_change FROM public.housekeeping_maintenance m
+    WHERE m.room_id=NEW.id AND m.work_type='linen'
+    ORDER BY m.performed_at DESC,m.id DESC LIMIT 1;
   SELECT EXISTS(
     SELECT 1 FROM public.hk_linen_inspections inspection
     JOIN public.housekeeping_checklists checklist ON checklist.id=inspection.id
@@ -129,13 +139,11 @@ BEGIN
       AND (
         (inspection.choice='changed' AND inspection.maintenance_id IS NOT NULL
           AND EXISTS (SELECT 1 FROM public.housekeeping_maintenance m
-            WHERE m.id=inspection.maintenance_id AND m.room_id=NEW.id AND m.work_type='linen'))
+            WHERE m.id=inspection.maintenance_id AND m.room_id=NEW.id AND m.work_type='linen'
+              AND m.performed_at <= checked_at AND m.performed_at > checked_at-INTERVAL '72 hours'))
         OR
-        (inspection.choice='still_clean' AND EXISTS (
-          SELECT 1 FROM public.housekeeping_maintenance m
-          WHERE m.room_id=NEW.id AND m.work_type='linen'
-            AND m.performed_at > now()-INTERVAL '72 hours'
-        ))
+        (inspection.choice='still_clean' AND latest_change <= checked_at
+          AND latest_change > checked_at-INTERVAL '72 hours')
       )
   ) INTO valid_check;
   IF NOT COALESCE(valid_check,false) THEN
@@ -176,18 +184,12 @@ DECLARE
   maintenance_record_id uuid;
   all_passed boolean;
   answers jsonb;
-  reason_field text;
+  request_answers jsonb;
+  official_id uuid;
+  checked_at timestamptz;
 BEGIN
-  IF auth.uid() IS NULL OR NOT public.can_housekeeping(auth.uid()) THEN
+  IF auth.uid() IS NULL OR NOT COALESCE(public.can_housekeeping(auth.uid()),false) THEN
     RAISE EXCEPTION 'Akses ditolak';
-  END IF;
-  SELECT i.id,i.room_id,i.choice,i.result INTO already
-    FROM public.hk_linen_inspections i WHERE i.id=_checklist_id;
-  IF FOUND THEN
-    IF already.room_id IS DISTINCT FROM _room_id OR already.choice IS DISTINCT FROM _linen_choice THEN
-      RAISE EXCEPTION 'ID pemeriksaan sudah digunakan untuk tindakan berbeda';
-    END IF;
-    RETURN already.id;
   END IF;
   IF _linen_choice NOT IN ('still_clean','changed') OR _linen_choice IS NULL THEN
     RAISE EXCEPTION 'Pilih Masih Bersih atau Ganti Sprei terlebih dahulu';
@@ -219,8 +221,26 @@ BEGIN
 
   SELECT id,room_number,status INTO room_record FROM public.rooms
     WHERE id=_room_id AND active FOR UPDATE;
-  IF NOT FOUND OR room_record.status::text <> 'cleaning' THEN
-    RAISE EXCEPTION 'Kamar tidak sedang dibersihkan';
+  IF NOT FOUND THEN RAISE EXCEPTION 'Kamar tidak sedang dibersihkan'; END IF;
+  request_answers := jsonb_build_object(
+      'towel',_towel_ok,'mineral_water',_mineral_water_ok,'tissue',_tissue_ok,
+      'ashtray',_ashtray_ok,'tv_remote',_tv_remote_ok,'fan',_fan_ok,
+      'exhaust_fan',_exhaust_fan_ok,'reasons',answers);
+  -- Recheck after locking room: an identical request may have finished it.
+  SELECT i.* INTO already FROM public.hk_linen_inspections i WHERE i.id=_checklist_id;
+  IF FOUND THEN
+    IF already.room_id IS DISTINCT FROM _room_id
+       OR already.choice IS DISTINCT FROM _linen_choice
+       OR already.performed_by IS DISTINCT FROM auth.uid()
+       OR already.answers IS DISTINCT FROM request_answers THEN
+      RAISE EXCEPTION 'ID pemeriksaan sudah digunakan untuk tindakan berbeda';
+    END IF;
+    RETURN already.id;
+  END IF;
+  IF room_record.status::text <> 'cleaning' THEN RAISE EXCEPTION 'Kamar tidak sedang dibersihkan'; END IF;
+  IF _checklist_id IS NULL OR EXISTS(SELECT 1 FROM public.housekeeping_checklists WHERE id=_checklist_id)
+    OR EXISTS(SELECT 1 FROM public.housekeeping_maintenance WHERE id=_checklist_id) THEN
+    RAISE EXCEPTION 'ID pemeriksaan tidak valid atau sudah digunakan';
   END IF;
   SELECT id,transaction_id INTO current_cycle FROM public.housekeeping_history
     WHERE room_id=_room_id AND action='start_cleaning'
@@ -232,8 +252,9 @@ BEGIN
   SELECT performed_at INTO last_change FROM public.housekeeping_maintenance
     WHERE room_id=_room_id AND work_type='linen'
     ORDER BY performed_at DESC,id DESC LIMIT 1;
+  checked_at := clock_timestamp();
   IF _linen_choice='still_clean'
-    AND (last_change IS NULL OR last_change <= clock_timestamp()-INTERVAL '72 hours') THEN
+    AND (last_change IS NULL OR last_change > checked_at OR last_change <= checked_at-INTERVAL '72 hours') THEN
     RAISE EXCEPTION 'Sprei telah mencapai 72 jam atau riwayat belum ada. Wajib Ganti Sprei.';
   END IF;
   SELECT COALESCE(
@@ -258,22 +279,23 @@ BEGIN
     _checklist_id,_room_id,current_cycle.id,_linen_choice,
     CASE WHEN all_passed THEN 'passed' ELSE 'needs_action' END,
     maintenance_record_id,last_change,
-    jsonb_build_object(
-      'towel',_towel_ok,'mineral_water',_mineral_water_ok,'tissue',_tissue_ok,
-      'ashtray',_ashtray_ok,'tv_remote',_tv_remote_ok,'fan',_fan_ok,
-      'exhaust_fan',_exhaust_fan_ok,'reasons',answers
-    ),auth.uid(),performer_name
+    request_answers,auth.uid(),performer_name
   );
 
   IF all_passed THEN
     -- Existing checklist RPC adds the passed official checklist and moves room
     -- to READY; the above server trigger checks linen + 7-item authorization.
-    PERFORM public.complete_housekeeping_checklist(
+    official_id := public.complete_housekeeping_checklist(
       _room_id,_checklist_id,
       _towel_ok,_mineral_water_ok,_tissue_ok,_ashtray_ok,
       _tv_remote_ok,_fan_ok,_exhaust_fan_ok,_issue_note
     );
   END IF;
+  IF all_passed AND (official_id IS DISTINCT FROM _checklist_id OR NOT EXISTS(
+      SELECT 1 FROM public.housekeeping_checklists c JOIN public.rooms r ON r.id=c.room_id
+      WHERE c.id=_checklist_id AND c.housekeeping_history_id=current_cycle.id
+        AND c.result='passed' AND r.id=_room_id AND r.status::text='ready'
+    )) THEN RAISE EXCEPTION 'Checklist resmi belum menyelesaikan siklus ini'; END IF;
   -- An X result is audited in hk_linen_inspections, and room remains cleaning;
   -- a later corrected attempt with a NEW UUID may pass the same cleaning cycle.
   RETURN _checklist_id;
@@ -293,7 +315,7 @@ RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public
 AS $fn$
 DECLARE row_record record;
 BEGIN
-  IF auth.uid() IS NULL OR NOT public.can_housekeeping(auth.uid()) THEN
+  IF auth.uid() IS NULL OR NOT COALESCE(public.can_housekeeping(auth.uid()),false) THEN
     RAISE EXCEPTION 'Akses ditolak';
   END IF;
   SELECT room_id,choice,result,inspected_at,performed_by_name INTO row_record
@@ -318,7 +340,7 @@ RETURNS TABLE(room_id uuid, status text, started_at timestamptz, checked_out_at 
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public
 AS $fn$
 BEGIN
-  IF auth.uid() IS NULL OR NOT public.can_housekeeping(auth.uid()) THEN
+  IF auth.uid() IS NULL OR NOT COALESCE(public.can_housekeeping(auth.uid()),false) THEN
     RAISE EXCEPTION 'Akses ditolak';
   END IF;
   IF EXISTS(SELECT 1 FROM information_schema.columns
