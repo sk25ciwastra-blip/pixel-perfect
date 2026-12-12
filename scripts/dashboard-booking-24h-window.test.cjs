@@ -88,3 +88,25 @@ test('Physically READY room warns about unresolved Booking before walk-in', () =
   // No direct update/cancel/settlement from the presentation layer.
   assert.doesNotMatch(page, /\.update\(\{\s*status:\s*['"]cancelled/);
 });
+
+test('Global timer order ignores room number and interleaves future bookings with active stays', () => {
+  const sort=context.exports.urutkanBarisStatusKamar;
+  const now=Date.parse('2026-12-12T12:46:00Z');
+  const stay=(id,end)=>({room:{id},terisi:{transaksi:{id,ends_at:end}}});
+  const booking=(id,start,end)=>({room:{id},booking:{id,scheduled_check_in:start,scheduled_check_out:end}});
+  const input=[
+    booking('04','2026-12-13T04:00:00Z','2026-12-13T10:00:00Z'),
+    stay('02','2026-12-13T05:00:00Z'),stay('05','2026-12-12T13:54:00Z'),
+    stay('03','2026-12-13T00:16:00Z'),stay('10','2026-12-13T05:00:00Z'),
+    stay('expired','2026-12-12T12:00:00Z'),stay('unknown',null)
+  ];
+  assert.deepEqual(Array.from(sort(input,now),x=>x.room.id),['expired','05','03','04','02','10','unknown']);
+  assert.equal(input[0].room.id,'04','must not mutate source');
+});
+test('Booking timer switches from arrival to planned checkout after arrival',()=>{
+  const deadline=context.exports.batasTimerStatusKamar;
+  const row={room:{id:'11'},booking:{id:'b',scheduled_check_in:ci,scheduled_check_out:co}};
+  assert.equal(deadline(row,Date.parse(ci)),Date.parse(ci));
+  assert.equal(deadline(row,Date.parse(ci)+1),Date.parse(co));
+  assert.equal(deadline({...row,booking:{...row.booking,scheduled_check_out:null}},Date.parse(ci)),Infinity);
+});

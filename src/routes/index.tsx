@@ -61,7 +61,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSesiKasKonteks } from "@/lib/sesi-kas";
 import { roomOvertimeIndicator } from "@/lib/room-overtime";
 import { roomAvsPresentation } from "@/lib/room-avs-presentation";
-import { bookingDalamPantauanStatusKamar, buatBarisPantauanStatusKamar } from "@/lib/dashboard-booking-window";
+import { bookingDalamPantauanStatusKamar, buatBarisPantauanStatusKamar, urutkanBarisStatusKamar } from "@/lib/dashboard-booking-window";
 import { formatTimerKamar, tanggalRingkasKamarWib, labelCheckoutKamar, tanggalWaktuKamarWib } from "@/lib/room-status-time";
 import { countNewStaysToday, stayActivityTotals, wibDayBounds } from "@/lib/dashboard-stay-activity";
 import { jenisPembayaranAktivitas } from "@/lib/dashboard-activity-type";
@@ -217,6 +217,8 @@ function Ringkasan() {
   const { peran, nama, posisi, posisiKode, masuk, training } = usePeran();
 
   const isReceptionistActivity = posisiKode === "receptionist";
+  const isFinanceViewer = peran === "owner" || posisiKode === "supervisor";
+  const canReadDashboardExpenses = isFinanceViewer || isReceptionistActivity;
   const canReadFullActivity = peran === "owner" || posisiKode === "supervisor" || isReceptionistActivity;
   const rooms = useTable("rooms");
   const transactions = useTransaksiOperasional();
@@ -229,10 +231,9 @@ function Ringkasan() {
   const bolehLihatHousekeeping = peran === "owner" || ["supervisor", "housekeeping", "inspector"].includes(posisiKode ?? "");
   const housekeepingHistory = useTable("housekeeping_history", bolehLihatHousekeeping);
   const housekeepingChecklists = useTable("housekeeping_checklists", bolehLihatHousekeeping);
-  const financeExpenses = useTable(
-    "finance_expenses",
-    peran === "owner" || posisiKode === "supervisor",
-  );
+  // Existing LIVE RLS restricts Receptionist to their own recorded expenses.
+  // Do not expand permissions or present that subset as property-wide expenses.
+  const financeExpenses = useTable("finance_expenses", canReadDashboardExpenses, undefined, false, true);
   const {
     sessionId: checkoutSessionId,
     activeSession: checkoutActiveSession,
@@ -535,24 +536,20 @@ function Ringkasan() {
   const jumlahPerlu = hitung("perlu");
   const persenTerisi = kamarAktif.length > 0 ? Math.round((jumlahTerisi / kamarAktif.length) * 100) : 0;
 
-  const isFinanceViewer = peran === "owner" || posisiKode === "supervisor";
-  const pengeluaranRows = financeExpenses.rows as unknown as {
+  const pengeluaranRows = (canReadDashboardExpenses && !financeExpenses.error ? financeExpenses.rows : []) as unknown as {
     id: string; category: string; note: string; recorded_by: string; expense_number: string | null; amount: number; method: string; created_at: string;
   }[];
   const hariIni = tanggalWib(sekarang);
   const pemasukanHariIni = payments.rows.filter((p) => tanggalWib(p.created_at) === hariIni);
-  const pengeluaranHariIni = isFinanceViewer && !financeExpenses.error
-    ? pengeluaranRows.filter((e) => tanggalWib(e.created_at) === hariIni)
-    : [];
+  const pengeluaranHariIni = pengeluaranRows.filter((e) => tanggalWib(e.created_at) === hariIni);
+  const totalPengeluaranHariIni = canReadDashboardExpenses && !financeExpenses.loading && !financeExpenses.error
+    ? pengeluaranHariIni.reduce((t, e) => t + Number(e.amount), 0) : null;
   const totalMetode = (m: string) =>
     pemasukanHariIni.filter((p) => p.method.toLowerCase() === m).reduce((t, p) => t + Number(p.amount), 0);
   const komposisi = [
     { label: "QRIS", warna: "var(--v0-info)", nominal: totalMetode("qris") },
     { label: "Transfer Bank", warna: "var(--gold)", nominal: totalMetode("transfer") },
     { label: "Cash", warna: "var(--v0-success)", nominal: totalMetode("cash") },
-    ...(isFinanceViewer
-      ? [{ label: "Pengeluaran", warna: "var(--v0-danger)", nominal: pengeluaranHariIni.reduce((t, e) => t + Number(e.amount), 0) }]
-      : []),
   ];
 
   const bookingPeringatan = useMemo(() => bookingDipantau
@@ -570,8 +567,8 @@ function Ringkasan() {
   // Stay aktif dan Booking mendatang mempunyai baris masing-masing.
   // Kamar yang masih occupied tidak menyembunyikan Booking check-in berikutnya.
   const statusKamarBaris = useMemo(
-    () => buatBarisPantauanStatusKamar(kamarAktif, kamarTerisi, bookingDipantau, roomTypes.rows),
-    [bookingDipantau, kamarAktif, kamarTerisi, roomTypes.rows],
+    () => urutkanBarisStatusKamar(buatBarisPantauanStatusKamar(kamarAktif, kamarTerisi, bookingDipantau, roomTypes.rows), sekarang),
+    [bookingDipantau, kamarAktif, kamarTerisi, roomTypes.rows, sekarang],
   );
 
   // Indikator: hanya memakai status/timestamp dan aturan yang sudah ada di halaman ini.
@@ -654,7 +651,7 @@ function Ringkasan() {
         waktu: first.created_at,
       }];
     });
-    const keluar = isFinanceViewer && !financeExpenses.error
+    const keluar = canReadDashboardExpenses && !financeExpenses.error
       ? pengeluaranRows.map((expense) => {
           const operator = employees.rows.find((emp) => emp.user_id === expense.recorded_by)?.name ?? "";
           const catatan = expense.note ?? "";
@@ -669,7 +666,7 @@ function Ringkasan() {
             lokasi: "",
             catatan,
             operator,
-            sub: "Expense",
+            sub: "Pengeluaran",
             nomor: expense.expense_number ?? "—",
             nominal: Number(expense.amount),
             metode: [expense.method],
@@ -680,7 +677,7 @@ function Ringkasan() {
     return [...masuk, ...keluar]
       .sort((a, b) => new Date(b.waktu).getTime() - new Date(a.waktu).getTime())
       .slice(0, 20);
-  }, [payments.rows, transaksi, guests.rows, rooms.rows, packages.rows, chargeEventKinds.data, pengeluaranRows, financeExpenses.error, isFinanceViewer, employees.rows]);
+  }, [payments.rows, transaksi, guests.rows, rooms.rows, packages.rows, chargeEventKinds.data, pengeluaranRows, financeExpenses.error, canReadDashboardExpenses, employees.rows]);
 
   const [modeGrafik, setModeGrafik] = useState<ModeGrafik>("harian");
   const dataGrafik = useMemo(() => {
@@ -825,7 +822,9 @@ function Ringkasan() {
   };
 
   const bolehAksiTransaksi = !["housekeeping", "investor", "inspector"].includes(posisiKode ?? "");
-  const totalPemasukanHariIni = komposisi.filter((k) => k.label !== "Pengeluaran").reduce((t, k) => t + k.nominal, 0);
+  const totalPemasukanHariIni = komposisi.reduce((t, k) => t + k.nominal, 0);
+  const selisihHariIni = totalPengeluaranHariIni !== null && !payments.loading && !payments.error
+    ? totalPemasukanHariIni - totalPengeluaranHariIni : null;
   const jamSekarang = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }).format(new Date(sekarang));
   const bulanSingkat = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sept", "Okt", "Nov", "Des"];
   const tanggalPanjang = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "numeric", year: "numeric", timeZone: "Asia/Jakarta" })
@@ -838,7 +837,7 @@ function Ringkasan() {
     return [t.transaction_number, tamu?.phone].some((nilai) => nilai?.toLowerCase().includes(cari));
   }).slice(0, 8) : [];
   const hasilHk = cari ? housekeepingHistory.rows.filter((h) => h.job_number?.toLowerCase().includes(cari)).filter((h, i, rows) => rows.findIndex((r) => r.job_number === h.job_number) === i).slice(0, 8) : [];
-  const hasilPengeluaran = cari ? pengeluaranRows.filter((e) => e.expense_number?.toLowerCase().includes(cari)).slice(0, 8) : [];
+  const hasilPengeluaran = cari && canReadDashboardExpenses ? pengeluaranRows.filter((e) => e.expense_number?.toLowerCase().includes(cari)).slice(0, 8) : [];
 
   return (
     <Kerangka judul="Ringkasan" penuh>
@@ -1290,10 +1289,11 @@ function Ringkasan() {
                   <span className="ikon-bulat size-10 shrink-0 text-gold"><FileText className="size-5" strokeWidth={1.6} /></span>
                   <div className="min-w-0">
                     <h2 id="judul-trx-terbaru" className="font-serif text-lg font-semibold leading-tight">Aktivitas Terbaru <span className="text-gold-light">(Real-time)</span></h2>
-                    <p className="db-analytics-matched-subtitle text-xs text-muted-foreground">Pantau transaksi dan pengeluaran operasional</p>
+                    <p className="db-analytics-matched-subtitle text-xs text-muted-foreground">{isReceptionistActivity && !isFinanceViewer ? "Pantau transaksi dan pengeluaran Anda" : "Pantau transaksi dan pengeluaran operasional"}</p>
                   </div>
                 </div>
               </div>
+              {canReadDashboardExpenses && financeExpenses.error && <p role="alert" className="mx-4 text-xs text-bahaya-foreground">Pengeluaran belum dapat dimuat.</p>}
               {transaksiTerbaru.length > 0 && (
                 <div className="db-mobile-scroll-nav mx-4" role="group" aria-label="Navigasi horizontal tabel Aktivitas Terbaru">
                   <span>Geser tabel untuk melihat kolom lainnya</span>
@@ -1440,6 +1440,13 @@ function Ringkasan() {
             <section className="panel-mewah db-analytic-panel flex min-w-0 flex-col p-4" aria-labelledby="judul-komposisi">
               <JudulModul id="judul-komposisi" ikon={CircleDollarSign} judul="Pendapatan Hari Ini" sub="Komposisi berdasarkan metode pembayaran" aksi={peran === "owner" ? <Link to="/keuangan" search={{ view: 'Ringkasan' }} className="shrink-0 text-xs font-semibold text-gold hover:text-gold-light">Buka Keuangan ›</Link> : undefined} />
               <Donat data={komposisi} totalPemasukan={totalPemasukanHariIni} />
+              {canReadDashboardExpenses && <div className="mt-3 grid min-w-0 gap-2 border-t border-gold/20 pt-3 text-xs" aria-label="Ringkasan pengeluaran hari ini">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1"><span className="text-muted-foreground">Total pendapatan</span><strong className="tabular-nums">{payments.loading || payments.error ? "—" : rupiah(totalPemasukanHariIni)}</strong></div>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1"><span className="text-muted-foreground">{isFinanceViewer ? "Pengeluaran hari ini" : "Pengeluaran Anda hari ini"}</span><strong className="tabular-nums text-bahaya-foreground">{totalPengeluaranHariIni === null ? "—" : "−" + rupiah(totalPengeluaranHariIni)}</strong></div>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 border-t border-gold/15 pt-2"><span className="font-medium">{isFinanceViewer ? "Selisih pendapatan & pengeluaran" : "Selisih setelah pengeluaran Anda"}</span><strong className={`tabular-nums ${selisihHariIni !== null && selisihHariIni < 0 ? "text-bahaya-foreground" : "text-siap-foreground"}`}>{selisihHariIni === null ? "—" : rupiah(selisihHariIni)}</strong></div>
+                <p className="text-[10px] leading-snug text-muted-foreground">{isFinanceViewer ? "Sebelum komisi dan refund; bukan saldo kas closing." : "Pengeluaran sesuai akses akun Anda; bukan laba atau saldo kas closing."}</p>
+                {financeExpenses.error && <p role="alert" className="text-xs text-bahaya-foreground">Pengeluaran belum dapat dimuat. <Button type="button" variant="link" size="sm" onClick={() => void financeExpenses.refresh()}>Muat ulang</Button></p>}
+              </div>}
             </section>
 
             <section className="panel-mewah db-analytic-panel flex min-w-0 flex-col p-4" aria-labelledby="judul-grafik">
@@ -1618,7 +1625,7 @@ function Ringkasan() {
         />
       )}
 
-      {detailExpenseId && (() => {
+      {canReadDashboardExpenses && detailExpenseId && (() => {
         const pengeluaran = pengeluaranRows.find((e) => e.id === detailExpenseId);
         if (!pengeluaran) return null;
         return (
@@ -1797,7 +1804,7 @@ function Donat({ data, totalPemasukan }: { data: { label: string; warna: string;
           <li key={d.label} className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 text-xs">
             <span className="size-3 rounded-full ring-2 ring-background" style={{ backgroundColor: d.warna }} aria-hidden="true" />
             <span className="min-w-0 truncate text-muted-foreground">{d.label}</span>
-            <span className={`font-semibold tabular-nums ${d.label === "Pengeluaran" ? "text-bahaya-foreground" : ""}`}>{rupiah(d.nominal)}</span>
+            <span className="font-semibold tabular-nums">{rupiah(d.nominal)}</span>
             <span className="w-8 text-right tabular-nums text-muted-foreground">{total > 0 ? Math.round((d.nominal / total) * 100) : 0}%</span>
           </li>
         ))}

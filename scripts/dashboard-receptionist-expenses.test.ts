@@ -1,0 +1,24 @@
+import {test,expect} from 'bun:test';
+import {readFileSync} from 'node:fs';
+const page=readFileSync('src/routes/index.tsx','utf8');
+const hook=readFileSync('src/lib/data-live.ts','utf8');
+test('Receptionist uses same RLS-scoped expense data for totals and clickable activities',()=>{
+  expect(page).toContain('const canReadDashboardExpenses = isFinanceViewer || isReceptionistActivity');
+  expect(page).toContain('useTable("finance_expenses", canReadDashboardExpenses, undefined, false, true)');
+  expect(page).toContain('const keluar = canReadDashboardExpenses && !financeExpenses.error');
+  expect(page).toContain('setDetailExpenseId(t.expenseId)');
+  expect(page).toContain('financeExpenses.refresh()');
+  expect(page).toContain('Pengeluaran Anda hari ini');
+  expect(page).toContain('bukan laba atau saldo kas closing');
+  expect(page).toContain('!financeExpenses.loading && !financeExpenses.error');
+  expect(page).toContain('tanggalWib(e.created_at) === hariIni');
+  expect(page).toContain('totalPemasukanHariIni - totalPengeluaranHariIni');
+  expect(page).toContain('db-activity-expense');
+  expect(page).toContain('sub: "Pengeluaran"');
+  expect(page).toContain('urutkanBarisStatusKamar(buatBarisPantauanStatusKamar(');
+  const donut=page.slice(page.indexOf('const komposisi = ['),page.indexOf('const bookingPeringatan'));
+  expect(donut).not.toContain('Pengeluaran');
+  expect(hook).toContain('range(offset, offset + 499)');
+  expect(hook).toContain('if (page.error) return { data: null, error: page.error }');
+  expect(hook).toContain('if (batch.length < 500)');
+});
