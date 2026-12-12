@@ -1,5 +1,5 @@
 import {test,expect} from 'bun:test';
-import {packageStayWindow,hasRoomScheduleConflict,isRoomAvailableForSlot,hasBookablePackage,type BookablePackage,type BookableRoom,type RoomBlock}
+import {packageStayWindow,hasRoomScheduleConflict,isRoomAvailableForSlot,hasBookablePackage,previewWalkInBeforeBooking,type BookablePackage,type BookableRoom,type RoomBlock}
   from '../src/lib/booking-slot-availability';
 const at=(s:string)=>Date.parse(s);
 const pkg=(name:string,mode:string,duration:number,from:string|null=null,to:string|null=null,checkout:string|null=null):BookablePackage=>({
@@ -65,4 +65,31 @@ test('unfinished malformed active bookings fail closed and cancelled bookings do
     scheduled_check_in:null,scheduled_check_out:null};
   expect(isRoomAvailableForSlot(room,slot,[unknown],false)).toBe(false);
   expect(isRoomAvailableForSlot(room,slot,[{...unknown,status:'cancelled'}],false)).toBe(true);
+});
+
+test('limited Walk-in preview offers exact 95 minutes, no buffer, and leaves strict live gate intact',()=>{
+  const room:BookableRoom={id:'05',room_type_id:'Deluxe',status:'ready',active:true};
+  const normal=packageStayWindow(two,at('2026-12-12T08:25:00+07:00'))!;
+  const booking={id:'b1',room_id:'05',status:'booking',scheduled_check_in:'2026-12-12T10:00:00+07:00',scheduled_check_out:'2026-12-12T12:00:00+07:00',started_at:null,ends_at:null};
+  expect(previewWalkInBeforeBooking(room,normal,[booking])).toEqual({
+    kind:'limited',window:{startMs:normal.startMs,endMs:at(booking.scheduled_check_in)},
+    normalEndMs:normal.endMs,limitingBookingId:'b1',availableMinutes:95,reducedMinutes:25,
+  });
+  expect(isRoomAvailableForSlot(room,normal,[booking],false)).toBe(false);
+  expect(previewWalkInBeforeBooking(room,packageStayWindow(two,at('2026-12-12T08:00:00+07:00')),[booking]).kind).toBe('normal');
+  expect(previewWalkInBeforeBooking(room,packageStayWindow(two,at('2026-12-12T10:00:00+07:00')),[booking]).kind).toBe('blocked');
+  expect(previewWalkInBeforeBooking(room,packageStayWindow(two,at('2026-12-12T13:00:00+07:00')),[booking]).kind).toBe('blocked');
+  expect(previewWalkInBeforeBooking({...room,status:'dirty'},normal,[booking]).kind).toBe('blocked');
+  expect(previewWalkInBeforeBooking(room,normal,[{...booking,status:'check_in'}]).kind).toBe('blocked');
+  expect(previewWalkInBeforeBooking(room,normal,[{...booking,scheduled_check_out:null}]).kind).toBe('blocked');
+  expect(previewWalkInBeforeBooking(room,normal,[{...booking,status:'cancelled'}]).kind).toBe('normal');
+  expect(previewWalkInBeforeBooking(room,normal,[{...booking,room_id:'10'}]).kind).toBe('normal');
+  const earlier={...booking,id:'b0',scheduled_check_in:'2026-12-12T08:25:30+07:00'};
+  const short=previewWalkInBeforeBooking(room,normal,[booking,earlier]);
+  expect(short.kind).toBe('limited');
+  if(short.kind==='limited'){
+    expect(short.limitingBookingId).toBe('b0');
+    expect(short.window.endMs).toBe(at(earlier.scheduled_check_in));
+    expect(short.availableMinutes).toBe(0); // sub-minute duration is positive, UI must show seconds
+  }
 });
