@@ -23,14 +23,14 @@ const rupiah=(n:number)=>new Intl.NumberFormat('id-ID',{style:'currency',currenc
 /** Review component only. Parent must get a server quote and commit via a
  * consent-bound atomic RPC. Never call old create_reservation with a cap.
  * Remount/reset consent when any quote field changes. */
-export function LimitedWalkInConsent({quote,onCancel,onConfirm,busy=false,error=''}:{
-  quote:LimitedWalkInQuote;onCancel:()=>void;onConfirm:(quote:LimitedWalkInQuote)=>void;busy?:boolean;error?:string
+export function LimitedWalkInConsent({quote,onCancel,onConfirm,busy=false,error='',canCancel=true}:{
+  quote:LimitedWalkInQuote;onCancel:()=>void;onConfirm:(quote:LimitedWalkInQuote)=>void;busy?:boolean;error?:string;canCancel?:boolean
 }){
   const key=JSON.stringify(quote);
   const [accepted,setAccepted]=useState('');
   const valid=validLimitedQuote(quote);
   const confirmed=valid&&accepted===key;
-  return <Dialog open onOpenChange={open=>{if(!open&&!busy)onCancel();}}>
+  return <Dialog open onOpenChange={open=>{if(!open&&!busy&&canCancel)onCancel();}}>
     <DialogContent hideCloseButton className="max-w-md w-[calc(100%_-_2rem)] max-h-[calc(100dvh_-_2rem)] overflow-y-auto rounded-xl p-4 sm:p-6">
       <DialogHeader className="items-center text-center">
         <AlertTriangle className="size-9 text-gold" aria-hidden="true"/>
@@ -52,9 +52,10 @@ export function LimitedWalkInConsent({quote,onCancel,onConfirm,busy=false,error=
         <input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setAccepted(e.target.checked?key:'')} className="mt-1 size-4 shrink-0"/>
         <span>Tamu telah mengetahui harga, durasi dan batas Check-out serta menyetujui penyesuaian.</span>
       </label></>:<p role="alert" className="text-sm text-destructive">Penawaran durasi tidak valid. Pilih ulang kamar atau paket.</p>}
+      {!canCancel&&<p role="alert" className="text-xs text-destructive">Hasil transaksi belum pasti. Ulangi permintaan yang sama; jangan buat transaksi baru.</p>}
       {error&&<p role="alert" className="text-sm text-destructive break-words">{error}</p>}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <Button type="button" variant="outline" disabled={busy} onClick={onCancel} className="min-h-11 whitespace-normal">Pilih Kamar Lain</Button>
+        <Button type="button" variant="outline" disabled={busy||!canCancel} onClick={onCancel} className="min-h-11 whitespace-normal">Pilih Kamar Lain</Button>
         <Button type="button" disabled={!confirmed||busy} onClick={()=>{if(confirmed&&!busy)onConfirm(quote)}} className="min-h-11 whitespace-normal">{busy?'Memverifikasi…':'Konfirmasi'}</Button>
       </div>
     </DialogContent>

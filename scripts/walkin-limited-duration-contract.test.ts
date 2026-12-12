@@ -14,3 +14,15 @@ test('new RPC uses opt-in, explicit consent, private audit and existing financia
  expect(sql).not.toContain('CREATE OR REPLACE FUNCTION public.create_reservation');
  expect(sql).not.toContain('set enabled=true');
 });
+
+test('form gate remains strict until server readiness and explicitly separates limited commit',()=>{
+ const form=readFileSync('src/components/formulir-pemesanan.tsx','utf8');
+ expect(form).toContain("rpc('limited_walkin_ready')");
+ expect(form).toContain("rpc('quote_limited_walkin'");
+ expect(form).toContain("rpc('commit_limited_walkin',limitedPayload.current)");
+ expect(form).toContain('setLimitedUncertain(true)');
+ expect(form).toContain('canCancel={!limitedUncertain}');
+ expect(form).toContain('limitedPayload.current=null;setLimitedQuote(null)');
+ const popup=readFileSync('src/components/check-in-berhasil.tsx','utf8');
+ expect(popup).toContain('booking ? t?.scheduled_check_out : t?.ends_at');
+});

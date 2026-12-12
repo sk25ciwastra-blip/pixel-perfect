@@ -16,9 +16,10 @@ import { featureFlags, extraGuestAktif } from '@/lib/feature-flags';
 import { choosePaymentMethods, amountAfterPaymentSwitch } from '@/lib/payment-method-choice';
 import { ReceiptTransactionButton } from '@/components/receipt-actions';
 import { CheckInBerhasil } from '@/components/check-in-berhasil';
+import { LimitedWalkInConsent, validLimitedQuote, type LimitedWalkInQuote } from '@/components/limited-walkin-consent';
 import { BookingQuote } from '@/components/booking-quote';
 import { KelurahanAddressInput } from '@/components/kelurahan-address-input';
-import {packageStayWindow,isRoomAvailableForSlot,hasBookablePackage,type BookablePackage,type RoomBlock} from '@/lib/booking-slot-availability';
+import {packageStayWindow,isRoomAvailableForSlot,hasBookablePackage,previewWalkInBeforeBooking,type BookablePackage,type RoomBlock} from '@/lib/booking-slot-availability';
 import { canPreviewBookingQuote, quoteCheckInWib, type BookingQuoteDraft } from '@/lib/booking-quote';
 import { usePeran } from '@/lib/peran';
 import { supabase } from '@/integrations/supabase/client';
@@ -125,6 +126,11 @@ export function FormulirPemesanan({
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [savedNumber, setSavedNumber] = useState('');
+  const [limitedReady, setLimitedReady] = useState(false);
+  const [limitedQuote, setLimitedQuote] = useState<LimitedWalkInQuote|null>(null);
+  const [limitedError, setLimitedError] = useState('');
+  const [limitedUncertain, setLimitedUncertain] = useState(false);
+  const limitedPayload = useRef<Record<string,unknown>|null>(null);
   const [searchFocus, setSearchFocus] = useState<'name' | 'phone' | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const [lastRequestFingerprint, setLastRequestFingerprint] = useState('');
@@ -138,6 +144,14 @@ export function FormulirPemesanan({
     error: sessionError,
   } = useSesiKasKonteks();
 
+  useEffect(()=>{
+    setLimitedReady(false);
+    if(mode!=='check_in'||isTraining||!sessionId||offer)return;
+    let active=true;
+    // Old LIVE databases have no RPC; fail closed, retaining the old form.
+    void rpc('limited_walkin_ready').then(r=>{if(active&&!r.error)setLimitedReady(r.data===true);}).catch(()=>{});
+    return()=>{active=false;};
+  },[mode,isTraining,sessionId,offer,masuk,posisiKode]);
   const [suggestionIndex, setSuggestionIndex] = useState(-1);
   const guestLookupId = useId();
   const canSearch = canPreviewBookingQuote('booking', posisiKode, masuk) && !offer;
@@ -309,10 +323,12 @@ export function FormulirPemesanan({
   // Empty reservation date must never count as an already verified season.
   const dayModeReady=Boolean(operatingDate)&&dayModeDate===operatingDate;
   const typedPackages=paketTerurut(packages.rows) as BookablePackage[];
-  const scheduledTransactions=transactions.rows as RoomBlock[];
+  const scheduledTransactions=transactions.rows as (RoomBlock & {id:string})[];
+  const limitedEnabled=limitedReady&&!scheduled&&!offer&&!isTraining;
   const availableRooms=rooms.rows.filter(room=>room.active&&
-    (offer?.room_id===room.id || (dayModeReady && hasBookablePackage(
-      room,typedPackages,slotStartMs,scheduled,scheduledTransactions,priceForRoomType))));
+    (offer?.room_id===room.id || (dayModeReady && (limitedEnabled
+      ? slotStartMs!==null&&typedPackages.some(pack=>priceForRoomType(room.room_type_id,pack.id)>0&&previewWalkInBeforeBooking(room,packageStayWindow(pack,slotStartMs),scheduledTransactions).kind!=='blocked')
+      : hasBookablePackage(room,typedPackages,slotStartMs,scheduled,scheduledTransactions,priceForRoomType)))));
   const [typeChoice, setTypeChoice] = useState('');
   const activeTypeId = typeChoice || selectedRoom?.room_type_id || '';
   const roomsOfType=availableRooms.filter(room=>room.room_type_id===activeTypeId)
@@ -323,8 +339,12 @@ export function FormulirPemesanan({
     if(!selectedRoom || !dayModeReady || slotStartMs===null)return false;
     if(priceForPackage(pack.id)<=0)return false;
     const window=packageStayWindow(pack,slotStartMs);
-    return !!window&&isRoomAvailableForSlot(selectedRoom,window,scheduledTransactions,scheduled);
+    return limitedEnabled
+      ? previewWalkInBeforeBooking(selectedRoom,window,scheduledTransactions).kind!=='blocked'
+      : !!window&&isRoomAvailableForSlot(selectedRoom,window,scheduledTransactions,scheduled);
   });
+  const walkinPreview=limitedEnabled&&selectedRoom&&selectedPackage&&slotStartMs!==null
+    ? previewWalkInBeforeBooking(selectedRoom,packageStayWindow(selectedPackage,slotStartMs),scheduledTransactions):null;
   const selectedRoomUnavailable=!offer&&Boolean(selectedRoom)&&
     dayModeReady&&slotStartMs!==null&&
     !availableRooms.some(room=>room.id===roomId);
@@ -332,14 +352,14 @@ export function FormulirPemesanan({
     dayModeReady&&slotStartMs!==null&&
     !paketUrut.some(pack=>pack.id===packageId);
   useEffect(()=>{
-    if(offer||!dayModeReady||slotStartMs===null)return;
+    if(saving||savedNumber||limitedQuote||pending.current||offer||!dayModeReady||slotStartMs===null)return;
     if(roomId&&!availableRooms.some(room=>room.id===roomId)){
       setRoomId('');setPackageId('');setTypeChoice('');
     }else if(packageId&&!paketUrut.some(pack=>pack.id===packageId)){
       setPackageId('');
     }
   // Eligibility derived from server-refreshed inventory, transactions and season.
-  },[offer,dayModeReady,slotStartMs,roomId,packageId,
+  },[saving,savedNumber,limitedQuote,limitedEnabled,offer,dayModeReady,slotStartMs,roomId,packageId,
      rooms.rows,transactions.rows,packages.rows,packagePrices.rows,roomTypes.rows,dayMode]);
 
   const dataLoading =
@@ -475,7 +495,7 @@ export function FormulirPemesanan({
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending.current) return;
+    if (pending.current || limitedQuote) return;
     setError('');
     if (isOffer) { await saveOffer(); return; }
     if (dataError || dataLoading) { setError('Data belum siap. Coba lagi sebentar.'); return; }
@@ -598,6 +618,27 @@ export function FormulirPemesanan({
       _scheduled_check_in: scheduledCheckIn,
       ...(extraGuestOn ? { _guest_count: jumlahTamu } : {}),
     };
+    if(walkinPreview?.kind==='limited'){
+      pending.current=true;
+      try {
+        const response=await rpc('quote_limited_walkin',{_room_id:roomId,_package_id:packageId,_session_id:sessionId,_guest_count:jumlahTamu});
+        if(response.error||!response.data)throw new Error(response.error?.message??'Penawaran durasi belum tersedia');
+        const q=response.data;
+        const quote:LimitedWalkInQuote={quoteId:q.quote_id,roomId:q.room_id,packageId:q.package_id,limitingBookingId:q.booking_id,
+          roomLabel:(selectedRoomType?.name??'')+' — Kamar '+(selectedRoom?.room_number??''),
+          packageLabel:selectedPackage?.name??'',startMs:Date.parse(q.started_at),normalEndMs:Date.parse(q.normal_end),endMs:Date.parse(q.deadline),totalPrice:Number(q.total_price)};
+        if(!validLimitedQuote(quote)||quote.roomId!==roomId||quote.packageId!==packageId||quote.totalPrice!==total||quote.endMs<=Date.now())throw new Error('Jadwal atau harga berubah. Perbarui pilihan.');
+        // Freeze the exact consent payload. Retries cannot alter payment keys,
+        // guest data, session, or booking deadline. New quote = new request.
+        const limitedKey=crypto.randomUUID();
+        limitedPayload.current={...combinedArgs,_guest_count:jumlahTamu,_request_idempotency_key:limitedKey,
+          _request_fingerprint:JSON.stringify({requestFingerprint,quoteId:quote.quoteId}),_quote_id:quote.quoteId,_consent:true,
+          _payments:methods.map(m=>({method:m,amount:Number(nominal[m]),idempotency_key:crypto.randomUUID()}))};
+        setLimitedError('');setLimitedUncertain(false);setLimitedQuote(quote);
+      } catch(e){setError(e instanceof Error?e.message:'Penawaran durasi gagal dimuat.');}
+      finally{pending.current=false;setSaving(false);}
+      return;
+    }
     const combined = shouldUseCombinedPayment(methods.length, featureFlags.combinedPayment);
     const { data, error: failure } = combined
       ? await (isTraining ? createTrainingReservationCombined(combinedArgs) : createReservationCombined(combinedArgs))
@@ -611,10 +652,34 @@ export function FormulirPemesanan({
     await onSaved();
   }
 
+  async function confirmLimited(quote:LimitedWalkInQuote){
+    if(pending.current||!limitedQuote||quote.quoteId!==limitedQuote.quoteId||!limitedPayload.current)return;
+    pending.current=true;setSaving(true);setLimitedError('');
+    let saved='';
+    try {
+      const r=await rpc('commit_limited_walkin',limitedPayload.current);
+      if(r.error){
+        // Only a definitive SQL error on the first attempt permits cancellation.
+        // Transport / unknown results remain retryable with the exact same key.
+        const code=(r.error as {code?:string}).code;
+        if(limitedUncertain||!code||!/^P0001$|^23[0-9A-Z]{3}$|^22[0-9A-Z]{3}$/.test(code))setLimitedUncertain(true);
+        setLimitedError(r.error.message);return;
+      }
+      if(typeof r.data?.transaction_number!=='string'||!r.data.transaction_number){setLimitedUncertain(true);setLimitedError('Hasil belum terkonfirmasi. Ulangi permintaan yang sama; jangan buat transaksi baru.');return;}
+      saved=r.data.transaction_number;
+      limitedPayload.current=null;setLimitedQuote(null);setLimitedUncertain(false);
+      setSavedNumber(saved);
+      setIdempotencyKey(crypto.randomUUID());
+      setPaymentIdempotencyKeys(Object.fromEntries(methods.map(m=>[m,crypto.randomUUID()])));
+      setLastRequestFingerprint('');
+    } catch(e){setLimitedUncertain(true);setLimitedError('Hasil belum terkonfirmasi. Ulangi konfirmasi yang sama atau minta Owner memeriksa transaksi.');}
+    finally{pending.current=false;setSaving(false);}
+    if(saved)void onSaved().catch(()=>toast.error('Transaksi tersimpan. Muat ulang tampilan.'));
+  }
   const judul = isOffer ? 'Buat Reservasi' : mode === 'booking' ? 'Verifikasi Pembayaran' : 'Form Check-in Langsung';
 
   async function requestClose() {
-    if (saving || pending.current) return;
+    if (saving || pending.current || limitedQuote) return;
     const dirty = name !== (offer?.guest_name ?? '') ||
       phone !== formatGuestWhatsAppInput(offer?.phone ?? '') ||
       address !== (offer?.address ?? '') || extraGuests !== '0' ||
@@ -646,7 +711,7 @@ export function FormulirPemesanan({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-navy-deep/75 p-4 backdrop-blur-sm"
       onKeyDown={event => {
-        if (event.key !== 'Escape' || saving || pending.current || event.defaultPrevented) return;
+        if (event.key !== 'Escape' || saving || pending.current || limitedQuote || event.defaultPrevented) return;
         // Let a native select or an expanded autocomplete dismiss its own options first.
         const target = event.target;
         if (target instanceof HTMLElement && (
@@ -777,6 +842,7 @@ export function FormulirPemesanan({
                   </div>
                 </Bidang>}
               </div>
+              {walkinPreview?.kind==='limited'&&<p role="status" className="ci-notice">Kamar memiliki Booking berikutnya. Durasi tersedia sekitar {Math.floor((walkinPreview.window.endMs-walkinPreview.window.startMs)/60000)} menit. Batas Check-out dan harga akan diverifikasi sebelum persetujuan tamu.</p>}
               {dayModeReady&&slotStartMs!==null&&availableRooms.length===0&&!offer&&
                 <p role="status" className="ci-notice">Tidak ada kamar dan paket yang cocok pada waktu ini.
                   Ubah tanggal/jam, atau periksa status kamar terlebih dahulu.</p>}
@@ -823,6 +889,7 @@ export function FormulirPemesanan({
           </form>
         )}
       </div>
+      {limitedQuote&&<LimitedWalkInConsent quote={limitedQuote} busy={saving} error={limitedError} canCancel={!limitedUncertain} onCancel={()=>{if(!pending.current&&!limitedUncertain){limitedPayload.current=null;setLimitedQuote(null);setLimitedError('');}}} onConfirm={q=>void confirmLimited(q)}/>}
     </div>
   );
 }
