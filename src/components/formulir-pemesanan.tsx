@@ -332,14 +332,15 @@ export function FormulirPemesanan({
     dayModeReady&&slotStartMs!==null&&
     !paketUrut.some(pack=>pack.id===packageId);
   useEffect(()=>{
-    if(offer||!dayModeReady||slotStartMs===null)return;
+    // Realtime occupancy may change before the save response arrives.
+    if(savedNumber||saving||pending.current||offer||!dayModeReady||slotStartMs===null)return;
     if(roomId&&!availableRooms.some(room=>room.id===roomId)){
       setRoomId('');setPackageId('');setTypeChoice('');
     }else if(packageId&&!paketUrut.some(pack=>pack.id===packageId)){
       setPackageId('');
     }
   // Eligibility derived from server-refreshed inventory, transactions and season.
-  },[offer,dayModeReady,slotStartMs,roomId,packageId,
+  },[savedNumber,saving,offer,dayModeReady,slotStartMs,roomId,packageId,
      rooms.rows,transactions.rows,packages.rows,packagePrices.rows,roomTypes.rows,dayMode]);
 
   const dataLoading =
@@ -640,7 +641,7 @@ export function FormulirPemesanan({
     openWhatsApp(phone, pesan);
   }
 
-  if (savedNumber) return <CheckInBerhasil mode={mode === 'check_in' ? 'check_in' : 'booking'} transactionNumber={savedNumber} room={selectedRoom?.room_number ?? '—'} roomType={selectedRoomType?.name ?? '—'} packageName={selectedPackage?.name ?? '—'} onClose={onClose} />;
+  if (savedNumber) return <CheckInBerhasil mode={mode === 'check_in' ? 'check_in' : 'booking'} transactionNumber={savedNumber} onClose={onClose} />;
 
   return (
     <div

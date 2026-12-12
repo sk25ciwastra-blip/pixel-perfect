@@ -9,6 +9,7 @@ import { usePaymentConfirmation } from '@/lib/use-payment-confirmation';
 import { featureFlags } from '@/lib/feature-flags';
 import { TambahTamuAction } from '@/components/tambah-tamu-action';
 import { rupiah } from '@/lib/data-contoh';
+import { checkInResultLabels } from '@/lib/checkin-result-labels';
 import logoPopup from '@/assets/logo-popup-wordmark.png.asset.json';
 import '@/components/check-in-berhasil.css';
 
@@ -30,8 +31,8 @@ export function PopupBerhasil({ title, subtitle, number, children, onClose }: {
   </div>;
 }
 
-export function CheckInBerhasil({ transactionNumber, room, roomType, packageName, onClose, mode = 'check_in' }: {
-  transactionNumber: string; room: string; roomType: string; packageName: string; onClose: () => void; mode?: 'check_in' | 'booking';
+export function CheckInBerhasil({ transactionNumber, onClose, mode = 'check_in' }: {
+  transactionNumber: string; onClose: () => void; mode?: 'check_in' | 'booking';
 }) {
   const hook = usePaymentConfirmation();
   const [menu, setMenu] = useState(false);
@@ -51,13 +52,14 @@ export function CheckInBerhasil({ transactionNumber, room, roomType, packageName
     queryKey: ['check-in-result', transactionNumber],
     queryFn: async () => {
       const { data, error } = await supabase.from('transactions')
-        .select('id,transaction_number,status,started_at,scheduled_check_in,guest_count,extra_guest_count,price_snapshot')
+        .select('id,transaction_number,status,started_at,scheduled_check_in,guest_count,extra_guest_count,price_snapshot,rooms(room_number,room_types(name)),packages(name)')
         .eq('transaction_number', transactionNumber).single();
       if (error) throw error;
       return data;
     },
   });
   const t = result.data;
+  const labels = checkInResultLabels(t, result.isPending);
   const booking = mode === 'booking';
   const payments = useQuery({
     queryKey: ['check-in-result-payments', t?.id],
@@ -93,15 +95,15 @@ export function CheckInBerhasil({ transactionNumber, room, roomType, packageName
     finally { setBusy(''); }
   }
   const rows = [
-    { icon: BedDouble, label: 'Kamar / Tipe', value: `${room} / ${roomType}` },
-    { icon: Box, label: 'Paket', value: packageName },
+    { icon: BedDouble, label: 'Kamar / Tipe', value: labels.room },
+    { icon: Box, label: 'Paket', value: labels.packageName },
     { icon: CalendarDays, label: booking ? 'Jadwal Check-in' : 'Check-in', value: `${date}${time ? ` · ${time}` : ''}` },
     { icon: Users, label: 'Jumlah Tamu', value: t ? `${t.guest_count} Orang` : '—' },
     { icon: UserRoundPlus, label: 'Tamu Tambahan', value: t ? `${t.extra_guest_count} Orang` : '—' },
   ];
   return <PopupBerhasil title={booking ? 'Booking Berhasil!' : 'Check-in Berhasil!'} subtitle={booking ? 'Reservasi berhasil disimpan.' : 'Transaksi berhasil disimpan.'} number={transactionNumber} onClose={onClose}>
       <dl className="cib-details">{rows.map(({ icon: Icon, label, value }) => <div className="cib-row" key={label}><Icon /><dt>{label}</dt><span>:</span><dd>{value}</dd></div>)}</dl>
-      {result.isError && <p className="cib-message" role="alert">{booking ? 'Booking' : 'Check-in'} sudah berhasil; rincian belum dapat dimuat. <Button type="button" variant="link" onClick={() => void result.refetch()}>Muat ulang rincian</Button></p>}
+      {(result.isError || labels.incomplete) && <p className="cib-message" role="alert">{booking ? 'Booking' : 'Check-in'} sudah berhasil; sebagian rincian belum dapat dimuat. <Button type="button" variant="link" disabled={result.isFetching} onClick={() => void result.refetch()}>Muat ulang rincian</Button></p>}
       <div className="cib-total"><Layers /><span>{booking ? 'DP Diterima' : 'Total Pembayaran'}</span><strong>{booking ? (payments.data ? rupiah(dpDiterima) : '—') : (t ? rupiah(Number(t.price_snapshot)) : '—')}</strong></div>
       {t && <div className="mt-3">
         <TambahTamuAction transactionId={t.id} transactionNumber={t.transaction_number}
