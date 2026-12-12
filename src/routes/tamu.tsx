@@ -22,6 +22,7 @@ import { changedGuestProfileFields, untouchedGuestEdit, type GuestEditField, typ
 import { guestAverageGroupSize, guestHistoryLabels, guestNoteCategories, guestNoteType, guestVisitOnly, guestVisitStatus, type GuestNoteCategory } from '@/lib/guest-detail-derived';
 import { guestHistoryDate, guestHistoryDateHeading, guestHistoryEmptyText, guestHistoryInAt, guestHistoryInHeading, guestHistoryLoadError, guestHistoryOutAt, guestHistoryOutHeading, type GuestHistoryTab } from '@/lib/guest-history-view';
 import { capitalizeLiveText } from '@/lib/live-auto-capitalization';
+import { KelurahanAddressInput } from '@/components/kelurahan-address-input';
 
 export const Route = createFileRoute('/tamu')({
   head: () => meta('Daftar Tamu', 'Data tamu dan pencarian nama atau nomor HP Baturaden 25 Homestay.'),
@@ -318,7 +319,13 @@ function HalamanTamu() {
                   <label className="block min-w-0 text-base" htmlFor="tamu-nama"><span className="font-medium text-gold-light">Nama lengkap</span><input id="tamu-nama" required autoComplete="name" value={nama} onChange={e => { setNama(e.target.value.toLocaleUpperCase('id-ID')); markGuestFieldEdited('full_name'); }} onBlur={() => setNama(formatGuestName(nama))} className="mt-2 h-12 w-full rounded-lg border border-input bg-navy-deep/50 px-3 text-base outline-none focus-visible:ring-1 focus-visible:ring-gold/50" /></label>
                   <label className="block min-w-0 text-base" htmlFor="tamu-whatsapp"><span className="font-medium text-gold-light">Nomor HP/WhatsApp</span><input id="tamu-whatsapp" required type="tel" inputMode="tel" autoComplete="tel" value={telepon} onChange={e => { setTelepon(formatGuestWhatsAppInput(e.target.value)); markGuestFieldEdited('phone'); }} onBlur={() => setTelepon(formatGuestWhatsAppInput(telepon))} placeholder="08... atau +62..." className="mt-2 h-12 w-full rounded-lg border border-input bg-navy-deep/50 px-3 text-base outline-none focus-visible:ring-1 focus-visible:ring-gold/50" /></label>
                   <label className="block min-w-0 text-base sm:col-span-2" htmlFor="tamu-email"><span className="font-medium text-gold-light">Email (opsional)</span><input id="tamu-email" type="email" autoCapitalize="none" autoComplete="email" maxLength={254} value={email} onChange={e => { setEmail(e.target.value); markGuestFieldEdited('email'); }} placeholder="nama@email.com" className="mt-2 h-12 w-full rounded-lg border border-input bg-navy-deep/50 px-3 text-base outline-none focus-visible:ring-1 focus-visible:ring-gold/50" /></label>
-                  <label className="block min-w-0 text-base sm:col-span-2" htmlFor="tamu-alamat"><span className="font-medium text-gold-light">Alamat</span><input id="tamu-alamat" required autoCapitalize="words" autoComplete="street-address" value={alamat} onChange={e => { setAlamat(capitalizeLiveText(e.target.value, 'words')); markGuestFieldEdited('address'); }} onBlur={() => setAlamat(formatGuestAddress(alamat))} className="mt-2 h-12 w-full rounded-lg border border-input bg-navy-deep/50 px-3 text-base outline-none focus-visible:ring-1 focus-visible:ring-gold/50" /></label>
+                  <div className="guest-address-field min-w-0 text-base sm:col-span-2">
+                    <label className="block font-medium text-gold-light" htmlFor="tamu-alamat">Alamat</label>
+                    <KelurahanAddressInput inputId="tamu-alamat" value={alamat} readOnly={saving}
+                      onChange={next => { setAlamat(capitalizeLiveText(next, 'words')); markGuestFieldEdited('address'); }}
+                      onBlurValue={next => { if (editedFields.address) setAlamat(next); }}
+                      className="mt-2 h-12 w-full rounded-lg border border-input bg-navy-deep/50 px-3 text-base outline-none focus-visible:ring-1 focus-visible:ring-gold/50" />
+                  </div>
                 </div>}
                 {!editing && <label className="block text-base"><span className="font-medium text-gold-light">Catatan Awal (Opsional)</span><textarea maxLength={500} value={catatan} onChange={e => setCatatan(e.target.value)} className="mt-2 min-h-28 w-full rounded-lg border border-input bg-navy-deep/50 px-3 py-3 text-base outline-none focus-visible:ring-1 focus-visible:ring-gold/50" /></label>}
                 {editing && <p className="text-sm text-gold-light">Perubahan nama, alamat, nomor WhatsApp, dan email dicatat otomatis beserta waktu serta petugas dalam Riwayat Perubahan. Untuk menambah catatan gunakan tombol Tambah Catatan pada Detail Tamu.</p>}
