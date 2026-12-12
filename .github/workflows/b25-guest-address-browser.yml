@@ -1,0 +1,45 @@
+name: B25 Guest Address Autocomplete Browser
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/components/kelurahan-address-input.tsx'
+      - 'src/routes/tamu.tsx'
+      - 'src/components/detail-tamu.css'
+      - 'scripts/guest-address-browser*'
+      - 'qa/guest-address.html'
+      - '.github/workflows/b25-guest-address-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: |
+          mkdir -p /tmp/b25-playwright
+          npm install --prefix /tmp/b25-playwright --no-save --package-lock=false --ignore-scripts playwright@1.56.1
+          /tmp/b25-playwright/node_modules/.bin/playwright install --with-deps chromium
+      - run: |
+          bunx vite --config scripts/ui26-browser-vite.config.mjs --host 127.0.0.1 --port 4187 --strictPort > /tmp/b25-guest-address-vite.log 2>&1 &
+      - env:
+          B25_PLAYWRIGHT_MODULE: /tmp/b25-playwright/node_modules/playwright/index.mjs
+        run: node scripts/guest-address-browser-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: guest-address-browser-evidence
+          path: |
+            test-results/guest-address/
+            /tmp/b25-guest-address-vite.log
+          if-no-files-found: warn
+          retention-days: 7
