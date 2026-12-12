@@ -5,6 +5,7 @@ on:
       - 'supabase/pending/walkin_limited_duration_REVIEW_ONLY.sql'
       - 'supabase/rollback/walkin_limited_duration_REVIEW_ONLY_rollback.sql'
       - 'scripts/walkin-limited-duration-runtime.test.cjs'
+      - 'scripts/fixtures/walkin-live-package-calculator.sql'
       - '.github/workflows/b25-limited-walkin-review.yml'
   workflow_dispatch:
 permissions:
