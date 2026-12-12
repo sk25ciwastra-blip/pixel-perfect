@@ -13,6 +13,10 @@ on:
       - 'scripts/housekeeping-sprei-72h.test.ts'
       - 'scripts/housekeeping-live-cutover-contract.test.ts'
       - 'scripts/housekeeping-linen-runtime.test.cjs'
+      - 'scripts/housekeeping-linen-drizzle.test.mjs'
+      - 'scripts/fixtures/hk-linen-db-setup.cjs'
+      - 'drizzle/migrations/0023_housekeeping_linen_72h.sql'
+      - 'drizzle/migrations/meta/_journal.json'
       - 'scripts/fixtures/hk-live-legacy-functions.sql'
       - 'scripts/housekeeping-maintenance-integration.test.cjs'
       - 'scripts/housekeeping-mobile-v2.test.ts'
@@ -43,3 +47,30 @@ jobs:
           node-version: '22'
       - run: npm install --prefix /tmp/b25-hk-linen-db --no-save --package-lock=false --ignore-scripts @electric-sql/pglite@0.3.14
       - run: node --test scripts/housekeeping-linen-runtime.test.cjs
+  tracked-postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-hk-fixture-only
+          POSTGRES_DB: hk_migration_ci
+        ports:
+          - 55438:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hk_migration_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: node --test scripts/housekeeping-linen-drizzle.test.mjs
