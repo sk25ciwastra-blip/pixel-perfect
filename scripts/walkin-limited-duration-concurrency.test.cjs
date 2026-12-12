@@ -78,6 +78,17 @@ test('PostgreSQL 17 concurrency, exact LIVE payment triggers, rollback and 7 per
   assert.equal(await actual('public.finance_prepare_payment()'),'85ac60f724bdc70aeade63c2cff59094');
   assert.equal(await actual('public.guard_payment_transaction_state()'),'26a29ce63a506beb9864512cab599832');
   const patch=sql.replace('479b331aa696f35f025ef0ab2ccb9ed0',await actual('public.create_reservation_combined(text,uuid,uuid,text,text,text,jsonb,text,timestamptz,uuid,text,uuid,integer)')).replace('d9a3a860e7e3671263f684827e95d023',await actual('public.create_reservation(text,uuid,uuid,text,text,text,numeric,text,text,timestamptz,uuid,uuid,integer)'));
+  // Disabled trigger must stop the migration before any feature object exists.
+  await admin.query('alter table public.payments disable trigger finance_prepare_payment_trigger');
+  await assert.rejects(admin.query(patch),/LIVE finance trigger contract drift/);
+  await admin.query('rollback');
+  assert.equal((await admin.query("select to_regnamespace('b25_limited_walkin') as n")).rows[0].n,null);
+  await admin.query('alter table public.payments enable trigger finance_prepare_payment_trigger');
+  // A changed hash must also fail closed; mutate only the expected hash in the synthetic payload.
+  await assert.rejects(admin.query(patch.replace('85ac60f724bdc70aeade63c2cff59094','00000000000000000000000000000000')),/LIVE finance function contract drift/);
+  await admin.query('rollback');
+  assert.equal((await admin.query("select to_regnamespace('b25_limited_walkin') as n")).rows[0].n,null);
+  console.log('PASS missing/disabled trigger and hash drift block installation atomically');
   await admin.query(patch);
   await admin.query('update b25_limited_walkin.config set enabled=true');
   // Additional synthetic rooms share identical package and future booking.

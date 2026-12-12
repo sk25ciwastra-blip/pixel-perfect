@@ -7,6 +7,7 @@ const {PGlite}=require(path.join(os.tmpdir(),'b25-walkin-db-test/node_modules/@e
 const uid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const sql=fs.readFileSync('supabase/pending/walkin_limited_duration_REVIEW_ONLY.sql','utf8');
 const rollback=fs.readFileSync('supabase/rollback/walkin_limited_duration_REVIEW_ONLY_rollback.sql','utf8');
+const liveFinance=fs.readFileSync('scripts/fixtures/walkin-live-finance-triggers.sql','utf8');
 const liveCalculator=fs.readFileSync('scripts/fixtures/walkin-live-package-calculator.sql','utf8');
 test('isolated quote, consent, payment, audit, retry, role and schedule guards',async()=>{
  const db=new PGlite();
@@ -20,7 +21,7 @@ test('isolated quote, consent, payment, audit, retry, role and schedule guards',
  create table public.room_types(id uuid primary key,pricing_group text not null);
  create table public.packages(id uuid primary key,active boolean not null,duration_minutes integer,time_mode text,checkin_start_time time,checkin_end_time time,checkout_time time);
  create table public.package_room_type_prices(package_id uuid,pricing_group text,weekday_price numeric,weekend_price numeric);
- create table public.finance_cash_sessions(id uuid primary key,opened_by uuid,status text);
+ create table public.finance_cash_sessions(id uuid primary key,opened_by uuid,status text,opened_at timestamptz default now());
  create table public.finance_settings(id boolean primary key,minimum_dp_mode text,minimum_dp_value numeric);
  create table public.transactions(id uuid primary key default gen_random_uuid(),transaction_number text default gen_random_uuid()::text,guest_id uuid,room_id uuid,package_id uuid,status public.transaction_status,created_by uuid,price_snapshot numeric,guest_count integer,extra_guest_count integer,extra_guest_unit_price numeric,extra_guest_charge numeric,day_mode text,scheduled_check_in timestamptz,scheduled_check_out timestamptz,started_at timestamptz,ends_at timestamptz);
  create table public.payments(id uuid primary key default gen_random_uuid(),transaction_id uuid,amount numeric,method text,kind text,recorded_by uuid,idempotency_key uuid unique,cash_session_id uuid);
@@ -34,13 +35,22 @@ test('isolated quote, consent, payment, audit, retry, role and schedule guards',
  create function reservation_offer_private.resolve_guest(text,text,text) returns uuid language sql as $$select '${uid(99)}'::uuid$$;
  create function public.create_reservation_combined(text,uuid,uuid,text,text,text,jsonb,text,timestamptz,uuid,text,uuid,integer) returns jsonb language sql as $$select '{}'::jsonb$$;
  create function public.create_reservation(text,uuid,uuid,text,text,text,numeric,text,text,timestamptz,uuid,uuid,integer) returns text language sql as $$select 'fixture'::text$$;
+ alter table public.transactions add column created_at timestamptz not null default now(),add column minimum_dp_amount_snapshot numeric,add column commission_mode_snapshot text,add column commission_rate_snapshot numeric,add column commission_per_room_amount_snapshot numeric,add column commission_rounding_snapshot text;
+ alter table public.payments add column charge_event_id uuid,add column commission_mode text,add column commission_rate numeric,add column commission_per_room_amount numeric,add column commission_rounding text,add column commission_recipient uuid,add column commission_amount numeric;
+ create table public.finance_charge_events(id uuid primary key,commission_mode text,commission_rate numeric,commission_per_room_amount numeric,commission_rounding text,commission_recipient uuid);
+ create function public.finance_training_context_matches_session(uuid,uuid) returns boolean language sql as $select false$;
+ create function public.finance_commission_at(timestamptz) returns table(mode text,rate numeric,per_room_amount numeric,rounding_rule text) language sql as $select 'PERCENTAGE'::text,7::numeric,0::numeric,'FLOOR_RP1000'::text$;
+ ${liveFinance}
+ create trigger finance_prepare_payment_trigger before insert on public.payments for each row execute function public.finance_prepare_payment();
+ create trigger payments_transaction_state_guard_trigger before insert or delete or update on public.payments for each row execute function public.guard_payment_transaction_state();
+ create constraint trigger finance_booking_payment_guard_trigger after insert or update of status,price_snapshot on public.transactions deferrable initially deferred for each row execute function public.finance_booking_payment_guard();
  insert into public.room_types values('${uid(20)}','Deluxe');
  insert into public.rooms values('${uid(5)}',true,'ready','${uid(20)}');
  insert into public.packages values('${uid(30)}',true,120,'duration',null,null,null),('${uid(31)}',true,120,'duration_midnight_cap','06:00','23:59:59',null),('${uid(32)}',true,600,'fixed_window','22:00','08:00','08:00'),('${uid(33)}',true,1440,'fixed_days_checkout',null,null,'12:00');
  insert into public.package_room_type_prices values('${uid(30)}','Deluxe',90000,100000);
- insert into public.finance_cash_sessions values('${uid(40)}','${uid(1)}','OPEN');
- insert into public.transactions(id,room_id,package_id,status,scheduled_check_in,scheduled_check_out)
- values('${uid(50)}','${uid(5)}','${uid(30)}','booking',now()+interval '95 minutes',now()+interval '215 minutes');
+ insert into public.finance_cash_sessions(id,opened_by,status) values('${uid(40)}','${uid(1)}','OPEN');
+ insert into public.transactions(id,room_id,package_id,status,price_snapshot,scheduled_check_in,scheduled_check_out)
+ values('${uid(50)}','${uid(5)}','${uid(30)}','booking',100000,now()+interval '95 minutes',now()+interval '215 minutes');
  `);
  const actual=async sig=>(await db.query('select md5(pg_get_functiondef($1::regprocedure)) as hash',[sig])).rows[0].hash;
  let patch=sql.replace('479b331aa696f35f025ef0ab2ccb9ed0',await actual('public.create_reservation_combined(text,uuid,uuid,text,text,text,jsonb,text,timestamptz,uuid,text,uuid,integer)')).replace('d9a3a860e7e3671263f684827e95d023',await actual('public.create_reservation(text,uuid,uuid,text,text,text,numeric,text,text,timestamptz,uuid,uuid,integer)'));
