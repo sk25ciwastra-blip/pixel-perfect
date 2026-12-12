@@ -12,6 +12,8 @@ on:
       - 'supabase/pending/20261210_hk_checkout_sprei_readiness_REVIEW_ONLY.sql'
       - 'scripts/housekeeping-sprei-72h.test.ts'
       - 'scripts/housekeeping-live-cutover-contract.test.ts'
+      - 'scripts/housekeeping-linen-runtime.test.cjs'
+      - 'scripts/fixtures/hk-live-legacy-functions.sql'
       - 'scripts/housekeeping-maintenance-integration.test.cjs'
       - 'scripts/housekeeping-mobile-v2.test.ts'
       - '.github/workflows/b25-hk-sprei-72h-checklist.yml'
@@ -29,3 +31,15 @@ jobs:
       - run: bun test scripts/housekeeping-live-cutover-contract.test.ts scripts/housekeeping-sprei-72h.test.ts scripts/housekeeping-maintenance-integration.test.cjs scripts/housekeeping-mobile-v2.test.ts scripts/housekeeping-queue.test.cjs scripts/maintenance-calendar.test.cjs
       - run: bun run build
       - run: bunx tsc --noEmit
+  isolated-db:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix /tmp/b25-hk-linen-db --no-save --package-lock=false --ignore-scripts @electric-sql/pglite@0.3.14
+      - run: node --test scripts/housekeeping-linen-runtime.test.cjs
