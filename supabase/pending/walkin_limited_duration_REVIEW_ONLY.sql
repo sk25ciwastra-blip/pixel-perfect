@@ -5,7 +5,8 @@ set local statement_timeout='60s';
 do $guard$ begin
   if md5(pg_get_functiondef('public.create_reservation_combined(text,uuid,uuid,text,text,text,jsonb,text,timestamptz,uuid,text,uuid,integer)'::regprocedure)) <> '479b331aa696f35f025ef0ab2ccb9ed0'
   or md5(pg_get_functiondef('public.create_reservation(text,uuid,uuid,text,text,text,numeric,text,text,timestamptz,uuid,uuid,integer)'::regprocedure)) <> 'd9a3a860e7e3671263f684827e95d023'
-  then raise exception 'LIVE reservation contract drift'; end if;
+  or md5(pg_get_functiondef('public.calculate_package_stay_times(uuid,timestamptz)'::regprocedure)) <> '5efe0ad2040594109bd01077983768c2'
+  then raise exception 'LIVE reservation or package calculator contract drift'; end if;
 end $guard$;
 create schema b25_limited_walkin;
 revoke all on schema b25_limited_walkin from public,anon,authenticated;
