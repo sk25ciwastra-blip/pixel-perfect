@@ -17,6 +17,7 @@ import { choosePaymentMethods, amountAfterPaymentSwitch } from '@/lib/payment-me
 import { ReceiptTransactionButton } from '@/components/receipt-actions';
 import { CheckInBerhasil } from '@/components/check-in-berhasil';
 import { LimitedWalkInConsent, validLimitedQuote, type LimitedWalkInQuote } from '@/components/limited-walkin-consent';
+import { readLimitedRecovery, rememberLimitedRecovery, clearLimitedRecovery, type LimitedRecovery } from '@/lib/limited-walkin-recovery';
 import { BookingQuote } from '@/components/booking-quote';
 import { KelurahanAddressInput } from '@/components/kelurahan-address-input';
 import {packageStayWindow,isRoomAvailableForSlot,hasBookablePackage,previewWalkInBeforeBooking,type BookablePackage,type RoomBlock} from '@/lib/booking-slot-availability';
@@ -131,6 +132,28 @@ export function FormulirPemesanan({
   const [limitedError, setLimitedError] = useState('');
   const [limitedUncertain, setLimitedUncertain] = useState(false);
   const limitedPayload = useRef<Record<string,unknown>|null>(null);
+  const [recoveryActor,setRecoveryActor]=useState('');
+  const [recovery,setRecovery]=useState<LimitedRecovery|null>(null);
+  const [recoveryChecked,setRecoveryChecked]=useState(false);
+  const [recoveryError,setRecoveryError]=useState('');
+  useEffect(()=>{
+    if(mode!=='check_in')return;
+    let alive=true;
+    const check=async()=>{
+      try{
+        const {data,error}=await supabase.auth.getUser();
+        if(error||!data.user)throw Error('Sesi pengguna belum dapat diverifikasi');
+        if(!alive)return;
+        setRecoveryActor(data.user.id);
+        setRecovery(readLimitedRecovery(window.localStorage,data.user.id));
+        setRecoveryError('');setRecoveryChecked(true);
+      }catch{if(alive){setRecoveryError('Status transaksi sebelumnya belum dapat diperiksa. Muat ulang atau hubungi Owner.');setRecoveryChecked(false);}}
+    };
+    void check();
+    const changed=(event:StorageEvent)=>{if(event.key?.startsWith('b25:limited-walkin:pending:'))void check();};
+    window.addEventListener('storage',changed);
+    return()=>{alive=false;window.removeEventListener('storage',changed);};
+  },[mode,masuk,posisiKode]);
   const [searchFocus, setSearchFocus] = useState<'name' | 'phone' | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const [lastRequestFingerprint, setLastRequestFingerprint] = useState('');
@@ -496,6 +519,7 @@ export function FormulirPemesanan({
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending.current || limitedQuote) return;
+    if(mode==='check_in'&&(!recoveryChecked||recovery||recoveryError)){setError('Periksa hasil transaksi sebelumnya dahulu.');return;}
     setError('');
     if (isOffer) { await saveOffer(); return; }
     if (dataError || dataLoading) { setError('Data belum siap. Coba lagi sebentar.'); return; }
@@ -656,25 +680,56 @@ export function FormulirPemesanan({
     if(pending.current||!limitedQuote||quote.quoteId!==limitedQuote.quoteId||!limitedPayload.current)return;
     pending.current=true;setSaving(true);setLimitedError('');
     let saved='';
+    let dispatched=false;
     try {
+      const {data:authData,error:authError}=await supabase.auth.getUser();
+      if(authError||!authData.user||authData.user.id!==recoveryActor)throw Error('Sesi berubah; periksa transaksi sebelumnya.');
+      const marker={quoteId:quote.quoteId,requestKey:String(limitedPayload.current['_request_idempotency_key'])};
+      rememberLimitedRecovery(window.localStorage,recoveryActor,marker);
+      setRecovery(marker);
+      dispatched=true;
       const r=await rpc('commit_limited_walkin',limitedPayload.current);
       if(r.error){
-        // Only a definitive SQL error on the first attempt permits cancellation.
-        // Transport / unknown results remain retryable with the exact same key.
-        const code=(r.error as {code?:string}).code;
-        if(limitedUncertain||!code||!/^P0001$|^23[0-9A-Z]{3}$|^22[0-9A-Z]{3}$/.test(code))setLimitedUncertain(true);
+        // Keep the marker on any error; only the authoritative reconciliation can release it.
+        setLimitedUncertain(true);
         setLimitedError(r.error.message);return;
       }
       if(typeof r.data?.transaction_number!=='string'||!r.data.transaction_number){setLimitedUncertain(true);setLimitedError('Hasil belum terkonfirmasi. Ulangi permintaan yang sama; jangan buat transaksi baru.');return;}
       saved=r.data.transaction_number;
+      clearLimitedRecovery(window.localStorage,recoveryActor,marker);
+      setRecovery(null);
       limitedPayload.current=null;setLimitedQuote(null);setLimitedUncertain(false);
       setSavedNumber(saved);
       setIdempotencyKey(crypto.randomUUID());
       setPaymentIdempotencyKeys(Object.fromEntries(methods.map(m=>[m,crypto.randomUUID()])));
       setLastRequestFingerprint('');
-    } catch(e){setLimitedUncertain(true);setLimitedError('Hasil belum terkonfirmasi. Ulangi konfirmasi yang sama atau minta Owner memeriksa transaksi.');}
+    } catch(e){
+      if(dispatched||limitedUncertain||recovery){setLimitedUncertain(true);setLimitedError('Hasil belum terkonfirmasi. Periksa transaksi sebelumnya.');}
+      else setLimitedError(e instanceof Error?e.message:'Konfirmasi belum dikirim. Periksa sesi atau penyimpanan browser.');
+    }
     finally{pending.current=false;setSaving(false);}
     if(saved)void onSaved().catch(()=>toast.error('Transaksi tersimpan. Muat ulang tampilan.'));
+  }
+  async function reconcileLimited(){
+    if(!recovery||!recoveryActor||pending.current)return;
+    pending.current=true;setSaving(true);setRecoveryError('');
+    try{
+      const {data:authData,error:authError}=await supabase.auth.getUser();
+      if(authError||authData.user?.id!==recoveryActor)throw Error('Sesi berubah. Masuk dengan akun yang sama.');
+      const r=await rpc('reconcile_limited_walkin',{_quote_id:recovery.quoteId,_request_key:recovery.requestKey});
+      if(r.error)throw Error(r.error.message);
+      if(r.data?.status==='COMMITTED'&&typeof r.data.transaction_number==='string'&&r.data.transaction_number){
+        clearLimitedRecovery(window.localStorage,recoveryActor,recovery);setRecovery(null);setLimitedQuote(null);limitedPayload.current=null;setLimitedUncertain(false);
+        setSavedNumber(r.data.transaction_number);
+        void onSaved().catch(()=>toast.error('Transaksi tersimpan. Muat ulang tampilan.'));
+      }else if(r.data?.status==='EXPIRED_NOT_COMMITTED'){
+        clearLimitedRecovery(window.localStorage,recoveryActor,recovery);setRecovery(null);setLimitedQuote(null);limitedPayload.current=null;setLimitedUncertain(false);
+        setLimitedError('');setError('Server memastikan transaksi sebelumnya tidak tersimpan. Buat penawaran baru.');
+      }else if(r.data?.status==='PENDING'){
+        setRecoveryError('Hasil belum pasti. Periksa kembali setelah penawaran kedaluwarsa; jangan buat transaksi baru.');
+      }else throw Error('Status belum dikenal. Hubungi Owner.');
+    }catch(e){setRecoveryError(e instanceof Error?e.message:'Pemeriksaan gagal.');}
+    finally{pending.current=false;setSaving(false);}
   }
   const judul = isOffer ? 'Buat Reservasi' : mode === 'booking' ? 'Verifikasi Pembayaran' : 'Form Check-in Langsung';
 
@@ -705,6 +760,15 @@ export function FormulirPemesanan({
     openWhatsApp(phone, pesan);
   }
 
+  if(mode==='check_in'&&!savedNumber&&(!recoveryChecked||recovery)&&!limitedQuote)return <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-deep/75 p-4">
+    <section role="dialog" aria-modal="true" aria-label="Pemeriksaan transaksi sebelumnya" className="w-full max-w-md rounded-xl border border-gold/30 bg-background p-5 space-y-3">
+      <h2 className="font-semibold">Periksa Transaksi Sebelumnya</h2>
+      <p className="text-sm">{recovery?'Ada konfirmasi durasi yang hasilnya belum pasti. Jangan ulang pembayaran sebelum server memastikan hasilnya.':'Memeriksa sesi dan status transaksi sebelumnya…'}</p>
+      {recoveryError&&<p role="alert" className="text-sm text-destructive">{recoveryError}</p>}
+      {recovery&&<Button type="button" disabled={saving} onClick={()=>void reconcileLimited()} className="w-full">Periksa Hasil Transaksi</Button>}
+      <Button type="button" variant="outline" disabled={saving} onClick={onClose} className="w-full">Tutup</Button>
+    </section>
+  </div>;
   if (savedNumber) return <CheckInBerhasil mode={mode === 'check_in' ? 'check_in' : 'booking'} transactionNumber={savedNumber} room={selectedRoom?.room_number ?? '—'} roomType={selectedRoomType?.name ?? '—'} packageName={selectedPackage?.name ?? '—'} onClose={onClose} />;
 
   return (
@@ -889,7 +953,7 @@ export function FormulirPemesanan({
           </form>
         )}
       </div>
-      {limitedQuote&&<LimitedWalkInConsent quote={limitedQuote} busy={saving} error={limitedError} canCancel={!limitedUncertain} onCancel={()=>{if(!pending.current&&!limitedUncertain){limitedPayload.current=null;setLimitedQuote(null);setLimitedError('');}}} onConfirm={q=>void confirmLimited(q)}/>}
+      {limitedQuote&&<LimitedWalkInConsent quote={limitedQuote} busy={saving} error={limitedError} canCancel={!limitedUncertain} onCancel={()=>{if(!pending.current&&!limitedUncertain){limitedPayload.current=null;setLimitedQuote(null);setLimitedError('');}}} onConfirm={q=>void confirmLimited(q)} onReconcile={recovery?()=>void reconcileLimited():undefined} recoveryError={recoveryError}/>}
     </div>
   );
 }
