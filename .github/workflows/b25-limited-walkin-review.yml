@@ -6,6 +6,8 @@ on:
       - 'supabase/rollback/walkin_limited_duration_REVIEW_ONLY_rollback.sql'
       - 'scripts/walkin-limited-duration-runtime.test.cjs'
       - 'scripts/fixtures/walkin-live-package-calculator.sql'
+      - 'scripts/fixtures/walkin-live-finance-triggers.sql'
+      - 'scripts/walkin-limited-duration-concurrency.test.cjs'
       - '.github/workflows/b25-limited-walkin-review.yml'
   workflow_dispatch:
 permissions:
@@ -21,3 +23,28 @@ jobs:
           node-version: '22'
       - run: npm install --prefix /tmp/b25-walkin-db-test --no-save --package-lock=false --ignore-scripts @electric-sql/pglite@0.3.14
       - run: node --test scripts/walkin-limited-duration-runtime.test.cjs
+  postgres-concurrency:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local-fixture-only
+          POSTGRES_DB: walkin_ci
+        ports:
+          - 55437:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d walkin_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix /tmp/b25-walkin-pg --no-save --package-lock=false --ignore-scripts pg@8.16.3
+      - run: node --test scripts/walkin-limited-duration-concurrency.test.cjs
