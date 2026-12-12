@@ -113,3 +113,35 @@ export function hasBookablePackage(room:BookableRoom,packages:readonly BookableP
     return !!slot&&isRoomAvailableForSlot(room,slot,transactions,scheduled);
   });
 }
+
+/** REVIEW FOUNDATION — never authorizes a write. Only a backend with explicit
+ * consent and atomic room lock can enable this preview in a live form.
+ * Preserve strict isRoomAvailableForSlot for all current callers. */
+export type WalkInPreview =
+  | {kind:'blocked';reason:'room_unavailable'|'invalid_package_window'|'unresolved_stay'|'unresolved_booking'|'invalid_schedule'}
+  | {kind:'normal';window:StayWindow}
+  | {kind:'limited';window:StayWindow;normalEndMs:number;limitingBookingId:string;availableMinutes:number;reducedMinutes:number};
+export function previewWalkInBeforeBooking(
+  room:BookableRoom,normal:StayWindow|null,transactions:readonly (RoomBlock & {id:string})[],
+):WalkInPreview {
+  if(!room.active||room.status!=='ready')return {kind:'blocked',reason:'room_unavailable'};
+  if(!normal||!Number.isFinite(normal.startMs)||!Number.isFinite(normal.endMs)||normal.endMs<=normal.startMs)
+    return {kind:'blocked',reason:'invalid_package_window'};
+  let limit:{id:string;start:number}|null=null;
+  for(const tx of transactions){
+    if(tx.room_id!==room.id||tx.demo_archived_at)continue;
+    if(tx.status==='check_in')return {kind:'blocked',reason:'unresolved_stay'};
+    if(tx.status!=='booking')continue;
+    const start=timestamp(tx.scheduled_check_in),end=timestamp(tx.scheduled_check_out);
+    if(start===null||end===null||end<=start||!tx.id)return {kind:'blocked',reason:'invalid_schedule'};
+    // A pending booking does not become available simply because its arrival
+    // or scheduled checkout passed. Require official resolution first.
+    if(start<=normal.startMs)return {kind:'blocked',reason:'unresolved_booking'};
+    if(start<normal.endMs && (!limit||start<limit.start||(start===limit.start&&tx.id<limit.id)))limit={id:tx.id,start};
+  }
+  if(!limit)return {kind:'normal',window:{...normal}};
+  return {kind:'limited',window:{startMs:normal.startMs,endMs:limit.start},
+    normalEndMs:normal.endMs,limitingBookingId:limit.id,
+    availableMinutes:Math.floor((limit.start-normal.startMs)/MINUTE),
+    reducedMinutes:Math.ceil((normal.endMs-limit.start)/MINUTE)};
+}

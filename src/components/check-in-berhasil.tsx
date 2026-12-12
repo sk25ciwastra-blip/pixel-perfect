@@ -51,7 +51,7 @@ export function CheckInBerhasil({ transactionNumber, room, roomType, packageName
     queryKey: ['check-in-result', transactionNumber],
     queryFn: async () => {
       const { data, error } = await supabase.from('transactions')
-        .select('id,transaction_number,status,started_at,scheduled_check_in,guest_count,extra_guest_count,price_snapshot')
+        .select('id,transaction_number,status,started_at,ends_at,scheduled_check_in,scheduled_check_out,guest_count,extra_guest_count,price_snapshot')
         .eq('transaction_number', transactionNumber).single();
       if (error) throw error;
       return data;
@@ -96,6 +96,7 @@ export function CheckInBerhasil({ transactionNumber, room, roomType, packageName
     { icon: BedDouble, label: 'Kamar / Tipe', value: `${room} / ${roomType}` },
     { icon: Box, label: 'Paket', value: packageName },
     { icon: CalendarDays, label: booking ? 'Jadwal Check-in' : 'Check-in', value: `${date}${time ? ` · ${time}` : ''}` },
+    { icon: CalendarDays, label: booking ? 'Jadwal Check-out' : 'Batas Check-out', value: (booking ? t?.scheduled_check_out : t?.ends_at) ? new Intl.DateTimeFormat('id-ID', {timeZone:'Asia/Jakarta',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date((booking ? t?.scheduled_check_out : t?.ends_at)!))+' WIB' : 'Memuat…' },
     { icon: Users, label: 'Jumlah Tamu', value: t ? `${t.guest_count} Orang` : '—' },
     { icon: UserRoundPlus, label: 'Tamu Tambahan', value: t ? `${t.extra_guest_count} Orang` : '—' },
   ];
