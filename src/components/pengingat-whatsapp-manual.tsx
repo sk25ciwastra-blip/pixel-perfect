@@ -6,7 +6,7 @@ import { rpc } from '@/lib/data-live';
 import { usePeran } from '@/lib/peran';
 import { manualReminderEligibility, reminderTimeWib, type ReminderCandidate } from '@/lib/whatsapp-manual-reminders';
 import { renderWhatsAppTemplate } from '@/lib/whatsapp-template-core';
-import { whatsAppContactUrl, whatsAppReservationRecipient } from '@/lib/whatsapp';
+import { whatsAppContactUrl, whatsAppReservationRecipient, isWindowsWhatsApp, whatsAppTargetLinks, renderWhatsAppTarget } from '@/lib/whatsapp';
 
 type ReminderRow = ReminderCandidate & { guest_id: string; room_id: string };
 type GuestBrief = { id: string; full_name: string; phone: string | null };
@@ -104,7 +104,13 @@ export function ManualWhatsAppReminders({ transactions, guests, rooms, roomTypes
       }
       const url = whatsAppContactUrl(guest.phone, message);
       if (!url) throw new Error('Nomor WhatsApp tamu tidak valid.');
-      tab.location.replace(url);
+      if (isWindowsWhatsApp()) {
+        const target = whatsAppTargetLinks(guest.phone);
+        if (!target || tab.closed) throw new Error('Nomor atau tab tujuan tidak tersedia.');
+        tab.document.title = 'Chat WhatsApp tujuan';
+        tab.document.body.style.cssText = 'margin:24px;background:#fffdf8';
+        renderWhatsAppTarget(tab.document.body, target, message, () => tab.close());
+      } else tab.location.replace(url);
     } catch (failure) {
       tab.close();
       setError(failure instanceof Error ? failure.message : 'Pengingat gagal disiapkan.');

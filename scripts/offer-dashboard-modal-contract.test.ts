@@ -100,10 +100,9 @@ test('QRIS download and WhatsApp stay disabled until JPG is ready; preview suppo
   expect(queue).toContain("const webChatUrl = item ? whatsAppReservationWebUrl(item.phone) : undefined;");
   expect(queue).not.toContain("whatsAppReservationChatUrl(item.phone");
   expect(queue).not.toContain("whatsAppReservationWebUrl(item.phone, RESERVATION_CARD_CAPTION)");
-  expect(queue).toContain("card?.url && webChatUrl && <Button asChild");
-  expect(queue).toContain('<a href={contactUrl ?? webChatUrl} target="_blank" rel="noopener noreferrer">');
-  expect(queue).toContain('const contactUrl = item ? whatsAppContactUrl(item.phone) : undefined;');
-  expect(queue).toContain("Buka WhatsApp Web");
+  expect(queue).toContain('card?.url && webChatUrl && <Button type="button"');
+  expect(queue).toContain('onClick={() => openWhatsApp(item.phone)}');
+  expect(queue).toContain("Buka WhatsApp");
   expect(queue).toContain("Salin Link Chat");
   expect(queue).toContain("copyWhatsAppValue(webChatUrl, 'Link chat WhatsApp')");
   expect(queue).toContain("{webChatUrl && <p className=");

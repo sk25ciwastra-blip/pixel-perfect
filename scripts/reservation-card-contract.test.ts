@@ -2,7 +2,7 @@ import { test, expect } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { reservationCardFields, reservationCardFilename, RESERVATION_CARD_CAPTION } from '../src/lib/reservation-card';
-import { whatsAppReservationChatUrl, whatsAppReservationRecipient, whatsAppReservationWebUrl, whatsAppContactUrl, contextualTransactionDraft } from '../src/lib/whatsapp';
+import { whatsAppReservationChatUrl, whatsAppReservationRecipient, whatsAppReservationWebUrl, whatsAppContactUrl, contextualTransactionDraft, isWindowsWhatsApp, whatsAppTargetLinks } from '../src/lib/whatsapp';
 import type { OfferDetail } from '../src/lib/reservation-offers';
 import { renderPendingReservationMessage, pendingReservationMessageFingerprint } from '../src/lib/reservation-whatsapp-message';
 import { OWNER_APPROVED_QUOTE_TEMPLATE } from '../src/lib/whatsapp-template-approved';
@@ -177,4 +177,18 @@ test('transaction contact follows the clicked transaction, status and WIB timest
     expect(s).not.toContain('Rp');
     expect(s).not.toContain('overtime');
   }
+});
+
+test('Windows native and HTTPS recovery links retain the same normalized guest number without a long message',()=>{
+  for(const phone of ['081234567890','+6281234567890','6281234567890','81234567890']) {
+    const target=whatsAppTargetLinks(phone)!;
+    expect(target.number).toBe('6281234567890');
+    expect(target.native).toBe('whatsapp://send?phone=6281234567890');
+    expect(target.web).toBe('https://web.whatsapp.com/send?phone=6281234567890');
+    expect(target.official).toBe('https://wa.me/6281234567890');
+  }
+  expect(whatsAppTargetLinks('081234abc567')).toBeUndefined();
+  expect(isWindowsWhatsApp('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edg/158.0')).toBe(true);
+  expect(isWindowsWhatsApp('Android Mobile')).toBe(false);
+  expect(isWindowsWhatsApp('Macintosh')).toBe(false);
 });

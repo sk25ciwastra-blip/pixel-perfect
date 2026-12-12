@@ -33,7 +33,9 @@ const { bookingPhoneInput } = load(read('src/lib/guest-search.ts'), { '@/lib/wha
 function saveHarness(overrides = {}) {
   const calls = [], messages = [];
   const context = {
-    pending: { current: false }, isOffer: false, offer: null, bookingPhoneInput, addressEdited: false,
+    pending: { current: false }, limitedQuote: null, walkinPreview: null,
+    recoveryChecked: true, recovery: null, recoveryError: '',
+    isOffer: false, offer: null, bookingPhoneInput, addressEdited: false,
     dataError: '', dataLoading: false, dayModeReady: true, slotStartMs: Date.parse('2026-12-01T13:00:00+07:00'), selectedRoomUnavailable: false, selectedPackageUnavailable: false, paketUrut: [{id:'package'}], mode: 'booking', scheduledDate: '2026-12-01', scheduledTime: '13:00',
     phone: '081234567890', name: 'Dummy', address: 'Local', matchedGuest: undefined,
     methods: ['Cash', 'QRIS'], nominal: { Cash: '80000', QRIS: '50000' }, amount: '80000', method: 'Cash',
@@ -126,6 +128,15 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
     await h.run();
     assert.deepEqual(h.calls, []);
     assert.deepEqual(h.messages, []);
+  });
+  await check('Unresolved limited Walk-in blocks new check-in before any payment RPC', async () => {
+    for (const state of [{recoveryChecked:false},{recovery:{quoteId:'pending',requestKey:'pending'}},{recoveryError:'Status belum pasti'}]) {
+      const h=saveHarness({mode:'check_in',...state}); await h.run();
+      assert.deepEqual(h.calls,[]); assert.match(h.messages.join(' '),/Periksa hasil transaksi sebelumnya/);
+    }
+  });
+  await check('Pending duration consent prevents ordinary save from bypassing confirmation', async () => {
+    const h=saveHarness({mode:'check_in',limitedQuote:{quoteId:'pending'}});await h.run();assert.deepEqual(h.calls,[]);
   });
   await check('Training combined extra-guest uses existing training wrapper', async () => {
     const h = saveHarness({ isTraining: true }); await h.run();

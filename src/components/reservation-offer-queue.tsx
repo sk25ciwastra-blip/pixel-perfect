@@ -9,7 +9,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { offerQueryKey, offerStatus, offerWib, readOffer, readOffers, type Offer, type OfferDetail } from '@/lib/reservation-offers';
 import { makeReservationCardJpg, reservationCardFilename } from '@/lib/reservation-card';
 import { ReservationWhatsAppMessage } from '@/components/reservation-whatsapp-message';
-import { whatsAppReservationRecipient, whatsAppReservationWebUrl, whatsAppContactUrl } from '@/lib/whatsapp';
+import { whatsAppReservationRecipient, whatsAppReservationWebUrl, openWhatsApp } from '@/lib/whatsapp';
 
 function Slot({ offer }: { offer: Offer }) {
   return <span>{offerWib.format(new Date(offer.scheduled_check_in))} – {offerWib.format(new Date(offer.scheduled_check_out))} WIB</span>;
@@ -150,7 +150,6 @@ function OfferDialog({ id, owner, canConvert, close, convert }: {
   // Longer WhatsApp links with caption/redirects returned ERR_BLOCKED_BY_RESPONSE.
   const webChatUrl = item ? whatsAppReservationWebUrl(item.phone) : undefined;
   const recipient = item ? whatsAppReservationRecipient(item.phone) : undefined;
-  const contactUrl = item ? whatsAppContactUrl(item.phone) : undefined;
   const [card, setCard] = useState<{ url: string; error: string } | null>(null);
   const [cardRetry, setCardRetry] = useState(0);
   // One immutable JPG per detail popup. Polling status never changes the image or its QRIS.
@@ -218,7 +217,7 @@ function OfferDialog({ id, owner, canConvert, close, convert }: {
           <p className="text-xs font-semibold uppercase tracking-wide text-[#6f5738]">Kirim kartu reservasi & QRIS</p>
           <div className="flex flex-wrap gap-2">
             {card?.url && <Button asChild variant="outline" className="min-h-10 border-[#bf933e] bg-[#f3d590] px-4 text-[#332411] hover:bg-[#e9c270] hover:text-[#332411]"><a href={card.url} download={reservationCardFilename(item)}><Download aria-hidden="true" />Unduh Kartu JPG</a></Button>}
-            {card?.url && webChatUrl && <Button asChild variant="outline" className="min-h-10 border-[#188347] bg-[#168844] px-4 text-white hover:border-[#126938] hover:bg-[#126938] hover:text-white"><a href={contactUrl ?? webChatUrl} target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden="true" />Buka WhatsApp Web</a></Button>}
+            {card?.url && webChatUrl && <Button type="button" variant="outline" className="min-h-10 border-[#188347] bg-[#168844] px-4 text-white hover:border-[#126938] hover:bg-[#126938] hover:text-white" onClick={() => openWhatsApp(item.phone)}><MessageCircle aria-hidden="true" />Buka WhatsApp</Button>}
             {card?.url && webChatUrl && <Button type="button" variant="outline" className="min-h-10 border-[#c0a46b] bg-[#fffdf8] px-4 text-[#4b391d] hover:bg-[#f7edd6]" onClick={() => void copyWhatsAppValue(webChatUrl, 'Link chat WhatsApp')}><Copy aria-hidden="true" />Salin Link Chat</Button>}
             {card?.url && recipient && <Button type="button" variant="outline" className="min-h-10 border-[#c0a46b] bg-[#fffdf8] px-4 text-[#4b391d] hover:bg-[#f7edd6]" onClick={() => void copyWhatsAppValue(recipient, 'Nomor WhatsApp')}><Copy aria-hidden="true" />Salin Nomor</Button>}
             {item.status === 'DRAFT' && <Button type="button" variant="outline" className="min-h-10 border-[#bd8c39] bg-[#e6b75f] px-4 text-[#30200c] hover:bg-[#d6a246] hover:text-[#30200c]" disabled={busy || !card?.url} onClick={() => void transition('sent')}><CheckCheck aria-hidden="true" />Sudah Dikirim</Button>}
