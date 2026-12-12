@@ -55,8 +55,8 @@ export function buatBarisPantauanStatusKamar<
  * This never changes Booking eligibility or any operational status. */
 type TimerRow = {
   room: {id:string};
-  terisi?: {transaksi: {id:string;ends_at?:string|null}};
-  booking?: {id:string;scheduled_check_in:string|null;scheduled_check_out?:string|null};
+  terisi?: {transaksi: {id:string;ends_at?:string|null}} | undefined;
+  booking?: {id:string;scheduled_check_in:string|null;scheduled_check_out?:string|null} | undefined;
 };
 export function batasTimerStatusKamar(row: TimerRow, nowMs:number):number {
   if (!Number.isFinite(nowMs)) return Infinity;
