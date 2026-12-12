@@ -28,8 +28,8 @@ const checks = [
   ['Address uses live word capitalizing and preserves whitespace',
     logic.includes("if (mode === 'words')") &&
     !logic.includes("value.trim()") &&
-    guest.includes("setAlamat(capitalizeLiveText(e.target.value, 'words')); markGuestFieldEdited('address')") &&
-    guest.includes('onBlur={() => setAlamat(formatGuestAddress(alamat))}')],
+    guest.includes("setAlamat(capitalizeLiveText(next, 'words')); markGuestFieldEdited('address')") &&
+    guest.includes('onBlurValue={next => { if (editedFields.address) setAlamat(next); }}')],
   ['Guest name and WhatsApp remain under their approved own formatters',
     guest.includes("setNama(e.target.value.toLocaleUpperCase('id-ID'))") &&
     guest.includes('formatGuestWhatsAppInput(e.target.value)')],

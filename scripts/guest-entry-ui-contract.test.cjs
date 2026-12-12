@@ -7,6 +7,7 @@ const root = path.join(__dirname, '..');
 const page = fs.readFileSync(path.join(root, 'src/routes/tamu.tsx'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'src/components/tamu.css'), 'utf8');
 const helper = fs.readFileSync(path.join(root, 'src/lib/guest-entry-format.ts'), 'utf8');
+const addressInput = fs.readFileSync(path.join(root, 'src/components/kelurahan-address-input.tsx'), 'utf8');
 
 const checks = [
   ['Address column follows guest name and precedes WhatsApp',
@@ -28,8 +29,13 @@ const checks = [
     page.includes("setNama(e.target.value.toLocaleUpperCase('id-ID')); markGuestFieldEdited('full_name')") &&
     page.includes('onBlur={() => setNama(formatGuestName(nama))}')],
   ['Address is properly capitalized on blur and before write',
-    page.includes('onBlur={() => setAlamat(formatGuestAddress(alamat))}') &&
+    page.includes('onBlurValue={next => { if (editedFields.address) setAlamat(next); }}') &&
+    addressInput.includes('(onBlurValue ?? onChange)(formatGuestAddress(value))') &&
     page.includes('const cleanAddress = formatGuestAddress(alamat)')],
+  ['Add/Edit uses the actual shared address autocomplete with a labeled input, not a duplicate dataset',
+    page.includes('<KelurahanAddressInput inputId="tamu-alamat" value={alamat} readOnly={saving}') &&
+    page.includes('htmlFor="tamu-alamat"') && addressInput.includes('id={inputId}') &&
+    addressInput.includes('findKelurahan(value)') && addressInput.includes('onChange(formatGuestAddress(item.label))')],
   ['Phone paste and typing are normalized in the same change event',
     page.includes("setTelepon(formatGuestWhatsAppInput(e.target.value)); markGuestFieldEdited('phone')") &&
     page.includes('type="tel" inputMode="tel"') &&

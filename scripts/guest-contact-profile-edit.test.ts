@@ -41,6 +41,11 @@ check('Explicit formatting of WhatsApp is auditable if the operator edits that f
 check('Explicit address change records only address',
   changedGuestProfileFields(original,{...normalized,address:'Bandung'},touched('address')),
   {address:'Bandung'});
+check('Selecting a shared administrative suggestion updates only the selected address',
+  changedGuestProfileFields(original,{...normalized,address:'Mekarjaya, Rancasari, Kota Bandung'},touched('address')),
+  {address:'Mekarjaya, Rancasari, Kota Bandung'});
+check('Focusing and blurring an untouched legacy address does not create an audit event',
+  changedGuestProfileFields(original,normalized,touched()),{});
 check('Changing phone and email records exactly those fields',
   changedGuestProfileFields(original,{...normalized,phone:'085659808499',email:'mail@example.com'},touched('phone','email')),
   {phone:'085659808499',email:'mail@example.com'});

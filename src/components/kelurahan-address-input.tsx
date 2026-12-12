@@ -4,9 +4,10 @@ import {findKelurahan, type KelurahanSuggestion} from '@/lib/kelurahan-suggestio
 import {formatGuestAddress} from '@/lib/guest-entry-format';
 
 export function KelurahanAddressInput({
-  value, onChange, readOnly=false, className='',
+  value, onChange, onBlurValue, inputId, readOnly=false, className='',
 }: {
-  value:string; onChange:(value:string)=>void; readOnly?:boolean; className?:string;
+  value:string; onChange:(value:string)=>void; onBlurValue?:(value:string)=>void;
+  inputId?:string; readOnly?:boolean; className?:string;
 }) {
   const id=useId();
   const [focused,setFocused]=useState(false);
@@ -44,7 +45,7 @@ export function KelurahanAddressInput({
   };
   return <div className="ci-kelurahan-autocomplete">
     <div className="ci-kelurahan-input-wrap">
-      <input required maxLength={500} autoComplete="off" value={value}
+      <input id={inputId} required maxLength={500} autoComplete="off" autoCapitalize="words" data-auto-capitalize="words" value={value}
         readOnly={readOnly} className={className}
         placeholder="Cari kelurahan atau kecamatan"
         role="combobox" aria-autocomplete="list" aria-expanded={expanded}
@@ -54,10 +55,11 @@ export function KelurahanAddressInput({
         onKeyDown={keyDown}
         onBlur={(event)=>{
           if(!event.currentTarget.parentElement?.parentElement?.contains(event.relatedTarget)){
-            setFocused(false);onChange(formatGuestAddress(value));
+            setFocused(false);
+            if(!readOnly)(onBlurValue ?? onChange)(formatGuestAddress(value));
           }
         }}
-        onChange={event=>{onChange(event.target.value);setActive(-1);}}
+        onChange={event=>{onChange(event.target.value);setItems([]);setActive(-1);setFocused(true);}}
       />
       {loading&&<LoaderCircle className="ci-kelurahan-loading" aria-label="Memuat saran kelurahan"/>}
     </div>
