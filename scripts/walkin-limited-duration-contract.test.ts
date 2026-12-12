@@ -26,3 +26,10 @@ test('form gate remains strict until server readiness and explicitly separates l
  const popup=readFileSync('src/components/check-in-berhasil.tsx','utf8');
  expect(popup).toContain('booking ? t?.scheduled_check_out : t?.ends_at');
 });
+
+test('schedule guard preserves adjusted active stays on other schedule changes even after disable',()=>{
+ expect(sql).toContain('create trigger b25_limited_walkin_schedule_guard');
+ expect(sql).toContain('join b25_limited_walkin.quotes q on q.consumed_transaction_id=t.id');
+ expect(sql).toContain('new_start<t.ends_at and t.started_at<new_end');
+ expect(sql).toContain('own_limited and new.status=\'check_in\'');
+});

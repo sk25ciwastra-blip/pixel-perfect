@@ -71,9 +71,8 @@ DECLARE
   computed_fingerprint text; q b25_limited_walkin.quotes; current_booking record; current_started timestamptz; current_normal_end timestamptz;
   authoritative_day_mode text; operational_date date; minimum_dp numeric(12,2); batch_row public.finance_payment_batch_idempotency; component record; payment_id uuid; created_payment_ids uuid[] := ARRAY[]::uuid[];
 BEGIN
-  IF auth.uid() IS NULL OR public.finance_training_is_restricted(auth.uid()) OR NOT public.finance_is_booking_operator(auth.uid()) THEN RAISE EXCEPTION 'Akses ditolak'; END IF;
+  IF auth.uid() IS NULL OR coalesce(public.finance_training_is_restricted(auth.uid()),true) OR NOT coalesce(public.finance_is_booking_operator(auth.uid()),false) THEN RAISE EXCEPTION 'Akses ditolak'; END IF;
   IF _consent IS DISTINCT FROM true OR _quote_id IS NULL OR _mode IS DISTINCT FROM 'check_in' OR _scheduled_check_in IS NOT NULL THEN RAISE EXCEPTION 'Persetujuan durasi wajib diisi'; END IF;
-  IF NOT EXISTS(SELECT 1 FROM b25_limited_walkin.config WHERE id AND enabled) THEN RAISE EXCEPTION 'Penyesuaian durasi belum aktif'; END IF;
   IF _request_idempotency_key IS NULL OR length(trim(coalesce(_request_fingerprint, ''))) = 0 THEN RAISE EXCEPTION 'Idempotency key dan fingerprint pembayaran wajib diisi'; END IF;
   IF NOT public.finance_is_booking_operator(auth.uid()) THEN RAISE EXCEPTION 'Akses ditolak'; END IF;
   IF _session_id IS NULL THEN RAISE EXCEPTION 'Sesi kas aktif wajib dipilih oleh server'; END IF;
@@ -95,6 +94,7 @@ BEGIN
   SELECT * INTO batch_row FROM public.finance_payment_batch_idempotency WHERE request_idempotency_key = _request_idempotency_key FOR UPDATE;
   IF batch_row.created_by <> auth.uid() OR batch_row.operation <> 'reservation' OR batch_row.request_fingerprint <> computed_fingerprint THEN RAISE EXCEPTION 'Fingerprint pembayaran gabungan berbeda dari retry sebelumnya'; END IF;
   IF batch_row.transaction_id IS NOT NULL THEN RETURN jsonb_build_object('transaction_id', batch_row.transaction_id, 'transaction_number', batch_row.transaction_number, 'payment_ids', batch_row.payment_ids); END IF;
+  IF NOT EXISTS(SELECT 1 FROM b25_limited_walkin.config WHERE id AND enabled) THEN RAISE EXCEPTION 'Penyesuaian durasi belum aktif'; END IF;
   SELECT * INTO q FROM b25_limited_walkin.quotes WHERE id=_quote_id FOR UPDATE;
   IF NOT FOUND OR q.actor IS DISTINCT FROM auth.uid() OR q.session_id IS DISTINCT FROM _session_id OR q.room_id IS DISTINCT FROM _room_id OR q.package_id IS DISTINCT FROM _package_id OR q.guest_count IS DISTINCT FROM _guest_count OR q.consumed_transaction_id IS NOT NULL OR clock_timestamp()>=q.expires_at THEN RAISE EXCEPTION 'Penawaran durasi berubah atau kedaluwarsa; konfirmasi ulang'; END IF;
   IF _guest_count IS NULL OR _guest_count < 1 THEN RAISE EXCEPTION 'Jumlah tamu tidak valid'; END IF;
@@ -157,6 +157,52 @@ revoke all on function public.commit_limited_walkin(uuid,boolean,text,uuid,uuid,
 grant execute on function public.limited_walkin_ready() to authenticated;
 grant execute on function public.quote_limited_walkin(uuid,uuid,uuid,integer) to authenticated;
 grant execute on function public.commit_limited_walkin(uuid,boolean,text,uuid,uuid,text,text,text,jsonb,text,timestamptz,uuid,text,uuid,integer) to authenticated;
+
+-- Narrow guard: protect active shortened stays, including when the feature
+-- is disabled after a successful transaction. Do not impose a buffer.
+-- Existing ordinary schedules retain their prior validation.
+create function b25_limited_walkin.guard_schedule() returns trigger
+language plpgsql security definer set search_path='' as $fn$
+declare own_limited boolean; new_start timestamptz; new_end timestamptz;
+begin
+ if new.status not in ('booking','check_in') then return new; end if;
+ if tg_op='UPDATE' then
+   if new.room_id is not distinct from old.room_id and new.status is not distinct from old.status
+      and new.started_at is not distinct from old.started_at and new.ends_at is not distinct from old.ends_at
+      and new.scheduled_check_in is not distinct from old.scheduled_check_in and new.scheduled_check_out is not distinct from old.scheduled_check_out then return new; end if;
+ end if;
+ if not exists(select 1 from b25_limited_walkin.config where id and enabled)
+    and not exists(select 1 from b25_limited_walkin.quotes where consumed_transaction_id is not null) then return new; end if;
+ -- Serialize with existing creation, reschedule and transfer room locks.
+ perform 1 from public.rooms r where r.id=new.room_id for update;
+ own_limited := exists(select 1 from b25_limited_walkin.quotes q where q.consumed_transaction_id=new.id);
+ if new.status='booking' then
+   new_start:=new.scheduled_check_in; new_end:=new.scheduled_check_out;
+ else
+   new_start:=new.started_at; new_end:=new.ends_at;
+ end if;
+ if exists(
+   select 1 from public.transactions t
+   join b25_limited_walkin.quotes q on q.consumed_transaction_id=t.id
+   where t.room_id=new.room_id and t.id is distinct from new.id and t.status='check_in'
+   and (new.status='check_in' or new_start is null or new_end is null or new_end<=new_start
+      or t.started_at is null or t.ends_at is null or t.ends_at<=t.started_at
+      or (new_start<t.ends_at and t.started_at<new_end))
+ ) then raise exception 'Jadwal bentrok dengan hunian berdurasi disesuaikan'; end if;
+ if own_limited and new.status='check_in' then
+   if new_start is null or new_end is null or new_end<=new_start then raise exception 'Jadwal hunian tidak valid'; end if;
+   if exists(select 1 from public.transactions t where t.room_id=new.room_id and t.id is distinct from new.id and
+     (t.status='check_in' or (t.status='booking' and
+       (t.scheduled_check_in is null or t.scheduled_check_out is null or t.scheduled_check_out<=t.scheduled_check_in
+        or (t.scheduled_check_in<new_end and new_start<t.scheduled_check_out)))))
+   then raise exception 'Perubahan hunian bentrok dengan Booking atau hunian aktif'; end if;
+ end if;
+ return new;
+end $fn$;
+revoke all on function b25_limited_walkin.guard_schedule() from public,anon,authenticated;
+create trigger b25_limited_walkin_schedule_guard before insert or update of room_id,status,started_at,ends_at,scheduled_check_in,scheduled_check_out
+on public.transactions for each row execute function b25_limited_walkin.guard_schedule();
+
 -- No config activation in this review. All other mutation routes need runtime
 -- concurrency / extension / transfer review before enablement.
 commit;
