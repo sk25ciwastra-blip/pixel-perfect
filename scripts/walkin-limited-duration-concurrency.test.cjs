@@ -71,8 +71,8 @@ test('PostgreSQL 17 concurrency, exact LIVE payment triggers, rollback and 7 per
  insert into public.packages values('${uid(30)}',true,120,'duration',null,null,null),('${uid(31)}',true,120,'duration_midnight_cap','06:00','23:59:59',null),('${uid(32)}',true,600,'fixed_window','22:00','08:00','08:00'),('${uid(33)}',true,1440,'fixed_days_checkout',null,null,'12:00');
  insert into public.package_room_type_prices values('${uid(30)}','Deluxe',90000,100000);
  insert into public.finance_cash_sessions(id,opened_by,status) values('${uid(40)}','${uid(1)}','OPEN'),('${uid(41)}','${uid(2)}','OPEN');
- insert into public.transactions(id,room_id,package_id,status,scheduled_check_in,scheduled_check_out)
- values('${uid(50)}','${uid(5)}','${uid(30)}','booking',now()+interval '95 minutes',now()+interval '215 minutes');`);
+ insert into public.transactions(id,room_id,package_id,status,price_snapshot,scheduled_check_in,scheduled_check_out)
+ values('${uid(50)}','${uid(5)}','${uid(30)}','booking',100000,now()+interval '95 minutes',now()+interval '215 minutes');`);
   const actual=async sig=>(await admin.query('select md5(pg_get_functiondef($1::regprocedure)) as hash',[sig])).rows[0].hash;
   assert.equal(await actual('public.finance_booking_payment_guard()'),'41dda505e2ac5ab69ee01ca0aa2a9c9b');
   assert.equal(await actual('public.finance_prepare_payment()'),'85ac60f724bdc70aeade63c2cff59094');
@@ -83,7 +83,7 @@ test('PostgreSQL 17 concurrency, exact LIVE payment triggers, rollback and 7 per
   // Additional synthetic rooms share identical package and future booking.
   for(const room of [6,7,8]){
    await admin.query("insert into public.rooms values($1,true,'ready',$2)",[uid(room),uid(20)]);
-   await admin.query("insert into public.transactions(room_id,package_id,status,scheduled_check_in,scheduled_check_out) values($1,$2,'booking',now()+interval '95 minutes',now()+interval '215 minutes')",[uid(room),uid(30)]);
+   await admin.query("insert into public.transactions(room_id,package_id,status,price_snapshot,scheduled_check_in,scheduled_check_out) values($1,$2,'booking',100000,now()+interval '95 minutes',now()+interval '215 minutes')",[uid(room),uid(30)]);
   }
   await actor(a,1);await actor(b,1);
   const q=await quote(a);
@@ -108,7 +108,7 @@ test('PostgreSQL 17 concurrency, exact LIVE payment triggers, rollback and 7 per
   // Booking insertion blocked on room lock while shortened stay commits.
   const qc=await quote(a,7);
   await a.query('begin');await commit(a,qc,90,40,7);
-  const conflict=c.query("insert into public.transactions(room_id,status,scheduled_check_in,scheduled_check_out) values($1,'booking',now()+interval '10 minutes',now()+interval '20 minutes')",[uid(7)]).then(value=>({value}),error=>({error}));
+  const conflict=c.query("insert into public.transactions(room_id,status,price_snapshot,scheduled_check_in,scheduled_check_out) values($1,'booking',100000,now()+interval '10 minutes',now()+interval '20 minutes')",[uid(7)]).then(value=>({value}),error=>({error}));
   await waitLocked(admin,c);await a.query('commit');
   assert.match((await conflict).error?.message??'',/Jadwal bentrok/);
   assert.deepEqual(await ledger(admin,7),{stays:1,payments:2,amount:100000,commission:7000});
