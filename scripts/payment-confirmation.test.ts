@@ -8,6 +8,7 @@ import { loadPaymentConfirmation, loadCheckInSuccess, revalidatePaymentConfirmat
 import { generatePaymentConfirmationPdf, downloadConfirmationBytes } from '../src/lib/payment-confirmation-pdf';
 import { createPaymentConfirmationActions, type ConfirmationDependencies, type ConfirmationState } from '../src/lib/payment-confirmation-actions';
 import { canUseConfirmationPdf } from '../src/lib/payment-confirmation-access';
+import { contextualTransactionDraft } from '../src/lib/whatsapp';
 
 // Issue #45 example is fixture only; never reads or writes DEMO/Cloud data.
 function fixture(): ConfirmationInput {
@@ -429,4 +430,36 @@ test('Booking integration adds headless success capture only, no new UI or secon
   expect(source.match(/captureCheckInSuccess\(/g)).toHaveLength(1);
   expect(source).toContain('transactionId: selectedBooking.id');
   expect(source).not.toContain('<PaymentConfirmation');
+});
+
+test('shortened Walk-in keeps full package price and actual 10.00 deadline in PDF/JPG source and manual WhatsApp draft', async () => {
+  const input=fixture();
+  Object.assign(input.transaction,{
+    scheduled_check_in:null,scheduled_check_out:null,
+    started_at:'2026-12-13T08:25:00+07:00',
+    ends_at:'2026-12-13T10:00:00+07:00',
+    checked_out_at:null,updated_at:'2026-12-13T08:25:00+07:00'
+  });
+  input.payments=[
+    {id:'cash',transaction_id:'tx',amount:30000,created_at:input.transaction.started_at!,kind:'payment',method:'Cash'},
+    {id:'qris',transaction_id:'tx',amount:50000,created_at:input.transaction.started_at!,kind:'payment',method:'QRIS'},
+  ];
+  input.generatedAt='2026-12-13T08:26:00+07:00';
+  const proof=buildPaymentConfirmation(input);
+  expect(proof.origin).toBe('WALK_IN');
+  expect(proof.package.name).toBe('Paket 2 Jam');
+  expect(proof.totals).toMatchObject({bill:80000,grossPaid:80000,remaining:0,status:'PAID'});
+  expect(proof.times.checkoutDeadline).toBe('13 Dec 2026, 10:00 WIB');
+  expect(confirmationStayDisplayTimes(proof.times)).toMatchObject({
+    checkIn:'13 Dec 2026, 08:25 WIB',checkOut:'13 Dec 2026, 10:00 WIB',actualCheckOut:false
+  });
+  const rendered=await pdfText(await PDFDocument.load(await generatePaymentConfirmationPdf(proof,logo)));
+  expect(rendered).toContain('Check-out Due');
+  expect(rendered).toContain('10.00');
+  expect(rendered).not.toContain('10.25');
+  const draft=contextualTransactionDraft(input.transaction,'Fixture Guest','05','Deluxe','Paket 2 Jam');
+  expect(draft).toContain('Batas Check-out:');
+  expect(draft).toContain('10.00');
+  expect(draft).not.toContain('10.25');
+  expect(draft).toContain('Paket 2 Jam');
 });
