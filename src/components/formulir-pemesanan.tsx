@@ -680,16 +680,16 @@ export function FormulirPemesanan({
     if(pending.current||!limitedQuote||quote.quoteId!==limitedQuote.quoteId||!limitedPayload.current)return;
     pending.current=true;setSaving(true);setLimitedError('');
     let saved='';
+    let dispatched=false;
     try {
       const {data:authData,error:authError}=await supabase.auth.getUser();
       if(authError||!authData.user||authData.user.id!==recoveryActor)throw Error('Sesi berubah; periksa transaksi sebelumnya.');
-      const marker={quoteId:quote.quoteId,requestKey:String(limitedPayload.current._request_idempotency_key)};
+      const marker={quoteId:quote.quoteId,requestKey:String(limitedPayload.current['_request_idempotency_key'])};
       rememberLimitedRecovery(window.localStorage,recoveryActor,marker);
       setRecovery(marker);
+      dispatched=true;
       const r=await rpc('commit_limited_walkin',limitedPayload.current);
       if(r.error){
-        // Only a definitive SQL error on the first attempt permits cancellation.
-        // Transport / unknown results remain retryable with the exact same key.
         // Keep the marker on any error; only the authoritative reconciliation can release it.
         setLimitedUncertain(true);
         setLimitedError(r.error.message);return;
@@ -703,7 +703,10 @@ export function FormulirPemesanan({
       setIdempotencyKey(crypto.randomUUID());
       setPaymentIdempotencyKeys(Object.fromEntries(methods.map(m=>[m,crypto.randomUUID()])));
       setLastRequestFingerprint('');
-    } catch(e){setLimitedUncertain(true);setLimitedError('Hasil belum terkonfirmasi. Ulangi konfirmasi yang sama atau minta Owner memeriksa transaksi.');}
+    } catch(e){
+      if(dispatched||limitedUncertain||recovery){setLimitedUncertain(true);setLimitedError('Hasil belum terkonfirmasi. Periksa transaksi sebelumnya.');}
+      else setLimitedError(e instanceof Error?e.message:'Konfirmasi belum dikirim. Periksa sesi atau penyimpanan browser.');
+    }
     finally{pending.current=false;setSaving(false);}
     if(saved)void onSaved().catch(()=>toast.error('Transaksi tersimpan. Muat ulang tampilan.'));
   }
