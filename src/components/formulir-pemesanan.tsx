@@ -769,7 +769,7 @@ export function FormulirPemesanan({
       <Button type="button" variant="outline" disabled={saving} onClick={onClose} className="w-full">Tutup</Button>
     </section>
   </div>;
-  if (savedNumber) return <CheckInBerhasil mode={mode === 'check_in' ? 'check_in' : 'booking'} transactionNumber={savedNumber} room={selectedRoom?.room_number ?? '—'} roomType={selectedRoomType?.name ?? '—'} packageName={selectedPackage?.name ?? '—'} onClose={onClose} />;
+  if (savedNumber) return <CheckInBerhasil mode={mode === 'check_in' ? 'check_in' : 'booking'} transactionNumber={savedNumber} onClose={onClose} />;
 
   return (
     <div
