@@ -8,6 +8,28 @@ do $guard$ begin
   or md5(pg_get_functiondef('public.calculate_package_stay_times(uuid,timestamptz)'::regprocedure)) <> '5efe0ad2040594109bd01077983768c2'
   then raise exception 'LIVE reservation or package calculator contract drift'; end if;
 end $guard$;
+-- Fail closed if payment/commission protections are not the tested LIVE contract.
+do $finance_guard$ begin
+ if md5(pg_get_functiondef(to_regprocedure('public.finance_prepare_payment()'))) is distinct from '85ac60f724bdc70aeade63c2cff59094'
+ or md5(pg_get_functiondef(to_regprocedure('public.finance_booking_payment_guard()'))) is distinct from '41dda505e2ac5ab69ee01ca0aa2a9c9b'
+ or md5(pg_get_functiondef(to_regprocedure('public.guard_payment_transaction_state()'))) is distinct from '26a29ce63a506beb9864512cab599832'
+ then raise exception 'LIVE finance function contract drift'; end if;
+ if not exists(select 1 from pg_trigger t where t.tgrelid='public.payments'::regclass
+   and t.tgname='finance_prepare_payment_trigger' and t.tgfoid=to_regprocedure('public.finance_prepare_payment()')
+   and t.tgtype=7 and t.tgenabled='O' and not t.tgisinternal and not t.tgdeferrable and not t.tginitdeferred
+   and t.tgqual is null and t.tgnargs=0 and t.tgattr::text='')
+ or not exists(select 1 from pg_trigger t where t.tgrelid='public.payments'::regclass
+   and t.tgname='payments_transaction_state_guard_trigger' and t.tgfoid=to_regprocedure('public.guard_payment_transaction_state()')
+   and t.tgtype=31 and t.tgenabled='O' and not t.tgisinternal and not t.tgdeferrable and not t.tginitdeferred
+   and t.tgqual is null and t.tgnargs=0 and t.tgattr::text='')
+ or not exists(select 1 from pg_trigger t where t.tgrelid='public.transactions'::regclass
+   and t.tgname='finance_booking_payment_guard_trigger' and t.tgfoid=to_regprocedure('public.finance_booking_payment_guard()')
+   and t.tgtype=21 and t.tgenabled='O' and not t.tgisinternal and t.tgdeferrable and t.tginitdeferred
+   and t.tgqual is null and t.tgnargs=0 and t.tgconstraint<>0
+   and array(select a.attname::text from pg_attribute a where a.attrelid=t.tgrelid
+     and a.attnum=any(t.tgattr::smallint[]) order by a.attname)=array['price_snapshot','status'])
+ then raise exception 'LIVE finance trigger contract drift'; end if;
+end $finance_guard$;
 create schema b25_limited_walkin;
 revoke all on schema b25_limited_walkin from public,anon,authenticated;
 create table b25_limited_walkin.config(id boolean primary key check(id),enabled boolean not null default false);
