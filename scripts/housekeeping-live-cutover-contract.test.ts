@@ -41,3 +41,18 @@ test('occupied stay deadline is anchored to linen replacement, never latest chec
   const missing=deriveMaintenanceTasks({...args,maintenance:[]});
   expect(missing.find(task=>task.workType==='linen')?.blocked).toBe(true);
 });
+
+test('server rejects future linen dates and checks the latest event in READY guard',()=>{
+  expect(sql).toContain('last_change > checked_at');
+  expect(sql).toContain('latest_change <= checked_at');
+  expect(sql).toContain("latest_change > checked_at-INTERVAL '72 hours'");
+  expect(sql).toContain('m.performed_at <= checked_at');
+});
+test('locked retry binds actor, answers and choice; legacy conflict cannot report success',()=>{
+  expect(sql.indexOf('FOR UPDATE;')).toBeLessThan(sql.indexOf('SELECT i.* INTO already'));
+  expect(sql).toContain('already.performed_by IS DISTINCT FROM auth.uid()');
+  expect(sql).toContain('already.answers IS DISTINCT FROM request_answers');
+  expect(sql).toContain('official_id IS DISTINCT FROM _checklist_id');
+  expect(sql).toContain("c.result='passed' AND r.id=_room_id AND r.status::text='ready'");
+  expect(sql).toContain('P26: LIVE housekeeping contract drift');
+});
