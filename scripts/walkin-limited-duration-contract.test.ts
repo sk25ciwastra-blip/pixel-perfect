@@ -54,3 +54,10 @@ test('server reconciliation shares quote row lock; only definitive outcomes clea
  expect(form).toContain("rpc('reconcile_limited_walkin'");
  expect(form).toContain("r.data?.status==='EXPIRED_NOT_COMMITTED'");
 });
+
+test('installation pins financial function hashes and enabled trigger shape before feature DDL',()=>{
+ for(const hash of ['85ac60f724bdc70aeade63c2cff59094','41dda505e2ac5ab69ee01ca0aa2a9c9b','26a29ce63a506beb9864512cab599832'])expect(sql).toContain(hash);
+ expect(sql.indexOf('LIVE finance trigger contract drift')).toBeLessThan(sql.indexOf('create schema b25_limited_walkin'));
+ expect(sql).toContain("t.tgenabled='O'");
+ expect(sql).toContain('t.tgdeferrable and t.tginitdeferred');
+});
