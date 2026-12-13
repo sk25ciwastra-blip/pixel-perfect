@@ -7,6 +7,7 @@ import './adaptive-header.css';
 export function MobileHeaderBrand() {
   return <div className="b25-header-brand">
     <img src={logoBaturaden.url} alt="Baturaden 25 Homestay" width={900} height={287} className="b25-header-logo" />
+    <span className="b25-header-brand-caption"><span aria-hidden="true"/>MANAJEMEN<span aria-hidden="true"/></span>
   </div>;
 }
 
@@ -46,9 +47,9 @@ export function HeaderNotificationButton({unread,onClick}:{unread:number;onClick
 /** Mobile dashboard: keep the date/time readable and greeting vertically aligned. */
 export function MobileDashboardGreeting({greeting,role,date,time}:{greeting:string;role:string;date:string;time:string}) {
   return <div className="b25-mobile-dashboard-greeting flex w-full items-center justify-between gap-2 sm:hidden">
-    <p className="min-w-0 text-xs leading-snug text-foreground/90">{greeting}, <span className="font-semibold text-gold-light">{role}</span></p>
-    <div className="ml-auto flex shrink-0 items-center gap-1.5 rounded-full border border-gold/25 bg-background/55 px-2 py-1.5 text-[10px] backdrop-blur-md">
-      <time className="font-medium capitalize whitespace-nowrap">{date}</time>
+    <p className="min-w-0 text-[14px] leading-snug text-foreground/90 b25-dashboard-greeting-text">{greeting}, <span className="font-semibold text-gold-light">{role}</span></p>
+    <div className="ml-auto flex shrink-0 items-center gap-1.5 rounded-full border border-gold/25 bg-background/65 px-2 py-1.5 text-[12px] backdrop-blur-md b25-dashboard-date">
+      <time className="font-medium capitalize whitespace-nowrap"><span className="b25-date-full">{date}</span><span className="b25-date-short">{date.replace(/^(Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu),?/i, day => day.slice(0,3)+",")}</span></time>
       <span className="h-4 w-px bg-gold/30" aria-hidden="true"/>
       <span className="whitespace-nowrap font-semibold tabular-nums text-gold-light">{time} WIB</span>
     </div>
