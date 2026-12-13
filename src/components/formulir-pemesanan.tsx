@@ -37,7 +37,7 @@ import { toast } from 'sonner';
 import { bookingPhoneInput, canonicalIndonesianWhatsApp, findSameGuest, suggestGuests, type GuestSearchRow } from '@/lib/guest-search';
 import { formatGuestWhatsAppInput, formatGuestAddress } from '@/lib/guest-entry-format';
 import { latestGuestFormNote } from '@/lib/guest-form-note';
-import { offerQueryKey, offerWibFields, type Offer, type OfferDetail } from '@/lib/reservation-offers';
+import { offerQueryKey, offerWib, offerWibFields, type Offer, type OfferDetail } from '@/lib/reservation-offers';
 
 type Mode = 'booking' | 'check_in' | 'offer';
 type DayMode = 'weekday' | 'weekend';
@@ -374,6 +374,12 @@ export function FormulirPemesanan({
   const selectedPackageUnavailable=!offer&&Boolean(selectedPackage)&&
     dayModeReady&&slotStartMs!==null&&
     !paketUrut.some(pack=>pack.id===packageId);
+  // Show a UI-only estimate for a new reservation; use the saved server snapshot
+  // for a reservation being verified. Never change the submission payload.
+  const reservationWindow = isOffer && selectedRoom && selectedPackage && slotStartMs !== null &&
+    dayModeReady && !selectedRoomUnavailable && !selectedPackageUnavailable
+    ? packageStayWindow(selectedPackage, slotStartMs) : null;
+  const reservationCheckout = offer ? Date.parse(offer.scheduled_check_out) : reservationWindow?.endMs;
   useEffect(()=>{
     if(saving||savedNumber||limitedQuote||pending.current||offer||!dayModeReady||slotStartMs===null)return;
     if(roomId&&!availableRooms.some(room=>room.id===roomId)){
@@ -893,6 +899,9 @@ export function FormulirPemesanan({
                   <option value="" disabled hidden>Pilih paket sesuai waktu</option>
                   {paketUrut.map(pack=><option key={pack.id} value={pack.id}>{pack.name}</option>)}
                 </PremiumSelect></Bidang>
+                {(isOffer || offer) && <Bidang label={offer ? "Jadwal Check-out" : "Estimasi Check-out"} lebar><div className={readClass} aria-readonly="true" aria-live="polite">
+                  {typeof reservationCheckout === 'number' && Number.isFinite(reservationCheckout) ? offerWib.format(new Date(reservationCheckout)) + ' WIB' : '—'}
+                </div></Bidang>}
                 <Bidang label="Harga Kamar"><div className={readClass} aria-readonly="true">
                   {selectedPrice>0&&!selectedRoomUnavailable&&!selectedPackageUnavailable?rupiah(selectedPrice):'—'}
                 </div></Bidang>
@@ -934,7 +943,7 @@ export function FormulirPemesanan({
                     <strong className="ci-reservation-amount tabular-nums">{quoteDayReady && selectedPrice > 0 && quoteMinimumDp !== null ? rupiah(Math.ceil(quoteMinimumDp)) : '—'}</strong>
                   </div>
                 </div>
-                <p className="ci-reservation-note">Nilai mengikuti tarif dan minimum DP resmi. Reservasi masuk antrean hingga pembayaran diverifikasi.</p>
+                <p className="ci-reservation-note">Nilai mengikuti tarif dan minimum DP resmi. Jadwal Check-out di atas merupakan estimasi sesuai paket. Reservasi belum mengunci kamar hingga pembayaran diverifikasi.</p>
               </section>
             )}
             {showQuote && !isOffer && !saving && <BookingQuote

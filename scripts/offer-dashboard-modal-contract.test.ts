@@ -137,3 +137,33 @@ test('Staff sees only the ACTIVE official template and copies manually without s
   expect(builder).not.toContain("supabase.rpc(");
   expect(builder).not.toContain("window.open(");
 });
+
+test('reservation queue uses mobile cards and full desktop details without forcing horizontal scroll', () => {
+  expect(queue).toContain('aria-label="Daftar reservasi mobile"');
+  expect(queue).toContain('lg:hidden');
+  expect(queue).toContain('lg:block');
+  expect(queue).not.toContain('min-w-[630px]');
+  expect(queue).toContain('item.scheduled_check_out');
+  expect(queue).toContain('rupiah(item.total)');
+  expect(queue).toContain('rupiah(item.minimum_dp)');
+  expect(queue).toContain('TRX belum terbit');
+  expect(queue).toContain('page * 15 + index + 1');
+});
+test('direct paid action is a fresh read, not a payment or conversion RPC', () => {
+  const action = queue.slice(queue.indexOf('async function verifyPayment('), queue.indexOf('function openList()'));
+  expect(action).toContain('!conversionAllowed || verifyLock.current');
+  expect(action).toContain('await readOffer(id)');
+  expect(action).toContain("current.status !== 'DRAFT' && current.status !== 'SENT'");
+  expect(action).toContain('convert(current)');
+  expect(action).not.toContain('supabase.rpc');
+  expect(action).not.toContain('_action');
+  expect(queue).toContain('disabled={verifyingId !== null}');
+  expect(booking).toContain('_payment_verified: paymentVerified');
+});
+test('checkout estimate uses existing package rules and verification uses saved schedule', () => {
+  expect(booking).toContain('const reservationWindow = isOffer');
+  expect(booking).toContain('packageStayWindow(selectedPackage, slotStartMs) : null');
+  expect(booking).toContain('offer ? Date.parse(offer.scheduled_check_out) : reservationWindow?.endMs');
+  expect(booking).toContain('Estimasi Check-out');
+  expect(booking).toContain('Jadwal Check-out');
+});
