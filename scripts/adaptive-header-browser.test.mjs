@@ -31,9 +31,13 @@ try{for(const width of [320,360,375,390,430,768,1023,1024,1280,1920]){
    const logo=page.locator('.b25-header-logo'),l=await logo.boundingBox();assert.ok(l&&l.width>=125&&l.x+l.width<=b.x,'logo fits');
    const brand=await page.locator('.b25-header-brand').boundingBox();assert.ok(brand&&Math.abs(brand.height-b.height)<2&&Math.abs(brand.y-b.y)<2,'brand block aligned');assert.ok(await page.getByText('MANAJEMEN',{exact:true}).isVisible());
    const caption=page.locator('.b25-header-brand-caption');
+   const cap=await caption.boundingBox();assert.ok(cap&&Math.abs(l.x-brand.x)<1,'wordmark begins at left edge');assert.ok(Math.abs(cap.x+cap.width/2-l.x-l.width/2)<1,'caption centered under wordmark, not header');
+   assert.ok(await logo.locator('.b25-brand-name').evaluate(e=>getComputedStyle(e).textShadow.split('rgb').length>=5),'white dimensional finish');
+   assert.ok(await logo.locator('.b25-brand-homestay').evaluate(e=>getComputedStyle(e).textShadow.split('rgb').length>=5),'gold dimensional finish');
+   assert.ok(await logo.locator('.b25-brand-verified').evaluate(e=>getComputedStyle(e).filter!=='none'),'dimensional mark');
    const measurements=await caption.evaluate(e=>({size:parseFloat(getComputedStyle(e).fontSize),weight:getComputedStyle(e).fontWeight,gap:parseFloat(getComputedStyle(e).gap),main:parseFloat(getComputedStyle(e.parentElement.querySelector('.b25-header-logo')).fontSize),lines:[...e.children].map(c=>c.getBoundingClientRect().width)}));
-   assert.ok(measurements.size>=7&&measurements.size<=8&&measurements.weight==='500'&&measurements.gap<=5,'secondary caption and close lines');
-   assert.ok(measurements.main>measurements.size&&measurements.lines.length===2&&Math.abs(measurements.lines[0]-measurements.lines[1])<1,'main brand dominates and lines symmetric');
+   assert.ok(measurements.size>=5.5&&measurements.size<=6.5&&measurements.weight==='500'&&measurements.gap<=5,'secondary caption and close lines');
+   assert.ok(measurements.main>=11&&measurements.main<=19.5&&measurements.main>measurements.size&&measurements.lines.length===2&&Math.abs(measurements.lines[0]-measurements.lines[1])<1,'main brand dominates and lines symmetric');
    assert.ok(await logo.evaluate(e=>{const [a,b,c]=[...e.children].map(x=>x.getBoundingClientRect());const bounds=e.getBoundingClientRect();return a.x>=bounds.x-1&&a.right<=b.x+1&&b.right<=c.x+1&&c.right<=bounds.right+1&&Math.abs(a.y-b.y)<1;}),'wordmark stays on a single line');
    assert.ok(!(await many.locator('span').isVisible()),'mobile overflow uses dot');
    assert.ok(!(await profile.getByText('Resepsionis',{exact:true}).isVisible()));
