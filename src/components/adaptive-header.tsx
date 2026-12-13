@@ -1,12 +1,18 @@
 import type { ReactNode } from 'react';
 import { Bell, BellRing, ChevronDown } from 'lucide-react';
-import logoBaturaden from '@/assets/logo-baturaden-25.png.asset.json';
 import './adaptive-header.css';
 
 /** Presentation only. All session, role and notification state stays with existing callers. */
 export function MobileHeaderBrand() {
   return <div className="b25-header-brand">
-    <img src={logoBaturaden.url} alt="Baturaden 25 Homestay" width={900} height={287} className="b25-header-logo" />
+    <div className="b25-header-logo" role="img" aria-label="Baturaden 25 Homestay">
+      <span className="b25-brand-name">Baturaden 25</span>
+      <span className="b25-brand-homestay">Homestay</span>
+      <svg className="b25-brand-verified" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 2.5c2 0 3.3 1.7 4.7 2.1 1.5.4 3.4.1 4.4 1.8s.2 3.5.4 5.1c.2 1.6 1.1 3.3-.1 4.9-1.1 1.5-3.1 1.4-4.4 2.3-1.3.9-2.5 2.8-4.6 2.8s-3.4-1.8-4.8-2.6c-1.4-.8-3.5-.8-4.5-2.5s-.2-3.4 0-5-.6-3.5.5-5.1c1-1.5 3-1.3 4.5-1.8C9.5 4 10 2.5 12 2.5Z" fill="currentColor"/>
+        <path d="m7.5 12 3 3 6-6" fill="none" stroke="#18130c" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+      </svg>
+    </div>
     <span className="b25-header-brand-caption"><span aria-hidden="true"/>MANAJEMEN<span aria-hidden="true"/></span>
   </div>;
 }
