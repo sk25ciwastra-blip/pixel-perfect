@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
 const shell = readFileSync('src/components/kerangka.tsx', 'utf8');
+const header = readFileSync('src/components/adaptive-header.tsx', 'utf8');
 const hkNav = readFileSync('src/components/housekeeping-mobile-nav.tsx', 'utf8');
 
 function listContent(variable: string) {
@@ -36,10 +37,11 @@ test('Receptionist and other non-HK role links remain unchanged', () => {
   expect(hkNav).toContain("bagian: 'riwayat'");
 });
 
-test('Owner moved links remain accessible through Lainnya and header stays untouched', () => {
+test('Owner moved links remain accessible through Lainnya and header remains sticky after approved redesign', () => {
   expect(shell).toContain('{menuLain.map((m) => (');
   expect(shell).toContain('menu.filter((m) => !menuBawah.some');
-  expect(shell).toContain('sticky top-0 z-20');
+  expect(shell).toContain('<AdaptiveMobileHeader>');
+  expect(header).toContain('sticky top-0 z-20');
   expect(shell).toContain('min-w-0 flex-col items-center');
   expect(shell).toContain('sm:text-[11px]');
 });
