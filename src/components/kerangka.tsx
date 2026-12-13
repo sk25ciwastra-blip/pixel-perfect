@@ -288,10 +288,10 @@ export function MenuProfil({ ringkas }: { ringkas?: boolean }) {
   }, [buka]);
   const inisial = (nama || "P").slice(0, 1).toUpperCase();
   return (
-    <HeaderActions compact={ringkas}>
+    <HeaderActions compact={Boolean(ringkas)}>
       <LoncengNotifikasi />
       <div ref={ref} className="relative shrink-0">
-      <HeaderProfileButton compact={ringkas} expanded={buka} onClick={() => setBuka((v) => !v)} name={nama} position={posisi}
+      <HeaderProfileButton compact={Boolean(ringkas)} expanded={buka} onClick={() => setBuka((v) => !v)} name={nama} position={posisi}
         avatar={<EmployeeAvatar employeeId={currentEmployee?.id} name={nama || inisial}
           className={`emas-isi font-serif font-bold ${ringkas ? "size-7 text-xs" : "size-9 text-sm"}`} />} />
       {buka && (
