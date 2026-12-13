@@ -24,16 +24,30 @@ export const createEmployee = createServerFn({method:'POST'}).middleware([requir
  const {error:roleInsert}=await supabaseAdmin.from('user_roles').insert({user_id:id,role:'employee'});
  const {data:inserted,error:employeeInsert}=roleInsert?{data:null,error:roleInsert}:await supabaseAdmin.from('employees').insert({user_id:id,name:data.name.trim(),employee_id:employeeId,position:data.position,active:data.active??true}).select('id').single();
  if(employeeInsert||!inserted){await supabaseAdmin.auth.admin.deleteUser(id);throw new Error(employeeInsert?.message??'Gagal menyimpan karyawan')}
- return {ok:true,id:inserted.id,employeeId};
+ const {notifyEmployeeWelcome}=await import('./email-templates/b25-welcome.server');
+ const welcomeEmail=await notifyEmployeeWelcome({userId:id,email:created.user.email??'',wasActive:false,isActive:data.active??true});
+ return {ok:true,id:inserted.id,employeeId,welcomeEmail};
 });
 export const manageEmployee = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((data:{id:string;name:string;position:'receptionist'|'housekeeping'|'supervisor'|'inspector'|'investor';active:boolean})=>{ if ('password' in data) throw new Error('Owner tidak dapat mengganti kata sandi karyawan.'); return data; }).handler(async ({data,context})=>{
  const {data:owner}=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'owner'});
  if(!owner)throw new Error('Akses ditolak');
- const {data:employee,error:readError}=await context.supabase.from('employees').select('user_id').eq('id',data.id).single();
+ const {data:employee,error:readError}=await context.supabase.from('employees').select('user_id,active').eq('id',data.id).single();
  if(readError||!employee)throw new Error('Karyawan tidak ditemukan');
  if(!data.name.trim())throw new Error('Periksa data karyawan.');
  const {error}=await context.supabase.from('employees').update({name:data.name.trim(),position:data.position,active:data.active}).eq('id',data.id);
  if(error)throw new Error(error.message);
 
- return {ok:true};
+ let welcomeEmail: import('./email-templates/b25-welcome.server').WelcomeStatus = 'disabled';
+ if(process.env['B25_WELCOME_EMAIL_ENABLED']==='true' && data.active && !employee.active && employee.user_id){
+   try {
+     const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
+     const {data:account,error:accountError}=await supabaseAdmin.auth.admin.getUserById(employee.user_id);
+     if(accountError || !account.user?.email) welcomeEmail='failed';
+     else {
+       const {notifyEmployeeWelcome}=await import('./email-templates/b25-welcome.server');
+       welcomeEmail=await notifyEmployeeWelcome({userId:employee.user_id,email:account.user.email,wasActive:false,isActive:true});
+     }
+   } catch { welcomeEmail='failed'; }
+ }
+ return {ok:true,welcomeEmail};
 });
