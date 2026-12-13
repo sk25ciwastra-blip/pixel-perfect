@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { retryEmailAcceptance, isTransientEmailStatus } from '../src/lib/email-templates/b25-retry.server';
+const key='synthetic-idempotency-key';
+let calls=0, waits=0;const observed:string[]=[];
+const wait=async(ms:number)=>{assert.equal(ms,500);waits++};
+const transient={status:503};
+assert.equal(await retryEmailAcceptance(async()=>{observed.push(key);if(++calls===1)throw transient;return 'accepted'},e=>e===transient,wait),'accepted');
+assert.deepEqual(observed,[key,key]);assert.equal(waits,1);
+for(const status of [400,401,403,404,429,500,undefined])assert.equal(isTransientEmailStatus(status),false);
+for(const status of [502,503,504])assert.equal(isTransientEmailStatus(status),true);
+calls=0;await assert.rejects(()=>retryEmailAcceptance(async()=>{calls++;throw Error('permanent')},()=>false,wait));assert.equal(calls,1);
+calls=0;await assert.rejects(()=>retryEmailAcceptance(async()=>{calls++;throw transient},()=>true,wait));assert.equal(calls,2);
+calls=0;assert.deepEqual(await retryEmailAcceptance(async()=>{calls++;return {sent:false,reason:'recipient_suppressed'}},()=>true,wait),{sent:false,reason:'recipient_suppressed'});assert.equal(calls,1);
+console.log('PASS: bounded transient retry, same key, no retry suppression/permanent/429, maximum two attempts');
