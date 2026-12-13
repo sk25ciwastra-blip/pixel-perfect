@@ -3,7 +3,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   LayoutGrid, BedDouble, CalendarDays, Receipt, Users, Sparkles, Wallet,
-  IdCard, Settings, MoreHorizontal, X, FileBarChart, LogOut, ChevronDown, type LucideIcon,
+  IdCard, Settings, MoreHorizontal, X, FileBarChart, LogOut, type LucideIcon,
 } from "lucide-react";
 import { usePeran } from "@/lib/peran";
 import { canAccessSupervisorOperationalPage } from "@/lib/supervisor-routes";
@@ -20,6 +20,7 @@ import { FooterCopyright } from "@/components/footer-copyright";
 import { HousekeepingMobileNav } from "@/components/housekeeping-mobile-nav";
 import { SesiKasFinalClosingGate } from "@/components/sesi-kas-final-closing-gate";
 import { LoncengNotifikasi } from "@/components/notifikasi-operasional";
+import { AdaptiveMobileHeader, MobileHeaderBrand, HeaderActions, HeaderProfileButton } from "@/components/adaptive-header";
 import { unregisterWebPushBeforeSignOut } from "@/lib/notifikasi-web-push";
 
 type Menu = { ke: string; label: string; ikon: LucideIcon; ownerSaja?: boolean };
@@ -87,16 +88,7 @@ export function LambangTeratai({ className = "" }: { className?: string }) {
 }
 
 export function Logo({ ringkas }: { ringkas?: boolean }) {
-  if (ringkas) {
-    return (
-      <div className="flex min-w-0 items-center gap-2">
-        <LambangTeratai className="h-6 w-9 shrink-0 text-gold" />
-        <p className="truncate font-serif text-lg leading-none text-foreground">
-          Baturaden <span className="text-gold-light">25</span> Homestay
-        </p>
-      </div>
-    );
-  }
+  if (ringkas) return <MobileHeaderBrand />;
   return (
     <div className="text-center leading-tight">
       <div className="relative mx-auto w-fit">
@@ -165,10 +157,9 @@ export function Kerangka({
       </aside>
 
       {/* Header HP */}
-      <header className="sticky top-0 z-20 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-gold/20 bg-navy-deep/90 px-4 py-3 text-foreground backdrop-blur lg:hidden">
-        <Logo ringkas />
+      <AdaptiveMobileHeader>
         <MenuProfil ringkas />
-      </header>
+      </AdaptiveMobileHeader>
 
       <main className={`relative flex-1 pb-28 lg:ml-[228px] lg:pb-12 ${penuh ? "" : "px-4 pt-6 lg:px-10 lg:pt-0"}`}>
         <SesiKasFinalClosingGate route={lokasi.path} />
@@ -297,23 +288,14 @@ export function MenuProfil({ ringkas }: { ringkas?: boolean }) {
   }, [buka]);
   const inisial = (nama || "P").slice(0, 1).toUpperCase();
   return (
-    <div className="flex shrink-0 items-center gap-2">
+    <HeaderActions compact={ringkas}>
       <LoncengNotifikasi />
       <div ref={ref} className="relative shrink-0">
-      <button type="button" onClick={() => setBuka((v) => !v)} aria-haspopup="menu" aria-expanded={buka} aria-label="Menu profil"
-        className="flex items-center gap-2.5 rounded-full border border-gold/25 bg-background/55 py-1.5 pl-1.5 pr-3 backdrop-blur-md transition hover:border-gold/60">
-        <EmployeeAvatar employeeId={currentEmployee?.id} name={nama || inisial}
-          className={`emas-isi font-serif font-bold ${ringkas ? "size-7 text-xs" : "size-9 text-sm"}`} />
-        {!ringkas && (
-          <span className="text-left leading-tight">
-            <span className="block text-sm font-semibold">{nama || "Pengguna"}</span>
-            <span className="block text-xs text-gold">{posisi || "Pengguna"}</span>
-          </span>
-        )}
-        <ChevronDown className={`size-4 text-gold transition ${buka ? "rotate-180" : ""}`} />
-      </button>
+      <HeaderProfileButton compact={ringkas} expanded={buka} onClick={() => setBuka((v) => !v)} name={nama} position={posisi}
+        avatar={<EmployeeAvatar employeeId={currentEmployee?.id} name={nama || inisial}
+          className={`emas-isi font-serif font-bold ${ringkas ? "size-7 text-xs" : "size-9 text-sm"}`} />} />
       {buka && (
-        <div role="menu" className="panel-mewah absolute right-0 top-full z-50 mt-2 w-72 p-3">
+        <div role="menu" className="b25-header-profile-panel panel-mewah absolute right-0 top-full z-50 mt-2 w-72 p-3">
           <p className="truncate text-sm font-semibold">{nama || "Pengguna"}</p>
           <p className="truncate text-xs text-gold">{posisi || "Pengguna"}</p>
           {isSessionHelper && !isTraining && !yakin && (
@@ -359,7 +341,7 @@ export function MenuProfil({ ringkas }: { ringkas?: boolean }) {
         </div>
       )}
       </div>
-    </div>
+    </HeaderActions>
   );
 }
 
