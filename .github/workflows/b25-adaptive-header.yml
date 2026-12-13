@@ -5,6 +5,10 @@ on:
       - 'src/components/adaptive-header*'
       - 'src/components/kerangka.tsx'
       - 'src/routes/index.tsx'
+      - 'src/components/dashboard-income-composition.tsx'
+      - 'src/components/dashboard-panel.css'
+      - 'scripts/dashboard-receptionist-expenses.test.ts'
+      - 'scripts/dashboard-analytic-fill-contract.test.cjs'
       - 'src/routes/booking.tsx'
       - 'src/components/formulir-pemesanan.tsx'
       - 'src/components/dashboard-booking-checkin.tsx'
@@ -31,6 +35,8 @@ jobs:
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: node scripts/notifikasi-operasional-contract.test.mjs
       - run: bun test scripts/manual-payment-selection.test.ts
+      - run: bun test scripts/dashboard-receptionist-expenses.test.ts
+      - run: node scripts/dashboard-analytic-fill-contract.test.cjs
       - run: bunx tsc --noEmit
       - run: bun run build
       - run: |
