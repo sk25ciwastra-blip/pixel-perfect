@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
 
-const logo = 'https://raw.githubusercontent.com/sk25ciwastra-blip/pixel-perfect/7aa0c075352301e2d3721109f1f561475e696d71/public/assets/email/b25-management-clean.png';
+export const MANAGEMENT_LOGO = 'https://app.baturaden25.com/assets/email/b25-management-clean.png';
 export const APP_LOGIN = 'https://app.baturaden25.com/auth';
 export const SUPPORT_EMAIL = 'hello@baturaden25.com';
 export function B25Email({ title, category, children }: { title: string; category: string; children: ReactNode }) {
   return <html lang="id"><body style={{ margin: 0, backgroundColor: '#F2F5F8', fontFamily: 'Arial, Helvetica, sans-serif', color: '#232830' }}>
     <table role="presentation" width="100%" cellPadding={0} cellSpacing={0}><tbody><tr><td align="center" style={{ padding: 12 }}>
       <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} style={{ maxWidth: 560, backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12 }}><tbody>
-        <tr><td align="center" style={{ padding: '18px 12px 16px', borderBottom: '3px solid #018EFD', backgroundColor: '#FFFFFF' }}><img src={logo} alt="Baturaden 25 Homestay Management" width={180} height={72} style={{ display: 'block', width: 180, height: 'auto', maxWidth: '100%', backgroundColor: '#FFFFFF', border: 0 }} /></td></tr>
+        <tr><td align="center" style={{ padding: '18px 12px 16px', borderBottom: '3px solid #018EFD', backgroundColor: '#FFFFFF' }}><img src={MANAGEMENT_LOGO} alt="Baturaden 25 Homestay Management" width={180} height={72} style={{ display: 'block', width: 180, height: 'auto', maxWidth: '100%', backgroundColor: '#FFFFFF', border: 0 }} /></td></tr>
         <tr><td style={{ padding: '24px 20px', fontSize: 15, lineHeight: 1.65 }}>
           <p style={{ margin: '0 0 8px', textAlign: 'center', fontSize: 11, fontWeight: 700, letterSpacing: 1.5, color: '#0066B8' }}>{category}</p>
           <h1 style={{ margin: '0 0 20px', fontSize: 22, lineHeight: 1.3, textAlign: 'center', color: '#111111' }}>{title}</h1>

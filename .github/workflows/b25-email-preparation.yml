@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'src/lib/email-templates/**'
+      - 'public/assets/email/**'
+      - 'scripts/b25-check-public-email-assets.mjs'
       - 'src/lib/employee.functions.ts'
       - 'scripts/b25-email-preparation.test.mjs'
       - 'scripts/b25-email-render.test.tsx'
