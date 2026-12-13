@@ -6,6 +6,8 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const dashboard = fs.readFileSync(path.join(root, 'src/routes/index.tsx'), 'utf8');
+const composition = fs.readFileSync(path.join(root, 'src/components/dashboard-income-composition.tsx'), 'utf8');
+const analytics = dashboard + composition;
 const css = fs.readFileSync(path.join(root, 'src/components/dashboard-panel.css'), 'utf8');
 
 function test(name, condition) {
@@ -19,9 +21,9 @@ for (const name of ['judul-komposisi', 'judul-grafik', 'judul-target']) {
     new RegExp('db-analytic-panel[^\\n]*aria-labelledby="' + name + '"').test(dashboard));
 }
 test('donut and target content both take remaining height',
-  dashboard.split('db-analytic-content mt-4 flex min-w-0 flex-1').length - 1 === 2);
+  analytics.split('db-analytic-content mt-4 flex min-w-0 flex-1').length - 1 === 2);
 test('both rings size responsively instead of fixed size-32',
-  dashboard.split('db-analytic-ring relative shrink-0').length - 1 === 2);
+  analytics.split('db-analytic-ring relative shrink-0').length - 1 === 2);
 test('revenue plot body takes remaining height',
   dashboard.includes('db-income-chart mt-4 grid min-w-0 flex-1'));
 test('revenue axis and bar plot no longer have hard-coded h-28',

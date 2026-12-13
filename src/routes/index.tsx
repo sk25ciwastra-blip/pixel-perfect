@@ -1,3 +1,4 @@
+import { Donat } from "@/components/dashboard-income-composition";
 import { MobileDashboardGreeting } from "@/components/adaptive-header";
 import { PremiumSelect } from '@/components/premium-select';
 import { usePremiumConfirmation } from '@/components/premium-confirmation';
@@ -824,8 +825,6 @@ function Ringkasan() {
 
   const bolehAksiTransaksi = !["housekeeping", "investor", "inspector"].includes(posisiKode ?? "");
   const totalPemasukanHariIni = komposisi.reduce((t, k) => t + k.nominal, 0);
-  const selisihHariIni = totalPengeluaranHariIni !== null && !payments.loading && !payments.error
-    ? totalPemasukanHariIni - totalPengeluaranHariIni : null;
   const jamSekarang = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }).format(new Date(sekarang));
   const bulanSingkat = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sept", "Okt", "Nov", "Des"];
   const tanggalPanjang = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "numeric", year: "numeric", timeZone: "Asia/Jakarta" })
@@ -846,7 +845,7 @@ function Ringkasan() {
         {/* Panorama kota malam selebar layar, menyatu ke latar */}
         <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[440px] overflow-hidden sm:h-[520px]" aria-hidden="true">
           <img src={panorama.url} alt="" width={1672} height={941} className="h-full w-full object-cover object-center" />
-          <div className="absolute inset-0 bg-gradient-to-r from-background via-background/45 to-transparent" />
+          <div className="db-panorama-text-overlay absolute inset-0" />
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_55%_at_72%_62%,oklch(0.76_0.115_82/0.22),transparent_70%)] mix-blend-screen" />
           <div className="absolute inset-0 bg-gradient-to-b from-background/30 via-transparent to-transparent" />
           <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-b from-transparent via-background/70 to-background" />
@@ -877,7 +876,7 @@ function Ringkasan() {
             <h1 className="mt-1 font-serif text-[2.1rem] font-bold leading-[1.05] tracking-tight sm:text-5xl 2xl:text-[3.6rem]">
               <span className="bg-gradient-to-b from-gold-light to-gold bg-clip-text text-transparent">Dashboard Operasional</span>
             </h1>
-            <p className="mt-3 text-sm font-medium leading-relaxed text-foreground sm:text-base"><span className="rounded bg-background/50 px-1 box-decoration-clone">Pantau kondisi kamar, kedatangan tamu, dan aktivitas hari ini dalam satu tampilan.</span></p>
+            <p className="db-dashboard-subtitle mt-3 text-sm font-medium leading-relaxed sm:text-base">Pantau kamar, kedatangan tamu, dan aktivitas operasional hari ini dalam satu tampilan.</p>
           </header>
 
           {/* On phones the search follows the greeting and sits immediately above Quick Actions. */}
@@ -1441,14 +1440,7 @@ function Ringkasan() {
           <div className="db-analytic-grid mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-3">
             <section className="panel-mewah db-analytic-panel flex min-w-0 flex-col p-4" aria-labelledby="judul-komposisi">
               <JudulModul id="judul-komposisi" ikon={CircleDollarSign} judul="Pendapatan Hari Ini" sub="Komposisi berdasarkan metode pembayaran" aksi={peran === "owner" ? <Link to="/keuangan" search={{ view: 'Ringkasan' }} className="shrink-0 text-xs font-semibold text-gold hover:text-gold-light">Buka Keuangan ›</Link> : undefined} />
-              <Donat data={komposisi} totalPemasukan={totalPemasukanHariIni} />
-              {canReadDashboardExpenses && <div className="mt-3 grid min-w-0 gap-2 border-t border-gold/20 pt-3 text-xs" aria-label="Ringkasan pengeluaran hari ini">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1"><span className="text-muted-foreground">Total pendapatan</span><strong className="tabular-nums">{payments.loading || payments.error ? "—" : rupiah(totalPemasukanHariIni)}</strong></div>
-                <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1"><span className="text-muted-foreground">{isFinanceViewer ? "Pengeluaran hari ini" : "Pengeluaran Anda hari ini"}</span><strong className="tabular-nums text-bahaya-foreground">{totalPengeluaranHariIni === null ? "—" : "−" + rupiah(totalPengeluaranHariIni)}</strong></div>
-                <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 border-t border-gold/15 pt-2"><span className="font-medium">{isFinanceViewer ? "Selisih pendapatan & pengeluaran" : "Selisih setelah pengeluaran Anda"}</span><strong className={`tabular-nums ${selisihHariIni !== null && selisihHariIni < 0 ? "text-bahaya-foreground" : "text-siap-foreground"}`}>{selisihHariIni === null ? "—" : rupiah(selisihHariIni)}</strong></div>
-                <p className="text-[10px] leading-snug text-muted-foreground">{isFinanceViewer ? "Sebelum komisi dan refund; bukan saldo kas closing." : "Pengeluaran sesuai akses akun Anda; bukan laba atau saldo kas closing."}</p>
-                {financeExpenses.error && <p role="alert" className="text-xs text-bahaya-foreground">Pengeluaran belum dapat dimuat. <Button type="button" variant="link" size="sm" onClick={() => void financeExpenses.refresh()}>Muat ulang</Button></p>}
-              </div>}
+              <Donat data={komposisi} totalPemasukan={totalPemasukanHariIni} incomeUnavailable={payments.loading || Boolean(payments.error)} expense={canReadDashboardExpenses ? { label: isFinanceViewer ? "Pengeluaran hari ini" : "Pengeluaran Anda hari ini", amount: totalPengeluaranHariIni, error: Boolean(financeExpenses.error), onRetry: () => void financeExpenses.refresh() } : undefined} />
             </section>
 
             <section className="panel-mewah db-analytic-panel flex min-w-0 flex-col p-4" aria-labelledby="judul-grafik">
@@ -1774,46 +1766,6 @@ function IkonAksi({ label, disabled, kelas = "text-gold-light", onClick, childre
   );
 }
 
-function Donat({ data, totalPemasukan }: { data: { label: string; warna: string; nominal: number }[]; totalPemasukan: number }) {
-  const total = data.reduce((s, d) => s + d.nominal, 0);
-  const r = 52;
-  const keliling = 2 * Math.PI * r;
-  let offset = 0;
-  return (
-    <div className="db-analytic-content mt-4 flex min-w-0 flex-1 flex-row items-center gap-4">
-      <div className="db-analytic-ring relative shrink-0">
-        <svg viewBox="0 0 140 140" className="size-full -rotate-90 drop-shadow-[0_0_14px_oklch(0.76_0.115_82/0.25)]">
-          <circle cx="70" cy="70" r={r} fill="none" stroke="var(--secondary)" strokeWidth="18" />
-          {total > 0 && data.map((d) => {
-            const panjang = (d.nominal / total) * keliling;
-            const el = (
-              <circle key={d.label} cx="70" cy="70" r={r} fill="none" stroke={d.warna} strokeWidth="18"
-                strokeDasharray={`${panjang} ${keliling - panjang}`} strokeDashoffset={-offset} />
-            );
-            offset += panjang;
-            return el;
-          })}
-        </svg>
-        <div className="absolute inset-0 grid place-items-center text-center">
-          <div>
-            <p className="whitespace-pre-line text-sm font-bold leading-tight tabular-nums text-foreground">{rupiah(totalPemasukan).replace(/^Rp\s?/, "Rp\n")}</p>
-            <p className="text-[10px] text-muted-foreground">Total</p>
-          </div>
-        </div>
-      </div>
-      <ul className="w-full min-w-0 space-y-2">
-        {data.map((d) => (
-          <li key={d.label} className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 text-xs">
-            <span className="size-3 rounded-full ring-2 ring-background" style={{ backgroundColor: d.warna }} aria-hidden="true" />
-            <span className="min-w-0 truncate text-muted-foreground">{d.label}</span>
-            <span className="font-semibold tabular-nums">{rupiah(d.nominal)}</span>
-            <span className="w-8 text-right tabular-nums text-muted-foreground">{total > 0 ? Math.round((d.nominal / total) * 100) : 0}%</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
 
 function Grafik({ data, ticks }: { data: { label: string; nilai: number }[]; ticks: number[] }) {
   return (
