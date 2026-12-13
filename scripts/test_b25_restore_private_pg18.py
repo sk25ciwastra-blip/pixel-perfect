@@ -58,6 +58,16 @@ class PrivateRestoreGuardTests(unittest.TestCase):
         )
         self.assertEqual(set(previous["names"]) - set(current["names"]), set())
 
+    def test_december_live_metadata_tracks_63_tables(self):
+        docs = SCRIPT.parent.parent / "DOKUMEN_PROYEK"
+        previous = tool.read_manifest(docs / "B25_LIVE_CATALOG_SNAPSHOT_20261129.json")
+        current = tool.read_manifest(docs / "B25_LIVE_CATALOG_SNAPSHOT_20261214.json")
+        self.assertEqual(current["counts"], {"public_tables": 63, "public_rls_tables": 63,
+            "public_functions": 155, "public_policies": 68, "public_indexes": 163,
+            "public_triggers": 64, "public_fks": 116})
+        self.assertEqual(len(set(current["names"]) - set(previous["names"])), 11)
+        self.assertEqual(set(previous["names"]) - set(current["names"]), set())
+
     def test_manifest_rejects_wrong_table_count(self):
         manifest = tool.read_manifest(self.manifest)
         self.assertEqual(manifest["names"], self.names)

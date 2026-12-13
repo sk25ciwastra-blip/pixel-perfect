@@ -47,3 +47,7 @@ Setelah **setiap** keputusan Owner atau PR yang di-merge:
 
 ## Addendum 14 Desember 2026 — Email aplikasi
 Baca [Addendum Email dan Aktivasi](ADDENDUM_EMAIL_AKTIVASI_20261214.md). Daftar tertunda resmi hanya untuk pembukaan akses/aktivasi yang memang memerlukan Lovable; jangan masukkan pekerjaan kode atau pengujian yang masih dapat dilakukan secara mandiri.
+
+
+## P0 keamanan 14 Desember 2026
+Baca [Addendum P0 Security](ADDENDUM_P0_SECURITY_20261214.md) dan [manifest terbaru 63 tabel](B25_LIVE_CATALOG_SNAPSHOT_20261214.json). Patch ACL review-only; jangan jalankan SQL LIVE sebelum backup/restore dan izin khusus Owner.

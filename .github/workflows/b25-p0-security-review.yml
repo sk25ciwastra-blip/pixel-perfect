@@ -1,0 +1,47 @@
+name: B25 P0 Internal RPC and backup readiness
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/pending/20261214_internal_rpc_least_privilege_REVIEW_ONLY.sql'
+      - 'supabase/rollback/20261214_internal_rpc_least_privilege_REVIEW_ONLY.sql'
+      - 'scripts/b25-internal-rpc-review-pg.sh'
+      - 'scripts/test_b25_restore_private_pg18.py'
+      - 'DOKUMEN_PROYEK/B25_LIVE_CATALOG_SNAPSHOT_20261214.json'
+      - '.github/workflows/b25-p0-security-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pwa-rpc-grants:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client
+      - name: Validate least privilege, wrapper calls and exact rollback in disposable PG17
+        run: bash scripts/b25-internal-rpc-review-pg.sh
+      - name: Validate backup manifest and offline guard
+        run: python3 scripts/test_b25_restore_private_pg18.py

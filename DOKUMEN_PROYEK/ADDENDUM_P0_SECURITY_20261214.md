@@ -1,0 +1,8 @@
+# P0 Security — 14 Dec 2026 WIB
+Audit READ ONLY. Source checkpoint 694728568e86c680b155c988c291f8e342193c74. No live writes, no publish, no credit use.
+- 63 public tables, all RLS enabled. 155 functions, 137 SECURITY DEFINER; 27 anon EXECUTE includes trigger-only and guarded RPC. Do not revoke broadly. No public views or anon policy in catalog snapshot. This is not a penetration test.
+- Refresh of earlier review #219: targeted ACL changes and a policy compatibility correction. The old proposal alone is insufficient following new operational dependencies. Preserve existing wrapper privileges and authorized operator access, deny restricted trainees; rollback restores original ACL and policy, not a permanent security solution.
+- Files are REVIEW ONLY outside automatic migration directories; fixture uses isolated loopback PG17 only. No SQL applied to LIVE or staging. A passing synthetic test does not prove actual policy behavior or recovery.
+- New public catalog manifest 63 tables, +11 vs 29 Nov. Last documented private export had 45 tables; actual current backup availability is unverified. Never upload actual backups, credentials or personal data to public GitHub. Owner needs to export privately via Lovable UI; run the existing local PG18 guard and verify Auth/ACL/Storage separately before any LIVE apply.
+- No new official Lovable-only deferred item. Keep seven existing items; backup export is a private Owner operation, code preparation and isolated tests remain active. Only gated activation after backup/restore and specific Owner approval.
+- Next: CI, reconcile fresh metadata/ACL/policies, obtain verified private backup and isolated restore; assess private repository transition separately (public email logo dependency).
