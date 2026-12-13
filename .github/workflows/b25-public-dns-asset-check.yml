@@ -1,0 +1,32 @@
+name: B25 Public DNS and Email Assets
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/b25-public-dns-asset-check.yml'
+      - 'scripts/b25-check-public-email-assets.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check public DNS through independent resolvers
+        shell: bash
+        run: |
+          set -u
+          for resolver in 1.1.1.1 8.8.8.8; do
+            for entry in 'baturaden25.com NS' 'baturaden25.com DS' 'baturaden25.com MX' 'app.baturaden25.com A' 'app.baturaden25.com AAAA' 'notify.baturaden25.com NS'; do
+              read -r host type <<< "$entry"
+              echo "DNS $resolver $host $type"
+              dig @"$resolver" "$host" "$type" +time=3 +tries=1 +noall +comments +answer || true
+            done
+          done
+          echo "System resolver"
+          getent ahosts app.baturaden25.com || true
+      - name: Verify anonymous HTTPS PNG access and source hashes
+        run: node scripts/b25-check-public-email-assets.mjs
