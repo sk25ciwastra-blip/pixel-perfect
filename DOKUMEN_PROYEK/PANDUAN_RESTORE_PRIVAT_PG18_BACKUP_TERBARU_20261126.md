@@ -1,5 +1,7 @@
 # Baturaden 25 Homestay — Panduan uji restore privat backup LIVE terbaru
 
+> **PEMBARUAN 14 DESEMBER 2026:** [Manifest 63 tabel](B25_LIVE_CATALOG_SNAPSHOT_20261214.json) menggantikan manifest 52 tabel sebagai baseline terbaru. 63 RLS, 155 fungsi, 68 policies, 163 indeks, 64 trigger, 116 FK. Cadangan 45 tabel yang terakhir terdokumentasi kekurangan setidaknya 18 tabel. Backup privat terbaru dan isolated restore belum terverifikasi. Recheck katalog sebelum restore. Pengujian sintetis bukan backup asli. Gunakan manifest 20261214 pada kedua contoh perintah di bawah.
+
 > **PEMBARUAN 29 NOVEMBER 2026 — Manifest LIVE terbaru: 52 tabel, semuanya RLS aktif.**
 > Manifest lama 26 November (51 tabel) kini bersifat HISTORIS. Baca
 > [Snapshot metadata 29 November](B25_LIVE_CATALOG_SNAPSHOT_20261129.json).
@@ -46,7 +48,7 @@ Lakukan **inspeksi saja** dulu (tidak ada database lokal yang dibuat):
 ```powershell
 py -3 scripts\b25_restore_private_windows_pg18.py `
   --backup "D:\B25-PRIVATE\backup-live-terbaru.backup.zip" `
-  --manifest "DOKUMEN_PROYEK\B25_LIVE_CATALOG_SNAPSHOT_20261129.json" `
+  --manifest "DOKUMEN_PROYEK\B25_LIVE_CATALOG_SNAPSHOT_20261214.json" `
   --postgres-bin "D:\PostgreSQL18\bin" `
   --mode inspect `
   --report "D:\B25-PRIVATE\b25-inspect-report.json"
@@ -59,7 +61,7 @@ Setelah arsip baru lolos TOC dan SHA ZIP sudah diverifikasi secara **independen*
 ```powershell
 py -3 scripts\b25_restore_private_windows_pg18.py `
   --backup "D:\B25-PRIVATE\backup-live-terbaru.backup.zip" `
-  --manifest "DOKUMEN_PROYEK\B25_LIVE_CATALOG_SNAPSHOT_20261129.json" `
+  --manifest "DOKUMEN_PROYEK\B25_LIVE_CATALOG_SNAPSHOT_20261214.json" `
   --postgres-bin "D:\PostgreSQL18\bin" `
   --mode restore `
   --ack-isolated-restore `
