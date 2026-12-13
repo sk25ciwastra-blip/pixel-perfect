@@ -137,9 +137,9 @@ function Halaman() {
   const [transferRequestKey, setTransferRequestKey] = useState(() => crypto.randomUUID());
   const [transferComponentKeys, setTransferComponentKeys] = useState(() => [crypto.randomUUID(), crypto.randomUUID()]);
 const [detailBookingId, setDetailBookingId] = useState('');
-  const [paymentMethods, setPaymentMethods] = useState<MetodePembayaran[]>(['QRIS']);
-  const [paymentAmounts, setPaymentAmounts] = useState<Partial<Record<MetodePembayaran, string>>>({ QRIS: '' });
-  const [paymentIdempotencyKeys, setPaymentIdempotencyKeys] = useState<Partial<Record<MetodePembayaran, string>>>({ QRIS: crypto.randomUUID() });
+  const [paymentMethods, setPaymentMethods] = useState<MetodePembayaran[]>([]);
+  const [paymentAmounts, setPaymentAmounts] = useState<Partial<Record<MetodePembayaran, string>>>({});
+  const [paymentIdempotencyKeys, setPaymentIdempotencyKeys] = useState<Partial<Record<MetodePembayaran, string>>>({});
   const [paymentRequestKey, setPaymentRequestKey] = useState(() => crypto.randomUUID());
   const [paymentRequestFingerprint, setPaymentRequestFingerprint] = useState('');
   const [busy, setBusy] = useState(false);
@@ -443,14 +443,10 @@ const {
     const arrival = bookingArrival(transaction, Date.now());
     if (arrival.kind === 'action' || arrival.kind === 'verify') return;
 
-    const paid = totalPaid(transactionId);
-    const total = Number(transaction?.price_snapshot ?? 0);
-    const remaining = Math.max(total - paid, 0);
-
     setSelectedBookingId(transactionId);
-    setPaymentMethods(['QRIS']);
-    setPaymentAmounts({ QRIS: remaining > 0 ? String(remaining) : '' });
-    setPaymentIdempotencyKeys({ QRIS: crypto.randomUUID() });
+    setPaymentMethods([]);
+    setPaymentAmounts({});
+    setPaymentIdempotencyKeys({});
     setPaymentRequestKey(crypto.randomUUID());
     setPaymentRequestFingerprint('');
     setMessage('');
@@ -472,14 +468,15 @@ const {
     if (busy) return;
 
     setSelectedBookingId('');
-    setPaymentAmounts({ QRIS: '' });
-    setPaymentMethods(['QRIS']);
+    setPaymentAmounts({});
+    setPaymentMethods([]);
     setPaymentRequestFingerprint('');
     setMessage('');
   }
 
 async function recordPayment() {
   if (!selectedBooking || selectedRemaining <= 0) return;
+  if (!paymentMethods.length) { setMessage('Pilih metode pembayaran sesuai transaksi nyata.'); return; }
   const arrival = bookingArrival(selectedBooking, Date.now());
   if (arrival.kind === 'action' || arrival.kind === 'verify') {
     setMessage('Jadwal Booking kedaluwarsa atau belum lengkap. Periksa detail sebelum menerima pembayaran.');
@@ -540,7 +537,7 @@ async function recordPayment() {
       _request_fingerprint: requestFingerprint,
       _session_id: paymentSessionId,
     };
-    const primaryMethod = paymentMethods[0] ?? 'QRIS';
+    const primaryMethod = paymentMethods[0]!;
     const combined = shouldUseCombinedPayment(paymentMethods.length, featureFlags.combinedPayment);
     const { error: paymentError } = combined
       ? await (isTraining ? recordTrainingTransactionPaymentCombined(combinedArgs) : recordTransactionPaymentCombined(combinedArgs))
@@ -561,12 +558,12 @@ async function recordPayment() {
     }
 
     const remaining = selectedRemaining - amount;
-    setPaymentIdempotencyKeys({ QRIS: crypto.randomUUID() });
+    setPaymentIdempotencyKeys({});
     setPaymentRequestKey(crypto.randomUUID());
     setPaymentRequestFingerprint('');
     await payments.refresh();
-    setPaymentMethods(['QRIS']);
-    setPaymentAmounts({ QRIS: remaining > 0 ? String(remaining) : '' });
+    setPaymentMethods([]);
+    setPaymentAmounts({});
     setMessage(
       remaining > 0
         ? 'Pembayaran tercatat. Masih ada sisa ' + rupiah(remaining) + '.'
@@ -622,7 +619,7 @@ async function finishCheckIn() {
     ]);
 
     setSelectedBookingId('');
-    setPaymentAmounts({ QRIS: '' });
+    setPaymentAmounts({});
     setMessage('');
   } finally {
     setBusy(false);
@@ -1230,6 +1227,7 @@ function judulTanggal(value: string) {
                 <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
                   DP diterima {rupiah(selectedSummary.dp)}. <strong>Sisa wajib dilunasi {rupiah(selectedRemaining)}</strong> sebelum Check-in.
                 </p>
+                {paymentMethods.length === 0 && <p className="text-xs text-muted-foreground">Pilih metode pembayaran sesuai transaksi nyata.</p>}
                 {paymentMethods.map((method) => (
                   <label key={method} className="block text-sm">
                     Nominal {method}
@@ -1252,8 +1250,9 @@ function judulTanggal(value: string) {
                       <Button
                         key={method}
                         type="button"
+                        aria-pressed={paymentMethods.includes(method)}
                         variant={paymentMethods.includes(method) ? 'default' : 'outline'}
-                        disabled={!paymentMethods.includes(method) && paymentMethods.length >= 2}
+                        disabled={busy || (!paymentMethods.includes(method) && featureFlags.combinedPayment && paymentMethods.length >= 2)}
                         onClick={() => {
                           const next = choosePaymentMethods(paymentMethods, method, featureFlags.combinedPayment);
                           const newlySelected = !paymentMethods.includes(method);
@@ -1324,7 +1323,7 @@ function judulTanggal(value: string) {
       <Button
         type="button"
         className="h-12 flex-[2] rounded-xl"
-        disabled={busy}
+        disabled={busy || !paymentMethods.length}
         onClick={() => void recordPayment()}
       >
         {busy ? 'Memproses…' : 'Catat Pembayaran Sisa'}
