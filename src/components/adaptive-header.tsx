@@ -5,6 +5,7 @@ import './adaptive-header.css';
 /** Presentation only. All session, role and notification state stays with existing callers. */
 export function MobileHeaderBrand() {
   return <div className="b25-header-brand">
+    <div className="b25-header-lockup">
     <div className="b25-header-logo" role="img" aria-label="Baturaden 25 Homestay">
       <span className="b25-brand-name">Baturaden 25</span>
       <span className="b25-brand-homestay">Homestay</span>
@@ -14,6 +15,7 @@ export function MobileHeaderBrand() {
       </svg>
     </div>
     <span className="b25-header-brand-caption"><span aria-hidden="true"/>MANAJEMEN<span aria-hidden="true"/></span>
+    </div>
   </div>;
 }
 
