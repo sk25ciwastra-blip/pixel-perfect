@@ -8,7 +8,8 @@ assert.ok(frame.includes('<AdaptiveMobileHeader>')&&frame.includes('<MenuProfil 
 assert.ok(frame.includes('selectAssistedSession')&&frame.includes('unregisterWebPushBeforeSignOut'));
 assert.ok(ui.includes('HeaderNotificationButton unread={unread} onClick={() => setOpen(true)}')&&ui.includes('markAllRead'));
 assert.ok(header.includes('logo-baturaden-25.png.asset.json'));
-assert.ok(!header.includes('b25-header-brand-caption'));
+assert.ok(header.includes('b25-header-brand-caption'));
+assert.ok(readFileSync('src/routes/index.tsx','utf8').includes('db-dashboard-subtitle'));
 assert.ok(readFileSync('src/routes/index.tsx','utf8').includes('<MobileDashboardGreeting greeting='));
 await mkdir('test-results/adaptive-header',{recursive:true});
 let ready=false;for(let i=0;i<60;i++){try{if((await fetch(origin+'/qa/adaptive-header.html')).ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,500));}assert.ok(ready);
@@ -26,8 +27,8 @@ try{for(const width of [320,360,375,390,430,768,1023,1024,1280,1920]){
   assert.ok(b.x+b.width<=p.x+1&&p.x+p.width<=width+1,'buttons fit');
   const many=bell.locator('.b25-header-notice-many');
   if(width<1024){
-   const logo=page.locator('.b25-header-logo'),l=await logo.boundingBox();assert.ok(l&&l.width>=107&&l.width<=125&&l.x+l.width<=b.x,'logo fits');
-   assert.ok(Math.abs(l.y+l.height/2-b.y-b.height/2)<2,'logo vertically centered');
+   const logo=page.locator('.b25-header-logo'),l=await logo.boundingBox();assert.ok(l&&l.width>=99&&l.width<=107&&l.x+l.width<=b.x,'logo fits');
+   const brand=await page.locator('.b25-header-brand').boundingBox();assert.ok(brand&&Math.abs(brand.height-b.height)<2&&Math.abs(brand.y-b.y)<2,'brand block aligned');assert.ok(await page.getByText('MANAJEMEN',{exact:true}).isVisible());
    assert.ok(!(await many.locator('span').isVisible()),'mobile overflow uses dot');
    assert.ok(!(await profile.getByText('Resepsionis',{exact:true}).isVisible()));
    assert.ok((await page.locator('.b25-global-mobile-header').boundingBox()).height<=80);
@@ -36,8 +37,21 @@ try{for(const width of [320,360,375,390,430,768,1023,1024,1280,1920]){
    assert.ok(await profile.getByText('Resepsionis',{exact:true}).isVisible());
   }
   const greet=page.locator('.b25-mobile-dashboard-greeting');
-  if(width<640){const left=await greet.locator('p').boundingBox(),right=await greet.locator('div').boundingBox();assert.ok(left&&right);assert.ok(left.x+left.width<=right.x&&right.x+right.width<=width);assert.ok(Math.abs(left.y+left.height/2-right.y-right.height/2)<2,'greeting/date aligned');}else{assert.ok(!(await greet.isVisible()));}
+  if(width<640){const left=await greet.locator('p').boundingBox(),right=await greet.locator('div').boundingBox();assert.ok(left&&right);assert.ok(left.x+left.width<=right.x&&right.x+right.width<=width);assert.ok(Math.abs(left.y+left.height/2-right.y-right.height/2)<2,'greeting/date aligned');assert.equal(await greet.locator('p').evaluate(e=>getComputedStyle(e).fontSize),'14px');assert.equal(await greet.locator('div').evaluate(e=>getComputedStyle(e).fontSize),'12px');}else{assert.ok(!(await greet.isVisible()));}
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  const panel=page.locator('#qa-income'),chart=page.locator('#qa-chart'),expense=panel.getByLabel('Ringkasan pengeluaran hari ini');await expense.waitFor();
+  assert.ok(await expense.getByText('Pengeluaran Anda hari ini').isVisible());
+  assert.equal(await panel.locator('svg circle').count(),4,'expense never a slice');
+  assert.ok(await panel.getByText('Rp1.075.000',{exact:true}).count() || await panel.getByText('Rp 1.075.000',{exact:true}).count());
+  if(width>=1024){
+    const before=await panel.boundingBox(),peer=await chart.boundingBox(),ring=await panel.locator('.db-analytic-ring').boundingBox(),legend=await panel.locator('.db-income-legend').boundingBox();
+    assert.ok(before&&peer&&ring&&legend&&Math.abs(before.height-peer.height)<2&&before.height<=310,'desktop cards equal and compact');
+    assert.ok(ring.x+ring.width<=legend.x+1,'desktop ring and legend side by side');
+    await page.getByRole('button',{name:'Sembunyikan pengeluaran QA'}).click();
+    const after=await panel.boundingBox();assert.ok(after&&before.height<=after.height+2,'expense must not increase row height');
+    await page.getByRole('button',{name:'Sembunyikan pengeluaran QA'}).click();
+  }
+  assert.ok(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'income panel fits');
   await page.screenshot({path:'test-results/adaptive-header/'+width+'.png'});
   await bell.click();await page.getByText('Pusat Notifikasi',{exact:true}).waitFor();
   await profile.click();assert.equal(await profile.getAttribute('aria-expanded'),'true');
