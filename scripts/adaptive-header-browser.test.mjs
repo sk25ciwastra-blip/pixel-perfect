@@ -7,7 +7,8 @@ const frame=readFileSync('src/components/kerangka.tsx','utf8'),ui=readFileSync('
 assert.ok(frame.includes('<AdaptiveMobileHeader>')&&frame.includes('<MenuProfil ringkas />')&&frame.includes('<LoncengNotifikasi />'));
 assert.ok(frame.includes('selectAssistedSession')&&frame.includes('unregisterWebPushBeforeSignOut'));
 assert.ok(ui.includes('HeaderNotificationButton unread={unread} onClick={() => setOpen(true)}')&&ui.includes('markAllRead'));
-assert.ok(header.includes('logo-baturaden-25.png.asset.json'));
+assert.ok(frame.includes('logo-baturaden-25.png.asset.json'),'desktop official logo preserved');
+assert.ok(header.includes('b25-brand-name')&&header.includes('b25-brand-homestay')&&header.includes('b25-brand-verified'));
 assert.ok(header.includes('b25-header-brand-caption'));
 assert.ok(readFileSync('src/routes/index.tsx','utf8').includes('db-dashboard-subtitle'));
 assert.ok(readFileSync('src/routes/index.tsx','utf8').includes('<MobileDashboardGreeting greeting='));
@@ -27,8 +28,13 @@ try{for(const width of [320,360,375,390,430,768,1023,1024,1280,1920]){
   assert.ok(b.x+b.width<=p.x+1&&p.x+p.width<=width+1,'buttons fit');
   const many=bell.locator('.b25-header-notice-many');
   if(width<1024){
-   const logo=page.locator('.b25-header-logo'),l=await logo.boundingBox();assert.ok(l&&l.width>=99&&l.width<=107&&l.x+l.width<=b.x,'logo fits');
+   const logo=page.locator('.b25-header-logo'),l=await logo.boundingBox();assert.ok(l&&l.width>=125&&l.x+l.width<=b.x,'logo fits');
    const brand=await page.locator('.b25-header-brand').boundingBox();assert.ok(brand&&Math.abs(brand.height-b.height)<2&&Math.abs(brand.y-b.y)<2,'brand block aligned');assert.ok(await page.getByText('MANAJEMEN',{exact:true}).isVisible());
+   const caption=page.locator('.b25-header-brand-caption');
+   const measurements=await caption.evaluate(e=>({size:parseFloat(getComputedStyle(e).fontSize),weight:getComputedStyle(e).fontWeight,gap:parseFloat(getComputedStyle(e).gap),main:parseFloat(getComputedStyle(e.parentElement.querySelector('.b25-header-logo')).fontSize),lines:[...e.children].map(c=>c.getBoundingClientRect().width)}));
+   assert.ok(measurements.size>=7&&measurements.size<=8&&measurements.weight==='500'&&measurements.gap<=5,'secondary caption and close lines');
+   assert.ok(measurements.main>measurements.size&&measurements.lines.length===2&&Math.abs(measurements.lines[0]-measurements.lines[1])<1,'main brand dominates and lines symmetric');
+   assert.ok(await logo.evaluate(e=>{const [a,b,c]=[...e.children].map(x=>x.getBoundingClientRect());const bounds=e.getBoundingClientRect();return a.x>=bounds.x-1&&a.right<=b.x+1&&b.right<=c.x+1&&c.right<=bounds.right+1&&Math.abs(a.y-b.y)<1;}),'wordmark stays on a single line');
    assert.ok(!(await many.locator('span').isVisible()),'mobile overflow uses dot');
    assert.ok(!(await profile.getByText('Resepsionis',{exact:true}).isVisible()));
    assert.ok((await page.locator('.b25-global-mobile-header').boundingBox()).height<=80);
