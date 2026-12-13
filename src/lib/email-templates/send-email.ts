@@ -8,6 +8,7 @@ import {
   type EmailCancelResponse,
 } from '@lovable.dev/email-js'
 import { TEMPLATES } from './registry'
+import { retryEmailAcceptance, isTransientEmailStatus } from './b25-retry.server'
 
 // Server-only: reads LOVABLE_API_KEY. Never import from client components.
 
@@ -101,8 +102,10 @@ export async function sendTemplateEmail(
       ? template.subject(templateData)
       : template.subject
 
+  // Capture once, outside the retry closure. Never generate a new key for retry.
+  const idempotencyKey = options.idempotencyKey || crypto.randomUUID()
   try {
-    const response = await sendLovableEmail(
+    const response = await retryEmailAcceptance(() => sendLovableEmail(
       {
         to: recipient,
         from: { name: SITE_NAME, address: `noreply@${FROM_DOMAIN}` },
@@ -112,14 +115,14 @@ export async function sendTemplateEmail(
         text,
         purpose: 'transactional',
         label: templateName,
-        idempotency_key: options.idempotencyKey || crypto.randomUUID(),
+        idempotency_key: idempotencyKey,
         ...(options.replyTo ? { reply_to: options.replyTo } : {}),
         ...(options.attachments !== undefined ? { attachments: options.attachments } : {}),
         ...(sendAt !== undefined ? { send_at: sendAt } : {}),
         ...(options.essential ? { essential: true } : {}),
       },
       { apiKey, sendUrl: process.env['LOVABLE_SEND_URL'] }
-    )
+    ), error => error instanceof EmailAPIError && error.code !== 'recipient_suppressed' && isTransientEmailStatus(error.status))
     if (response.status === 'scheduled') {
       return { sent: false, reason: 'scheduled' }
     }

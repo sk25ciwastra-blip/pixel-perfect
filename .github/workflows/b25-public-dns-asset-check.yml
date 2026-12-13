@@ -34,8 +34,8 @@ jobs:
           set -u
           temp="$(mktemp -d)"
           trap 'rm -rf "$temp"' EXIT
-          for file in b25-management-clean.png b25-daily-weekly.png; do
-            url="https://raw.githubusercontent.com/sk25ciwastra-blip/baturaden25-public-assets/a499e6faba2fc19b5c3300361fa4295f7b124558/email/$file"
+          for file in b25-management-sticker-170.png b25-daily-weekly-sticker-180.png; do
+            url="https://raw.githubusercontent.com/sk25ciwastra-blip/baturaden25-public-assets/47305d91e3b42e25997fd9d7ed790798037f9144/email/$file"
             for mode in default ipv4 ipv6; do
               flags=()
               case "$mode" in ipv4) flags=(-4);; ipv6) flags=(-6);; esac
