@@ -12,7 +12,7 @@
 .b25-header-lockup { --lodging-size:clamp(16px,10cqi,28px); --brand-gap:clamp(3px,1.7cqi,5px); display:flex; align-items:center; justify-content:flex-start; gap:var(--brand-gap); width:max-content; max-width:100%; min-width:0; }
 .b25-brand-lodging { flex:none; width:var(--lodging-size); height:auto; color:#f8f7f3; filter:drop-shadow(0 .7px 0 #b9b8b3) drop-shadow(0 1.5px 1px #000b); }
 .b25-brand-divider { display:block; flex:none; width:1px; height:clamp(16px,9cqi,24px); border-radius:1px; background:#e9c16f; box-shadow:0 1px 1px #755020; }
-.b25-header-logo { display:flex; align-items:center; justify-content:flex-start; gap:.20em; white-space:nowrap; max-width:100%; font-family:var(--font-sans); font-size:clamp(10px,min(calc(6.6cqi + 2.25px),calc((100cqi - var(--lodging-size) - 2 * var(--brand-gap) - 2px) / 12)),20.25px); line-height:1.18; letter-spacing:-.045em; }
+.b25-header-logo { display:flex; align-items:center; justify-content:flex-start; gap:.20em; flex:none; width:max-content; white-space:nowrap; font-family:var(--font-sans); font-size:var(--b25-fitted-font,clamp(8px,min(calc(6.6cqi + 2.25px),calc((100cqi - var(--lodging-size) - 2 * var(--brand-gap) - 2px) / 15)),20.25px)); line-height:1.18; letter-spacing:-.045em; }
 .b25-brand-name { color:#f8f7f3; font-weight:400; text-shadow:0 .35px 0 #fff,0 .9px 0 #b9b8b3,0 1.5px 0 #777773,0 2.5px 2px #000c; }
 .b25-brand-homestay { color:#e9c16f; font-weight:800; text-shadow:0 .35px 0 #ffe3a6,0 .9px 0 #bb8c42,0 1.5px 0 #755020,0 2.5px 2px #000c; }
 .b25-brand-verified { flex:none; width:.94em; height:.94em; color:#e9c16f; filter:drop-shadow(0 1px 0 #9d6c2d) drop-shadow(0 1.5px 1px #000b); }
