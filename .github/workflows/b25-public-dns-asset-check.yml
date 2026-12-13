@@ -28,5 +28,26 @@ jobs:
           done
           echo "System resolver"
           getent ahosts app.baturaden25.com || true
+      - name: Diagnose public HTTPS response without credentials
+        shell: bash
+        run: |
+          set -u
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          for file in b25-management-clean.png b25-daily-weekly.png; do
+            url="https://app.baturaden25.com/assets/email/$file"
+            for mode in default ipv4 ipv6; do
+              flags=()
+              case "$mode" in ipv4) flags=(-4);; ipv6) flags=(-6);; esac
+              echo "HTTPS $file $mode"
+              rm -f "$temp/body"
+              curl "${flags[@]}" --silent --show-error --connect-timeout 8 --max-time 15 --output "$temp/body" --write-out 'HTTP=%{http_code} MIME=%{content_type} BYTES=%{size_download} TLS=%{ssl_verify_result}\n' "$url" || echo "curl failed"
+              if [[ -f "$temp/body" ]]; then
+                echo "Received SHA256: $(sha256sum "$temp/body" | cut -d' ' -f1)"
+                echo "Source SHA256: $(sha256sum "public/assets/email/$file" | cut -d' ' -f1)"
+                file -b --mime-type "$temp/body"
+              fi
+            done
+          done
       - name: Verify anonymous HTTPS PNG access and source hashes
         run: node scripts/b25-check-public-email-assets.mjs
