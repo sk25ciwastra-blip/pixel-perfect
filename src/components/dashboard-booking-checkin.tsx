@@ -39,8 +39,8 @@ export function DashboardBookingCheckIn({ transactionId, onClose, onSuccess, onU
   const [committedPayment, setCommittedPayment] = useState(false);
   const [historicalMode, setHistoricalMode] = useState(false);
   const [message, setMessage] = useState('');
-  const [methods, setMethods] = useState<Method[]>(['QRIS']);
-  const [amounts, setAmounts] = useState<Partial<Record<Method, string>>>({ QRIS: '' });
+  const [methods, setMethods] = useState<Method[]>([]);
+  const [amounts, setAmounts] = useState<Partial<Record<Method, string>>>({});
   const paymentAttempt = useRef<{ fingerprint: string; request: string; components: Partial<Record<Method, string>> } | null>(null);
 
   // SELECTs are RLS-scoped. A missing/incomplete ledger must fail CLOSED:
@@ -63,9 +63,8 @@ export function DashboardBookingCheckIn({ transactionId, onClose, onSuccess, onU
     const current = await readCurrent();
     setSnapshot(current);
     if (resetAmount && current.transaction.status === 'booking') {
-      const bill = rincianPembayaranBooking(Number(current.transaction.price_snapshot ?? 0), current.payments);
-      setMethods(['QRIS']);
-      setAmounts({ QRIS: bill.sisa > 0 ? String(bill.sisa) : '' });
+      setMethods([]);
+      setAmounts({});
     }
     onUpdated();
     return current;
@@ -80,8 +79,8 @@ export function DashboardBookingCheckIn({ transactionId, onClose, onSuccess, onU
       if (!live) return;
       setSnapshot(current);
       if (current.transaction.status === 'booking') {
-        const bill = rincianPembayaranBooking(Number(current.transaction.price_snapshot ?? 0), current.payments);
-        setAmounts({ QRIS: bill.sisa > 0 ? String(bill.sisa) : '' });
+        setMethods([]);
+        setAmounts({});
       }
     }).catch(error => {
       if (live) setMessage(error instanceof Error ? error.message : 'Status Booking belum bisa diverifikasi.');
@@ -112,6 +111,7 @@ export function DashboardBookingCheckIn({ transactionId, onClose, onSuccess, onU
 
   async function recordPayment() {
     if (busy || !actionable || !bill || bill.sisa <= 0) return;
+    if (!methods.length) { setMessage('Pilih metode pembayaran sesuai transaksi nyata.'); return; }
     if (!sessionId || sessionLoading || sessionError || needsAssistedContext) {
       setMessage(sessionError || 'Sesi kas operasional belum tersedia. Buka sesi kas sebelum menerima pembayaran.');
       return;
@@ -254,8 +254,9 @@ export function DashboardBookingCheckIn({ transactionId, onClose, onSuccess, onU
           <div className="grid grid-cols-3 gap-2" role="group" aria-label="Metode pembayaran">
             {(['Cash', 'QRIS', 'Transfer'] as const).map(method =>
               <Button type="button" key={method} size="sm"
+                aria-pressed={methods.includes(method)}
                 variant={methods.includes(method) ? 'default' : 'outline'}
-                disabled={busy || (!methods.includes(method) && methods.length >= (featureFlags.combinedPayment ? 2 : 1))}
+                disabled={busy || (!methods.includes(method) && featureFlags.combinedPayment && methods.length >= 2)}
                 onClick={() => {
                   const next = choosePaymentMethods(methods, method, featureFlags.combinedPayment);
                   setAmounts(current => {
@@ -268,6 +269,7 @@ export function DashboardBookingCheckIn({ transactionId, onClose, onSuccess, onU
                   setMethods(next); setMessage('');
                 }}>{method}</Button>)}
           </div>
+          {methods.length === 0 && <p className="text-xs text-muted-foreground">Pilih metode pembayaran sesuai transaksi nyata.</p>}
           {methods.map(method => <label key={method} className="block text-sm">
             Nominal pelunasan {method}
             <RupiahInput className="mt-1 h-11 w-full rounded-lg border border-input bg-background px-3"
@@ -277,7 +279,7 @@ export function DashboardBookingCheckIn({ transactionId, onClose, onSuccess, onU
           <p className="text-xs text-muted-foreground">
             {activeSession ? 'Sesi kas aktif terhubung.' : 'Sesi kas aktif diperlukan untuk mencatat pelunasan.'}
           </p>
-          <Button type="button" className="h-12 w-full" disabled={busy || !sessionId || sessionLoading || Boolean(sessionError) || needsAssistedContext}
+          <Button type="button" className="h-12 w-full" disabled={busy || !methods.length || !sessionId || sessionLoading || Boolean(sessionError) || needsAssistedContext}
             onClick={() => void recordPayment()}>{busy ? 'Memproses…' : 'Catat Pembayaran Sisa'}</Button>
         </>}
         {actionable && bill.sisa === 0 && <Button type="button" className="h-12 w-full font-bold" disabled={busy}
