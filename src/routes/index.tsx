@@ -1,3 +1,4 @@
+import { MobileDashboardGreeting } from "@/components/adaptive-header";
 import { PremiumSelect } from '@/components/premium-select';
 import { usePremiumConfirmation } from '@/components/premium-confirmation';
 import { rpc } from "@/lib/data-live";
@@ -854,10 +855,10 @@ function Ringkasan() {
         <div className="px-4 pb-10 pt-5 sm:px-6 lg:px-8 2xl:px-10">
           {/* Tanggal paling atas, disusul pencarian sebelum panel Aksi Cepat. */}
           <div className="flex flex-col items-stretch gap-3 sm:items-start">
-            <div className="flex w-full items-center justify-between gap-2 sm:gap-3">
-              <p className="min-w-0 text-xs leading-snug text-foreground/90 sm:hidden">{salamWaktu(jamSekarang)}, <span className="font-semibold text-gold-light">{posisi || "Pengguna"}</span></p>
-              <div className="ml-auto flex shrink-0 items-center gap-1.5 rounded-full border border-gold/25 bg-background/55 px-2 py-1.5 text-[10px] backdrop-blur-md sm:ml-0 sm:gap-3 sm:px-4 sm:py-2 sm:text-sm">
-                <CalendarDays className="hidden size-4 shrink-0 text-gold sm:block" aria-hidden="true" />
+            <MobileDashboardGreeting greeting={salamWaktu(jamSekarang)} role={posisi || "Pengguna"} date={tanggalPanjang} time={jamSekarang} />
+            <div className="hidden w-full items-center justify-between gap-3 sm:flex">
+              <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-full border border-gold/25 bg-background/55 px-3 py-2 text-xs backdrop-blur-md sm:gap-3 sm:px-4 sm:text-sm">
+                <CalendarDays className="size-4 shrink-0 text-gold" aria-hidden="true" />
                 <time className="font-medium capitalize whitespace-nowrap">{tanggalPanjang}</time>
                 <span className="h-4 w-px bg-gold/30" aria-hidden="true" />
                 <span className="font-semibold tabular-nums text-gold-light">{jamSekarang} WIB</span>
