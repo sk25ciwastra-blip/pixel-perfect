@@ -9,7 +9,7 @@ assert.ok(frame.includes('selectAssistedSession')&&frame.includes('unregisterWeb
 assert.ok(ui.includes('HeaderNotificationButton unread={unread} onClick={() => setOpen(true)}')&&ui.includes('markAllRead'));
 assert.ok(frame.includes('logo-baturaden-25.png.asset.json'),'desktop official logo preserved');
 assert.ok(header.includes('b25-brand-name')&&header.includes('b25-brand-homestay')&&header.includes('b25-brand-verified'));
-assert.ok(header.includes('b25-header-brand-caption'));
+assert.ok(!header.includes('b25-header-brand-caption')&&header.includes('b25-brand-lodging')&&header.includes('b25-brand-divider'));
 assert.ok(readFileSync('src/routes/index.tsx','utf8').includes('db-dashboard-subtitle'));
 assert.ok(readFileSync('src/routes/index.tsx','utf8').includes('<MobileDashboardGreeting greeting='));
 await mkdir('test-results/adaptive-header',{recursive:true});
@@ -28,17 +28,30 @@ try{for(const width of [320,360,375,390,430,768,1023,1024,1280,1920]){
   assert.ok(b.x+b.width<=p.x+1&&p.x+p.width<=width+1,'buttons fit');
   const many=bell.locator('.b25-header-notice-many');
   if(width<1024){
-   const logo=page.locator('.b25-header-logo'),l=await logo.boundingBox();assert.ok(l&&l.width>=125&&l.x+l.width<=b.x,'logo fits');
-   const brand=await page.locator('.b25-header-brand').boundingBox();assert.ok(brand&&Math.abs(brand.height-b.height)<2&&Math.abs(brand.y-b.y)<2,'brand block aligned');assert.ok(await page.getByText('MANAJEMEN',{exact:true}).isVisible());
-   const caption=page.locator('.b25-header-brand-caption');
-   const cap=await caption.boundingBox();assert.ok(cap&&Math.abs(l.x-brand.x)<1,'wordmark begins at left edge');assert.ok(Math.abs(cap.x+cap.width/2-l.x-l.width/2)<1,'caption centered under wordmark, not header');
-   assert.ok(await logo.locator('.b25-brand-name').evaluate(e=>getComputedStyle(e).textShadow.split('rgb').length>=5),'white dimensional finish');
-   assert.ok(await logo.locator('.b25-brand-homestay').evaluate(e=>getComputedStyle(e).textShadow.split('rgb').length>=5),'gold dimensional finish');
+   await page.locator('.b25-header-brand[data-brand-fitted="true"]').waitFor();
+   await page.evaluate(()=>document.fonts.ready);
+   const logo=page.locator('.b25-header-logo'),l=await logo.boundingBox();
+   const brand=await page.locator('.b25-header-brand').boundingBox(),lockup=await page.locator('.b25-header-lockup').boundingBox(),pin=await page.locator('.b25-brand-lodging').boundingBox(),divider=await page.locator('.b25-brand-divider').boundingBox();
+   assert.ok(l&&brand&&lockup&&pin&&divider);
+   assert.ok(Math.abs(brand.height-b.height)<2&&Math.abs(brand.y-b.y)<2,'brand block aligned');
+   assert.ok(Math.abs(lockup.x-brand.x)<1,'lockup begins at left edge');
+   assert.ok(pin.width>=15.9&&pin.width<=28.1&&divider.height<=24.1&&divider.height<pin.height,'responsive pin and shorter divider');
+   assert.ok(pin.x+pin.width<=divider.x+1&&divider.x+divider.width<=l.x+1,'pin divider wordmark order');
+   assert.ok(l.x+l.width<=b.x-3,`wordmark leaves space before bell at ${width}px: end=${l.x+l.width}, bell=${b.x}`);
+   assert.ok(Math.abs(pin.y+pin.height/2-l.y-l.height/2)<1&&Math.abs(divider.y+divider.height/2-l.y-l.height/2)<1,'all vertically centered');
+   assert.equal(await page.getByText('MANAJEMEN',{exact:true}).count(),0);
+   assert.equal(await page.locator('.b25-brand-lodging').evaluate(e=>getComputedStyle(e).color),'rgb(248, 247, 243)');
+   assert.equal(await logo.locator('.b25-brand-name').evaluate(e=>getComputedStyle(e).color),'rgb(248, 247, 243)');
+   assert.equal(await logo.locator('.b25-brand-homestay').evaluate(e=>getComputedStyle(e).color),'rgb(233, 193, 111)');
+   assert.ok(await logo.locator('.b25-brand-name').evaluate(e=>getComputedStyle(e).textShadow!=='none'),'white dimensional finish');
+   assert.ok(await logo.locator('.b25-brand-homestay').evaluate(e=>getComputedStyle(e).textShadow!=='none'),'gold dimensional finish');
    assert.ok(await logo.locator('.b25-brand-verified').evaluate(e=>getComputedStyle(e).filter!=='none'),'dimensional mark');
-   const measurements=await caption.evaluate(e=>({size:parseFloat(getComputedStyle(e).fontSize),weight:getComputedStyle(e).fontWeight,gap:parseFloat(getComputedStyle(e).gap),main:parseFloat(getComputedStyle(e.parentElement.querySelector('.b25-header-logo')).fontSize),lines:[...e.children].map(c=>c.getBoundingClientRect().width)}));
-   assert.ok(measurements.size>=5.5&&measurements.size<=6.5&&measurements.weight==='500'&&measurements.gap<=5,'secondary caption and close lines');
-   assert.ok(measurements.main>=11&&measurements.main<=19.5&&measurements.main>measurements.size&&measurements.lines.length===2&&Math.abs(measurements.lines[0]-measurements.lines[1])<1,'main brand dominates and lines symmetric');
    assert.ok(await logo.evaluate(e=>{const [a,b,c]=[...e.children].map(x=>x.getBoundingClientRect());const bounds=e.getBoundingClientRect();return a.x>=bounds.x-1&&a.right<=b.x+1&&b.right<=c.x+1&&c.right<=bounds.right+1&&Math.abs(a.y-b.y)<1;}),'wordmark stays on a single line');
+   const fontSize=await logo.evaluate(e=>parseFloat(getComputedStyle(e).fontSize));
+   assert.ok(fontSize>=9&&fontSize<=20.25,`responsive font at ${width}px: ${fontSize}`);
+   if(width>=768)assert.ok(fontSize>=19.5,'larger wordmark when space permits');
+   if(fontSize<19.5&&width>=360){const remaining=b.x-10-l.x-l.width;assert.ok(remaining<=8,`reduced font uses available space at ${width}px: ${remaining}`);}
+   if(width===430){await page.setViewportSize({width:320,height:800});await page.waitForFunction(()=>{const logo=document.querySelector('.b25-header-logo'),bell=document.querySelector('.b25-global-mobile-header .b25-header-bell');return logo&&bell&&logo.getBoundingClientRect().right<=bell.getBoundingClientRect().left-3;});await page.setViewportSize({width,height:800});await page.waitForFunction(()=>{const logo=document.querySelector('.b25-header-logo');return logo&&parseFloat(getComputedStyle(logo).fontSize)>14;});}
    assert.ok(!(await many.locator('span').isVisible()),'mobile overflow uses dot');
    assert.ok(!(await profile.getByText('Resepsionis',{exact:true}).isVisible()));
    assert.ok((await page.locator('.b25-global-mobile-header').boundingBox()).height<=80);

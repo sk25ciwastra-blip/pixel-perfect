@@ -1,11 +1,63 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Bell, BellRing, ChevronDown } from 'lucide-react';
 import './adaptive-header.css';
 
 /** Presentation only. All session, role and notification state stays with existing callers. */
 export function MobileHeaderBrand() {
-  return <div className="b25-header-brand">
+  const brandRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const brand = brandRef.current;
+    const wordmark = brand?.querySelector<HTMLElement>('.b25-header-logo');
+    const lockup = brand?.querySelector<HTMLElement>('.b25-header-lockup');
+    const pin = brand?.querySelector<SVGElement>('.b25-brand-lodging');
+    const divider = brand?.querySelector<HTMLElement>('.b25-brand-divider');
+    if (!brand || !wordmark || !lockup || !pin || !divider) return;
+    let disposed = false;
+    // Measure the actual font, not an assumed number of ems. Refit after font
+    // loading or resizing (including PWA orientation changes).
+    const fit = () => {
+      if (disposed || brand.clientWidth === 0) return;
+      const width = brand.clientWidth;
+      const gap = parseFloat(getComputedStyle(lockup).columnGap) || 0;
+      const available = width - pin.getBoundingClientRect().width - divider.getBoundingClientRect().width - gap * 2 - 2;
+      const target = Math.min(20.25, width * .066 + 2.25, width * .074 + .75);
+      wordmark.style.setProperty('--b25-fitted-font', target + 'px');
+      const natural = wordmark.getBoundingClientRect().width;
+      if (natural > available && available > 0) {
+        const size = Math.floor(target * available / natural * 10) / 10;
+        wordmark.style.setProperty('--b25-fitted-font', size + 'px');
+      }
+      brand.setAttribute('data-brand-fitted', 'true');
+    };
+    fit();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
+    observer?.observe(brand);
+    window.addEventListener('resize', fit);
+    document.fonts?.ready.then(fit);
+    document.fonts?.addEventListener('loadingdone', fit);
+    return () => {
+      disposed = true;
+      observer?.disconnect();
+      window.removeEventListener('resize', fit);
+      document.fonts?.removeEventListener('loadingdone', fit);
+    };
+  }, []);
+  return <div ref={brandRef} className="b25-header-brand">
     <div className="b25-header-lockup">
+    <svg className="b25-brand-lodging" viewBox="0 0 32 36" fill="none" aria-hidden="true" focusable="false">
+      <path d="M16 1.8C8.15 1.8 2 7.8 2 15.15c0 7.9 8.35 13.3 12.7 17.3a1.9 1.9 0 0 0 2.6 0C21.65 28.45 30 23.05 30 15.15 30 7.8 23.85 1.8 16 1.8Z" fill="currentColor"/>
+      <circle cx="16" cy="15" r="10.6" fill="#111110"/>
+      <circle cx="16" cy="15" r="10.2" stroke="currentColor" strokeOpacity=".45" strokeWidth=".7"/>
+      <g fill="currentColor">
+        <rect x="7.9" y="9.6" width="2.2" height="12.1" rx=".6"/>
+        <rect x="9.5" y="15.7" width="14.6" height="4.1" rx="1"/>
+        <circle cx="13" cy="13" r="2.25"/>
+        <path d="M17 11.2h2.4a4.7 4.7 0 0 1 4.7 4.7H17Z"/>
+        <rect x="21.8" y="18.8" width="2.3" height="3" rx=".6"/>
+      </g>
+      <ellipse cx="16" cy="35" rx="5.6" ry=".8" fill="currentColor" opacity=".65"/>
+    </svg>
+    <span className="b25-brand-divider" aria-hidden="true"/>
     <div className="b25-header-logo" role="img" aria-label="Baturaden 25 Homestay">
       <span className="b25-brand-name">Baturaden 25</span>
       <span className="b25-brand-homestay">Homestay</span>
@@ -14,7 +66,6 @@ export function MobileHeaderBrand() {
         <path d="m7.5 12 3 3 6-6" fill="none" stroke="#18130c" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
       </svg>
     </div>
-    <span className="b25-header-brand-caption"><span aria-hidden="true"/>MANAJEMEN<span aria-hidden="true"/></span>
     </div>
   </div>;
 }
