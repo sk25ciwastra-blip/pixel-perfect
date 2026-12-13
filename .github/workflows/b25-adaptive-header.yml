@@ -1,0 +1,45 @@
+name: B25 Adaptive Premium Header
+on:
+  pull_request:
+    paths:
+      - 'src/components/adaptive-header*'
+      - 'src/components/kerangka.tsx'
+      - 'src/components/notifikasi-operasional.tsx'
+      - 'scripts/adaptive-header*'
+      - 'qa/adaptive-header.html'
+      - '.github/workflows/b25-adaptive-header.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  header:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: node scripts/notifikasi-operasional-contract.test.mjs
+      - run: bunx tsc --noEmit
+      - run: bun run build
+      - run: |
+          npm install --prefix /tmp/b25-header-playwright --no-save --package-lock=false --ignore-scripts playwright@1.56.1
+          /tmp/b25-header-playwright/node_modules/.bin/playwright install --with-deps chromium
+      - run: bunx vite --config scripts/checkin-success-browser-vite.config.mjs --host 127.0.0.1 --port 4188 --strictPort > /tmp/b25-header-vite.log 2>&1 &
+      - env:
+          B25_PLAYWRIGHT_MODULE: /tmp/b25-header-playwright/node_modules/playwright/index.mjs
+        run: node scripts/adaptive-header-browser.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: adaptive-header-responsive-evidence
+          path: |
+            test-results/adaptive-header/
+            /tmp/b25-header-vite.log
+          if-no-files-found: warn
+          retention-days: 7
