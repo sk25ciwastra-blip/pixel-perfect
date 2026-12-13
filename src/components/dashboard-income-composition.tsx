@@ -7,7 +7,7 @@ export function Donat({ data, totalPemasukan, incomeUnavailable=false, expense }
   const keliling = 2 * Math.PI * r;
   let offset = 0;
   return (
-    <div className="db-analytic-content db-income-composition mt-4 flex min-w-0 flex-1 flex-row items-center gap-4">
+    <div className="db-analytic-content mt-4 flex min-w-0 flex-1 db-income-composition flex-row items-center gap-4">
       <div className="db-analytic-ring relative shrink-0">
         <svg viewBox="0 0 140 140" className="size-full -rotate-90 drop-shadow-[0_0_14px_oklch(0.76_0.115_82/0.25)]">
           <circle cx="70" cy="70" r={r} fill="none" stroke="var(--secondary)" strokeWidth="18" />
