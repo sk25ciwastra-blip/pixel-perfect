@@ -40,11 +40,14 @@ try{for(const width of [320,360,375,390,430,768,1023,1024,1280,1920]){
    assert.ok(l.x+l.width<=b.x-3,`wordmark leaves space before bell at ${width}px: end=${l.x+l.width}, bell=${b.x}`);
    assert.ok(Math.abs(pin.y+pin.height/2-l.y-l.height/2)<1&&Math.abs(divider.y+divider.height/2-l.y-l.height/2)<1,'all vertically centered');
    assert.equal(await page.getByText('MANAJEMEN',{exact:true}).count(),0);
-   assert.equal(await page.locator('.b25-brand-lodging').evaluate(e=>getComputedStyle(e).color),'rgb(248, 247, 243)');
-   assert.equal(await logo.locator('.b25-brand-name').evaluate(e=>getComputedStyle(e).color),'rgb(248, 247, 243)');
-   assert.equal(await logo.locator('.b25-brand-homestay').evaluate(e=>getComputedStyle(e).color),'rgb(233, 193, 111)');
+   assert.equal(await page.locator('.b25-brand-lodging').evaluate(e=>getComputedStyle(e).color),'rgb(242, 242, 239)');
+   assert.equal(await logo.locator('.b25-brand-name').evaluate(e=>getComputedStyle(e).color),'rgb(242, 242, 239)');
+   assert.equal(await logo.locator('.b25-brand-homestay').evaluate(e=>getComputedStyle(e).color),'rgb(233, 198, 118)');
    assert.ok(await logo.locator('.b25-brand-name').evaluate(e=>getComputedStyle(e).textShadow!=='none'),'white dimensional finish');
-   assert.ok(await logo.locator('.b25-brand-homestay').evaluate(e=>getComputedStyle(e).textShadow!=='none'),'gold dimensional finish');
+   assert.ok(await logo.locator('.b25-brand-homestay').evaluate(e=>{const s=getComputedStyle(e);return s.backgroundImage.includes('rgb(240, 208, 138)')&&s.backgroundImage.includes('rgb(226, 191, 111)')&&s.backgroundClip==='text'&&s.filter!=='none';}),'reference gold gradient and depth');
+   assert.ok(await logo.locator('.b25-brand-divider').count()===0,'divider remains outside wordmark');
+   assert.ok(await page.locator('.b25-brand-divider').evaluate(e=>getComputedStyle(e).backgroundImage.includes('rgb(240, 208, 138)')),'divider uses reference palette');
+   assert.ok(await logo.locator('.b25-brand-badge-face').evaluate(e=>{const fill=e.getAttribute('fill');const id=fill?.match(/^url\(#(.+)\)$/)?.[1];const gradient=id&&document.getElementById(id);return !!gradient&&gradient.querySelectorAll('stop').length===3&&getComputedStyle(gradient.querySelector('stop')).stopColor==='rgb(240, 208, 138)'&&e.getAttribute('d').startsWith('M12 1C13.4');}),'rounded reference badge with resolved shared gradient');
    assert.ok(await logo.locator('.b25-brand-verified').evaluate(e=>getComputedStyle(e).filter!=='none'),'dimensional mark');
    assert.ok(await logo.evaluate(e=>{const [a,b,c]=[...e.children].map(x=>x.getBoundingClientRect());const bounds=e.getBoundingClientRect();return a.x>=bounds.x-1&&a.right<=b.x+1&&b.right<=c.x+1&&c.right<=bounds.right+1&&Math.abs(a.y-b.y)<1;}),'wordmark stays on a single line');
    const fontSize=await logo.evaluate(e=>parseFloat(getComputedStyle(e).fontSize));
