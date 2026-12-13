@@ -51,3 +51,7 @@ Baca [Addendum Email dan Aktivasi](ADDENDUM_EMAIL_AKTIVASI_20261214.md). Daftar 
 
 ## P0 keamanan 14 Desember 2026
 Baca [Addendum P0 Security](ADDENDUM_P0_SECURITY_20261214.md) dan [manifest terbaru 63 tabel](B25_LIVE_CATALOG_SNAPSHOT_20261214.json). Patch ACL review-only; jangan jalankan SQL LIVE sebelum backup/restore dan izin khusus Owner.
+
+
+## Persiapan repository Private
+Baca [Addendum aset email dan private repository](ADDENDUM_PRIVATE_REPO_EMAIL_ASSETS_20261214.md). Jangan ubah visibility sebelum uji URL logo publik dan penggantian HTML eksternal selesai.
