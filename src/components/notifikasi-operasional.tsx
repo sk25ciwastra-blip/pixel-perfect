@@ -1,3 +1,4 @@
+import { HeaderNotificationButton } from '@/components/adaptive-header';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Bell, BellRing, CheckCheck, Clock3, Info, ShieldCheck, Settings2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -218,11 +219,7 @@ export function LoncengNotifikasi() {
   }
 
   return <>
-    <button type="button" onClick={() => setOpen(true)} aria-label={`Pusat notifikasi, ${unread} belum dibaca`}
-      className="b25-notice-bell relative grid size-10 shrink-0 place-items-center rounded-full border border-gold/30 bg-background/60 text-gold-light shadow-[0_4px_16px_rgba(0,0,0,.2)] transition hover:border-gold/70 focus-visible:outline-2 focus-visible:outline-gold">
-      {unread ? <BellRing className="size-5" /> : <Bell className="size-5" />}
-      {unread > 0 && <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-extrabold leading-5 text-white">{unread > 99 ? '99+' : unread}</span>}
-    </button>
+    <HeaderNotificationButton unread={unread} onClick={() => setOpen(true)} />
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="b25-notice-dialog max-h-[90dvh] w-[calc(100%-1rem)] max-w-lg overflow-y-auto rounded-[22px] border border-[#d6ba7a]/60 bg-[#171714] p-0 text-[#f6efe0] shadow-[0_25px_80px_rgba(0,0,0,.75)]">
         <div className="bg-gradient-to-br from-[#39301f] via-[#201c16] to-[#151512] px-5 pb-4 pt-5">

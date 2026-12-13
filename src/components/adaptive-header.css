@@ -1,0 +1,26 @@
+/* Shared visual treatment; no session or notification behavior here. */
+.b25-global-mobile-header {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  column-gap:10px;
+  padding:7px 12px;
+  padding-top:max(7px,env(safe-area-inset-top));
+  min-height:58px;
+}
+.b25-header-brand { display:flex; flex-direction:column; align-items:center; width:fit-content; max-width:100%; min-width:0; }
+.b25-header-logo { display:block; width:clamp(112px,36vw,146px); max-width:100%; height:auto; }
+.b25-header-brand-caption { display:flex; align-items:center; justify-content:center; gap:4px; margin-top:2px; color:var(--gold); font-size:7px; font-weight:600; line-height:1.2; letter-spacing:.24em; white-space:nowrap; }
+.b25-header-brand-caption>span { display:block; width:12px; height:1px; background:currentColor; opacity:.55; }
+.b25-header-actions { gap:8px; }
+.b25-header-control { box-sizing:border-box; min-height:44px; border-radius:14px; box-shadow:inset 0 1px 0 color-mix(in oklab,var(--gold) 18%,transparent),0 3px 10px #0003; }
+.b25-header-control:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+.b25-header-bell { width:44px; height:44px; }
+.b25-header-profile { gap:8px; height:44px; padding:3px 10px 3px 5px; max-width:min(100%,240px); }
+.b25-header-actions-compact .b25-header-profile { width:66px; height:44px; justify-content:space-between; padding:4px 7px; gap:4px; }
+.b25-header-notice-count { position:absolute; top:-3px; right:-3px; display:grid; min-width:20px; padding:0 4px; height:20px; place-items:center; border-radius:999px; background:#dc2626; color:#fff; font-size:10px; font-weight:800; line-height:1; }
+.b25-header-actions-compact .b25-header-notice-many { top:2px; right:2px; min-width:9px; width:9px; height:9px; padding:0; box-shadow:0 0 0 2px var(--background); }
+.b25-header-actions-compact .b25-header-notice-many>span { display:none; }
+.b25-header-profile-panel { max-width:calc(100vw - 24px); max-height:calc(100dvh - 80px); overflow-y:auto; }
+@media (min-width:1024px) { .b25-global-mobile-header { display:none; } }
+@media (prefers-reduced-motion:reduce) { .b25-header-control,.b25-header-control * { transition:none!important; transform:none!important; } }
