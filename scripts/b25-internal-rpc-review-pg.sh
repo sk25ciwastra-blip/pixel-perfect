@@ -16,14 +16,14 @@ BEGIN
 END $roles$;
 
 CREATE SCHEMA IF NOT EXISTS auth;
-CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $ SELECT NULLIF(current_setting('request.jwt.claim.sub',true),'')::uuid $;
+CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $uid$ SELECT NULLIF(current_setting('request.jwt.claim.sub',true),'')::uuid $uid$;
 GRANT USAGE ON SCHEMA auth TO authenticated;
 CREATE OR REPLACE FUNCTION public.resolve_housekeeping_transaction(_room_id uuid)
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER
 AS $function$ BEGIN RETURN _room_id; END; $function$;
 CREATE OR REPLACE FUNCTION public.finance_training_is_restricted(_user_id uuid)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER
-AS $function$ BEGIN RETURN _user_id = '00000000-0000-0000-0000-000000000002'::uuid; END; $function$;
+AS $function$ BEGIN RETURN COALESCE(_user_id = '00000000-0000-0000-0000-000000000002'::uuid,false); END; $function$;
 
 CREATE OR REPLACE FUNCTION public.advance_room_cleaning(_room_id uuid, _note text)
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER
@@ -35,10 +35,7 @@ CREATE OR REPLACE FUNCTION public.finance_training_current_user_is_restricted()
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER
 AS $function$ BEGIN RETURN public.finance_training_is_restricted(auth.uid()); END; $function$;
 
-CREATE SCHEMA IF NOT EXISTS auth;
-CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $ SELECT NULLIF(current_setting('request.jwt.claim.sub',true),'')::uuid $;
-GRANT USAGE ON SCHEMA auth TO authenticated;
-CREATE OR REPLACE FUNCTION public.finance_is_booking_operator(_user_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $ SELECT _user_id IS NOT NULL $;
+CREATE OR REPLACE FUNCTION public.finance_is_booking_operator(_user_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $operator$ SELECT _user_id IS NOT NULL $operator$;
 CREATE TABLE public.transaction_extra_guest_events (id integer PRIMARY KEY);
 INSERT INTO public.transaction_extra_guest_events VALUES (1);
 ALTER TABLE public.transaction_extra_guest_events ENABLE ROW LEVEL SECURITY;
