@@ -43,3 +43,7 @@ Setelah **setiap** keputusan Owner atau PR yang di-merge:
 7. Apabila checkpoint sudah lebih tua daripada PR terkini, **perbarui dokumen dahulu** sebelum lanjut kode/desain berikutnya.
 
 **Kalimat penting:** Obrolan ChatGPT boleh berganti; status proyek di GitHub tidak boleh ikut hilang. Arsipkan obrolan lama bila perlu, jangan jadikan penghapusan chat sebagai solusi hilangnya checkpoint.
+
+
+## Addendum 14 Desember 2026 — Email aplikasi
+Baca [Addendum Email dan Aktivasi](ADDENDUM_EMAIL_AKTIVASI_20261214.md). Daftar tertunda resmi hanya untuk pembukaan akses/aktivasi yang memang memerlukan Lovable; jangan masukkan pekerjaan kode atau pengujian yang masih dapat dilakukan secara mandiri.

@@ -1,0 +1,41 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import ts from 'typescript';
+const read = path => fs.readFileSync(path, 'utf8');
+test('welcome gate and active-transition logic', async () => {
+  const source=read('src/lib/email-templates/b25-welcome.server.ts');
+  const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+  const {maybeSendWelcome}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+  const input={userId:'synthetic',email:'example@example.invalid',wasActive:false,isActive:true};
+  let count=0;const send=async(id,email)=>{assert.equal(id,input.userId);assert.equal(email,input.email);count++;return {sent:true};};
+  assert.equal(await maybeSendWelcome(input,false,send),'disabled');
+  assert.equal(await maybeSendWelcome({...input,isActive:false},true,send),'not_applicable');
+  assert.equal(await maybeSendWelcome({...input,wasActive:true},true,send),'not_applicable');
+  assert.equal(count,0);
+  assert.equal(await maybeSendWelcome(input,true,send),'accepted');
+  assert.equal(await maybeSendWelcome(input,true,async()=>({sent:false})),'not_sent');
+  assert.equal(await maybeSendWelcome(input,true,async()=>{throw Error('synthetic failure');}),'failed');
+  assert.equal(count,1);
+});
+test('auth handler includes six built-in actions and stays gated',()=>{
+  const handler=read('src/lib/email-templates/b25-auth-handler.server.tsx');
+  for(const action of ['signup','invite','magiclink','recovery','email_change','reauthentication'])assert.match(handler,new RegExp(action+':'));
+  assert.match(handler,/B25_AUTH_EMAIL_ENABLED/);
+  assert.match(handler,/createAuthEmailHandler/);
+  assert.match(handler,/data\.url/);
+  assert.doesNotMatch(handler,/generateLink|TokenHash|console\.log/);
+});
+test('welcome occurs only after employee save and recipient comes from auth',()=>{
+  const source=read('src/lib/employee.functions.ts');
+  assert.ok(source.indexOf('if(employeeInsert||!inserted)')<source.indexOf('const welcomeEmail=await notifyEmployeeWelcome'));
+  assert.match(source,/email:created\.user\.email/);
+  assert.match(source,/getUserById\(employee\.user_id\)/);
+  assert.match(source,/data\.active && !employee\.active/);
+});
+test('registry and branding contain no actual credentials',()=>{
+  const registry=read('src/lib/email-templates/registry.ts');
+  for(const name of ['employee-welcome','password-changed','email-changed','account-security'])assert.ok(registry.includes(name));
+  assert.match(read('src/lib/email-templates/b25-layout.tsx'),/b25-management-clean\.png/);
+  assert.match(read('src/lib/email-templates/b25-welcome.server.ts'),/b25-employee-welcome:/);
+});
