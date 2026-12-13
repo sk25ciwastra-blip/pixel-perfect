@@ -27,7 +27,7 @@ export function MobileHeaderBrand() {
         const size = Math.floor(target * available / natural * 10) / 10;
         wordmark.style.setProperty('--b25-fitted-font', size + 'px');
       }
-      brand.dataset.brandFitted = 'true';
+      brand.setAttribute('data-brand-fitted', 'true');
     };
     fit();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
