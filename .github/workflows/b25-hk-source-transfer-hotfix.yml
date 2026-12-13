@@ -1,0 +1,38 @@
+name: B25 Housekeeping source room transfer hotfix
+on:
+  pull_request:
+    paths:
+      - 'supabase/pending/20261213_housekeeping_source_room_transfer_HOTFIX_REVIEW_ONLY.sql'
+      - 'scripts/hk-source-transfer-*.sql'
+      - '.github/workflows/b25-hk-source-transfer-hotfix.yml'
+  workflow_dispatch:
+jobs:
+  postgres17:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_fixture_only
+          POSTGRES_DB: hk_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: isolated_fixture_only
+      PGDATABASE: hk_fixture
+    steps:
+      - uses: actions/checkout@v4
+      - name: Isolated baseline and guarded candidate
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f scripts/hk-source-transfer-live-baseline-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 --single-transaction -f supabase/pending/20261213_housekeeping_source_room_transfer_HOTFIX_REVIEW_ONLY.sql
+      - name: Verify actual RPC behavior
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/hk-source-transfer-assertions.sql
