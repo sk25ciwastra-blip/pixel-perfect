@@ -30,3 +30,19 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local-only credentials and private database exports.
+# Existing generated .env is tracked, and checked against a public-only allowlist.
+.env
+.env.*
+!.env.example
+.dev.vars.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.backup
+*.dump
+*.sql.gz
+*.backup.zip
+*-backup*.zip
