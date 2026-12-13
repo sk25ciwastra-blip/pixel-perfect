@@ -5,6 +5,8 @@ on:
       - 'src/lib/email-templates/**'
       - 'src/lib/employee.functions.ts'
       - 'scripts/b25-email-preparation.test.mjs'
+      - 'scripts/b25-email-render.test.tsx'
+      - 'src/routes/lovable/email/auth/**'
       - '.github/workflows/b25-email-preparation.yml'
 jobs:
   email:
@@ -14,4 +16,5 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: node --test scripts/b25-email-preparation.test.mjs
+      - run: bun scripts/b25-email-render.test.tsx
       - run: bunx tsc --noEmit
