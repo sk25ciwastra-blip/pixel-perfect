@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export const MANAGEMENT_LOGO = 'https://app.baturaden25.com/assets/email/b25-management-clean.png';
+export const MANAGEMENT_LOGO = 'https://raw.githubusercontent.com/sk25ciwastra-blip/baturaden25-public-assets/a499e6faba2fc19b5c3300361fa4295f7b124558/email/b25-management-clean.png';
 export const APP_LOGIN = 'https://app.baturaden25.com/auth';
 export const SUPPORT_EMAIL = 'hello@baturaden25.com';
 export function B25Email({ title, category, children }: { title: string; category: string; children: ReactNode }) {

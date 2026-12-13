@@ -1,0 +1,53 @@
+name: B25 Public DNS and Email Assets
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/b25-public-dns-asset-check.yml'
+      - 'scripts/b25-check-public-email-assets.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check public DNS through independent resolvers
+        shell: bash
+        run: |
+          set -u
+          for resolver in 1.1.1.1 8.8.8.8; do
+            for entry in 'baturaden25.com NS' 'baturaden25.com DS' 'baturaden25.com MX' 'app.baturaden25.com A' 'app.baturaden25.com AAAA' 'notify.baturaden25.com NS'; do
+              read -r host type <<< "$entry"
+              echo "DNS $resolver $host $type"
+              dig @"$resolver" "$host" "$type" +time=3 +tries=1 +noall +comments +answer || true
+            done
+          done
+          echo "System resolver"
+          getent ahosts app.baturaden25.com || true
+      - name: Diagnose public HTTPS response without credentials
+        shell: bash
+        run: |
+          set -u
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          for file in b25-management-clean.png b25-daily-weekly.png; do
+            url="https://raw.githubusercontent.com/sk25ciwastra-blip/baturaden25-public-assets/a499e6faba2fc19b5c3300361fa4295f7b124558/email/$file"
+            for mode in default ipv4 ipv6; do
+              flags=()
+              case "$mode" in ipv4) flags=(-4);; ipv6) flags=(-6);; esac
+              echo "HTTPS $file $mode"
+              rm -f "$temp/body"
+              curl "${flags[@]}" --silent --show-error --connect-timeout 8 --max-time 15 --output "$temp/body" --write-out 'HTTP=%{http_code} MIME=%{content_type} BYTES=%{size_download} TLS=%{ssl_verify_result}\n' "$url" || echo "curl failed"
+              if [[ -f "$temp/body" ]]; then
+                echo "Received SHA256: $(sha256sum "$temp/body" | cut -d' ' -f1)"
+                echo "Source SHA256: $(sha256sum "public/assets/email/$file" | cut -d' ' -f1)"
+                file -b --mime-type "$temp/body"
+              fi
+            done
+          done
+      - name: Verify anonymous HTTPS PNG access and source hashes
+        run: node scripts/b25-check-public-email-assets.mjs
