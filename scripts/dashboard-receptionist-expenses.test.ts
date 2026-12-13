@@ -1,6 +1,7 @@
 import {test,expect} from 'bun:test';
 import {readFileSync} from 'node:fs';
 const page=readFileSync('src/routes/index.tsx','utf8');
+const composition=readFileSync('src/components/dashboard-income-composition.tsx','utf8');
 const hook=readFileSync('src/lib/data-live.ts','utf8');
 test('Receptionist uses same RLS-scoped expense data for totals and clickable activities',()=>{
   expect(page).toContain('const canReadDashboardExpenses = isFinanceViewer || isReceptionistActivity');
@@ -9,10 +10,12 @@ test('Receptionist uses same RLS-scoped expense data for totals and clickable ac
   expect(page).toContain('setDetailExpenseId(t.expenseId)');
   expect(page).toContain('financeExpenses.refresh()');
   expect(page).toContain('Pengeluaran Anda hari ini');
-  expect(page).toContain('bukan laba atau saldo kas closing');
+  expect(composition).toContain('bukan laba atau saldo kas closing');
   expect(page).toContain('!financeExpenses.loading && !financeExpenses.error');
   expect(page).toContain('tanggalWib(e.created_at) === hariIni');
-  expect(page).toContain('totalPemasukanHariIni - totalPengeluaranHariIni');
+  expect(page).not.toContain('totalPemasukanHariIni - totalPengeluaranHariIni');
+  expect(page).toContain('amount: totalPengeluaranHariIni');
+  expect(composition).toContain('expense.amount === null');
   expect(page).toContain('db-activity-expense');
   expect(page).toContain('sub: "Pengeluaran"');
   expect(page).toContain('urutkanBarisStatusKamar(buatBarisPantauanStatusKamar(');
