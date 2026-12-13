@@ -7,7 +7,6 @@ import './adaptive-header.css';
 export function MobileHeaderBrand() {
   return <div className="b25-header-brand">
     <img src={logoBaturaden.url} alt="Baturaden 25 Homestay" width={900} height={287} className="b25-header-logo" />
-    <span className="b25-header-brand-caption"><span aria-hidden="true"/>MANAJEMEN<span aria-hidden="true"/></span>
   </div>;
 }
 
