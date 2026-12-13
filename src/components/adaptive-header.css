@@ -9,9 +9,7 @@
   min-height:58px;
 }
 .b25-header-brand { display:flex; flex-direction:column; align-items:center; width:fit-content; max-width:100%; min-width:0; }
-.b25-header-logo { display:block; width:clamp(112px,36vw,146px); max-width:100%; height:auto; }
-.b25-header-brand-caption { display:flex; align-items:center; justify-content:center; gap:4px; margin-top:2px; color:var(--gold); font-size:7px; font-weight:600; line-height:1.2; letter-spacing:.24em; white-space:nowrap; }
-.b25-header-brand-caption>span { display:block; width:12px; height:1px; background:currentColor; opacity:.55; }
+.b25-header-logo { display:block; width:clamp(108px,30vw,124px); max-width:100%; height:auto; }
 .b25-header-actions { gap:8px; }
 .b25-header-control { box-sizing:border-box; min-height:44px; border-radius:14px; box-shadow:inset 0 1px 0 color-mix(in oklab,var(--gold) 18%,transparent),0 3px 10px #0003; }
 .b25-header-control:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
