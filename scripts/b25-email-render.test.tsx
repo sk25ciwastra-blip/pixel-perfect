@@ -9,8 +9,8 @@ for(const action of Object.keys(AUTH_COPY) as LinkAction[]){
  const element=<AuthLinkEmail action={action} url={synthetic}/>;
  const html=await render(element);
  const plain=await render(element,{plainText:true});
- assert.ok(html.includes('https://app.baturaden25.com/assets/email/b25-management-clean.png'));
- assert.doesNotMatch(html,/raw\.githubusercontent\.com/i);
+ assert.ok(html.includes('https://raw.githubusercontent.com/sk25ciwastra-blip/baturaden25-public-assets/a499e6faba2fc19b5c3300361fa4295f7b124558/email/b25-management-clean.png'));
+ assert.doesNotMatch(html,/raw\.githubusercontent\.com\/sk25ciwastra-blip\/pixel-perfect\//i);
  assert.ok(html.includes(synthetic.replaceAll('&','&amp;')));
  assert.ok(html.includes(AUTH_COPY[action].button));
  assert.ok(plain.includes(AUTH_COPY[action].button));
@@ -19,15 +19,15 @@ for(const action of Object.keys(AUTH_COPY) as LinkAction[]){
 await assert.rejects(()=>render(<AuthLinkEmail action="recovery" url="javascript:alert(1)"/>));
 const code=await render(<ReauthenticationEmail token="12345678"/>);
 assert.ok(code.includes('12345678'));
-assert.ok(code.includes('https://app.baturaden25.com/assets/email/b25-management-clean.png'));
-assert.doesNotMatch(code,/raw\.githubusercontent\.com/i);
+assert.ok(code.includes('https://raw.githubusercontent.com/sk25ciwastra-blip/baturaden25-public-assets/a499e6faba2fc19b5c3300361fa4295f7b124558/email/b25-management-clean.png'));
+assert.doesNotMatch(code,/raw\.githubusercontent\.com\/sk25ciwastra-blip\/pixel-perfect\//i);
 await assert.rejects(()=>render(<ReauthenticationEmail token="invalid"/>));
 for(const entry of Object.values(TEMPLATES)){
  const element=React.createElement(entry.component,entry.previewData??{});
  const html=await render(element);
  const plain=await render(element,{plainText:true});
- assert.ok(html.includes('https://app.baturaden25.com/assets/email/b25-management-clean.png'));
- assert.doesNotMatch(html,/raw\.githubusercontent\.com/i);
+ assert.ok(html.includes('https://raw.githubusercontent.com/sk25ciwastra-blip/baturaden25-public-assets/a499e6faba2fc19b5c3300361fa4295f7b124558/email/b25-management-clean.png'));
+ assert.doesNotMatch(html,/raw\.githubusercontent\.com\/sk25ciwastra-blip\/pixel-perfect\//i);
  assert.ok(plain.includes('hello@baturaden25.com'));
  assert.doesNotMatch(html,/<script|<iframe/i);
 }

@@ -40,7 +40,7 @@ test('registry and branding contain no actual credentials',()=>{
   assert.match(read('src/lib/email-templates/b25-welcome.server.ts'),/b25-employee-welcome:/);
 });
 
-test('email logos are bundled PNG assets and use first-party HTTPS',()=>{
+test('email logos are bundled PNG assets and use pinned public branding repository HTTPS',()=>{
   for(const name of ['b25-management-clean.png','b25-daily-weekly.png']){
     const png=fs.readFileSync('public/assets/email/'+name);
     assert.ok(png.length>32);
@@ -48,6 +48,6 @@ test('email logos are bundled PNG assets and use first-party HTTPS',()=>{
     assert.ok(png.readUInt32BE(16)>0 && png.readUInt32BE(20)>0);
   }
   const source=read('src/lib/email-templates/b25-layout.tsx');
-  assert.ok(source.includes('https://app.baturaden25.com/assets/email/b25-management-clean.png'));
-  assert.doesNotMatch(source,/raw\.githubusercontent\.com/);
+  assert.ok(source.includes('https://raw.githubusercontent.com/sk25ciwastra-blip/baturaden25-public-assets/a499e6faba2fc19b5c3300361fa4295f7b124558/email/b25-management-clean.png'));
+  assert.doesNotMatch(source,/raw\.githubusercontent\.com\/sk25ciwastra-blip\/pixel-perfect\//i);
 });
