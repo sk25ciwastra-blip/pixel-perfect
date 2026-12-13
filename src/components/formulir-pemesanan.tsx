@@ -104,12 +104,12 @@ export function FormulirPemesanan({
     window.addEventListener('focus',update);
     return()=>{window.clearInterval(id);window.removeEventListener('focus',update);};
   },[scheduled]);
-  const [methods, setMethods] = useState<MetodePembayaran[]>(['QRIS']);
+  const [methods, setMethods] = useState<MetodePembayaran[]>([]);
   const [nominal, setNominal] = useState<Record<string, string>>({});
   const method = methods[0] ?? '';
   const amount = nominal[method] ?? '0';
-  const setAmount = (v: string) => setNominal(n => ({ ...n, [methods[0] ?? 'QRIS']: v }));
-  const [paymentIdempotencyKeys, setPaymentIdempotencyKeys] = useState<Record<string, string>>(() => ({ QRIS: crypto.randomUUID() }));
+  const setAmount = (v: string) => { const selected = methods[0]; if (selected) setNominal(n => ({ ...n, [selected]: v })); };
+  const [paymentIdempotencyKeys, setPaymentIdempotencyKeys] = useState<Record<string, string>>({});
   function toggleMethod(m: MetodePembayaran) {
     const next = choosePaymentMethods(methods, m, featureFlags.combinedPayment && !offer);
     const adding = !methods.includes(m);
@@ -542,7 +542,7 @@ export function FormulirPemesanan({
       !/^[0-9+]{8,16}$/.test(normalizedPhone) ||
       (!normalizedAddress || normalizedAddress.length > 500)
     ) { setError('Periksa nama, alamat, dan nomor WA (8–16 angka).'); return; }
-    if (methods.length === 0) { setError('Pilih minimal 1 metode pembayaran.'); return; }
+    if (methods.length === 0) { setError('Pilih metode pembayaran sesuai transaksi nyata.'); return; }
     if (methods.length > 1 && !featureFlags.combinedPayment) {
       setError('Pembayaran gabungan belum diaktifkan. Pilih satu metode pembayaran sampai backend siap.');
       return;
@@ -742,7 +742,7 @@ export function FormulirPemesanan({
       packageId !== (offer?.package_id ?? '') ||
       scheduledDate !== (initialSlot?.date ?? '') ||
       scheduledTime !== (initialSlot?.time ?? '') ||
-      methods.length !== 1 || methods[0] !== 'QRIS' ||
+      methods.length !== 0 ||
       Object.values(nominal).some(value => Boolean(value) && value !== '0');
     if (!dirty || (await askConfirmation({ title: 'Perubahan Belum Disimpan', description: 'Perubahan belum disimpan. Yakin ingin menutup formulir?', cancelLabel: 'Lanjutkan Mengisi', confirmLabel: 'Ya, Keluar', danger: true })) !== null) onClose();
   }
@@ -914,7 +914,7 @@ export function FormulirPemesanan({
                 <p role="alert" className="ci-notice text-destructive">
                   Kamar atau paket tidak lagi tersedia untuk waktu ini. Silakan pilih ulang.</p>}
               </section>
-              {!isOffer && <><section className="ci-pane"><h3><CreditCard />Pembayaran</h3><p className="ci-method-label">Metode Pembayaran (maks. {featureFlags.combinedPayment && !offer ? '2' : '1'})</p><div className="ci-methods">{(['Cash', 'QRIS', 'Transfer'] as MetodePembayaran[]).map(m => <Button key={m} type="button" variant="outline" aria-pressed={methods.includes(m)} disabled={!methods.includes(m) && methods.length >= 2} onClick={() => toggleMethod(m)}>{m.toUpperCase()}</Button>)}</div><div className="ci-fields">{methods.map(m => <Bidang key={m} label={`Nominal ${m.toUpperCase()}${mode === 'booking' && minimumDp !== null && m === methods[0] ? ` (DP min. ${rupiah(minimumDp)})` : ''}`}><RupiahInput required min={0} max={total > 0 ? total : undefined} value={nominal[m] ?? '0'} readOnly={mode === 'check_in' && methods.length === 1} onChange={value => setNominal(n => ({ ...n, [m]: value }))} onFocus={event => event.currentTarget.select()} className={fieldClass} /></Bidang>)}</div>{methods.length > 1 && <p className="ci-notice">{featureFlags.combinedPayment ? 'Dua metode dicatat dalam satu transaksi dengan riwayat pembayaran masing-masing.' : 'Pembayaran gabungan belum diaktifkan.'}</p>}</section>
+              {!isOffer && <><section className="ci-pane"><h3><CreditCard />Pembayaran</h3><p className="ci-method-label">Metode Pembayaran (maks. {featureFlags.combinedPayment && !offer ? '2' : '1'})</p><div className="ci-methods">{(['Cash', 'QRIS', 'Transfer'] as MetodePembayaran[]).map(m => <Button key={m} type="button" variant="outline" aria-pressed={methods.includes(m)} disabled={!methods.includes(m) && methods.length >= 2} onClick={() => toggleMethod(m)}>{m.toUpperCase()}</Button>)}</div>{methods.length === 0 && <p className="ci-notice">Pilih metode pembayaran sesuai transaksi nyata.</p>}<div className="ci-fields">{methods.map(m => <Bidang key={m} label={`Nominal ${m.toUpperCase()}${mode === 'booking' && minimumDp !== null && m === methods[0] ? ` (DP min. ${rupiah(minimumDp)})` : ''}`}><RupiahInput required min={0} max={total > 0 ? total : undefined} value={nominal[m] ?? '0'} readOnly={mode === 'check_in' && methods.length === 1} onChange={value => setNominal(n => ({ ...n, [m]: value }))} onFocus={event => event.currentTarget.select()} className={fieldClass} /></Bidang>)}</div>{methods.length > 1 && <p className="ci-notice">{featureFlags.combinedPayment ? 'Dua metode dicatat dalam satu transaksi dengan riwayat pembayaran masing-masing.' : 'Pembayaran gabungan belum diaktifkan.'}</p>}</section>
               <section className="ci-pane"><h3><FileText />Ringkasan Pembayaran</h3><div className="ci-summary"><Baris k="Harga kamar" v={rupiah(selectedPrice)} /><Baris k={`Tamu tambahan (${extra.tambahan} × ${rupiah(extra.tarif)})`} v={rupiah(extra.total)} /><div className="ci-total"><span>Total Tagihan</span><span>{rupiah(total)}</span></div>{methods.map(m => <Baris key={m} k={`Dibayar ${m.toUpperCase()}`} v={rupiah(Math.max(0, Number(nominal[m]) || 0))} />)}<div className="ci-balance"><span>Sisa Tagihan</span><span>{rupiah(Math.max(0, total - paymentTotal))}</span></div></div>{mode === 'booking' && minimumDp !== null && <p className="ci-notice">Minimum DP {setting?.minimum_dp_mode === 'PERCENTAGE' ? `${Number(setting.minimum_dp_value)}%` : 'Owner'}: {rupiah(minimumDp)}</p>}{extra.tambahan > 0 && !extraGuestOn && <p className="ci-notice text-destructive">Biaya tamu tambahan belum dapat disimpan sistem, menunggu persetujuan Owner.</p>}</section></>}
             </div>
             {offer && <label className="ci-notice flex items-center gap-2">
@@ -949,6 +949,7 @@ export function FormulirPemesanan({
             {error && <p role="alert" className="ci-notice text-destructive">{error}</p>}
             <footer className="ci-footer"><p className="ci-reminder"><Info />{isOffer ? 'Kirim rincian harga dan lampiran QRIS resmi secara manual. Nomor TRX belum diterbitkan.' : 'Pastikan paket yang dipilih telah sesuai dengan waktu yang dibutuhkan'}</p><div className={isOffer ? 'ci-footer-actions max-w-full flex-wrap' : 'ci-footer-actions'}><Button type="button" variant="outline" disabled={saving} onClick={requestClose}>Batal</Button><Button type="submit" disabled={saving || (isOffer ? quoteLoading : dataLoading) || !dayModeReady ||
               slotStartMs===null || selectedRoomUnavailable || selectedPackageUnavailable ||
+              (!isOffer && methods.length === 0) ||
               (!offer && !paketUrut.some(pack=>pack.id===packageId))}>{saving ? 'Menyimpan…' : isOffer ? 'Simpan Reservasi & Lihat Kartu' : offer ? 'Verifikasi Pembayaran & Terbitkan TRX' : mode === 'booking' ? 'Booking' : 'Check-in'}</Button></div></footer>
           </form>
         )}
