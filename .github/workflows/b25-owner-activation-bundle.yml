@@ -4,6 +4,8 @@ on:
     paths:
       - 'supabase/owner-activation/review-bundle/**'
       - 'scripts/owner-activation-bundle.test.cjs'
+      - 'drizzle/migrations/**'
+      - 'scripts/hk-finance-0023-dequeue.test.ts'
       - '.github/workflows/b25-owner-activation-bundle.yml'
   workflow_dispatch:
 permissions:
