@@ -47,7 +47,7 @@ export function usePaymentConfirmation() {
       ]);
       const bytes=await generateHistoricalPaymentPdf(data,paymentId,await loadConfirmationPdfAssets());
       if(!active.current||!pdfAccess.current)throw Error('Akses berubah; unduhan dibatalkan.');
-      return ()=>saveHistoricalPaymentPdf(bytes,data.transactionNumber,paymentId);
+      return ()=>saveHistoricalPaymentPdf(bytes,data,paymentId);
     },
     reserveWhatsApp: reserveConfirmationWhatsAppWindow,
     bookingMessage: async (document) => {
