@@ -61,12 +61,13 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
     return lines;
   }
   const pages:PDFPage[]=[];let page!:PDFPage;let y=0;
+  const bodySize=summary?11.5:10.5, strongSize=summary?12.5:11.5, footerSize=summary?9.5:9;
   const footerLines=[
-    ...wrap([data.business.address,data.business.city].filter(Boolean).join(', '),usable,8),
-    ...wrap(CONFIRMATION_WHATSAPP_LABEL+': '+data.business.whatsapp,usable,8),
-    ...wrap(CONFIRMATION_FEEDBACK_LABEL+': '+CONFIRMATION_EMAIL,usable,8),
+    ...wrap([data.business.address,data.business.city].filter(Boolean).join(', '),usable,footerSize),
+    ...wrap(CONFIRMATION_WHATSAPP_LABEL+': '+data.business.whatsapp,usable,footerSize),
+    ...wrap(CONFIRMATION_FEEDBACK_LABEL+': '+CONFIRMATION_EMAIL,usable,footerSize),
   ];
-  const footerHeight=footerLines.length*11+30;
+  const footerHeight=footerLines.length*12+34;
   if(footerHeight>height/3)throw Error('Kontak resmi terlalu panjang untuk dokumen.');
   const bottom=footerHeight+12;
   function center(value:string,at:number,size:number,f=font,color=ink){
@@ -76,27 +77,29 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
   function next(){
     page=pdf.addPage([width,height]);pages.push(page);
     page.drawRectangle({x:0,y:0,width,height,color:white});
-    const logoHeight=pages.length===1?46:29;const logoWidth=Math.min(usable,logoHeight*logo.width/logo.height);
+    const logoHeight=pages.length===1?(summary?62:55):29;const logoWidth=Math.min(usable,logoHeight*logo.width/logo.height);
     page.drawImage(logo,{x:(width-logoWidth)/2,y:height-15-logoHeight,width:logoWidth,height:logoHeight});
     y=height-15-logoHeight-14;
-    for(const t of wrap(title,usable,13,bold)){center(t,y,13,bold);y-=15;}
+    const titleSize=summary?17:14;
+    for(const t of wrap(title,usable,titleSize,bold)){center(t,y,titleSize,bold);y-=titleSize+3;}
     center(summary?'TRANSACTION SUMMARY':presentation.title,y,8,font,muted);y-=12;
-    center('TRANSACTION ID: '+data.transactionNumber,y,9,bold);y-=12;
+    center('TRANSACTION ID: '+data.transactionNumber,y,10,bold);y-=14;
     if(pages.length>1){center('Lanjutan · '+pages.length,y,8,font,muted);y-=11;}
     rule(y,accent);y-=13;
   }
   const need=(h:number)=>{if(y-h<bottom)next();};
-  function section(value:string){need(26);page.drawText(value,{x,y,size:9,font:bold,color:ink});y-=5;rule(y);y-=11;}
+  function section(value:string){need(28);page.drawText(value,{x,y,size:bodySize,font:bold,color:ink});y-=5;rule(y);y-=12;}
   function row(label:string,value:string,emphasis=false){
-    const sz=emphasis?10:9,f=emphasis?bold:font;
+    const sz=emphasis?strongSize:bodySize,f=emphasis?bold:font;
+    const step=sz+3;
     const leftWidth=usable*.40,rightWidth=usable-leftWidth-10;
     const labels=wrap(label,leftWidth,sz,f),values=wrap(value,rightWidth,sz,f);
     const count=Math.max(labels.length,values.length);
     for(let i=0;i<count;i++){
-      need(13);
+      need(step+1);
       if(labels[i])page.drawText(labels[i]!,{x,y,size:sz,font:f,color:emphasis?ink:muted});
       if(values[i])page.drawText(values[i]!,{x:right-f.widthOfTextAtSize(values[i]!,sz),y,size:sz,font:f,color:ink});
-      y-=12;
+      y-=step;
     }
     y-=2;
   }
@@ -131,11 +134,11 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
   section('RIWAYAT PEMBAYARAN');
   if(!data.history.length)row('Belum ada pembayaran','—');
   for(const h of data.history){
-    need(30);
+    need(45);
     const label=h.type==='refund'?'Refund':h.kind==='Deposit (DP)'?(presentation.kind==='BOOKING_FULL'?'Pembayaran penuh':'DP'):h.chargeKind?h.kind:'Pembayaran';
     row(label+' / '+h.method,(h.type==='refund'?'-':'')+money(h.amount));
-    const dates=wrap(when(h.date),usable,8);
-    for(const t of dates){need(10);page.drawText(t,{x,y,size:8,font,color:muted});y-=10;}
+    const dates=wrap(when(h.date)+'  |  Ref: '+h.id,usable,8.5);
+    for(const t of dates){need(11);page.drawText(t,{x,y,size:8.5,font,color:muted});y-=11;}
     rule(y);y-=8;
   }
   const note=summary?'Ringkasan seluruh transaksi. Bukan bukti penerimaan uang baru.':presentation.note;
@@ -144,7 +147,7 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
     page=pages[i]!;
     rule(footerHeight,accent);
     let fy=footerHeight-13;
-    for(const t of footerLines){center(t,fy,8,font,muted);fy-=11;}
+    for(const t of footerLines){center(t,fy,footerSize,font,muted);fy-=12;}
     center('Dibuat: '+data.generatedAt,fy-2,7,font,muted);
     if(pages.length>1)center('Halaman '+(i+1)+' / '+pages.length,8,7,font,muted);
   }

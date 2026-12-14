@@ -85,7 +85,7 @@ export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput): Prom
   const right = A6_WIDTH - 20;
   const usable = right - x;
   page.drawRectangle({ x: 0, y: 0, width: A6_WIDTH, height: A6_HEIGHT, color: paper });
-  page.drawRectangle({ x: 0, y: A6_HEIGHT - 6, width: A6_WIDTH, height: 6, color: accent });
+  page.drawRectangle({ x: 0, y: A6_HEIGHT - 2, width: A6_WIDTH, height: 2, color: accent });
 
   // Preserve the exact official logo used by the existing payment PDF.
   const logoH = 52;
