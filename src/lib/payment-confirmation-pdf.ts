@@ -50,15 +50,13 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
   const logo=await pdf.embedPng(logoPng);
   const width=297*72/25.4,height=210*72/25.4;
   const x=30,right=width-x,usable=right-x;
-  const gutter=30,columnWidth=(usable-gutter)/2;
-  let blockX=x,blockRight=x+columnWidth;
-  const ink=rgb(.10,.10,.10),muted=rgb(.35,.35,.35),line=rgb(.84,.84,.84),white=rgb(1,1,1),accent=rgb(1/255,142/255,253/255);
+  const ink=rgb(.10,.12,.15),muted=rgb(.35,.39,.44),line=rgb(.82,.85,.88),white=rgb(1,1,1),accent=rgb(.02,.35,.65),pale=rgb(.94,.96,.98);
   const money=(v:number)=>confirmationMoney(v).replace(/^Rp\s+/,'Rp');
-  const when=(v:string)=>v==='Not available'?'—':v.replace(/ WIB$/,'').replace(', ','  ·  ').replace(/(\d{2}):(\d{2})/,'$1.$2')+' WIB';
+  const when=(v:string)=>v==='Not available'?'—':v.replace(/ WIB$/,'').replace(/(\d{2}):(\d{2})/,'$1.$2')+' WIB';
   const clean=(v:string)=>v.replace(/[\r\n\t\u0000-\u001f]/g,' ');
   const charsets=new Map<PDFFont,Set<number>>();
-  function wrap(value:string,maxWidth:number,size=9,f=font) {
-    let current='';const lines:string[]=[];
+  function wrap(value:string,maxWidth:number,size:number,f=font){
+    const lines:string[]=[];let current='';
     for(const ch of clean(value)){
       try{
         if(fontBytes){if(!charsets.has(f))charsets.set(f,new Set(f.getCharacterSet()));if(!charsets.get(f)!.has(ch.codePointAt(0)!))throw Error('font');}
@@ -67,134 +65,133 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
         current+=ch;
       }catch{throw Error('Karakter dokumen belum didukung font PDF. Jangan mengganti nama tamu.');}
     }
-    if(current||!lines.length)lines.push(current);
-    return lines;
+    if(current||!lines.length)lines.push(current);return lines;
   }
-  const pages:PDFPage[]=[];const starts:number[]=[];let page!:PDFPage;let y=0,pageIndex=-1;
-  const bodySize=14, strongSize=15, footerSize=12;
-  const footerLines=[
-    ...wrap([data.business.address,data.business.city].filter(Boolean).join(', '),usable,footerSize),
-    ...wrap(CONFIRMATION_WHATSAPP_LABEL+': '+CONFIRMATION_RESERVATION_WHATSAPP,usable,footerSize),
-    ...wrap(CONFIRMATION_FEEDBACK_LABEL+': '+CONFIRMATION_EMAIL,usable,footerSize),
-  ];
-  const footerHeight=footerLines.length*14+29;
-  if(footerHeight>height/3)throw Error('Kontak resmi terlalu panjang untuk dokumen.');
-  const bottom=footerHeight+12;
-  function center(value:string,at:number,size:number,f=font,color=ink){
-    page.drawText(value,{x:(width-f.widthOfTextAtSize(value,size))/2,y:at,size,font:f,color});
-  }
+  const pages:PDFPage[]=[];let page!:PDFPage;let y=0;
+  const bottom=76;
+  function draw(t:string,px:number,py:number,size=12,f=font,color=ink){page.drawText(t,{x:px,y:py,size,font:f,color});}
+  function rect(px:number,py:number,w:number,h:number,fill=white){page.drawRectangle({x:px,y:py,width:w,height:h,color:fill,borderColor:line,borderWidth:.6});}
   function rule(at:number,color=line){page.drawLine({start:{x,y:at},end:{x:right,y:at},color,thickness:.65});}
-  function selectPage(index:number){
-    pageIndex=index;
-    if(pages[index]){
-      page=pages[index]!;
-      y=starts[index]!;
-      return;
-    }
+  const status=data.totals.status==='PAID'?'LUNAS':data.totals.status==='PARTIALLY PAID'?'BELUM LUNAS':'BELUM DIBAYAR';
+  const codes={CHECKIN:'CI',BOOKING_FULL:'BO-LUNAS',BOOKING_DP:'BO-DP',BOOKING_SETTLEMENT:'BO-PELUNASAN',BOOKING_PARTIAL:'BO-SEBAGIAN',SUMMARY:'RINGKASAN'} as const;
+  const kind=summary?'SUMMARY':presentation.kind;
+  function next(){
     page=pdf.addPage([width,height]);pages.push(page);
     page.drawRectangle({x:0,y:0,width,height,color:white});
-    // Use horizontal space instead of stacking the header; the logo stays the
-    // exact physical size used by portrait proofs and the previous summary.
     const logoSize=confirmationLogoSize(logo);
-    page.drawImage(logo,{x,y:height-13-logoSize.height,...logoSize});
-    const headerWidth=usable-logoSize.width-30;
-    const titleSize=20;
-    const heading=(value:string,at:number,size:number,f=bold,color=ink)=>{
-      const lines=wrap(value,headerWidth,size,f);
-      for(const line of lines){page.drawText(line,{x:right-f.widthOfTextAtSize(line,size),y:at,size,font:f,color});at-=size+3;}
-      return at;
-    };
-    y=heading(title,height-30,titleSize);
-    y=heading(summary?'TRANSACTION SUMMARY':presentation.title,y,11,font,muted);
-    y=heading('TRANSACTION ID: '+data.transactionNumber,y,12);
-    y=Math.min(y,height-13-logoSize.height)-6;
-    if(index>0){center('Lanjutan · '+(index+1),y,11,font,muted);y-=15;}
-    rule(y,accent);y-=17;starts[index]=y;
+    page.drawImage(logo,{x,y:height-18-logoSize.height,...logoSize});
+    const idW=285,idX=right-idW;
+    rect(idX,height-65,idW,42);
+    draw('ID TRANSAKSI',idX+12,height-37,9,font,muted);
+    draw(data.transactionNumber,idX+12,height-54,13,bold);
+    const code=codes[kind],codeW=bold.widthOfTextAtSize(code,10)+18;
+    page.drawRectangle({x:right-codeW-9,y:height-55,width:codeW,height:22,color:accent});
+    draw(code,right-codeW,height-48,10,bold,white);
+    y=height-84;rule(y);y-=22;
+    draw(title,x,y,19,bold);
+    const subtitle=summary?'TRANSACTION SUMMARY':presentation.title;
+    draw(subtitle,right-font.widthOfTextAtSize(subtitle,9),y,9,font,muted);
+    y-=15;
+    if(pages.length>1){draw('Lanjutan · '+pages.length,x,y,10,font,muted);y-=15;}
   }
-  function next(){selectPage(pageIndex+1);}
-  const need=(h:number)=>{if(y-h<bottom)next();};
-  function section(value:string){
-    need(30);
-    page.drawText(value,{x:blockX,y,size:14,font:bold,color:ink});
-    y-=6;
-    page.drawLine({start:{x:blockX,y},end:{x:blockRight,y},color:line,thickness:.65});
-    y-=14;
-  }
-  function row(label:string,value:string,emphasis=false,labelFraction=.45){
-    const sz=emphasis?strongSize:bodySize,f=emphasis?bold:font;
-    const step=sz+3,blockWidth=blockRight-blockX;
-    const leftWidth=blockWidth*labelFraction,rightWidth=blockWidth-leftWidth-10;
-    const labels=wrap(label,leftWidth,sz,f),values=wrap(value,rightWidth,sz,f);
-    const count=Math.max(labels.length,values.length);
-    for(let i=0;i<count;i++){
-      need(step+1);
-      if(labels[i])page.drawText(labels[i]!,{x:blockX,y,size:sz,font:f,color:emphasis?ink:muted});
-      if(values[i])page.drawText(values[i]!,{x:blockRight-f.widthOfTextAtSize(values[i]!,sz),y,size:sz,font:f,color:ink});
-      y-=step;
+  function need(h:number){if(y-h<bottom)next();}
+  function section(t:string){need(46);rect(x,y-23,usable,23,pale);draw(t,x+11,y-15,12,bold,accent);y-=23;}
+  // Equal grid cells, fixed type size, continuation pages for extreme inputs.
+  function guestRow(fields:[string,string][]){
+    const cellW=usable/fields.length;
+    const blocks=fields.map(([k,v])=>({k,lines:wrap(v,cellW-22,12,bold)}));
+    const count=Math.max(...blocks.map(b=>b.lines.length));
+    let offset=0;
+    while(offset<count){
+      need(35);
+      const take=Math.max(1,Math.min(count-offset,Math.floor((y-bottom-18)/15)));
+      const h=18+take*15;
+      blocks.forEach((b,i)=>{
+        const px=x+i*cellW;rect(px,y-h,cellW,h);
+        draw(b.k,px+11,y-11,9,font,muted);
+        b.lines.slice(offset,offset+take).forEach((v,j)=>draw(v,px+11,y-25-j*15,12,bold));
+      });y-=h;offset+=take;
     }
-    y-=1;
   }
   next();
   const stayTimes=confirmationStayDisplayTimes(data.times);
-  section('INFORMASI TAMU & MENGINAP');
-  row('Nama lengkap',data.guest.name);
-  if(data.guest.phone)row('No. WhatsApp',data.guest.phone);
-  row('Kamar / Tipe',data.room.number+' / '+data.room.type);
-  row('Paket',[data.package.code,data.package.name].filter(Boolean).join(' / '));
-  row('Jumlah tamu',data.guests.total+' orang / +'+data.guests.extra+' tambahan');
-  row(data.transactionStatus==='booking'?'Jadwal Check-in':'Check-in',when(stayTimes.checkIn));
-  row(stayTimes.actualCheckOut ? 'Check-out Actual' : 'Check-out Due',when(stayTimes.checkOut));
-  const leftEnd={index:pageIndex,y};
-  selectPage(0);blockX=x+columnWidth+gutter;blockRight=right;
-  section('RINCIAN PEMBAYARAN');
-  row('Harga kamar',money(data.totals.room));
-  if(data.totals.extraGuest>0)row('Extra guest',money(data.totals.extraGuest));
-  if(data.charges?.roomTransfer>0)row('Room transfer',money(data.charges.roomTransfer));
-  if(data.charges?.extend>0)row('Extend',money(data.charges.extend));
-  if(data.charges?.overtime>0)row('Overtime',money(data.charges.overtime));
-  row('Total tagihan',money(data.totals.bill),true);
-  if(presentation.dp>0&&presentation.kind!=='BOOKING_FULL')row('DP tercatat',money(presentation.dp));
-  if(presentation.dp>0&&presentation.other>0)row('Pembayaran lanjutan',money(presentation.other));
-  if(data.totals.refunded>0){row('Penerimaan bruto',money(data.totals.grossPaid));row('Refund','-'+money(data.totals.refunded));}
-  row('Total dibayar bersih',money(data.totals.netPaid),true);
-  row('Remaining balance',money(data.totals.remaining),true);
-  if(data.totals.credit>0)row('Kelebihan bayar',money(data.totals.credit));
-  const status=data.totals.status==='PAID'?'LUNAS':data.totals.status==='PARTIALLY PAID'?'BELUM LUNAS':'BELUM DIBAYAR';
-  need(30);page.drawLine({start:{x:blockX,y},end:{x:blockRight,y},color:line,thickness:.65});y-=14;
-  row('STATUS PEMBAYARAN',status,true);
-  const rightEnd={index:pageIndex,y};
-  const end=leftEnd.index>rightEnd.index?leftEnd:rightEnd.index>leftEnd.index?rightEnd:{index:leftEnd.index,y:Math.min(leftEnd.y,rightEnd.y)};
-  selectPage(end.index);y=end.y-13;blockX=x;blockRight=right;
-  section('RIWAYAT PEMBAYARAN');
-  if(!data.history.length)row('Belum ada pembayaran','—');
-  for(const h of data.history){
-    const label=h.type==='refund'?'Refund':h.kind==='Deposit (DP)'?(presentation.kind==='BOOKING_FULL'?'Pembayaran penuh':'DP'):h.chargeKind?h.kind:'Pembayaran';
-    const description=label+' / '+h.method;
-    const amount=(h.type==='refund'?'-':'')+money(h.amount);
-    const detail=when(h.date)+'  |  Ref: '+h.id;
-    const descLines=wrap(description,usable*.29,13,bold);
-    const detailLines=wrap(detail,usable*.49,12);
-    const amountLines=wrap(amount,usable*.19,14,bold);
-    const count=Math.max(descLines.length,detailLines.length,amountLines.length);
-    need(count*16+8);
-    for(let j=0;j<count;j++){
-      need(18);
-      if(descLines[j])page.drawText(descLines[j]!,{x,y,size:13,font:bold,color:ink});
-      if(detailLines[j])page.drawText(detailLines[j]!,{x:x+usable*.30,y,size:12,font,color:muted});
-      if(amountLines[j])page.drawText(amountLines[j]!,{x:right-bold.widthOfTextAtSize(amountLines[j]!,14),y,size:14,font:bold,color:ink});
-      y-=16;
-    }
-    rule(y+3);y-=7;
+  section('Informasi Tamu');
+  guestRow([['Nama Tamu',data.guest.name],['No. WhatsApp',data.guest.phone??'Tidak tersedia'],['No. Kamar',data.room.number]]);
+  guestRow([['Tipe Kamar',data.room.type],['Paket',data.package.name],['Jumlah Tamu',data.guests.total+' Orang'+(data.guests.extra?' / +'+data.guests.extra:'')]]);
+  guestRow([[data.transactionStatus==='booking'?'Jadwal Check-in':'Check-in',when(stayTimes.checkIn)],[stayTimes.actualCheckOut ? 'Check-out Aktual (Check-out Actual)' : 'Batas Check-out (Check-out Due)',when(stayTimes.checkOut)]]);
+  y-=10;
+  section('Detail Pembayaran');
+  const cols=[.19,.245,.115,.25,.20],starts=cols.map((_,i)=>x+usable*cols.slice(0,i).reduce((s,n)=>s+n,0));
+  const widths=cols.map(v=>v*usable);
+  function tableHeader(){
+    need(22);rect(x,y-21,usable,21,pale);
+    ['Jenis','Waktu Pembayaran','Metode','Dilayani oleh','Jumlah'].forEach((t,i)=>draw(t,starts[i]!+8,y-14,10,bold));y-=21;
   }
-  const note=summary?'Ringkasan seluruh transaksi. Bukan bukti penerimaan uang baru.':presentation.note;
-  for(const t of wrap(note,usable,11)){need(14);page.drawText(t,{x,y,size:11,font,color:muted});y-=14;}
+  tableHeader();
+  for(const h of data.history){
+    const label=h.type==='refund'?'Refund':h.kind==='Deposit (DP)'?(kind==='BOOKING_FULL'?'Booking Lunas':'Booking DP'):h.chargeKind?h.kind:kind==='CHECKIN'?'Check-in':kind==='BOOKING_SETTLEMENT'?'Pelunasan Booking':'Pembayaran';
+    const values=[label,when(h.date),h.method.toUpperCase(),h.type==='refund'?'—':h.servedBy??'Belum tersedia',(h.type==='refund'?'-':'')+money(h.amount)];
+    const lines=values.map((t,i)=>wrap(t,widths[i]!-16,11,i===4?bold:font));
+    const count=Math.max(...lines.map(l=>l.length));
+    let offset=0;
+    while(offset<count){
+      if(y-24<bottom){next();section('Detail Pembayaran · Lanjutan');tableHeader();}
+      const take=Math.max(1,Math.min(count-offset,Math.floor((y-bottom-8)/14)));
+      const hgt=take*14+8;rect(x,y-hgt,usable,hgt);
+      lines.forEach((ls,i)=>ls.slice(offset,offset+take).forEach((t,j)=>{const f=i===4?bold:font;draw(t,i===4?right-8-f.widthOfTextAtSize(t,11):starts[i]!+8,y-14-j*14,11,f);}));
+      y-=hgt;offset+=take;
+    }
+  }
+  if(!data.history.length){need(23);rect(x,y-23,usable,23);draw('Belum ada pembayaran',x+10,y-15,11);y-=23;}
+  y-=9;
+  const charges:[string,number][]=[['Harga kamar',data.totals.room]];
+  if(data.totals.extraGuest>0)charges.push(['Extra guest / Tamu tambahan',data.totals.extraGuest]);
+  if(data.charges?.roomTransfer>0)charges.push(['Room transfer / Pindah kamar',data.charges.roomTransfer]);
+  if(data.charges?.extend>0)charges.push(['Extend',data.charges.extend]);
+  if(data.charges?.overtime>0)charges.push(['Overtime',data.charges.overtime]);
+  const totals:[string,number][]=[['Total Tagihan',data.totals.bill]];
+  if(presentation.dp>0&&kind!=='BOOKING_FULL')totals.push(['DP Diterima',presentation.dp]);
+  if(presentation.dp>0&&presentation.other>0)totals.push(['Pelunasan / Pembayaran lanjutan',presentation.other]);
+  if(data.totals.refunded>0)totals.push(['Refund',-data.totals.refunded]);
+  if(data.totals.credit>0)totals.push(['Kelebihan bayar',data.totals.credit]);
+  const rows=Math.max(charges.length,totals.length);
+  const totalH=rows*15+16;
+  need(totalH+49);
+  rect(x,y-totalH,usable,totalH);
+  for(let i=0;i<rows;i++){
+    const at=y-15-i*15;
+    for(const [entry,px,rpx] of [[charges[i],x+11,x+usable/2-15],[totals[i],x+usable/2+12,right-11]] as const){
+      if(entry){draw(entry[0],px,at,10,font,muted);const m=money(entry[1]);draw(m,rpx-bold.widthOfTextAtSize(m,11),at,11,bold);}
+    }
+  }
+  y-=totalH;
+  const paid=kind==='BOOKING_DP'?'DP Diterima':kind==='BOOKING_SETTLEMENT'?'Total Pembayaran Diterima':'Total Dibayar';
+  rect(x,y-44,usable,44,pale);
+  draw(paid,x+12,y-16,11,bold,accent);
+  draw(money(data.totals.netPaid),x+12,y-35,19,bold,accent);
+  const rem=money(data.totals.remaining);
+  const remainLabel=data.totals.remaining>0?'Sisa Pelunasan / Remaining balance':'Sisa Tagihan / Remaining balance';
+  draw(remainLabel,right-12-font.widthOfTextAtSize(remainLabel,10),y-14,10,font,muted);
+  draw(rem,right-12-bold.widthOfTextAtSize(rem,19),y-35,19,bold);
+  const statusX=x+usable*.49-bold.widthOfTextAtSize(status,12)/2;
+  draw(status,statusX,y-27,12,bold,data.totals.status==='PAID'?rgb(.08,.40,.22):accent);y-=44;
+  // Payment references are retained in the document, on continuation pages when required.
+  const refs=data.history.map(h=>h.id).join(' / ');
+  if(refs){const lines=wrap('Ref: '+refs,usable,8);for(const t of lines){need(12);draw(t,x,y-10,8,font,muted);y-=12;}}
+  if(summary){need(13);draw('Ringkasan seluruh transaksi. Bukan bukti penerimaan uang baru.',x,y-10,9,font,muted);y-=13;}
   for(let i=0;i<pages.length;i++){
-    page=pages[i]!;
-    rule(footerHeight,accent);
-    let fy=footerHeight-13;
-    for(const t of footerLines){center(t,fy,footerSize,font,muted);fy-=14;}
-    center('Dibuat: '+data.generatedAt,fy-2,9,font,muted);
-    if(pages.length>1)center('Halaman '+(i+1)+' / '+pages.length,8,9,font,muted);
+    page=pages[i]!;rule(64,accent);
+    const fields=[['Alamat',[data.business.address,data.business.city].filter(Boolean).join(', ')],[CONFIRMATION_WHATSAPP_LABEL,CONFIRMATION_RESERVATION_WHATSAPP],[CONFIRMATION_FEEDBACK_LABEL,CONFIRMATION_EMAIL]];
+    const fw=usable/3;
+    fields.forEach(([label,value],j)=>{
+      const px=x+j*fw+8;draw(label,px,49,9,font,muted);
+      const ls=wrap(value,fw-16,10,bold);
+      if(ls.length>3)throw Error('Kontak resmi terlalu panjang.');
+      ls.forEach((t,k)=>draw(t,px,35-k*11,10,bold));
+      if(j>0)page.drawLine({start:{x:px-9,y:19},end:{x:px-9,y:55},color:line,thickness:.6});
+    });
+    draw('Dibuat: '+data.generatedAt,x,7,8,font,muted);
+    if(pages.length>1)draw('Halaman '+(i+1)+' / '+pages.length,right-80,7,8,font,muted);
   }
   return pdf.save();
 }
