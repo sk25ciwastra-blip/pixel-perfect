@@ -565,3 +565,37 @@ test('operational payment proof exposes PDF and thermal only; no JPG production 
   expect(time).toContain('Batas sebelumnya');
   expect(time).toContain('Biaya ditagihkan');
 });
+
+test('individual historical PDF contains only selected payment, real logo, contact, and safe historical disclaimer', async () => {
+  const {generateHistoricalPaymentPdf,selectHistoricalPayment}=await import('../src/lib/payment-history-proof');
+  const doc=buildPaymentConfirmation(fixture());
+  expect(selectHistoricalPayment(doc,'p1').title).toBe('PEMBAYARAN BOOKING (DP)');
+  expect(selectHistoricalPayment(doc,'p2').title).toBe('PEMBAYARAN LANJUTAN BOOKING');
+  const pdf=await PDFDocument.load(await generateHistoricalPaymentPdf(doc,'p2',{logoPng:logo}));
+  expect(pdf.getPageCount()).toBe(1);
+  expect(pdf.getPage(0).getWidth()).toBeLessThan(pdf.getPage(0).getHeight());
+  const rendered=await pdfText(pdf);
+  for(const value of ['PEMBAYARAN LANJUTAN BOOKING','BTRDTRX-000025','42.000','QRIS','Fixture official contact','Salinan riwayat pembayaran'])expect(rendered).toContain(value);
+  expect(rendered).not.toContain('38.000');
+  expect(rendered).not.toContain('80.000');
+  expect(rendered).not.toContain('Fixture Type');
+  expect(()=>selectHistoricalPayment(doc,'missing')).toThrow('tidak ditemukan');
+});
+
+test('individual payment download revalidates access before saving, rejects foreign ID and cancellation',async()=>{
+  const doc={...buildPaymentConfirmation(fixture()),ledgerRevision:'fixture'};
+  let saves=0,validations=0,denied=false;
+  const actions=createPaymentConfirmationActions({
+    changed:()=>{},thermalEnabled:()=>false,refreshCheckIn:async()=>{throw Error('unused')},
+    load:async()=>doc,download:async()=>()=>{},
+    downloadPayment:async(_data,id)=>{expect(id).toBe('p2');return()=>{saves++;}},
+    revalidate:async()=>{validations++;if(denied)throw Error('access denied');},
+    print:async()=>{},reserveWhatsApp:()=>({close:()=>{},navigate:()=>{}}),
+  });
+  await actions.downloadPayment('tx','p2');
+  expect([saves,validations]).toEqual([1,1]);
+  await expect(actions.downloadPayment('tx','foreign')).rejects.toThrow('tidak cocok');
+  denied=true;
+  await expect(actions.downloadPayment('tx','p2')).rejects.toThrow('access denied');
+  expect(saves).toBe(1);
+});
