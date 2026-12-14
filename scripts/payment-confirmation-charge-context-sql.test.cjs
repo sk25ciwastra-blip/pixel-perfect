@@ -170,6 +170,8 @@ test('local PostgreSQL: role/Training/transaction authorization, RLS isolation, 
       assert.equal(crypto.createHash('sha256').update(sql).digest('hex'),hash);
       assert.ok(pack.includes(sql),'Unmodified tracked SQL must be embedded');
     }
+    // Reset the isolated fixture only; the original baseline SQL uses CREATE FUNCTION.
+    await db.exec('DROP FUNCTION public.read_payment_confirmation_refunds(uuid)');
     await db.exec(fs.readFileSync('supabase/pending/20261112175446_payment_confirmation_refunds.sql','utf8'));
     await db.exec("CREATE SCHEMA drizzle; CREATE TABLE drizzle.__drizzle_migrations(id serial PRIMARY KEY,hash text NOT NULL,created_at bigint); INSERT INTO drizzle.__drizzle_migrations(hash,created_at) VALUES ('9667b9c32d0d922b3e7112632e55af68a4d1d01bafd9acf14c46a341e64e4c64',1796707694176);");
     const state=async()=> (await db.query("SELECT (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM public.payments p) AS payments,(SELECT jsonb_agg(to_jsonb(t) ORDER BY t.id) FROM public.transactions t) AS transactions,(SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM public.finance_charge_events c) AS charges,(SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id) FROM public.finance_refunds r) AS refunds,(SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id) FROM public.payment_receipts r) AS receipts,(SELECT jsonb_agg(to_jsonb(e) ORDER BY e.user_id) FROM public.employees e) AS employees")).rows;
