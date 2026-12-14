@@ -1,3 +1,4 @@
+import { CONFIRMATION_EMAIL } from './payment-confirmation-pdf';
 import { paymentProofFilename } from './payment-confirmation-filename';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
@@ -72,6 +73,7 @@ export async function generateHistoricalPaymentPdf(data:PaymentConfirmation,paym
   center(data.business.name,9,bold);
   center([data.business.address,data.business.city].filter(Boolean).join(', '),8,regular,muted);
   center('WhatsApp: '+data.business.whatsapp,8,regular,muted);
+  center('Email: '+CONFIRMATION_EMAIL,8,regular,muted);
   if(y<12)throw Error('Informasi bukti terlalu panjang untuk A6.');
   return pdf.save();
 }
