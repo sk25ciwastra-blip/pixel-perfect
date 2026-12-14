@@ -16,6 +16,7 @@ export type ConfirmationDocument = PaymentConfirmation & {
   ledgerRevision: string;
   sourceGuestId?: string;
   sourcePaymentDigest?: string;
+  sourceChargeContext?: string;
 };
 export type ConfirmationDependencies = {
   refreshCheckIn: (id: string, number: string) => Promise<RefreshedCheckIn>;
