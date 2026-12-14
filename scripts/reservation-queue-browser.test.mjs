@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { build } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
 
 const root = process.cwd();
 const dir = fs.mkdtempSync(path.join(root, '.b25-reservation-browser-'));
@@ -99,7 +100,7 @@ run().then(result=>parent.postMessage(result,'*')).catch(error=>parent.postMessa
 `);
   const out = path.join(dir, 'dist');
   await build({
-    configFile: false, root, plugins:[tailwindcss()],
+    configFile: false, root, plugins:[react(),tailwindcss()],
     resolve:{alias:[
       {find:'@/integrations/supabase/client',replacement:mock},
       {find:'@',replacement:path.join(root,'src')}
