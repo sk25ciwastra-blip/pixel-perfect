@@ -1,4 +1,4 @@
-import { CONFIRMATION_EMAIL, CONFIRMATION_RESERVATION_WHATSAPP, CONFIRMATION_WHATSAPP_LABEL, CONFIRMATION_FEEDBACK_LABEL } from './payment-confirmation-pdf';
+import { confirmationLogoSize, CONFIRMATION_EMAIL, CONFIRMATION_RESERVATION_WHATSAPP, CONFIRMATION_WHATSAPP_LABEL, CONFIRMATION_FEEDBACK_LABEL } from './payment-confirmation-pdf';
 import { paymentProofFilename } from './payment-confirmation-filename';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
@@ -19,13 +19,15 @@ export type StayTimeMiniPdfInput = {
   chargeTotal: number;
 };
 
-const A6_WIDTH = 105 * 72 / 25.4;
-const A6_HEIGHT = 148 * 72 / 25.4;
+const A5_WIDTH = 148 * 72 / 25.4;
+const A5_HEIGHT = 210 * 72 / 25.4;
+const sy = 210/148;
+const fontScale = 1.35;
 const formatRupiah = (amount: number) => new Intl.NumberFormat('id-ID', {
   style: 'currency', currency: 'IDR', maximumFractionDigits: 0,
 }).format(amount);
 
-/** One-page A6 receipt for the NEW Overtime/Extend settlement only.
+/** One-page A5 receipt for the NEW Overtime/Extend settlement only.
  * Uses existing authenticated Frontdesk/Owner and full-ledger digest checks.
  * This read-only renderer never recharges, issues or stores a receipt. */
 export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput): Promise<void> {
@@ -74,54 +76,54 @@ export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput): Prom
         pdf.embedFont(StandardFonts.HelveticaBold),
       ]);
   const image = await pdf.embedPng(logoPng);
-  const page = pdf.addPage([A6_WIDTH, A6_HEIGHT]);
+  const page = pdf.addPage([A5_WIDTH, A5_HEIGHT]);
   const paper = rgb(1, 1, 1);
   const ink = rgb(0.10, 0.10, 0.10);
   const navy = rgb(0.08, 0.08, 0.08);
   const muted = rgb(0.35, 0.35, 0.35);
   const accent = rgb(1/255, 142/255, 253/255);
   const line = rgb(0.84, 0.84, 0.84);
-  const x = 20;
-  const right = A6_WIDTH - 20;
+  const x = 28;
+  const right = A5_WIDTH - 28;
   const usable = right - x;
-  page.drawRectangle({ x: 0, y: 0, width: A6_WIDTH, height: A6_HEIGHT, color: paper });
-  page.drawRectangle({ x: 0, y: A6_HEIGHT - 2, width: A6_WIDTH, height: 2, color: accent });
+  page.drawRectangle({ x: 0, y: 0, width: A5_WIDTH, height: A5_HEIGHT, color: paper });
+  page.drawRectangle({ x: 0, y: A5_HEIGHT - 2, width: A5_WIDTH, height: 2, color: accent });
 
   // Preserve the exact official logo used by the existing payment PDF.
-  const logoH = 52;
-  const logoW = Math.min(155, logoH * image.width / image.height);
-  page.drawImage(image, { x: (A6_WIDTH - logoW) / 2, y: 359, width: logoW, height: logoH });
+  const logoSize = confirmationLogoSize(image);
+  page.drawImage(image, { x: (A5_WIDTH - logoSize.width) / 2, y: A5_HEIGHT - 13 - logoSize.height, ...logoSize });
   const center = (value: string, y: number, size: number, isBold = false, color = ink) => {
     const font = isBold ? bold : regular;
-    const width = font.widthOfTextAtSize(value, size);
-    if (width > usable) throw new Error('Teks dokumen terlalu panjang untuk format A6.');
-    page.drawText(value, { x: (A6_WIDTH - width) / 2, y, size, font, color });
+    const width = font.widthOfTextAtSize(value, size*fontScale);
+    if (width > usable) throw new Error('Teks dokumen terlalu panjang untuk format A5.');
+    page.drawText(value, { x: (A5_WIDTH - width) / 2, y: y*sy, size: size*fontScale, font, color });
   };
   const fit = (value: string, maxWidth: number, start = 9, isBold = false) => {
     const font = isBold ? bold : regular;
     let size = start;
-    while (size > 6.6 && font.widthOfTextAtSize(value, size) > maxWidth) size -= 0.25;
-    if (font.widthOfTextAtSize(value, size) > maxWidth) {
-      throw new Error('Teks dokumen terlalu panjang untuk format A6.');
+    while (size > 6.6 && font.widthOfTextAtSize(value, size*fontScale) > maxWidth) size -= 0.25;
+    if (font.widthOfTextAtSize(value, size*fontScale) > maxWidth) {
+      throw new Error('Teks dokumen terlalu panjang untuk format A5.');
     }
     return size;
   };
   const pair = (label: string, value: string, y: number, emphasize = false) => {
-    const size = fit(value, usable * 0.54, emphasize ? 11 : 8.8, emphasize);
-    page.drawText(label, { x, y, size: emphasize ? 9.1 : 8.4, font: emphasize ? bold : regular, color: emphasize ? navy : muted });
-    page.drawText(value, { x: right - (emphasize ? bold : regular).widthOfTextAtSize(value, size),
-      y: y - (emphasize ? 0.6 : 0), size, font: emphasize ? bold : regular, color: emphasize ? navy : ink });
+    const size = fit(value, usable * 0.54, emphasize ? 14 : 8.8, emphasize);
+    const labelSize=fit(label,usable*.44,emphasize?9.1:8.4,emphasize);
+    page.drawText(label, { x, y: y*sy, size: labelSize*fontScale, font: emphasize ? bold : regular, color: emphasize ? navy : muted });
+    page.drawText(value, { x: right - (emphasize ? bold : regular).widthOfTextAtSize(value, size*fontScale),
+      y: (y - (emphasize ? 0.6 : 0))*sy, size: size*fontScale, font: emphasize ? bold : regular, color: emphasize ? navy : ink });
   };
-  const rule = (y: number) => page.drawLine({ start: { x, y }, end: { x: right, y }, thickness: 0.7, color: line });
+  const rule = (y: number) => page.drawLine({ start: { x, y: y*sy }, end: { x: right, y: y*sy }, thickness: 0.7, color: line });
 
-  center('BUKTI PEMBAYARAN ' + kindLabel.toUpperCase(), 342, 9.5, true, navy);
+  center('BUKTI PEMBAYARAN ' + kindLabel.toUpperCase(), 350, 11, true, navy);
   rule(334);
   pair('ID Transaksi', document.transactionNumber, 318);
   pair('Kamar', document.room.number + ' / ' + document.room.type, 300);
   const guestName = document.guest.name.replace(/[\r\n\t]+/g, ' ').trim();
   const nameSize = fit(guestName, usable, 10.5, true);
-  page.drawText('Nama tamu', { x, y: 279, size: 8.2, font: regular, color: muted });
-  page.drawText(guestName, { x, y: 264, size: nameSize, font: bold, color: ink });
+  page.drawText('Nama tamu', { x, y: 279*sy, size: 8.2*fontScale, font: regular, color: muted });
+  page.drawText(guestName, { x, y: 264*sy, size: nameSize*fontScale, font: bold, color: ink });
   rule(252);
 
   const deadline = new Intl.DateTimeFormat('id-ID', {
