@@ -178,7 +178,7 @@ export function TambahTamuAction({
         addedCount: paidGuestCount, currentGuestCount: finalGuestCount,
         chargeTotal: confirmedCharge,
       });
-      setActionMessage('PDF ringkas ukuran A6 berhasil disiapkan. Periksa folder unduhan.');
+      setActionMessage('PDF ringkas ukuran A5 berhasil disiapkan. Periksa folder unduhan.');
     } catch (failure) {
       setActionMessage(failure instanceof Error ? failure.message : 'Bukti Digital PDF gagal diunduh.');
     } finally { setActionBusy(''); }
@@ -259,7 +259,7 @@ export function TambahTamuAction({
               {receiptStatus === 'not_required' && <p className="extra-guest-success-note">Tidak ada biaya tambahan, sehingga tidak ada struk pembayaran baru.</p>}
               <div className="extra-guest-success-actions">
                 <Button type="button" variant="outline" className="extra-guest-success-pdf" disabled={Boolean(actionBusy) || confirmedCharge <= 0 || !newPaymentIds.length || !digitalProof.pdfAvailable} onClick={() => void downloadPdf()}>
-                  <FileText className="size-5"/>{actionBusy === 'pdf' ? 'Mengunduh…' : 'Unduh PDF A6'}
+                  <FileText className="size-5"/>{actionBusy === 'pdf' ? 'Mengunduh…' : 'Unduh PDF A5'}
                 </Button>
                 <Button type="button" variant="outline" className="extra-guest-success-print"
                   disabled={Boolean(actionBusy) || busy || confirmedCharge === 0 || !newPaymentIds.length}

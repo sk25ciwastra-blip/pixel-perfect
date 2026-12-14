@@ -114,13 +114,13 @@ async function pdfText(pdf: PDFDocument) {
   }
   return result;
 }
-test('real portrait PDF, official logo, one page when it fits, full multipage history', async () => {
+test('real landscape PDF, official logo, one page when it fits, full multipage history', async () => {
   const data = buildPaymentConfirmation(fixture());
   const bytes = await generatePaymentConfirmationPdf(data, logo);
   expect(new TextDecoder().decode(bytes.slice(0, 8))).toStartWith('%PDF-');
   const pdf = await PDFDocument.load(bytes);
   expect(pdf.getPageCount()).toBe(1);
-  expect(pdf.getPage(0).getWidth()).toBeLessThan(pdf.getPage(0).getHeight());
+  expect(pdf.getPage(0).getWidth()).toBeGreaterThan(pdf.getPage(0).getHeight());
   expect(await pdfText(pdf)).toContain('BUKTI PELUNASAN BOOKING');
   expect(await pdfText(pdf)).toContain('hello@baturaden25.com');
   expect(await pdfText(pdf)).toContain('0811669805');
@@ -128,7 +128,7 @@ test('real portrait PDF, official logo, one page when it fits, full multipage hi
   expect(await pdfText(pdf)).toContain('BTRDTRX-000025');
   expect(pdf.getPage(0).node.Resources()?.toString()).toContain('XObject');
   const summary = await PDFDocument.load(await generatePaymentConfirmationPdf(data, logo, undefined, true));
-  expect(summary.getPage(0).getWidth()).toBeCloseTo(210*72/25.4,2);
+  expect(summary.getPage(0).getWidth()).toBeCloseTo(297*72/25.4,2);
   expect(await pdfText(summary)).toContain('RINGKASAN TRANSAKSI');
   expect(confirmationDownloadFilename(data,'pdf',true)).toStartWith('RINGKASAN-');
   data.history = Array.from({ length: 205 }, (_, i) => ({ ...data.history[0]!, id: `p${i}`, method: `METHOD-${String(i).padStart(3, '0')}` }));
@@ -137,7 +137,9 @@ test('real portrait PDF, official logo, one page when it fits, full multipage hi
   const text = await pdfText(many);
   for (let i = 0; i < 205; i++) expect(text).toContain(`METHOD-${String(i).padStart(3, '0')}`);
   data.guest.name = 'A'.repeat(12000);
-  expect((await PDFDocument.load(await generatePaymentConfirmationPdf(data, logo))).getPageCount()).toBeGreaterThan(many.getPageCount());
+  const longNamePdf=await PDFDocument.load(await generatePaymentConfirmationPdf(data, logo));
+  expect(longNamePdf.getPageCount()).toBeGreaterThan(1);
+  expect((await pdfText(longNamePdf)).replace(/\s/g,'').match(/A{20,}/g)?.join('').length).toBe(12000);
   data.guest.name = '中文';
   await expect(generatePaymentConfirmationPdf(data, logo)).rejects.toThrow('font PDF');
 });

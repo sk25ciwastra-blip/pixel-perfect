@@ -53,7 +53,7 @@ async function save(name:string,bytes:Uint8Array,width:number,height:number){
  expect(pdf.getPage(0).node.Resources()?.toString()).toContain('XObject');
  writeFileSync(dir+'/'+name,bytes);
 }
-test('generate eight actual portrait payment PDF previews (synthetic ledger)',async()=>{
+test('generate eight actual mixed landscape and portrait payment PDF previews (synthetic ledger)',async()=>{
  mkdirSync(dir,{recursive:true});
  for(const kind of ['CI','BO-LUNAS','BO-DP','BO-PELUNASAN','RINGKASAN']){
   const input=fixture();
@@ -69,7 +69,7 @@ test('generate eight actual portrait payment PDF previews (synthetic ledger)',as
   const data=buildPaymentConfirmation(input);
   const filename=confirmationDownloadFilename(data,'pdf',summary);
   expect(filename).toBe(kind+'-DEWI-7890-BTRDTRX-000025.pdf');
-  await save(filename,await generatePaymentConfirmationPdf(data,logoPng,fontBytes,summary),summary?210:148,summary?297:210);
+  await save(filename,await generatePaymentConfirmationPdf(data,logoPng,fontBytes,summary),297,210);
  }
  const create=URL.createObjectURL;
  const revoke=URL.revokeObjectURL;
@@ -96,7 +96,7 @@ test('generate eight actual portrait payment PDF previews (synthetic ledger)',as
    const code=kind==='extra_guest'?'EG':kind==='overtime'?'OT':'ET';
    expect(capturedName).toBe(code+'-DEWI-7890-BTRDTRX-000025.pdf');
    if(!captured)throw Error('Actual PDF download was not captured');
-   await save(capturedName,new Uint8Array(await (captured as Blob).arrayBuffer()),105,148);
+   await save(capturedName,new Uint8Array(await (captured as Blob).arrayBuffer()),148,210);
   }
   expect(revalidated).toBe(3);
  }finally{

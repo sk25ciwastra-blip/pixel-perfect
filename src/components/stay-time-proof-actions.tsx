@@ -39,9 +39,9 @@ export function StayTimeProofActions({ transactionId, transactionNumber, result,
         extendPackage: result.extendPackage,
         chargeTotal: result.charge,
       });
-      setMessage('PDF A6 sudah disiapkan. Periksa folder unduhan.');
+      setMessage('PDF A5 sudah disiapkan. Periksa folder unduhan.');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'PDF A6 belum berhasil diunduh.');
+      setMessage(error instanceof Error ? error.message : 'PDF A5 belum berhasil diunduh.');
     } finally {
       setActionBusy('');
     }
@@ -68,7 +68,7 @@ export function StayTimeProofActions({ transactionId, transactionNumber, result,
   return <div className="co-proof-area">
     {proofAvailable ? <div className="co-proof-buttons">
       <Button type="button" variant="outline" disabled={Boolean(actionBusy)} onClick={() => void downloadPdf()}>
-        <FileText className="size-5"/>{actionBusy === 'pdf' ? 'Mengunduh…' : 'Unduh PDF A6'}
+        <FileText className="size-5"/>{actionBusy === 'pdf' ? 'Mengunduh…' : 'Unduh PDF A5'}
       </Button>
       <Button type="button" variant="outline" disabled={Boolean(actionBusy)} onClick={() => void printReceipt()}>
         <Printer className="size-5"/>{actionBusy === 'print' ? 'Menyiapkan…' : 'Cetak Struk 58 mm'}
