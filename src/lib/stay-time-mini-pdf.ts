@@ -1,4 +1,4 @@
-import { CONFIRMATION_EMAIL, CONFIRMATION_WHATSAPP_LABEL, CONFIRMATION_FEEDBACK_LABEL } from './payment-confirmation-pdf';
+import { CONFIRMATION_EMAIL, CONFIRMATION_RESERVATION_WHATSAPP, CONFIRMATION_WHATSAPP_LABEL, CONFIRMATION_FEEDBACK_LABEL } from './payment-confirmation-pdf';
 import { paymentProofFilename } from './payment-confirmation-filename';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
@@ -165,7 +165,7 @@ export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput): Prom
   rule(56);
   const contact = [document.business.address, document.business.city].filter(Boolean).join(', ');
   if (contact) center(contact, 47, fit(contact, usable, 7.8), false, muted);
-  if (document.business.whatsapp) center(CONFIRMATION_WHATSAPP_LABEL + ': ' + document.business.whatsapp, 35, fit(CONFIRMATION_WHATSAPP_LABEL + ': ' + document.business.whatsapp, usable, 7.6), false, muted);
+  center(CONFIRMATION_WHATSAPP_LABEL + ': ' + CONFIRMATION_RESERVATION_WHATSAPP, 35, fit(CONFIRMATION_WHATSAPP_LABEL + ': ' + CONFIRMATION_RESERVATION_WHATSAPP, usable, 7.6), false, muted);
   center(CONFIRMATION_FEEDBACK_LABEL + ': ' + CONFIRMATION_EMAIL, 24, 7.6, false, muted);
   const ref = input.paymentIds.map(id => id.slice(-8).toUpperCase()).join(' / ');
   center('Ref. Pembayaran ' + ref, 12, fit('Ref. Pembayaran ' + ref, usable, 6.8), false, muted);

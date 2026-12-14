@@ -21,7 +21,7 @@ function fixture(): ConfirmationInput {
       { id: 'p1', transaction_id: 'tx', amount: 40000, created_at: '2026-11-12T06:00:00+07:00', kind: 'dp', method: 'QRIS' },
     ],
     refunds: [], refundsComplete: true, canReadGuestPhone: true,
-    business: { name: 'Baturaden 25 Homestay', address: 'Jl. Baturaden Raya No. 25, Ciwastra', city: 'Kota Bandung', whatsapp: '0811669805' },
+    business: { name: 'Baturaden 25 Homestay', address: 'Jl. Baturaden Raya No. 25, Ciwastra', city: 'Kota Bandung', whatsapp: '0811669505' },
     generatedAt: '2026-11-12T07:14:00+07:00',
   };
 }

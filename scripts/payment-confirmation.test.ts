@@ -123,6 +123,8 @@ test('real portrait PDF, official logo, one page when it fits, full multipage hi
   expect(pdf.getPage(0).getWidth()).toBeLessThan(pdf.getPage(0).getHeight());
   expect(await pdfText(pdf)).toContain('BUKTI PELUNASAN BOOKING');
   expect(await pdfText(pdf)).toContain('hello@baturaden25.com');
+  expect(await pdfText(pdf)).toContain('0811669805');
+  expect(await pdfText(pdf)).not.toContain('Fixture official contact');
   expect(await pdfText(pdf)).toContain('BTRDTRX-000025');
   expect(pdf.getPage(0).node.Resources()?.toString()).toContain('XObject');
   const summary = await PDFDocument.load(await generatePaymentConfirmationPdf(data, logo, undefined, true));
@@ -581,7 +583,7 @@ test('individual historical PDF contains only selected payment, real logo, conta
   expect(pdf.getPageCount()).toBe(1);
   expect(pdf.getPage(0).getWidth()).toBeLessThan(pdf.getPage(0).getHeight());
   const rendered=await pdfText(pdf);
-  for(const value of ['PEMBAYARAN LANJUTAN BOOKING','BTRDTRX-000025','42.000','QRIS','Fixture official contact','hello@baturaden25.com','Salinan riwayat pembayaran'])expect(rendered).toContain(value);
+  for(const value of ['PEMBAYARAN LANJUTAN BOOKING','BTRDTRX-000025','42.000','QRIS','0811669805','hello@baturaden25.com','Salinan riwayat pembayaran'])expect(rendered).toContain(value);
   expect(rendered).not.toContain('38.000');
   expect(rendered).not.toContain('80.000');
   expect(rendered).not.toContain('Fixture Type');

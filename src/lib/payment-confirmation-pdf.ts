@@ -7,6 +7,9 @@ import { confirmationDownloadFilename } from './payment-confirmation-filename';
 // Exact bundled copy of the official public brand asset (Git blob 19fad2e474a0c947e8ff1e0d6ffa234cfe824375).
 export const CONFIRMATION_LOGO = '/assets/email/b25-daily-weekly.png';
 export const CONFIRMATION_EMAIL = 'hello@baturaden25.com';
+// Owner-approved public contact; older ACTIVE templates contain 0811669505.
+// Display only: keep original template identity intact for ledger revalidation.
+export const CONFIRMATION_RESERVATION_WHATSAPP = '0811669805';
 export const CONFIRMATION_WHATSAPP_LABEL = 'Reservasi & Informasi (24 Jam)';
 export const CONFIRMATION_FEEDBACK_LABEL = 'Kritik & Saran';
 
@@ -64,7 +67,7 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
   const bodySize=summary?11:10, strongSize=summary?12:11, footerSize=summary?9.5:9;
   const footerLines=[
     ...wrap([data.business.address,data.business.city].filter(Boolean).join(', '),usable,footerSize),
-    ...wrap(CONFIRMATION_WHATSAPP_LABEL+': '+data.business.whatsapp,usable,footerSize),
+    ...wrap(CONFIRMATION_WHATSAPP_LABEL+': '+CONFIRMATION_RESERVATION_WHATSAPP,usable,footerSize),
     ...wrap(CONFIRMATION_FEEDBACK_LABEL+': '+CONFIRMATION_EMAIL,usable,footerSize),
   ];
   const footerHeight=footerLines.length*11+30;

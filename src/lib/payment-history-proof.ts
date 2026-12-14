@@ -1,4 +1,4 @@
-import { CONFIRMATION_EMAIL, CONFIRMATION_WHATSAPP_LABEL, CONFIRMATION_FEEDBACK_LABEL } from './payment-confirmation-pdf';
+import { CONFIRMATION_EMAIL, CONFIRMATION_RESERVATION_WHATSAPP, CONFIRMATION_WHATSAPP_LABEL, CONFIRMATION_FEEDBACK_LABEL } from './payment-confirmation-pdf';
 import { paymentProofFilename } from './payment-confirmation-filename';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
@@ -72,7 +72,7 @@ export async function generateHistoricalPaymentPdf(data:PaymentConfirmation,paym
   rule();
   center(data.business.name,9,bold);
   center([data.business.address,data.business.city].filter(Boolean).join(', '),8,regular,muted);
-  center(CONFIRMATION_WHATSAPP_LABEL+': '+data.business.whatsapp,8,regular,muted);
+  center(CONFIRMATION_WHATSAPP_LABEL+': '+CONFIRMATION_RESERVATION_WHATSAPP,8,regular,muted);
   center(CONFIRMATION_FEEDBACK_LABEL+': '+CONFIRMATION_EMAIL,8,regular,muted);
   if(y<12)throw Error('Informasi bukti terlalu panjang untuk A6.');
   return pdf.save();

@@ -29,6 +29,8 @@ jobs:
             pdftoppm -r 160 -png -singlefile "$pdf" "${pdf%.pdf}"
             pdftotext "$pdf" "${pdf%.pdf}.txt"
             grep -q 'hello@baturaden25.com' "${pdf%.pdf}.txt"
+            grep -q '0811669805' "${pdf%.pdf}.txt"
+            if grep -q '0811669505' "${pdf%.pdf}.txt"; then exit 1; fi
           done
           test "$(find artifacts/b25-receipt-preview -name '*.pdf' | wc -l)" -eq 8
       - uses: actions/upload-artifact@v4
