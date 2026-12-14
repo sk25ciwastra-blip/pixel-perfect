@@ -1,0 +1,23 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const crypto=require('node:crypto');
+const root='supabase/owner-activation/review-bundle/';const m=JSON.parse(fs.readFileSync(root+'manifest.json','utf8'));
+test('review bundle pins exact source bytes, not rewritten SQL',()=>{
+ assert.equal(m.state,'REVIEW_ONLY_NO_GO');assert.equal(m.items.length,6);
+ for(const x of m.items){
+  const b=fs.readFileSync(root+x.file);
+  const sha=crypto.createHash('sha1').update(Buffer.from('blob '+b.length+'\0')).update(b).digest('hex');
+  assert.equal(sha,x.gitBlobSha,x.name);
+ }
+ assert.deepEqual(m.items.map(x=>x.item),['+1','06','03','04','02','01']);
+ assert.deepEqual(m.nonSql.map(x=>x.item),['05','07']);
+ const journal=JSON.parse(fs.readFileSync('drizzle/migrations/meta/_journal.json','utf8'));
+ assert.equal(journal.entries.at(-1).idx,24);
+ assert.equal(journal.entries.at(-1).tag,'0024_payment_confirmation_staff_names');
+ assert.equal(new Set(m.items.map(x=>x.proposed)).size,6);
+});
+test('no activation statements for gated functions',()=>{
+ const hk=fs.readFileSync(root+m.items[2].file,'utf8');
+ const walk=fs.readFileSync(root+m.items[4].file,'utf8');
+ assert.doesNotMatch(hk,/UPDATE\s+public\.hk_linen_policy_config\s+SET\s+enforce_ready\s*=\s*true/i);
+ assert.doesNotMatch(walk,/UPDATE\s+b25_limited_walkin\.config\s+SET\s+enabled\s*=\s*true/i);
+ assert.match(walk,/insert into b25_limited_walkin\.config values\(true,false\)/i);
+});
