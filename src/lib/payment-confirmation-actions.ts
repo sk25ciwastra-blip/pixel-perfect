@@ -24,7 +24,8 @@ export type ConfirmationDependencies = {
   /** Optional fast final check. When absent, retain the old full-reload guard. */
   revalidate?: (data: ConfirmationDocument) => Promise<void>;
   download: (data: ConfirmationDocument) => Promise<() => void>;
-  downloadJpg: (data: ConfirmationDocument) => Promise<() => void>;
+  /** Legacy isolated-test adapter only; the production hook no longer wires JPG. */
+  downloadJpg?: (data: ConfirmationDocument) => Promise<() => void>;
   reserveWhatsApp: () => ConfirmationWhatsAppWindow;
   bookingMessage?: (data: ConfirmationDocument) => Promise<string>;
   print: (number: string) => Promise<void>;
@@ -96,6 +97,7 @@ export function createPaymentConfirmationActions(deps: ConfirmationDependencies)
     } finally { busy = false; }
   }
   async function downloadJpg(transactionId: string) {
+    if (!deps.downloadJpg) throw new Error('Format JPG tidak tersedia. Gunakan PDF.');
     if (busy) throw new Error('Dokumen sedang disiapkan.');
     const current = generation;
     busy = true;
@@ -147,7 +149,7 @@ export function createPaymentConfirmationActions(deps: ConfirmationDependencies)
   /** Explicit PDF/JPG workflow. The legacy PDF-only action remains intact. */
   async function openDigitalWhatsApp(transactionId: string) {
     const saved = digital;
-    if (!saved || saved.document.transactionId !== transactionId) throw new Error('Unduh PDF atau JPG transaksi ini dahulu.');
+    if (!saved || saved.document.transactionId !== transactionId) throw new Error(deps.downloadJpg ? 'Unduh PDF atau JPG transaksi ini dahulu.' : 'Unduh PDF transaksi ini dahulu.');
     if (busy) throw new Error('Dokumen sedang disiapkan.');
     const current = generation;
     busy = true;
