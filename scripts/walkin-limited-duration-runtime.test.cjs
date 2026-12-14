@@ -73,6 +73,10 @@ test('isolated quote, consent, payment, audit, retry, role and schedule guards',
  await db.exec("reset role; update b25_limited_walkin.quotes set expires_at=now()-interval '1 second' where id='"+expired.quote_id+"'; set role authenticated");
  assert.equal((await reconcile(expired,80)).status,'EXPIRED_NOT_COMMITTED');
  await assert.rejects(commit(expired,true,80),/kedaluwarsa/);
+ const priceQuote=await quote();
+ await db.exec("reset role; update public.package_room_type_prices set weekend_price=110000; set role authenticated");
+ await assert.rejects(commit(priceQuote,true,85),/melebihi tagihan|dibayar lunas|Jadwal atau harga berubah/);
+ await db.exec("reset role; update public.package_room_type_prices set weekend_price=100000; set role authenticated");
  const q=await quote(); await assert.rejects(commit(q,false),/Persetujuan/);
  await actor(2); await assert.rejects(commit(q),/Penawaran durasi/); await assert.rejects(reconcile(q),/Penawaran tidak ditemukan/);
  await actor(1); await assert.rejects(commit(q,true,61,99999),/dibayar lunas/);

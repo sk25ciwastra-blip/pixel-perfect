@@ -126,6 +126,21 @@ BEGIN
   PERFORM 1 FROM public.rooms WHERE id = _room_id AND active FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Kamar tidak aktif atau tidak tersedia'; END IF;
   -- Recompute after acquiring the room lock, before changing occupancy.
+  -- Re-read and lock the authoritative pricing rows after the room lock.
+  -- Never compare the quote with a stale pre-lock price. No price proration.
+  SELECT CASE WHEN authoritative_day_mode = 'weekday' THEN pr.weekday_price ELSE pr.weekend_price END
+    INTO selected_price
+    FROM public.rooms r JOIN public.room_types rt ON rt.id=r.room_type_id
+    JOIN public.packages p ON p.id=_package_id AND p.active
+    JOIN public.package_room_type_prices pr ON pr.package_id=p.id AND pr.pricing_group=rt.pricing_group
+    WHERE r.id=_room_id
+    FOR SHARE OF p,rt,pr;
+  IF NOT FOUND OR selected_price IS NULL OR selected_price::text IN ('NaN','Infinity','-Infinity')
+     OR selected_price<=0 OR selected_price+extra_charge IS DISTINCT FROM q.total_price
+     OR selected_price+extra_charge IS DISTINCT FROM payment_total THEN
+    RAISE EXCEPTION 'Jadwal atau harga berubah; konfirmasi ulang';
+  END IF;
+  total_price:=selected_price+extra_charge;
   SELECT t.started_at,t.ends_at INTO current_started,current_normal_end FROM public.calculate_package_stay_times(_package_id,clock_timestamp()) t;
   SELECT * INTO current_booking FROM b25_limited_walkin.next_booking(_room_id,current_started,current_normal_end);
   IF NOT FOUND OR current_booking.booking_id IS DISTINCT FROM q.booking_id OR current_booking.deadline IS DISTINCT FROM q.deadline OR current_started>=q.deadline OR clock_timestamp()>=q.expires_at OR total_price IS DISTINCT FROM q.total_price OR public.get_operational_day_mode((current_started AT TIME ZONE 'Asia/Jakarta')::date) IS DISTINCT FROM authoritative_day_mode THEN RAISE EXCEPTION 'Jadwal atau harga berubah; konfirmasi ulang'; END IF;
