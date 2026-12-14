@@ -43,13 +43,13 @@ export async function downloadExtraGuestMiniPdf(input: ExtraGuestMiniPdfInput): 
   }
   const history = input.paymentIds.map(id => {
     const entry = document.history.find(item => item.id === id && item.type === 'payment');
-    if (!entry || !Number.isSafeInteger(entry.amount) || entry.amount <= 0) {
+    if (!entry || entry.chargeKind !== 'extra_guest' || !entry.chargeEventId || !Number.isSafeInteger(entry.amount) || entry.amount <= 0) {
       throw new Error('Referensi pembayaran Tambah Tamu tidak ditemukan pada ledger resmi.');
     }
     return entry;
   });
   const paymentTotal = history.reduce((sum, item) => sum + item.amount, 0);
-  if (paymentTotal !== input.chargeTotal) {
+  if (paymentTotal !== input.chargeTotal || new Set(history.map(h => h.chargeEventId)).size !== 1) {
     throw new Error('Nominal pembayaran tambahan tidak cocok dengan ledger resmi.');
   }
 
@@ -122,13 +122,18 @@ export async function downloadExtraGuestMiniPdf(input: ExtraGuestMiniPdfInput): 
   page.drawText(guestName, { x, y: 264, size: nameSize, font: bold, color: ink });
   rule(252);
 
-  pair('Tamu ditambahkan', '+' + input.addedCount + ' orang', 236);
-  pair('Total tamu sekarang', input.currentGuestCount + ' orang', 220);
-  rule(207);
-  page.drawText('RINCIAN PEMBAYARAN', { x, y: 190, size: 9.2, font: bold, color: navy });
-  history.forEach((payment, index) => {
-    const y = 174 - index * 16;
-    pair(payment.method.toUpperCase(), formatRupiah(payment.amount), y);
+  const before=input.currentGuestCount-input.addedCount;
+  const billable=Math.max(input.currentGuestCount-2,0)-Math.max(before-2,0);
+  pair('Tamu sebelumnya',before+' orang',239);
+  pair('Tamu ditambahkan','+'+input.addedCount+' orang',224);
+  pair('Total tamu sekarang',input.currentGuestCount+' orang',209);
+  if(billable>0 && Number.isSafeInteger(input.chargeTotal/billable))
+    pair('Biaya tamu tambahan',billable+' x '+formatRupiah(input.chargeTotal/billable),194);
+  const dates=[...new Set(history.map(p=>p.date))];
+  pair(dates.length===1?'Waktu pembayaran':'Pembayaran terakhir',history[history.length-1]!.date,179);
+  rule(166);
+  history.forEach((payment,index)=>{
+    pair(payment.method.toUpperCase(),formatRupiah(payment.amount),153-index*14);
   });
   rule(135);
   pair('TOTAL DITERIMA', formatRupiah(input.chargeTotal), 116, true);
