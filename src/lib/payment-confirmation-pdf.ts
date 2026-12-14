@@ -60,7 +60,7 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
     if(current||!lines.length)lines.push(current);
     return lines;
   }
-  const pages:PDFPage[]=[];let page:PDFPage;let y=0;
+  const pages:PDFPage[]=[];let page!:PDFPage;let y=0;
   const footerLines=[
     ...wrap([data.business.address,data.business.city].filter(Boolean).join(', '),usable,8),
     ...wrap(CONFIRMATION_WHATSAPP_LABEL+': '+data.business.whatsapp,usable,8),
