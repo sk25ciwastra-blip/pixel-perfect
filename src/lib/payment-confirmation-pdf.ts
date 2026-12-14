@@ -180,7 +180,7 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
   if(summary){need(13);draw('Ringkasan seluruh transaksi. Bukan bukti penerimaan uang baru.',x,y-10,9,font,muted);y-=13;}
   for(let i=0;i<pages.length;i++){
     page=pages[i]!;rule(64,accent);
-    const fields=[['Alamat',[data.business.address,data.business.city].filter(Boolean).join(', ')],[CONFIRMATION_WHATSAPP_LABEL,CONFIRMATION_RESERVATION_WHATSAPP],[CONFIRMATION_FEEDBACK_LABEL,CONFIRMATION_EMAIL]];
+    const fields: [string,string][]=[['Alamat',[data.business.address,data.business.city].filter(Boolean).join(', ')],[CONFIRMATION_WHATSAPP_LABEL,CONFIRMATION_RESERVATION_WHATSAPP],[CONFIRMATION_FEEDBACK_LABEL,CONFIRMATION_EMAIL]];
     const fw=usable/3;
     fields.forEach(([label,value],j)=>{
       const px=x+j*fw+8;draw(label,px,49,9,font,muted);
