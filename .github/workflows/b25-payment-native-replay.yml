@@ -1,0 +1,46 @@
+name: B25 Native PostgreSQL payment migration replay
+on:
+  pull_request:
+    paths:
+      - 'drizzle/migrations/**'
+      - 'supabase/pending/20261112175446_payment_confirmation_refunds.sql'
+      - '.github/workflows/b25-payment-native-replay.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: ['17', '18']
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:${{ matrix.pg }}
+        env:
+          POSTGRES_PASSWORD: test-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Replay exact SQL using matching native psql (synthetic baseline only)
+        env:
+          CID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec "$CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN;"
+          docker cp supabase/pending/20261112175446_payment_confirmation_refunds.sql "$CID":/tmp/baseline.sql
+          docker cp drizzle/migrations/0023_payment_confirmation_charge_context.sql "$CID":/tmp/0023.sql
+          docker cp drizzle/migrations/0024_payment_confirmation_staff_names.sql "$CID":/tmp/0024.sql
+          docker exec "$CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -f /tmp/baseline.sql
+          cat > /tmp/check.sql <<'SQL'
+          SELECT md5(prosrc) AS body_hash, pg_get_userbyid(proowner) AS owner, prosecdef, provolatile, proconfig, has_function_privilege('authenticated',oid,'EXECUTE') AS authenticated,has_function_privilege('anon',oid,'EXECUTE') AS anon,has_function_privilege('service_role',oid,'EXECUTE') AS service_role FROM pg_proc WHERE oid='public.read_payment_confirmation_refunds(uuid)'::regprocedure;
+          SQL
+          docker cp /tmp/check.sql "$CID":/tmp/check.sql
+          docker exec "$CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 --single-transaction -f /tmp/check.sql -f /tmp/0023.sql -f /tmp/check.sql -f /tmp/0024.sql -f /tmp/check.sql

@@ -1,0 +1,112 @@
+{
+  "state": "READ_ONLY_EVIDENCE",
+  "observedDate": "2026-12-14",
+  "mainCommit": "970ea2c82b9bd8020f353edfc696f5dfd7a4c593",
+  "entries": [
+    {
+      "created_at": 1790567917357,
+      "hash": "54479684359fc2c082e4303047d23c57a7d579700e9e72797871c1a6acdb0e07"
+    },
+    {
+      "created_at": 1790567949052,
+      "hash": "7558a91335e452adb0f0e563cda527b60c14b10c1ec4c04df1df6866395bccf2"
+    },
+    {
+      "created_at": 1790568063938,
+      "hash": "21fdb20d95838df6dc543df0cae28c96c99d2ae1f858878a37a9149d2892e889"
+    },
+    {
+      "created_at": 1790568140953,
+      "hash": "20ea512337b56f86b2b41faceeb4903c459b37ffdb7dcfb17564a6780b792d50"
+    },
+    {
+      "created_at": 1790568174308,
+      "hash": "57f488dbe36a1c4949c721ee7beb23668c2b4a9f92b8c232d771ac8bf4cffd5d"
+    },
+    {
+      "created_at": 1790899725065,
+      "hash": "801c51c75bcccdca6546451004324161d90c7f55947e37ed8261cbb931ddc540"
+    },
+    {
+      "created_at": 1792769178207,
+      "hash": "52f30ee3129c780ae3925c32a8adc99de7ff0ab73c4661fd9f0d772ae51646f3"
+    },
+    {
+      "created_at": 1792791432980,
+      "hash": "5cd28b2c4d0a1b3ecd674cbaa82b8957934c14cdb86ab6f8022bf37aed773a43"
+    },
+    {
+      "created_at": 1792791812094,
+      "hash": "249336cc9abf43c63427c68c7529536e7fa2e1c2713914895f508f52b576eb26"
+    },
+    {
+      "created_at": 1794767080280,
+      "hash": "07ae5f56766dba5632c30b3dabb51b6aa8a5fc163e46a6beed18e78d03e39080"
+    },
+    {
+      "created_at": 1794768425689,
+      "hash": "44fd43ae8a49374ffb8800b980a2a0323cdcdcc7b1d7d73a07ecd57561baea19"
+    },
+    {
+      "created_at": 1794770420387,
+      "hash": "09b3f61b455cabd4e88793a4d4924d87e304be7f69c31e5daaa294cded3eb38c"
+    },
+    {
+      "created_at": 1796219676566,
+      "hash": "0832f5160b17169f96e6d96580a9dd512a9fa4db6b29cb05e2298fb735e9c38e"
+    },
+    {
+      "created_at": 1796233393863,
+      "hash": "e149b649836debcf8a3ac42b2904a83920cb89173175fb8b5c3849f8fa7fa94f"
+    },
+    {
+      "created_at": 1796233728475,
+      "hash": "0afeb9e9d7384de30c93e24f5d254f2be99fc65a9fc75d7f893f2cfb309512d0"
+    },
+    {
+      "created_at": 1796234064055,
+      "hash": "3a37071416e0eda36f0981742e709f9e08343fd6ac81a19a926b131f553d498a"
+    },
+    {
+      "created_at": 1796235900000,
+      "hash": "5a9eca867b17b31bc5209126a73e30f487bbbf4d5a5d1c2acbf8fbd1d29946c9"
+    },
+    {
+      "created_at": 1796246100000,
+      "hash": "2e9369eeaf7931083d9f251315b1168d12d1ade07927d78349591a7f16e01888"
+    },
+    {
+      "created_at": 1796558400000,
+      "hash": "9fa868831d7b3af5023849bc3762209f7b1348834567e97ac81f8eae4e352187"
+    },
+    {
+      "created_at": 1796562000000,
+      "hash": "57d3d040bbdfa0c9577231935816f9e590b77b18208e6f517f6c9870190e1e84"
+    },
+    {
+      "created_at": 1796565600000,
+      "hash": "4d1daef5fdc65e042711b65bac162bf8ce8ebc26bb573ae11f1874eea7bc4ee7"
+    },
+    {
+      "created_at": 1796688000000,
+      "hash": "639a0d0e35cae81e05400d0ca9e1b84d6234166fcad12cd42270647520bb9cac"
+    },
+    {
+      "created_at": 1796707694176,
+      "hash": "9667b9c32d0d922b3e7112632e55af68a4d1d01bafd9acf14c46a341e64e4c64"
+    }
+  ],
+  "sourceCorrection": {
+    "tag": "0015_finance_auto_deposit_final_snapshot",
+    "oldGitBlob": "8b0acaecea2a779264b865eb73b41b99a82a93e3",
+    "newGitBlob": "e4d52fd8e930af4a2e1935db24faa1a6819155cd",
+    "oldSha256": "f59573201ef43a9de5de4e1cbdf3aa796048bb6854703bc6d6e1a1bef8b7cdbe",
+    "expectedSha256": "3a37071416e0eda36f0981742e709f9e08343fd6ac81a19a926b131f553d498a",
+    "change": "append single final LF; no SQL semantics changed"
+  },
+  "observedFunctionBodyHashes": {
+    "finance_auto_closing_preview(uuid)": "cc877f89cdb709231126d6acc2098276",
+    "close_finance_cash_session_auto(uuid,text)": "df1421914fd10a2431a4af16ef0b3013",
+    "create_finance_auto_deposit(uuid,uuid)": "fc7d6f6e7efa6de3a996245d25f0e825"
+  }
+}

@@ -1,0 +1,52 @@
+name: B25 atomic SQL Editor candidate (synthetic envelope)
+on:
+  pull_request:
+    paths:
+      - 'supabase/owner-activation/B25_ATOMIC_SQL_EDITOR_CANDIDATE_REVIEW_ONLY.sql'
+      - 'scripts/test_b25_atomic_sql_editor.py'
+      - '.github/workflows/b25-atomic-sql-editor-candidate.yml'
+      - 'drizzle/migrations/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: ['17','18']
+    services:
+      postgres:
+        image: postgres:${{ matrix.pg }}
+        env:
+          POSTGRES_PASSWORD: test-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check exact bytes and rollback/success/replay using two real migrations and five synthetic stand-ins
+        env:
+          CID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          python3 scripts/test_b25_atomic_sql_editor.py /tmp/b25-sql-editor
+          cp supabase/pending/20261112175446_payment_confirmation_refunds.sql /tmp/b25-sql-editor/baseline.sql
+          docker cp /tmp/b25-sql-editor "$CID":/tmp/b25
+          run_sql() { docker exec "$CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -f "/tmp/b25/$1"; }
+          run_sql init.sql
+          run_sql baseline.sql
+          if run_sql failure.sql > /tmp/failure.log 2>&1; then echo "Unexpected success"; exit 1; fi
+          grep 'intentional late failure' /tmp/failure.log
+          run_sql verify-rollback.sql
+          run_sql crlf.sql
+          run_sql verify-success.sql
+          if run_sql success.sql > /tmp/replay.log 2>&1; then echo "Unexpected replay success"; exit 1; fi
+          grep 'B25 journal mismatch: STOP' /tmp/replay.log
+          run_sql verify-success.sql
+          echo "Synthetic envelope rollback, CRLF success and replay denial PASS"
