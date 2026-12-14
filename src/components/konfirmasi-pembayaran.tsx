@@ -20,7 +20,7 @@ export function AksiPdfStruk({ hook, transactionId, ringkas = false }: { hook: H
   const [digitalReady, setDigitalReady] = useState(false);
   const [draft, setDraft] = useState('');
   if (!hook.pdfAvailable) return <p className="rounded-lg border border-gold/25 px-3 py-2 text-xs text-muted-foreground">PDF untuk Owner, Supervisor aktif, dan Receptionist aktif; Training tidak diizinkan. Cetak Struk/Selesai tetap tersedia.</p>;
-  const jalankan = async (jenis: 'pdf' | 'jpg' | 'wa') => {
+  const jalankan = async (jenis: 'pdf' | 'wa') => {
     if (busy) return; setBusy(jenis); setPesan(''); setDraft('');
     if (jenis !== 'wa') setDigitalReady(false);
     try {
