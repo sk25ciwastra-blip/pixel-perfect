@@ -4,11 +4,12 @@ import { confirmationReceiptPresentation, type PaymentConfirmation } from './pay
 export function confirmationDownloadFilename(
   data: PaymentConfirmation,
   extension: 'pdf' | 'jpg',
+  forceSummary = false,
 ) {
   if (data.origin !== 'BOOKING' && data.origin !== 'WALK_IN') throw new Error('Jenis transaksi untuk nama bukti digital tidak dikenal.');
   const prefixes = {CHECKIN:'CI',BOOKING_FULL:'BO-LUNAS',BOOKING_DP:'BO-DP',
     BOOKING_SETTLEMENT:'BO-PELUNASAN',BOOKING_PARTIAL:'BO-SEBAGIAN',SUMMARY:'RINGKASAN'} as const;
-  const prefix = prefixes[confirmationReceiptPresentation(data).kind];
+  const prefix = forceSummary ? 'RINGKASAN' : prefixes[confirmationReceiptPresentation(data).kind];
   return paymentProofFilename(data,prefix,extension);
 }
 

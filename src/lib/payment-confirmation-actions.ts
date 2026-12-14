@@ -23,7 +23,7 @@ export type ConfirmationDependencies = {
   load: (id: string) => Promise<ConfirmationDocument>;
   /** Optional fast final check. When absent, retain the old full-reload guard. */
   revalidate?: (data: ConfirmationDocument) => Promise<void>;
-  download: (data: ConfirmationDocument) => Promise<() => void>;
+  download: (data: ConfirmationDocument, forceSummary?: boolean) => Promise<() => void>;
   downloadPayment?: (data: ConfirmationDocument, paymentId: string) => Promise<() => void>;
   /** Legacy isolated-test adapter only; the production hook no longer wires JPG. */
   downloadJpg?: (data: ConfirmationDocument) => Promise<() => void>;
@@ -69,7 +69,7 @@ export function createPaymentConfirmationActions(deps: ConfirmationDependencies)
         error: error instanceof Error ? error.message : 'Check-in berhasil; hasil refresh belum tersedia. Jangan ulang Check-in.' });
     }
   }
-  async function download(transactionId: string) {
+  async function download(transactionId: string, forceSummary = false) {
     if (busy) throw new Error('Dokumen sedang disiapkan.');
     const current = generation;
     busy = true;
@@ -79,7 +79,7 @@ export function createPaymentConfirmationActions(deps: ConfirmationDependencies)
       const data = await deps.load(transactionId);
       if (data.transactionId !== transactionId) throw new Error('Dokumen transaksi tidak cocok.');
       if (generation !== current) throw new Error('Permintaan dokumen sudah ditutup.');
-      const save = await deps.download(data);
+      const save = await deps.download(data, forceSummary);
       if (generation !== current) throw new Error('Permintaan dokumen sudah ditutup.');
       if (deps.revalidate) {
         await deps.revalidate(data); // Same access/ledger checks; no duplicate full PDF data projection.

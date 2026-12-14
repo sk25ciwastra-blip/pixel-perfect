@@ -12,7 +12,7 @@ const actionClass = 'b25-confirmation-action h-auto min-h-11 w-full min-w-0 whit
 const wib = (v: string | null) => v ? new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(v)) + ' WIB' : '—';
 
 /** PDF + WhatsApp manual steps; server revalidates role, Training and the chosen transaction. */
-export function AksiPdfStruk({ hook, transactionId, ringkas = false }: { hook: Hook; transactionId: string; ringkas?: boolean }) {
+export function AksiPdfStruk({ hook, transactionId, ringkas = false, forceSummary = false }: { hook: Hook; transactionId: string; ringkas?: boolean; forceSummary?: boolean }) {
   const [busy, setBusy] = useState<'' | 'pdf' | 'wa'>('');
   const [unduh, setUnduh] = useState(false);
   const [ledgerRevisiPdf, setLedgerRevisiPdf] = useState('');
@@ -24,7 +24,7 @@ export function AksiPdfStruk({ hook, transactionId, ringkas = false }: { hook: H
     if (busy) return; setBusy(jenis); setPesan(''); setDraft('');
     if (jenis !== 'wa') setDigitalReady(false);
     try {
-      if (jenis === 'pdf') { const data = await hook.download(transactionId); setLedgerRevisiPdf(data.ledgerRevision); setUnduh(true); setDigitalReady(true); setPesan('PDF dibuat. Periksa folder unduhan perangkat.'); }
+      if (jenis === 'pdf') { const data = await hook.download(transactionId, forceSummary); setLedgerRevisiPdf(data.ledgerRevision); setUnduh(true); setDigitalReady(true); setPesan('PDF dibuat. Periksa folder unduhan perangkat.'); }
       else if (ringkas) { const result = await hook.openDigitalWhatsApp(transactionId); setDraft(result.message); setPesan('Tujuan WhatsApp disiapkan. Periksa nomor, salin draf bila perlu dan lampirkan bukti manual.'); }
       else await hook.openWhatsApp(transactionId);
     } catch (e) { if (jenis === 'pdf') { setUnduh(false); setLedgerRevisiPdf(''); } setPesan(e instanceof Error ? e.message : 'Gagal.'); }
@@ -33,7 +33,7 @@ export function AksiPdfStruk({ hook, transactionId, ringkas = false }: { hook: H
   return (
     <div className="space-y-2">
       <div className="grid min-w-0 grid-cols-1 gap-2 min-[360px]:grid-cols-2">
-        <Button type="button" variant="outline" size="sm" className={actionClass} disabled={!!busy} onClick={() => void jalankan('pdf')}><Download />{busy === 'pdf' ? 'Menyiapkan...' : ringkas ? 'Unduh PDF' : '1. Unduh PDF'}</Button>
+        <Button type="button" variant="outline" size="sm" className={actionClass} disabled={!!busy} onClick={() => void jalankan('pdf')}><Download />{busy === 'pdf' ? 'Menyiapkan...' : forceSummary ? 'Unduh PDF Ringkasan' : ringkas ? 'Unduh PDF' : '1. Unduh PDF'}</Button>
         {!ringkas && (
           <Button type="button" variant="outline" size="sm" className={actionClass} disabled={!!busy || !unduh} onClick={() => void jalankan('wa')}><MessageCircle />2. Buka WhatsApp</Button>
         )}

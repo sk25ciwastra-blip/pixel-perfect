@@ -113,17 +113,21 @@ async function pdfText(pdf: PDFDocument) {
   }
   return result;
 }
-test('real landscape PDF, official logo, one page when it fits, full multipage history', async () => {
+test('real portrait PDF, official logo, one page when it fits, full multipage history', async () => {
   const data = buildPaymentConfirmation(fixture());
   const bytes = await generatePaymentConfirmationPdf(data, logo);
   expect(new TextDecoder().decode(bytes.slice(0, 8))).toStartWith('%PDF-');
   const pdf = await PDFDocument.load(bytes);
   expect(pdf.getPageCount()).toBe(1);
-  expect(pdf.getPage(0).getWidth()).toBeGreaterThan(pdf.getPage(0).getHeight());
-  expect(await pdfText(pdf)).toContain('PAYMENT CONFIRMATION');
+  expect(pdf.getPage(0).getWidth()).toBeLessThan(pdf.getPage(0).getHeight());
+  expect(await pdfText(pdf)).toContain('BUKTI PELUNASAN BOOKING');
   expect(await pdfText(pdf)).toContain('hello@baturaden25.com');
   expect(await pdfText(pdf)).toContain('BTRDTRX-000025');
   expect(pdf.getPage(0).node.Resources()?.toString()).toContain('XObject');
+  const summary = await PDFDocument.load(await generatePaymentConfirmationPdf(data, logo, undefined, true));
+  expect(summary.getPage(0).getWidth()).toBeCloseTo(210*72/25.4,2);
+  expect(await pdfText(summary)).toContain('RINGKASAN TRANSAKSI');
+  expect(confirmationDownloadFilename(data,'pdf',true)).toStartWith('RINGKASAN-');
   data.history = Array.from({ length: 205 }, (_, i) => ({ ...data.history[0]!, id: `p${i}`, method: `METHOD-${String(i).padStart(3, '0')}` }));
   const many = await PDFDocument.load(await generatePaymentConfirmationPdf(data, logo));
   expect(many.getPageCount()).toBeGreaterThan(1);

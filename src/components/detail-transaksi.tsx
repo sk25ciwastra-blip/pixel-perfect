@@ -434,7 +434,7 @@ export function DetailTransaksi({
               />}
               <div className="dtx-pdf">
                 <button type="button" className="dtx-tombol" aria-expanded={bukaPdf} onClick={() => setBukaPdf(v => !v)}><Download />Ringkasan Transaksi<ChevronDown className="dtx-panah" /></button>
-                {bukaPdf && <div className="dtx-pdf-menu"><AksiPdfStruk hook={konfirmasi} transactionId={transaction.id} ringkas /></div>}
+                {bukaPdf && <div className="dtx-pdf-menu"><AksiPdfStruk hook={konfirmasi} transactionId={transaction.id} ringkas forceSummary /></div>}
               </div>
               <span className="dtx-cetak">
                 {featureFlags.receipt58mm

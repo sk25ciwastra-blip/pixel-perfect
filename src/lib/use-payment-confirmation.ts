@@ -32,14 +32,14 @@ export function usePaymentConfirmation() {
       await revalidatePaymentConfirmation(data, supabase);
       if (!pdfAccess.current || !active.current) throw new Error('Sesi berubah; unduhan dibatalkan.');
     },
-    download: async (data) => {
+    download: async (data, forceSummary) => {
       const [{ generatePaymentConfirmationPdf, downloadConfirmationBytes }, { loadConfirmationPdfAssets }] = await Promise.all([
         import('./payment-confirmation-pdf'), import('./payment-confirmation-assets'),
       ]);
       const { logoPng, fontBytes } = await loadConfirmationPdfAssets();
-      const bytes = await generatePaymentConfirmationPdf(data, logoPng, fontBytes);
+      const bytes = await generatePaymentConfirmationPdf(data, logoPng, fontBytes, forceSummary);
       if (!active.current) throw new Error('Sesi berubah; unduhan dibatalkan.');
-      return () => downloadConfirmationBytes(bytes, data);
+      return () => downloadConfirmationBytes(bytes, data, forceSummary);
     },
     downloadPayment: async (data,paymentId) => {
       const [{generateHistoricalPaymentPdf,saveHistoricalPaymentPdf},{loadConfirmationPdfAssets}]=await Promise.all([

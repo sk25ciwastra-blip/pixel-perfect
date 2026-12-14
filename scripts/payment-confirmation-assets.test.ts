@@ -58,7 +58,7 @@ test('HTML fallback with status 200 is not a font; valid project TTF is recogniz
   expect(isConfirmationFontFile(new Uint8Array())).toBe(false);
   const hook = readFileSync('src/lib/use-payment-confirmation.ts', 'utf8') as string;
   // PDF is the sole operational payment-proof format; optional font fallback remains.
-  expect(hook.match(/generatePaymentConfirmationPdf\(data, logoPng, fontBytes\)/g)).toHaveLength(1);
+  expect(hook.match(/generatePaymentConfirmationPdf\(data, logoPng, fontBytes, forceSummary\)/g)).toHaveLength(1);
   expect(hook).not.toContain("import('./payment-confirmation-jpg')");
   expect(hook).toContain('revalidatePaymentConfirmation(data, supabase)');
 });
@@ -107,7 +107,7 @@ test('official Daily & Weekly logo pinned by exact public Git blob and all proof
   const {readFileSync}=require('node:fs');
   const {createHash}=require('node:crypto');
   const png=readFileSync('public/assets/email/b25-daily-weekly.png');
-  expect(createHash('sha1').update('blob '+png.length+'\\0').update(png).digest('hex')).toBe('19fad2e474a0c947e8ff1e0d6ffa234cfe824375');
+  expect(createHash('sha1').update('blob '+png.length+String.fromCharCode(0)).update(png).digest('hex')).toBe('19fad2e474a0c947e8ff1e0d6ffa234cfe824375');
   const full=readFileSync('src/lib/payment-confirmation-pdf.ts','utf8');
   expect(full).toContain("CONFIRMATION_LOGO = '/assets/email/b25-daily-weekly.png'");
   expect(full).toContain("CONFIRMATION_EMAIL = 'hello@baturaden25.com'");
