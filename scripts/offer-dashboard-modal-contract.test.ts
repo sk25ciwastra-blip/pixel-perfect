@@ -167,3 +167,83 @@ test('checkout estimate uses existing package rules and verification uses saved 
   expect(booking).toContain('Estimasi Check-out');
   expect(booking).toContain('Jadwal Check-out');
 });
+
+
+test('editing reservation payment requires fresh verification before TRX submission', () => {
+  const methodHandler = booking.slice(booking.indexOf('function toggleMethod('), booking.indexOf('const [error, setError]'));
+  expect(methodHandler).toContain('if (offer) setPaymentVerified(false);');
+  expect(booking).toContain("if (offer && value !== (nominal[m] ?? '0')) setPaymentVerified(false);");
+  expect(booking).toContain('(Boolean(offer) && !paymentVerified) ||');
+  expect(booking).toContain('if (!paymentVerified || isTraining || methods.length !== 1)');
+});
+
+// Execute the actual queue handler with injected, entirely local fakes. No Supabase,
+// network, accounts, transactions or real payments are used in these new cases.
+function paymentEntryFixture(allowed: boolean, readOffer: (id: string) => Promise<unknown>) {
+  const handler = queue.slice(queue.indexOf('async function verifyPayment('), queue.indexOf('function openList()'))
+    .replace('id: string', 'id');
+  const verifyLock = { current: false };
+  const busy: (string | null)[] = [];
+  const opens: boolean[] = [];
+  const converted: unknown[] = [];
+  const errors: string[] = [];
+  let invalidated = 0;
+  const verify: (id: string) => Promise<void> = new Function(
+    'conversionAllowed', 'verifyLock', 'setVerifyingId', 'readOffer', 'toast', 'client', 'offerQueryKey', 'setListOpen', 'convert',
+    handler + '\nreturn verifyPayment;'
+  )(allowed, verifyLock, (id: string | null) => busy.push(id), readOffer,
+    { error: (message: string) => errors.push(message) },
+    { invalidateQueries: () => { invalidated++; } }, ['reservation-offers'],
+    (open: boolean) => opens.push(open), (item: unknown) => converted.push(item));
+  return { verify, verifyLock, busy, opens, converted, errors, invalidated: () => invalidated };
+}
+
+test('new paid action uses fresh active data and ignores a simultaneous double click', async () => {
+  let reads = 0;
+  let resolveRead!: (value: unknown) => void;
+  const read = new Promise<unknown>(resolve => { resolveRead = resolve; });
+  const f = paymentEntryFixture(true, async () => { reads++; return read; });
+  const first = f.verify('offer-1');
+  await f.verify('offer-1');
+  expect(reads).toBe(1);
+  expect(f.converted).toEqual([]);
+  const fresh = { id: 'offer-1', status: 'SENT', minimum_dp: 50000 };
+  resolveRead(fresh);
+  await first;
+  expect(f.converted).toEqual([fresh]);
+  expect(f.opens).toEqual([false]);
+  expect(f.busy).toEqual(['offer-1', null]);
+  expect(f.verifyLock.current).toBe(false);
+});
+
+test('new paid action rejects forbidden role and stale or missing reservations', async () => {
+  let reads = 0;
+  const denied = paymentEntryFixture(false, async () => { reads++; return { status: 'DRAFT' }; });
+  await denied.verify('offer-1');
+  expect(reads).toBe(0);
+  for (const current of [null, {status:'CONVERTED'}, {status:'FAILED_UNAVAILABLE'}, {status:'EXPIRED_SCHEDULE'}, {status:'CANCELLED'}]) {
+    const f = paymentEntryFixture(true, async () => current);
+    await f.verify('offer-1');
+    expect(f.converted).toEqual([]);
+    expect(f.opens).toEqual([]);
+    expect(f.errors).toHaveLength(1);
+    expect(f.invalidated()).toBe(1);
+    expect(f.verifyLock.current).toBe(false);
+  }
+});
+
+test('new paid action recovers from a failed fresh read without creating payment', async () => {
+  let attempts = 0;
+  const fresh = {id:'offer-1', status:'DRAFT'};
+  const f = paymentEntryFixture(true, async () => {
+    if (++attempts === 1) throw new Error('offline');
+    return fresh;
+  });
+  await f.verify('offer-1');
+  expect(f.converted).toEqual([]);
+  expect(f.errors).toHaveLength(1);
+  expect(f.verifyLock.current).toBe(false);
+  await f.verify('offer-1');
+  expect(f.converted).toEqual([fresh]);
+  expect(f.busy).toEqual(['offer-1', null, 'offer-1', null]);
+});
