@@ -1,4 +1,4 @@
-// Baturaden 25 Homestay: Overtime/Extend A6 PDF + compact POS58 receipt.
+// Baturaden 25 Homestay: Overtime/Extend A5 PDF + compact POS58 receipt.
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const read = p => readFileSync(p,'utf8');
@@ -20,7 +20,7 @@ assert.ok(dashboard.includes('<StayTimeProofActions') &&
   dashboard.includes('checkoutTimeResult.checkout.id') &&
   dashboard.includes('checkoutTimeResult.result'),
   'Official premium success dialog exposes the proof actions');
-assert.ok(buttons.includes('Unduh PDF A6') &&
+assert.ok(buttons.includes('Unduh PDF A5') &&
   buttons.includes('Cetak Struk 58 mm') &&
   buttons.includes('Lanjut Check-out')===false, // dynamic doneText, not duplicated
   'Proof buttons are real, done action remains caller-owned');
@@ -35,10 +35,10 @@ assert.ok(buttons.includes('result.paymentIds') &&
   buttons.includes('chargeTotal: result.charge') &&
   buttons.includes('kind: result.kind'),
   'Paid amounts and types come from actual committed action, never old room invoice');
-assert.ok(pdf.includes("const A6_WIDTH = 105 * 72 / 25.4;") &&
-  pdf.includes("const A6_HEIGHT = 148 * 72 / 25.4;") &&
-  pdf.includes("const page = pdf.addPage([A6_WIDTH, A6_HEIGHT]);"),
-  'A6 proof is truly 105 x 148 mm');
+assert.ok(pdf.includes("const A5_WIDTH = 148 * 72 / 25.4;") &&
+  pdf.includes("const A5_HEIGHT = 210 * 72 / 25.4;") &&
+  pdf.includes("const page = pdf.addPage([A5_WIDTH, A5_HEIGHT]);"),
+  'A5 proof is truly 148 x 210 mm');
 assert.ok(pdf.includes('loadPaymentConfirmation(input.transactionId, supabase)') &&
   pdf.includes('revalidatePaymentConfirmation(document, supabase)') &&
   pdf.includes("item.type === 'payment'") &&
@@ -73,4 +73,4 @@ assert.ok(renderer.includes("'kind' in compact ? compactStayTimeReceiptHtml") &&
   '58mm renderer dispatches to new compact proof without changing Extra Guest printing');
 assert.ok(style.includes('.co-proof-buttons') && style.includes('grid-template-columns'),
   'Premium success modal keeps both buttons visible on phone screens');
-console.log('PASS: A6 Overtime/Extend, receipt POS58, print provenance, no second payment');
+console.log('PASS: A5 Overtime/Extend, receipt POS58, print provenance, no second payment');

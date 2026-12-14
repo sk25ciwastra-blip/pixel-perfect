@@ -63,7 +63,7 @@ test('HTML fallback with status 200 is not a font; valid project TTF is recogniz
   expect(hook).toContain('revalidatePaymentConfirmation(data, supabase)');
 });
 
-test('A6 guest and stay-time supplements also have safe font fallback without bypassing ledger validation', () => {
+test('A5 guest and stay-time supplements also have safe font fallback without bypassing ledger validation', () => {
   const { readFileSync } = require('node:fs');
   for (const path of ['src/lib/extra-guest-mini-pdf.ts', 'src/lib/stay-time-mini-pdf.ts']) {
     const src = readFileSync(path, 'utf8') as string;
@@ -129,4 +129,12 @@ test('Owner-approved white paper, neutral ink, logo accent and separate feedback
     expect(source).toContain('CONFIRMATION_FEEDBACK_LABEL');
     expect(source).not.toContain('rgb(0.995, 0.985, 0.96)');
   }
+});
+
+test('All PDF renderers use the exact summary logo size, not independently stretched assets',()=>{
+ const {readFileSync}=require('node:fs');
+ const main=readFileSync('src/lib/payment-confirmation-pdf.ts','utf8');
+ expect(main).toContain('CONFIRMATION_LOGO_HEIGHT = 58');
+ expect(main).toContain('confirmationLogoSize(logo)');
+ for(const path of ['src/lib/extra-guest-mini-pdf.ts','src/lib/stay-time-mini-pdf.ts','src/lib/payment-history-proof.ts'])expect(readFileSync(path,'utf8')).toMatch(/confirmationLogoSize\((image|logo)\)/);
 });

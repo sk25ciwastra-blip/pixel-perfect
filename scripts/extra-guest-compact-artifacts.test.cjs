@@ -67,7 +67,7 @@ const split = compactExtraGuestReceiptHtml(data, { ...compact, paymentCount: 2 }
 assert.ok(split.includes('Pembayaran dibagi menjadi 2 struk'));
 
 const pdf = fs.readFileSync('src/lib/extra-guest-mini-pdf.ts', 'utf8');
-assert.ok(pdf.includes('105 * 72 / 25.4') && pdf.includes('148 * 72 / 25.4'), 'A6 portrait exact mm size');
+assert.ok(pdf.includes('148 * 72 / 25.4') && pdf.includes('210 * 72 / 25.4'), 'A5 portrait exact mm size');
 assert.ok(pdf.includes('loadPaymentConfirmation(') && pdf.includes('revalidatePaymentConfirmation('),
   'Both authorized read and final ledger revalidation required');
 assert.ok(pdf.includes('item.id === id') && pdf.includes("item.type === 'payment'"),
@@ -77,9 +77,9 @@ assert.ok(!pdf.includes("rpc('add_extra_guests'") && !pdf.includes('issue_paymen
   'PDF read path has no finance or receipt mutations');
 const action = fs.readFileSync('src/components/tambah-tamu-action.tsx','utf8');
 assert.ok(action.includes('downloadExtraGuestMiniPdf(') && action.includes('printExtraGuestReceipts('));
-assert.ok(action.includes('Unduh PDF A6') && action.includes('Cetak Struk Ringkas'));
+assert.ok(action.includes('Unduh PDF A5') && action.includes('Cetak Struk Ringkas'));
 assert.ok(action.includes('chargeTotal: confirmedCharge') && action.includes('paymentCount: newPaymentIds.length'));
 const print = fs.readFileSync('src/lib/extra-guest-receipt.ts', 'utf8');
 assert.ok(print.includes('await openReceiptPrintPreview(receipts, popup, compact)'));
 assert.ok(print.includes("receipt_snapshot?.current_payment?.charge_kind !== 'extra_guest'"));
-console.log('PASS: compact 58mm extra-guest HTML + A6 PDF scoped, original thermal history untouched');
+console.log('PASS: compact 58mm extra-guest HTML + A5 PDF scoped, original thermal history untouched');
