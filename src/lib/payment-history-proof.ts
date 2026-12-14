@@ -1,3 +1,4 @@
+import { paymentProofFilename } from './payment-confirmation-filename';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import type { PaymentConfirmation } from './payment-confirmation';
@@ -75,12 +76,14 @@ export async function generateHistoricalPaymentPdf(data:PaymentConfirmation,paym
   return pdf.save();
 }
 
-export function saveHistoricalPaymentPdf(bytes:Uint8Array,transactionNumber:string,paymentId:string) {
-  const safe=(value:string)=>value.replace(/[^a-zA-Z0-9_-]/g,'').slice(0,80);
-  if(!safe(transactionNumber)||!safe(paymentId))throw Error('Referensi bukti belum valid.');
+export function saveHistoricalPaymentPdf(bytes:Uint8Array,data:PaymentConfirmation,paymentId:string) {
+  const {payment}=selectHistoricalPayment(data,paymentId);
+  const prefixes:Record<string,string>={extra_guest:'TAMBAHTAMU',extend:'EXTEND',overtime:'OVERTIME',room_transfer:'PINDAHKAMAR'};
+  const prefix=payment.chargeKind?prefixes[payment.chargeKind]!:data.origin==='WALK_IN'?'CHECKIN':payment.kind==='Deposit (DP)'?'BOOKING-DP':'BOOKING-PEMBAYARAN';
+  const filename=paymentProofFilename(data,prefix,'pdf',[paymentId]);
   const url=URL.createObjectURL(new Blob([new Uint8Array(bytes).buffer],{type:'application/pdf'}));
   const anchor=document.createElement('a');anchor.href=url;
-  anchor.download='BUKTI-'+safe(transactionNumber)+'-'+safe(paymentId)+'.pdf';
+  anchor.download=filename;
   document.body.appendChild(anchor);
   try{anchor.click();}finally{anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 }
