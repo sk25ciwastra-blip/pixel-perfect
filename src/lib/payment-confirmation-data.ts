@@ -76,7 +76,28 @@ async function completeRefunds(transactionId: string, actorId: string, client: S
       typeof row['refund_method'] !== 'string') throw new Error('Histori refund tidak lengkap atau transaksi tidak cocok.');
     return { id: row['id'], transaction_id: transactionId, amount: row['amount'], created_at: row['created_at'], refund_method: row['refund_method'] };
   });
-  return { refunds, revision: payload['ledger_revision'], paymentCount: payload['payment_count'], paymentDigest: payload['payment_digest'] };
+  // Optional additive server projection; legacy RPCs still use existing RLS-scoped reads.
+  const rawCharge = payload['charge_context'];
+  let authorizedCharge: { events: Awaited<ReturnType<typeof readChargeEvents>>; fingerprint: string } | undefined;
+  if (rawCharge !== undefined) {
+    if (!rawCharge || typeof rawCharge !== 'object' || Array.isArray(rawCharge) || rawCharge.complete !== true ||
+        !Array.isArray(rawCharge.events) || !Array.isArray(rawCharge.links)) {
+      throw new Error('Proyeksi biaya tambahan tidak lengkap.');
+    }
+    const events = rawCharge.events.map(row => {
+      if (!row || typeof row !== 'object' || Array.isArray(row) || typeof row.id !== 'string' ||
+          row.transaction_id !== transactionId || typeof row.kind !== 'string' ||
+          typeof row.amount !== 'number' || typeof row.created_at !== 'string') throw new Error('Proyeksi biaya tambahan tidak valid.');
+      return { id:row.id,transaction_id:transactionId,kind:row.kind,amount:row.amount,created_at:row.created_at };
+    });
+    const links = rawCharge.links.map(row => {
+      if (!row || typeof row !== 'object' || Array.isArray(row) || typeof row.id !== 'string' ||
+        typeof row.charge_event_id !== 'string') throw new Error('Referensi pembayaran tambahan tidak valid.');
+      return {id:row.id,charge_event_id:row.charge_event_id};
+    });
+    authorizedCharge = {events,fingerprint:chargeContext(events,links)};
+  }
+  return { refunds, revision: payload['ledger_revision'], paymentCount: payload['payment_count'], paymentDigest: payload['payment_digest'], authorizedCharge };
 }
 
 /** Read-only browser/RLS queries. No receipt RPC, public URL, storage or financial writes. */
@@ -103,7 +124,7 @@ export async function loadPaymentConfirmation(transactionId: string, client: Sup
     confirmationPages((from, to) => client.from('receipt_template_versions').select('header_config')
       .eq('status', 'ACTIVE').eq('language', 'en').eq('paper_width_mm', 58)
       .in('template_kind', ['BOOKING', 'WALK_IN']).order('id', { ascending: true }).range(from, to)),
-    readChargeEvents(client,transactionId),
+    initialRefunds.authorizedCharge?.events ?? readChargeEvents(client,transactionId),
   ]);
   const paymentCanonical = JSON.stringify(payments.map(p => [p.id, p.transaction_id,
     String(Math.round(p.amount * 100)), new Date(p.created_at).toISOString(), p.kind, p.method]));
@@ -131,12 +152,13 @@ export async function loadPaymentConfirmation(transactionId: string, client: Sup
   // concurrently. The RPC validates the active actor and Training state, and
   // comparison below must match the original authorized operator.
   const sourceChargeContext = chargeContext(chargeEvents,payments);
-  const [latest, finalAccess, finalRefunds, finalChargeContext] = await Promise.all([
+  if (initialRefunds.authorizedCharge && initialRefunds.authorizedCharge.fingerprint !== sourceChargeContext) throw new Error('Referensi pembayaran tambahan tidak cocok.');
+  const [latest, finalAccess, finalRefunds] = await Promise.all([
     required(client.from('transactions').select('updated_at').eq('id', transactionId).single(), 'Validasi transaksi'),
     frontdesk(client),
     completeRefunds(transactionId, access.userId, client),
-    readChargeContext(client,transactionId),
   ]);
+  const finalChargeContext = finalRefunds.authorizedCharge?.fingerprint ?? await readChargeContext(client,transactionId);
   if (sourceChargeContext !== finalChargeContext || access.userId !== finalAccess.userId || latest.updated_at !== t.updated_at ||
     initialRefunds.revision !== finalRefunds.revision || initialRefunds.paymentDigest !== finalRefunds.paymentDigest ||
     initialRefunds.paymentCount !== finalRefunds.paymentCount || JSON.stringify(refunds) !== JSON.stringify(finalRefunds.refunds)) {
@@ -189,10 +211,8 @@ export async function revalidatePaymentConfirmation(
   if (guest.id !== document.sourceGuestId || guest.phone !== document.guest.phone) {
     throw new Error('Data tamu berubah; unduh PDF kembali.');
   }
-  const [refundLedger, latestChargeContext] = await Promise.all([
-    completeRefunds(document.transactionId, access.userId, client),
-    readChargeContext(client,document.transactionId),
-  ]);
+  const refundLedger = await completeRefunds(document.transactionId, access.userId, client);
+  const latestChargeContext = refundLedger.authorizedCharge?.fingerprint ?? await readChargeContext(client,document.transactionId);
   if (document.ledgerRevision !== access.userId + ':' + refundLedger.revision ||
       document.sourcePaymentDigest !== refundLedger.paymentDigest || document.sourceChargeContext !== latestChargeContext) {
     throw new Error('Data atau sesi berubah; unduh PDF kembali.');
