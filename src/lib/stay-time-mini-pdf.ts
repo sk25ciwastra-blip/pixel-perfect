@@ -1,3 +1,4 @@
+import { CONFIRMATION_EMAIL } from './payment-confirmation-pdf';
 import { paymentProofFilename } from './payment-confirmation-filename';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
@@ -87,9 +88,9 @@ export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput): Prom
   page.drawRectangle({ x: 0, y: A6_HEIGHT - 6, width: A6_WIDTH, height: 6, color: gold });
 
   // Preserve the exact official logo used by the existing payment PDF.
-  const logoH = 30;
+  const logoH = 52;
   const logoW = Math.min(155, logoH * image.width / image.height);
-  page.drawImage(image, { x: (A6_WIDTH - logoW) / 2, y: 371, width: logoW, height: logoH });
+  page.drawImage(image, { x: (A6_WIDTH - logoW) / 2, y: 359, width: logoW, height: logoH });
   const center = (value: string, y: number, size: number, isBold = false, color = ink) => {
     const font = isBold ? bold : regular;
     const width = font.widthOfTextAtSize(value, size);
@@ -113,7 +114,6 @@ export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput): Prom
   };
   const rule = (y: number) => page.drawLine({ start: { x, y }, end: { x: right, y }, thickness: 0.7, color: line });
 
-  center('BATURADEN 25 HOMESTAY', 361, 9.8, true, navy);
   center('BUKTI PEMBAYARAN ' + kindLabel.toUpperCase(), 342, 9.5, true, navy);
   rule(334);
   pair('ID Transaksi', document.transactionNumber, 318);
@@ -164,10 +164,11 @@ export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput): Prom
   center('Bukan total pembayaran kamar.', 67, 7.8, false, muted);
   rule(56);
   const contact = [document.business.address, document.business.city].filter(Boolean).join(', ');
-  if (contact) center(contact, 42, fit(contact, usable, 7.8), false, muted);
-  if (document.business.whatsapp) center('WhatsApp: ' + document.business.whatsapp, 30, 7.6, false, muted);
+  if (contact) center(contact, 47, fit(contact, usable, 7.8), false, muted);
+  if (document.business.whatsapp) center('WhatsApp: ' + document.business.whatsapp, 35, 7.6, false, muted);
+  center('Email: ' + CONFIRMATION_EMAIL, 24, 7.6, false, muted);
   const ref = input.paymentIds.map(id => id.slice(-8).toUpperCase()).join(' / ');
-  center('Ref. Pembayaran ' + ref, 17, fit('Ref. Pembayaran ' + ref, usable, 6.8), false, muted);
+  center('Ref. Pembayaran ' + ref, 12, fit('Ref. Pembayaran ' + ref, usable, 6.8), false, muted);
   const bytes = await pdf.save();
 
   // Final ledger/identity/access verification after rendering, before download.
