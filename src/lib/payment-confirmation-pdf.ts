@@ -4,7 +4,9 @@ import fontkit from '@pdf-lib/fontkit';
 import { confirmationMoney, confirmationStayDisplayTimes, confirmationReceiptPresentation, type PaymentConfirmation } from './payment-confirmation';
 import { confirmationDownloadFilename } from './payment-confirmation-filename';
 
-export const CONFIRMATION_LOGO = '/assets/Logo_BTRD25_Wordmark_Gelap.png';
+// Exact bundled copy of the official public brand asset (Git blob 19fad2e474a0c947e8ff1e0d6ffa234cfe824375).
+export const CONFIRMATION_LOGO = '/assets/email/b25-daily-weekly.png';
+export const CONFIRMATION_EMAIL = 'hello@baturaden25.com';
 
 export type ConfirmationFontBytes = { serif: Uint8Array; regular: Uint8Array; medium: Uint8Array; bold: Uint8Array; italic: Uint8Array; script: Uint8Array };
 export const CONFIRMATION_FONTS: Record<keyof ConfirmationFontBytes, string> = {
@@ -106,14 +108,9 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
       page.drawRectangle({ x: 0, y: 0, width, height, color: white });
       // Logo wordmark + tagline.
       const cx = 137;
-      const logoH = 45;
+      const logoH = 64;
       const logoW = (logoH * logo.width) / logo.height;
-      page.drawImage(logo, { x: cx - logoW / 2 + 4, y: 505, width: logoW, height: logoH });
-      const dw = 'DAILY & WEEKLY';
-      const dwW = spacedWidth(dw, 6.8, bold, 1.8);
-      spaced(page, dw, cx - dwW / 2, 496, 6.8, bold, 1.8);
-      page.drawLine({ start: { x: cx - dwW / 2 - 28, y: 498.5 }, end: { x: cx - dwW / 2 - 8, y: 498.5 }, color: ink, thickness: 1 });
-      page.drawLine({ start: { x: cx + dwW / 2 + 8, y: 498.5 }, end: { x: cx + dwW / 2 + 28, y: 498.5 }, color: ink, thickness: 1 });
+      page.drawImage(logo, { x: cx - logoW / 2 + 4, y: 490, width: logoW, height: logoH });
       const tag = 'Nyaman Seperti di Rumah Sendiri';
       page.drawText(tag, { x: cx - italic.widthOfTextAtSize(tag, 10.5) / 2, y: 476, size: 10.5, font: italic, color: ink });
       page.drawLine({ start: { x: 238.5, y: 556 }, end: { x: 238.5, y: 472 }, color: blue, thickness: 1.5 });
@@ -272,6 +269,7 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
     p.drawSvgPath('M7.9 20A9 9 0 1 0 4 16.1L2 22Z', { x: 544, y: 45, scale: 0.68, borderColor: blue, borderWidth: 1.9 });
     p.drawSvgPath('M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-1.8-1-0.9 0.8c-1-0.4-2-1.4-2.4-2.4l0.8-0.9-1-1.8z', { x: 544, y: 45, scale: 0.68, color: blue });
     p.drawText(`WhatsApp ${clean(data.business.whatsapp)}`, { x: 573, y: 25, size: 9, font, color: ink });
+    p.drawText(`Email: ${CONFIRMATION_EMAIL}`, { x: 573, y: 13, size: 9, font, color: ink });
     if (all.length > 1) right(p, `Page ${index + 1} / ${all.length}`, 812, 8, 7, font, text2);
   });
   return pdf.save();
