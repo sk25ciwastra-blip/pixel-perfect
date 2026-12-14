@@ -11,9 +11,9 @@ export type StayTimeMiniPdfInput = {
   paymentIds: string[];
   kind: 'overtime' | 'extend';
   newDeadline: string;
-  previousDeadline?: string;
-  billedHours?: number;
-  extendPackage?: string;
+  previousDeadline?: string | undefined;
+  billedHours?: number | undefined;
+  extendPackage?: string | undefined;
   chargeTotal: number;
 };
 
