@@ -1,0 +1,28 @@
+name: B25 Reservation Queue Browser UAT
+on:
+  pull_request:
+    paths:
+      - 'src/components/reservation-offer-queue.tsx'
+      - 'src/components/ui/dialog.tsx'
+      - 'src/components/ui/button.tsx'
+      - 'src/styles.css'
+      - 'src/lib/reservation-offers.ts'
+      - 'scripts/reservation-queue-browser.test.mjs'
+      - '.github/workflows/b25-reservation-queue-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: bun install --frozen-lockfile
+      - run: node scripts/reservation-queue-browser.test.mjs
