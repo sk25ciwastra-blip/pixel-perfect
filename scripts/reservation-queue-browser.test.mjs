@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { build } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -50,9 +50,10 @@ const client = new QueryClient({defaultOptions: {queries: {retry:false, refetchO
 let converted: unknown[] = [];
 let selected: unknown[] = [];
 const check = (value: unknown, message: string) => { if (!value) throw Error(message); };
+let stage = 'mount';
 const wait = async (fn: () => unknown) => {
- for(let i=0;i<100;i++){const result=fn(); if(result) return result; await new Promise(r=>setTimeout(r,20));}
- throw Error('Timed out waiting for UI');
+ for(let i=0;i<250;i++){const result=fn(); if(result) return result; await new Promise(r=>setTimeout(r,20));}
+ throw Error('Timed out at '+stage+'; DOM: '+document.body.innerText.slice(0,350));
 };
 const visible = (el: Element | null) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none';
 const button = (scope: Element, text: string) => [...scope.querySelectorAll('button')].find(b=>visible(b)&&b.textContent?.trim()===text);
@@ -61,9 +62,9 @@ const render = (allowed:boolean) => mount.render(<QueryClientProvider client={cl
 async function run(){
  render(true);
  const opener = await wait(()=>document.querySelector('button[aria-label="Buka Antrean Reservasi Menunggu Pembayaran"]')) as HTMLButtonElement;
- opener.click();
+ stage = 'open queue'; opener.click();
  const dialog = await wait(()=>document.querySelector('[role="dialog"]')) as HTMLElement;
- await wait(()=>dialog.textContent?.includes(row.guest_name));
+ stage = 'load reservation list'; await wait(()=>dialog.textContent?.includes(row.guest_name));
  const mobile = innerWidth < 1024;
  check(mobile ? innerWidth===360 : innerWidth===1280, 'Unexpected viewport '+innerWidth);
  const cards = dialog.querySelector('[aria-label="Daftar reservasi mobile"]');
@@ -78,25 +79,25 @@ async function run(){
  check(!!button(surface,'Detail'), 'Missing secondary action');
  const paid = button(surface,'Telah Dibayar')!;
  check(!!paid && !paid.disabled, 'Missing available payment action');
- paid.click(); paid.click();
+ stage = 'start fresh read'; paid.click(); paid.click();
  await wait(()=>state.resolve);
- await wait(()=>paid.disabled);
+ stage = 'disable pending action'; await wait(()=>paid.disabled);
  check(state.reads===1 && converted.length===0, 'Double click or early conversion');
- state.resolve!();
+ stage = 'open verified form callback'; state.resolve!();
  await wait(()=>converted.length===1);
- await wait(()=>!document.querySelector('[role="dialog"]'));
+ stage = 'close queue after conversion'; await wait(()=>!document.querySelector('[role="dialog"]'));
  check((converted[0] as any).guest_name==='Tamu Simulasi Data Terbaru', 'Stale data passed into confirmation');
  check(selected.length===0 && state.unexpected.length===0, 'Unexpected action / mutation');
- render(false);
+ stage = 'render viewer role'; render(false);
  await new Promise(r=>setTimeout(r,80));
- opener.click();
+ stage = 'open viewer queue'; opener.click();
  const viewer = await wait(()=>document.querySelector('[role="dialog"]')) as HTMLElement;
- await wait(()=>viewer.textContent?.includes(row.guest_name));
+ stage = 'load viewer queue'; await wait(()=>viewer.textContent?.includes(row.guest_name));
  check(!button(viewer,'Telah Dibayar') && !!button(viewer,'Detail'), 'Role restrictions not reflected in UI');
  check(state.reads===1 && state.unexpected.length===0, 'Viewer caused unexpected request');
  return 'PASS ' + innerWidth + 'px';
 }
-run().then(result=>parent.postMessage(result,'*')).catch(error=>parent.postMessage('FAIL '+innerWidth+'px: '+error.message,'*'));
+run().then(result=>document.getElementById('result')!.textContent=result).catch(error=>document.getElementById('result')!.textContent='FAIL '+innerWidth+'px: '+error.message);
 `);
   const out = path.join(dir, 'dist');
   await build({
@@ -110,22 +111,67 @@ run().then(result=>parent.postMessage(result,'*')).catch(error=>parent.postMessa
     build:{lib:{entry,formats:['iife'],name:'B25ReservationFixture',fileName:()=> 'fixture.js',cssFileName:'fixture'},
       outDir:out,emptyOutDir:true,minify:false,cssCodeSplit:false}
   });
-  // Inline the built assets into srcdoc: Chromium file-origin CSP otherwise
-  // may block local asset loading. Connect-src remains disabled.
+  // Use a standalone page, real browser time and CDP viewport emulation.
+  // No live service is reachable; app's Supabase module is replaced and CSP
+  // prevents all outbound requests.
   const css = fs.readFileSync(path.join(out,'fixture.css'),'utf8').replace(/<\/style/gi,'<\\/style');
   const js = fs.readFileSync(path.join(out,'fixture.js'),'utf8').replace(/<\/script/gi,'<\\/script');
-  const childHtml = '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; connect-src \'none\'"><style>'+css+'</style></head><body><div id="root"></div><script>addEventListener("error",e=>parent.postMessage("FAIL "+innerWidth+"px: "+e.message,"*"));addEventListener("unhandledrejection",e=>parent.postMessage("FAIL "+innerWidth+"px: "+String(e.reason),"*"));</script><script>'+js+'</script></body></html>';
-  const outer = path.join(out,'index.html');
-  const encoded = JSON.stringify(childHtml).replace(/</g,'\\u003c');
-  fs.writeFileSync(outer, '<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><script>const results=[];addEventListener("message",e=>{if(typeof e.data==="string"&&/^(PASS|FAIL) /.test(e.data)){results.push(e.data);document.getElementById("result").textContent=results.join(" | ")}});const fixture='+encoded+';for(const w of [360,1280]){const f=document.createElement("iframe");f.width=w;f.height=820;f.srcdoc=fixture;document.body.appendChild(f)}</script>');
+  const html = '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; connect-src \'none\'"><style>'+css+'</style></head><body><div id="root"></div><pre id="result" hidden>PENDING</pre><script>addEventListener("error",e=>document.getElementById("result").textContent="FAIL: "+e.message);addEventListener("unhandledrejection",e=>document.getElementById("result").textContent="FAIL: "+String(e.reason));</script><script>'+js+'</script></body></html>';
+  const page = path.join(out,'index.html');
+  fs.writeFileSync(page,html);
   const chrome = process.env.CHROME_BIN || ['google-chrome','chromium','chromium-browser'].find(bin=>spawnSync(bin,['--version'],{encoding:'utf8'}).status===0);
   assert.ok(chrome,'Chromium executable required');
-  const result = spawnSync(chrome, ['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--disable-background-networking','--allow-file-access-from-files','--user-data-dir='+path.join(dir,'profile'),'--window-size=1400,1000','--virtual-time-budget=15000','--dump-dom',pathToFileURL(outer).href],{encoding:'utf8',timeout:45000,maxBuffer:4*1024*1024});
-  assert.equal(result.status,0,result.error?.message||result.stderr);
-  const report = result.stdout.match(/<pre id="result">([^<]*)<\/pre>/)?.[1] ?? 'Missing browser report';
-  if (report === 'PENDING') console.error(result.stderr.slice(-5000));
-  assert.ok(report.includes('PASS 360px') && report.includes('PASS 1280px') && !report.includes('FAIL'),report);
-  console.log('PASS: real reservation queue Chromium fixture, '+report+'; no LIVE writes or network.');
+  const profile = path.join(dir,'profile');
+  const browser = spawn(chrome,['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+  const sleep = ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  let ws;
+  try {
+    const activePort = path.join(profile,'DevToolsActivePort');
+    for(let i=0;i<100&&!fs.existsSync(activePort);i++) await sleep(100);
+    assert.ok(fs.existsSync(activePort),'Chromium CDP did not start');
+    const port=fs.readFileSync(activePort,'utf8').split('\n')[0];
+    const targets=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+    const target=targets.find(t=>t.type==='page');
+    assert.ok(target?.webSocketDebuggerUrl,'No Chrome page target');
+    ws=new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((resolve,reject)=>{ws.addEventListener('open',resolve,{once:true});ws.addEventListener('error',reject,{once:true});});
+    let next=0;
+    const pending=new Map();
+    ws.addEventListener('message',e=>{
+      const message=JSON.parse(e.data);
+      const p=pending.get(message.id);
+      if(p){pending.delete(message.id);clearTimeout(p.timer);message.error?p.reject(new Error(JSON.stringify(message.error))):p.resolve(message.result);}
+    });
+    const send=(method,params={})=>new Promise((resolve,reject)=>{
+      const id=++next;
+      const timer=setTimeout(()=>{pending.delete(id);reject(new Error('CDP timeout: '+method));},10000);
+      pending.set(id,{resolve,reject,timer});
+      ws.send(JSON.stringify({id,method,params}));
+    });
+    await send('Page.enable');
+    await send('Runtime.enable');
+    await send('Network.enable');
+    // Block network schemes at browser level in addition to the page CSP.
+    await send('Network.setBlockedURLs',{urls:['http://*','https://*','ws://*','wss://*']});
+    for(const width of [360,1280]){
+      await send('Page.navigate',{url:'about:blank'});
+      await send('Emulation.setDeviceMetricsOverride',{width,height:820,deviceScaleFactor:1,mobile:false});
+      await send('Page.navigate',{url:pathToFileURL(page).href+'?width='+width});
+      let report='PENDING';
+      for(let i=0;i<150;i++){
+        const evaluated=await send('Runtime.evaluate',{expression:'document.getElementById("result")?.textContent || "PENDING"',returnByValue:true}).catch(()=>null);
+        report=evaluated?.result?.value || 'PENDING';
+        if(report!=='PENDING')break;
+        await sleep(100);
+      }
+      assert.equal(report,'PASS '+width+'px',report);
+      console.log('PASS: real reservation queue Chromium fixture, '+width+'px; no LIVE writes or network.');
+    }
+  } finally {
+    ws?.close();
+    browser.kill('SIGTERM');
+    await Promise.race([new Promise(resolve=>browser.once('exit',resolve)),sleep(1500)]);
+  }
 } finally {
   fs.rmSync(dir,{recursive:true,force:true});
 }
