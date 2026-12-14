@@ -80,20 +80,20 @@ async function completeRefunds(transactionId: string, actorId: string, client: S
   const rawCharge = payload['charge_context'];
   let authorizedCharge: { events: Awaited<ReturnType<typeof readChargeEvents>>; fingerprint: string } | undefined;
   if (rawCharge !== undefined) {
-    if (!rawCharge || typeof rawCharge !== 'object' || Array.isArray(rawCharge) || rawCharge.complete !== true ||
-        !Array.isArray(rawCharge.events) || !Array.isArray(rawCharge.links)) {
+    if (!rawCharge || typeof rawCharge !== 'object' || Array.isArray(rawCharge) || rawCharge['complete'] !== true ||
+        !Array.isArray(rawCharge['events']) || !Array.isArray(rawCharge['links'])) {
       throw new Error('Proyeksi biaya tambahan tidak lengkap.');
     }
-    const events = rawCharge.events.map(row => {
-      if (!row || typeof row !== 'object' || Array.isArray(row) || typeof row.id !== 'string' ||
-          row.transaction_id !== transactionId || typeof row.kind !== 'string' ||
-          typeof row.amount !== 'number' || typeof row.created_at !== 'string') throw new Error('Proyeksi biaya tambahan tidak valid.');
-      return { id:row.id,transaction_id:transactionId,kind:row.kind,amount:row.amount,created_at:row.created_at };
+    const events = rawCharge['events'].map(row => {
+      if (!row || typeof row !== 'object' || Array.isArray(row) || typeof row['id'] !== 'string' ||
+          row['transaction_id'] !== transactionId || typeof row['kind'] !== 'string' ||
+          typeof row['amount'] !== 'number' || typeof row['created_at'] !== 'string') throw new Error('Proyeksi biaya tambahan tidak valid.');
+      return { id:row['id'],transaction_id:transactionId,kind:row['kind'],amount:row['amount'],created_at:row['created_at'] };
     });
-    const links = rawCharge.links.map(row => {
-      if (!row || typeof row !== 'object' || Array.isArray(row) || typeof row.id !== 'string' ||
-        typeof row.charge_event_id !== 'string') throw new Error('Referensi pembayaran tambahan tidak valid.');
-      return {id:row.id,charge_event_id:row.charge_event_id};
+    const links = rawCharge['links'].map(row => {
+      if (!row || typeof row !== 'object' || Array.isArray(row) || typeof row['id'] !== 'string' ||
+        typeof row['charge_event_id'] !== 'string') throw new Error('Referensi pembayaran tambahan tidak valid.');
+      return {id:row['id'],charge_event_id:row['charge_event_id']};
     });
     authorizedCharge = {events,fingerprint:chargeContext(events,links)};
   }
