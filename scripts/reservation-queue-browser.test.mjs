@@ -108,15 +108,20 @@ run().then(result=>parent.postMessage(result,'*')).catch(error=>parent.postMessa
     build:{lib:{entry,formats:['iife'],name:'B25ReservationFixture',fileName:()=> 'fixture.js',cssFileName:'fixture'},
       outDir:out,emptyOutDir:true,minify:false,cssCodeSplit:false}
   });
-  const child = path.join(out,'child.html');
-  fs.writeFileSync(child, '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'self\' file:; style-src \'self\' file: \'unsafe-inline\'; img-src data:; connect-src \'none\'"><link rel="stylesheet" href="fixture.css"></head><body><div id="root"></div><script src="fixture.js"></script></body></html>');
+  // Inline the built assets into srcdoc: Chromium file-origin CSP otherwise
+  // may block local asset loading. Connect-src remains disabled.
+  const css = fs.readFileSync(path.join(out,'fixture.css'),'utf8').replace(/<\/style/gi,'<\\/style');
+  const js = fs.readFileSync(path.join(out,'fixture.js'),'utf8').replace(/<\/script/gi,'<\\/script');
+  const childHtml = '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; connect-src \'none\'"><style>'+css+'</style></head><body><div id="root"></div><script>addEventListener("error",e=>parent.postMessage("FAIL "+innerWidth+"px: "+e.message,"*"));addEventListener("unhandledrejection",e=>parent.postMessage("FAIL "+innerWidth+"px: "+String(e.reason),"*"));</script><script>'+js+'</script></body></html>';
   const outer = path.join(out,'index.html');
-  fs.writeFileSync(outer, '<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><script>const results=[];addEventListener("message",e=>{if(typeof e.data==="string"&&/^(PASS|FAIL) /.test(e.data)){results.push(e.data);document.getElementById("result").textContent=results.join(" | ")}});</script><iframe title="Mobile" width="360" height="820" src="child.html"></iframe><iframe title="Desktop" width="1280" height="820" src="child.html"></iframe>');
+  const encoded = JSON.stringify(childHtml).replace(/</g,'\\u003c');
+  fs.writeFileSync(outer, '<!doctype html><meta charset="utf-8"><pre id="result">PENDING</pre><script>const results=[];addEventListener("message",e=>{if(typeof e.data==="string"&&/^(PASS|FAIL) /.test(e.data)){results.push(e.data);document.getElementById("result").textContent=results.join(" | ")}});const fixture='+encoded+';for(const w of [360,1280]){const f=document.createElement("iframe");f.width=w;f.height=820;f.srcdoc=fixture;document.body.appendChild(f)}</script>');
   const chrome = process.env.CHROME_BIN || ['google-chrome','chromium','chromium-browser'].find(bin=>spawnSync(bin,['--version'],{encoding:'utf8'}).status===0);
   assert.ok(chrome,'Chromium executable required');
   const result = spawnSync(chrome, ['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--disable-background-networking','--allow-file-access-from-files','--user-data-dir='+path.join(dir,'profile'),'--window-size=1400,1000','--virtual-time-budget=15000','--dump-dom',pathToFileURL(outer).href],{encoding:'utf8',timeout:45000,maxBuffer:4*1024*1024});
   assert.equal(result.status,0,result.error?.message||result.stderr);
   const report = result.stdout.match(/<pre id="result">([^<]*)<\/pre>/)?.[1] ?? 'Missing browser report';
+  if (report === 'PENDING') console.error(result.stderr.slice(-5000));
   assert.ok(report.includes('PASS 360px') && report.includes('PASS 1280px') && !report.includes('FAIL'),report);
   console.log('PASS: real reservation queue Chromium fixture, '+report+'; no LIVE writes or network.');
 } finally {
