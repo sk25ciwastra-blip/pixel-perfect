@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'supabase/pending/20261214_payment_confirmation_charge_context_REVIEW_ONLY.sql'
+      - 'drizzle/migrations/0023_payment_confirmation_charge_context.sql'
+      - 'drizzle/migrations/meta/_journal.json'
       - 'scripts/payment-confirmation-charge-context-sql.test.cjs'
       - '.github/workflows/b25-payment-charge-context-review.yml'
   workflow_dispatch:

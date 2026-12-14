@@ -162,6 +162,13 @@
       "when": 1796707694176,
       "tag": "0022_activate_pending_expense_and_booking_audits",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797243600000,
+      "tag": "0023_payment_confirmation_charge_context",
+      "breakpoints": true
     }
   ]
 }

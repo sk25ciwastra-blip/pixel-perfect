@@ -1,0 +1,7 @@
+# Payment document release handoff — 14 Dec 2026
+- Owner approved PDF only (no JPG for payment proof), official DAILY & WEEKLY brand asset, white portrait, codes CI / BO-LUNAS / BO-DP / BO-PELUNASAN / OT / EG / ET / RINGKASAN, first name + last 4 WA digits + TRX.
+- Preview fixtures use synthetic payments only. No physical print.
+- Existing LIVE read_payment_confirmation_refunds(uuid) body byte-for-byte matches baseline pending SQL; body md5 b0e6ffc041411809fca36224607af5d2, postgres owner, stable, restricted execute to authenticated, anon/service denied.
+- New tracked Drizzle 0023 migration replaces only the reviewed read-only projection. No new public table grants, no policy changes, no transaction/financial mutations. Guard rejects an unexpected prior definition. It preserves the old payment/refund fields and adds scoped charge events and links.
+- Release gate: isolated SQL role test and all GitHub CI PASS; review rendered eight PDF previews. Merge only after gates pass. Verify Lovable main sync and actual database function metadata/charge_context after migration has run. **Do not publish before database verification.** Do not use ad-hoc DDL against LIVE. If Lovable GitHub sync does not apply tracked migration, activate it through the supported recorded migration workflow, not direct query_database DDL. No payment or guest data should be changed.
+- Owner publishes manually. Browser UAT for Owner/receptionist across shifts and physical printer verification remain distinct from automated tests. Never claim physical output from Preview Only.
