@@ -41,16 +41,6 @@ export function usePaymentConfirmation() {
       if (!active.current) throw new Error('Sesi berubah; unduhan dibatalkan.');
       return () => downloadConfirmationBytes(bytes, data);
     },
-    downloadJpg: async (data) => {
-      const [{ generatePaymentConfirmationPdf }, { confirmationPdfToJpg, downloadConfirmationJpg }, { loadConfirmationPdfAssets }] = await Promise.all([
-        import('./payment-confirmation-pdf'), import('./payment-confirmation-jpg'), import('./payment-confirmation-assets'),
-      ]);
-      const { logoPng, fontBytes } = await loadConfirmationPdfAssets();
-      const bytes = await generatePaymentConfirmationPdf(data, logoPng, fontBytes);
-      const jpg = await confirmationPdfToJpg(bytes);
-      if (!active.current) throw new Error('Sesi berubah; unduhan dibatalkan.');
-      return () => downloadConfirmationJpg(jpg, data);
-    },
     reserveWhatsApp: reserveConfirmationWhatsAppWindow,
     bookingMessage: async (document) => {
       if (!pdfAccess.current || document.transactionStatus !== 'booking') throw new Error('Konfirmasi Booking tidak tersedia.');
@@ -100,5 +90,6 @@ export function usePaymentConfirmation() {
   useEffect(() => {
     if (!pdfAccess.current) actions.clear();
   }, [siap, masuk, posisiKode, training.status, actions]);
-  return { state, ...actions, pdfAvailable: pdfAccess.current, thermalAvailable: featureFlags.receipt58mm };
+  const { downloadJpg: _removedJpg, ...pdfActions } = actions;
+  return { state, ...pdfActions, pdfAvailable: pdfAccess.current, thermalAvailable: featureFlags.receipt58mm };
 }
