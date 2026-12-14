@@ -1,0 +1,25 @@
+name: B25 Payment Charge Context Review
+on:
+  pull_request:
+    paths:
+      - 'supabase/pending/20261214_payment_confirmation_charge_context_REVIEW_ONLY.sql'
+      - 'scripts/payment-confirmation-charge-context-sql.test.cjs'
+      - '.github/workflows/b25-payment-charge-context-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated PGlite dependency
+        run: npm install --prefix "${TMPDIR:-/tmp}/BTRD25-pdf-db-test" --no-audit --no-fund @electric-sql/pglite@0.3.14
+      - name: Test authorized charge projection (no external DB)
+        run: node --test scripts/payment-confirmation-charge-context-sql.test.cjs
