@@ -11,6 +11,9 @@ export type StayTimeMiniPdfInput = {
   paymentIds: string[];
   kind: 'overtime' | 'extend';
   newDeadline: string;
+  previousDeadline?: string;
+  billedHours?: number;
+  extendPackage?: string;
   chargeTotal: number;
 };
 
@@ -40,13 +43,13 @@ export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput): Prom
   }
   const history = input.paymentIds.map(id => {
     const entry = document.history.find(item => item.id === id && item.type === 'payment');
-    if (!entry || !Number.isSafeInteger(entry.amount) || entry.amount <= 0) {
+    if (!entry || entry.chargeKind !== input.kind || !entry.chargeEventId || !Number.isSafeInteger(entry.amount) || entry.amount <= 0) {
       throw new Error('Pembayaran Overtime/Extend tidak ditemukan pada ledger resmi.');
     }
     return entry;
   });
   const paymentTotal = history.reduce((sum, item) => sum + item.amount, 0);
-  if (paymentTotal !== input.chargeTotal) {
+  if (paymentTotal !== input.chargeTotal || new Set(history.map(h => h.chargeEventId)).size !== 1) {
     throw new Error('Biaya Overtime/Extend tidak cocok dengan ledger pembayaran resmi.');
   }
 
@@ -124,15 +127,36 @@ export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput): Prom
     timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short',
     year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   }).format(new Date(input.newDeadline)) + ' WIB';
-  pair(input.kind === 'extend' ? 'Batas baru' : 'Batas awal', deadline, 230);
-  rule(215);
-  page.drawText('RINCIAN PEMBAYARAN BARU', { x, y: 198, size: 9.2, font: bold, color: navy });
+  const formatDeadline = (value: string) => new Intl.DateTimeFormat('id-ID', {
+    timeZone:'Asia/Jakarta',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+  }).format(new Date(value)) + ' WIB';
+  let detailY=239;
+  const detail=(label:string,value:string)=>{pair(label,value,detailY);detailY-=15;};
+  if(input.kind==='extend'){
+    if(input.previousDeadline && Number.isFinite(Date.parse(input.previousDeadline)) && Date.parse(input.previousDeadline)<Date.parse(input.newDeadline)){
+      detail('Batas sebelumnya',formatDeadline(input.previousDeadline));
+      const minutes=(Date.parse(input.newDeadline)-Date.parse(input.previousDeadline))/60000;
+      if(Number.isInteger(minutes))detail('Durasi tambahan',Math.floor(minutes/60)+' jam '+(minutes%60)+' menit');
+    }
+    detail('Batas baru',deadline);
+    if(input.extendPackage)detail('Paket Extend',input.extendPackage);
+  }else{
+    detail('Batas Check-out',deadline);
+    detail('Toleransi','15 menit');
+    const billed=input.billedHours;
+    if(billed && Number.isSafeInteger(billed) && billed>0 && billed*50000===input.chargeTotal)
+      detail('Biaya ditagihkan',billed+' jam x '+formatRupiah(50000));
+  }
+  const dates=[...new Set(history.map(p=>p.date))];
+  if(dates.length===1)detail('Waktu pembayaran',dates[0]!);
+  else detail('Pembayaran terakhir',history[history.length-1]!.date);
+  rule(161);
   history.forEach((payment, index) => {
-    const y = 177 - index * 17;
+    const y = 150 - index * 12;
     pair(payment.method.toUpperCase(), formatRupiah(payment.amount), y);
   });
-  rule(135);
-  pair('TOTAL DITERIMA', formatRupiah(input.chargeTotal), 116, true);
+  rule(128);
+  pair('TOTAL DITERIMA', formatRupiah(input.chargeTotal), 111, true);
 
   center(kindLabel.toUpperCase() + ' BERHASIL DIBAYAR', 93, 8.4, true, navy);
   center('Hanya biaya ' + kindLabel + ' yang baru dicatat.', 78, 7.8, false, muted);
