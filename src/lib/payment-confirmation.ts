@@ -9,7 +9,7 @@ export type ConfirmationTransaction = Pick<Tables['transactions']['Row'],
   'extra_guest_unit_price' | 'guest_count' | 'scheduled_check_in' | 'scheduled_check_out' |
   'started_at' | 'ends_at' | 'checked_out_at' | 'updated_at'>;
 export type ConfirmationPayment = Pick<Tables['payments']['Row'],
-  'id' | 'transaction_id' | 'amount' | 'created_at' | 'kind' | 'method'> & { charge_event_id?: string | null };
+  'id' | 'transaction_id' | 'amount' | 'created_at' | 'kind' | 'method'> & { charge_event_id?: string | null; servedBy?: string | null };
 export type ConfirmationRefund = Pick<Tables['finance_refunds']['Row'],
   'id' | 'transaction_id' | 'amount' | 'created_at' | 'refund_method'>;
 export type ConfirmationInput = {
@@ -112,6 +112,7 @@ export function buildPaymentConfirmation(input: ConfirmationInput) {
     if (entry.type === 'refund') refunded += value; else paid += value;
     return { id: entry.id, type: entry.type, date: confirmationDate(entry.created_at),
       kind: entry.label, method: entry.method, amount: value / 100,
+      servedBy: entry.type==='payment' && 'servedBy' in entry ? entry.servedBy ?? null : null,
       ...('chargeKind' in entry && entry.chargeKind ? {chargeKind: entry.chargeKind, chargeEventId: entry.charge_event_id} : {}) };
   });
   if (!Number.isSafeInteger(paid) || !Number.isSafeInteger(refunded) || refunded > paid) {

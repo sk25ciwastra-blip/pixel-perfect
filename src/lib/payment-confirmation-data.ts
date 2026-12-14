@@ -97,7 +97,17 @@ async function completeRefunds(transactionId: string, actorId: string, client: S
     });
     authorizedCharge = {events,fingerprint:chargeContext(events,links)};
   }
-  return { refunds, revision: payload['ledger_revision'], paymentCount: payload['payment_count'], paymentDigest: payload['payment_digest'], authorizedCharge };
+  const rawStaff=payload['payment_staff'];
+  let paymentStaff: {id:string;name:string|null}[]|undefined;
+  if(rawStaff!==undefined){
+    if(!Array.isArray(rawStaff)||rawStaff.length!==payload['payment_count'])throw Error('Identitas petugas tidak lengkap.');
+    paymentStaff=rawStaff.map(row=>{
+      if(!row||typeof row!=='object'||Array.isArray(row)||typeof row['id']!=='string'||(row['name']!==null&&(typeof row['name']!=='string'||!row['name'].trim())))throw Error('Identitas petugas tidak valid.');
+      return {id:row['id'],name:row['name'] as string|null};
+    });
+    if(new Set(paymentStaff.map(p=>p.id)).size!==paymentStaff.length)throw Error('Identitas petugas duplikat.');
+  }
+  return { paymentStaff, refunds, revision: payload['ledger_revision'], paymentCount: payload['payment_count'], paymentDigest: payload['payment_digest'], authorizedCharge };
 }
 
 /** Read-only browser/RLS queries. No receipt RPC, public URL, storage or financial writes. */
@@ -138,6 +148,8 @@ export async function loadPaymentConfirmation(transactionId: string, client: Sup
     throw new Error('Histori pembayaran tidak lengkap atau berubah; muat ulang Payment Confirmation.');
   }
   const refunds = initialRefunds.refunds;
+  if(initialRefunds.paymentStaff&&initialRefunds.paymentStaff.some(s=>!payments.some(p=>p.id===s.id)))throw Error('Identitas petugas tidak cocok dengan pembayaran.');
+  const staffNames=new Map(initialRefunds.paymentStaff?.map(s=>[s.id,s.name]));
   const identities = templates.map(template => ({
     name: configText(template.header_config, 'title').trim() || configText(template.header_config, 'name').trim(),
     address: configText(template.header_config, 'address').trim(), city: configText(template.header_config, 'city').trim(),
@@ -160,11 +172,11 @@ export async function loadPaymentConfirmation(transactionId: string, client: Sup
   ]);
   const finalChargeContext = finalRefunds.authorizedCharge?.fingerprint ?? await readChargeContext(client,transactionId);
   if (sourceChargeContext !== finalChargeContext || access.userId !== finalAccess.userId || latest.updated_at !== t.updated_at ||
-    initialRefunds.revision !== finalRefunds.revision || initialRefunds.paymentDigest !== finalRefunds.paymentDigest ||
+    JSON.stringify(initialRefunds.paymentStaff)!==JSON.stringify(finalRefunds.paymentStaff) || initialRefunds.revision !== finalRefunds.revision || initialRefunds.paymentDigest !== finalRefunds.paymentDigest ||
     initialRefunds.paymentCount !== finalRefunds.paymentCount || JSON.stringify(refunds) !== JSON.stringify(finalRefunds.refunds)) {
     throw new Error('Data atau akses berubah; muat ulang Payment Confirmation.');
   }
-  return { ...buildPaymentConfirmation({ transaction: t, guest, room, roomType, package: pkg, payments, refunds, chargeEvents,
+  return { ...buildPaymentConfirmation({ transaction: t, guest, room, roomType, package: pkg, payments:payments.map(p=>({...p,servedBy:staffNames.get(p.id)??null})), refunds, chargeEvents,
     refundsComplete: true, canReadGuestPhone: true, generatedAt: new Date().toISOString(), business }),
     // Bracketed independent reads, NOT an atomic financial snapshot. Also binds the login.
     ledgerRevision: access.userId + ':' + initialRefunds.revision,
