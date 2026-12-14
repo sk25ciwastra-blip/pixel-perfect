@@ -2,7 +2,7 @@ import { paymentProofFilename } from './payment-confirmation-filename';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import type { PaymentConfirmation } from './payment-confirmation';
-import { confirmationMoney } from './payment-confirmation';
+import { confirmationMoney, confirmationReceiptPresentation } from './payment-confirmation';
 import type { ConfirmationPdfAssets } from './payment-confirmation-assets';
 
 const labels: Record<string,string> = {
@@ -78,8 +78,18 @@ export async function generateHistoricalPaymentPdf(data:PaymentConfirmation,paym
 
 export function saveHistoricalPaymentPdf(bytes:Uint8Array,data:PaymentConfirmation,paymentId:string) {
   const {payment}=selectHistoricalPayment(data,paymentId);
-  const prefixes:Record<string,string>={extra_guest:'TAMBAHTAMU',extend:'EXTEND',overtime:'OVERTIME',room_transfer:'PINDAHKAMAR'};
-  const prefix=payment.chargeKind?prefixes[payment.chargeKind]!:data.origin==='WALK_IN'?'CHECKIN':payment.kind==='Deposit (DP)'?'BOOKING-DP':'BOOKING-PEMBAYARAN';
+  const prefixes:Record<string,string>={extra_guest:'EG',extend:'ET',overtime:'OT',room_transfer:'PINDAHKAMAR'};
+  // A historical payment must not claim final settlement when the original
+  // balance cannot be proven. Only a clean, unadjusted current ledger can
+  // support those stronger labels; never infer from an adjusted room total.
+  const kind=confirmationReceiptPresentation(data).kind;
+  const main=data.history.filter(p=>p.type==='payment'&&!p.chargeKind);
+  const last=main[main.length-1];
+  const prefix=payment.chargeKind?prefixes[payment.chargeKind]!:
+    data.origin==='WALK_IN'?'CI':
+    kind==='BOOKING_FULL'?'BO-LUNAS':
+    payment.kind==='Deposit (DP)'?'BO-DP':
+    kind==='BOOKING_SETTLEMENT'&&last?.id===paymentId?'BO-PELUNASAN':'BO-SEBAGIAN';
   const filename=paymentProofFilename(data,prefix,'pdf',[paymentId]);
   const url=URL.createObjectURL(new Blob([new Uint8Array(bytes).buffer],{type:'application/pdf'}));
   const anchor=document.createElement('a');anchor.href=url;
