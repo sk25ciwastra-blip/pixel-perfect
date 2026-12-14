@@ -543,3 +543,25 @@ test('authorized server charge projection works across receptionist shifts witho
   await revalidatePaymentConfirmation(doc,client);
   expect(requests.some(u=>u.pathname.endsWith('/finance_charge_events'))).toBe(false);
 });
+
+test('operational payment proof exposes PDF and thermal only; no JPG production wiring', () => {
+  for(const path of ['src/components/check-in-berhasil.tsx','src/components/konfirmasi-pembayaran.tsx']){
+    const source=readFileSync(path,'utf8');
+    expect(source).toContain('Unduh PDF');
+    expect(source).not.toContain('Unduh JPG');
+    expect(source).not.toContain('downloadJpg');
+  }
+  const hook=readFileSync('src/lib/use-payment-confirmation.ts','utf8');
+  expect(hook).not.toContain("import('./payment-confirmation-jpg')");
+  const booking=readFileSync('src/components/dashboard-booking-checkin.tsx','utf8');
+  expect(booking).toContain('Bukti Pelunasan Booking');
+  expect(booking).toContain('p.idempotency_key===attempt.components[item.method]');
+  expect(booking).toContain('ReceiptPaymentsButton paymentIds={latestPaymentIds}');
+  const guest=readFileSync('src/lib/extra-guest-mini-pdf.ts','utf8');
+  const time=readFileSync('src/lib/stay-time-mini-pdf.ts','utf8');
+  expect(guest).toContain("entry.chargeKind !== 'extra_guest'");
+  expect(guest).toContain('Tamu sebelumnya');
+  expect(time).toContain('entry.chargeKind !== input.kind');
+  expect(time).toContain('Batas sebelumnya');
+  expect(time).toContain('Biaya ditagihkan');
+});
