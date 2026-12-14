@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { BedDouble, Box, CalendarDays, Check, ChevronDown, ChevronRight, FileText, Image, MessageCircle, Layers, Printer, ShieldCheck, UserRoundPlus, Users, X } from 'lucide-react';
+import { BedDouble, Box, CalendarDays, Check, ChevronDown, ChevronRight, FileText, MessageCircle, Layers, Printer, ShieldCheck, UserRoundPlus, Users, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ReceiptTransactionButton } from '@/components/receipt-actions';
@@ -70,17 +70,18 @@ export function CheckInBerhasil({ transactionNumber, onClose, mode = 'check_in' 
       return data;
     },
   });
-  const dpDiterima = (payments.data ?? []).filter(p => p.kind === 'dp').reduce((sum, p) => sum + Number(p.amount), 0);
+  const bookingPaid = (payments.data ?? []).reduce((sum, p) => sum + Number(p.amount), 0);
+  const bookingLunas = !!t && !!payments.data && bookingPaid >= Number(t.price_snapshot ?? 0);
   const timestamp = booking ? t?.scheduled_check_in : t?.started_at;
   const date = timestamp ? new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(timestamp)) : '—';
   const time = timestamp ? new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(timestamp)) + ' WIB' : '';
-  const download = async (format: 'pdf' | 'jpg') => {
+  const download = async () => {
     if (!t || busy) return;
-    setBusy(format); setMessage(''); setDownloaded(false); setDraft('');
+    setBusy('pdf'); setMessage(''); setDownloaded(false); setDraft('');
     try {
-      if (format === 'pdf') await hook.download(t.id); else await hook.downloadJpg(t.id);
+      await hook.download(t.id);
       setDownloaded(true);
-      setMessage(`${format.toUpperCase()} berhasil diunduh. Lampirkan berkas secara manual melalui WhatsApp.`);
+      setMessage('PDF berhasil diunduh. Lampirkan berkas secara manual melalui WhatsApp.');
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Bukti pembayaran belum dapat diunduh.'); }
     finally { setBusy(''); }
   };
@@ -105,7 +106,7 @@ export function CheckInBerhasil({ transactionNumber, onClose, mode = 'check_in' 
   return <PopupBerhasil title={booking ? 'Booking Berhasil!' : 'Check-in Berhasil!'} subtitle={booking ? 'Reservasi berhasil disimpan.' : 'Transaksi berhasil disimpan.'} number={transactionNumber} onClose={onClose}>
       <dl className="cib-details">{rows.map(({ icon: Icon, label, value }) => <div className="cib-row" key={label}><Icon /><dt>{label}</dt><span>:</span><dd>{value}</dd></div>)}</dl>
       {(result.isError || labels.incomplete) && <p className="cib-message" role="alert">{booking ? 'Booking' : 'Check-in'} sudah berhasil; sebagian rincian belum dapat dimuat. <Button type="button" variant="link" disabled={result.isFetching} onClick={() => void result.refetch()}>Muat ulang rincian</Button></p>}
-      <div className="cib-total"><Layers /><span>{booking ? 'DP Diterima' : 'Total Pembayaran'}</span><strong>{booking ? (payments.data ? rupiah(dpDiterima) : '—') : (t ? rupiah(Number(t.price_snapshot)) : '—')}</strong></div>
+      <div className="cib-total"><Layers /><span>{booking && !bookingLunas ? 'Pembayaran Diterima' : 'Total Pembayaran'}</span><strong>{booking ? (payments.data ? rupiah(bookingPaid) : '—') : (t ? rupiah(Number(t.price_snapshot)) : '—')}</strong></div>
       {t && <div className="mt-3">
         <TambahTamuAction transactionId={t.id} transactionNumber={t.transaction_number}
           guestCount={t.guest_count} status={t.status}
@@ -117,15 +118,14 @@ export function CheckInBerhasil({ transactionNumber, onClose, mode = 'check_in' 
       </div>}
       <div className="cib-actions">
         {featureFlags.receipt58mm ? <div className="cib-print"><ReceiptTransactionButton transactionNumber={transactionNumber} label="Cetak Struk" /></div> : <Button type="button" variant="outline" className="cib-print" disabled title="Cetak struk 58 mm belum diaktifkan"><Printer /><span><b>Cetak Struk</b><small>Thermal 58 mm</small></span></Button>}
-        <Popover open={menu} onOpenChange={setMenu}><PopoverTrigger asChild><Button type="button" className="cib-digital" disabled={!t || !hook.pdfAvailable}><FileText /><span><b>Bukti Digital</b><small>Kirim PDF atau JPG</small></span><ChevronDown className="size-4" /></Button></PopoverTrigger>
+        <Popover open={menu} onOpenChange={setMenu}><PopoverTrigger asChild><Button type="button" className="cib-digital" disabled={!t || !hook.pdfAvailable}><FileText /><span><b>Bukti Digital</b><small>Unduh PDF</small></span><ChevronDown className="size-4" /></Button></PopoverTrigger>
           <PopoverContent className="cib-digital-menu" side={mobile ? 'bottom' : 'right'} align={mobile ? 'center' : 'end'} sideOffset={mobile ? 10 : 16}>
             <div className="cib-menu-heading"><FileText /><h3>Bukti Digital</h3><Button type="button" variant="ghost" size="icon" aria-label="Tutup pilihan bukti" onClick={() => setMenu(false)}><X className="size-4" /></Button></div>
-            <p>Pilih format bukti pembayaran untuk dikirim kepada tamu.</p>
-            <Button type="button" variant="outline" className="cib-format cib-format-pdf" disabled={!!busy} onClick={() => void download('pdf')}><FileText /><span><b>{busy === 'pdf' ? 'Menyiapkan…' : 'Unduh PDF'}</b><small>Format dokumen (PDF)</small></span><ChevronRight /></Button>
-            <Button type="button" variant="outline" className="cib-format cib-format-jpg" disabled={!!busy} onClick={() => void download('jpg')}><Image /><span><b>{busy === 'jpg' ? 'Menyiapkan…' : 'Unduh JPG'}</b><small>Format gambar (JPG)</small></span><ChevronRight /></Button>
+            <p>Unduh bukti pembayaran untuk dikirim kepada tamu.</p>
+            <Button type="button" variant="outline" className="cib-format cib-format-pdf" disabled={!!busy} onClick={() => void download()}><FileText /><span><b>{busy === 'pdf' ? 'Menyiapkan…' : 'Unduh PDF'}</b><small>Format dokumen (PDF)</small></span><ChevronRight /></Button>
             <Button type="button" variant="outline" className="cib-format" disabled={!!busy || !downloaded || !hook.pdfAvailable} onClick={() => void openDigitalChat()}><MessageCircle /><span><b>{busy === 'wa' ? 'Memverifikasi…' : 'Buka WhatsApp'}</b><small>{booking ? 'Konfirmasi Booking' : 'Bukti pembayaran'}</small></span><ChevronRight /></Button>
             {draft && <textarea aria-label="Draf WhatsApp" readOnly value={draft} rows={5} className="w-full rounded-md border p-2 text-xs" />}
-            <p>Unduh PDF atau JPG, buka chat tamu, salin draf bila perlu, lalu lampirkan berkas dan kirim secara manual.</p>
+            <p>Unduh PDF, buka chat tamu, salin draf bila perlu, lalu lampirkan berkas dan kirim secara manual.</p>
             {message && <p role="status">{message}</p>}
           </PopoverContent>
         </Popover>
