@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { OwnerBookingHistoricalCorrection } from '@/components/owner-booking-historical-correction';
 import { Button } from '@/components/ui/button';
+import { AksiPdfStruk } from '@/components/konfirmasi-pembayaran';
+import { ReceiptPaymentsButton } from '@/components/receipt-actions';
+import { usePaymentConfirmation } from '@/lib/use-payment-confirmation';
 import { RupiahInput } from '@/components/rupiah-input';
 import { rupiah } from '@/lib/data-contoh';
 import { supabase } from '@/integrations/supabase/client';
@@ -30,6 +33,7 @@ export function DashboardBookingCheckIn({ transactionId, onClose, onSuccess, onU
   onUpdated: () => void;
 }) {
   const { posisiKode } = usePeran();
+  const paymentProof = usePaymentConfirmation();
   const { sessionId, needsAssistedContext, loading: sessionLoading, error: sessionError,
     activeSession, isTraining } = useSesiKasKonteks();
   const allowed = ['owner', 'supervisor', 'receptionist'].includes(posisiKode ?? '');
@@ -37,6 +41,8 @@ export function DashboardBookingCheckIn({ transactionId, onClose, onSuccess, onU
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [committedPayment, setCommittedPayment] = useState(false);
+  const [latestPaymentIds,setLatestPaymentIds] = useState<string[]>([]);
+  const [paymentProofReady,setPaymentProofReady] = useState(false);
   const [historicalMode, setHistoricalMode] = useState(false);
   const [message, setMessage] = useState('');
   const [methods, setMethods] = useState<Method[]>([]);
@@ -74,6 +80,7 @@ export function DashboardBookingCheckIn({ transactionId, onClose, onSuccess, onU
     let live = true;
     setLoading(true);
     setSnapshot(null);
+    setPaymentProofReady(false); setLatestPaymentIds([]);
     setMessage('');
     void readCurrent().then(current => {
       if (!live) return;
@@ -126,7 +133,7 @@ export function DashboardBookingCheckIn({ transactionId, onClose, onSuccess, onU
       return;
     }
 
-    setBusy(true); setMessage('');
+    setBusy(true); setMessage(''); setPaymentProofReady(false); setLatestPaymentIds([]);
     try {
       const current = await readCurrent();
       setSnapshot(current);
@@ -162,6 +169,12 @@ export function DashboardBookingCheckIn({ transactionId, onClose, onSuccess, onU
       try {
         const updated = await refresh(true);
         const remaining = rincianPembayaranBooking(Number(updated.transaction.price_snapshot ?? 0), updated.payments).sisa;
+        const confirmed = items.map(item=>updated.payments.find(p=>
+          p.idempotency_key===attempt.components[item.method] && p.transaction_id===current.transaction.id &&
+          p.amount===item.amount && p.method===item.method));
+        if(confirmed.every(p=>!!p) && new Set(confirmed.map(p=>p!.id)).size===items.length)
+          setLatestPaymentIds(confirmed.map(p=>p!.id));
+        setPaymentProofReady(true);
         paymentAttempt.current = null;
         setCommittedPayment(false);
         setMessage(remaining > 0
@@ -282,6 +295,11 @@ export function DashboardBookingCheckIn({ transactionId, onClose, onSuccess, onU
           <Button type="button" className="h-12 w-full" disabled={busy || !methods.length || !sessionId || sessionLoading || Boolean(sessionError) || needsAssistedContext}
             onClick={() => void recordPayment()}>{busy ? 'Memproses…' : 'Catat Pembayaran Sisa'}</Button>
         </>}
+        {paymentProofReady && <section className="space-y-2 rounded-xl border border-gold/25 p-3">
+          <p className="text-sm font-semibold">{bill.sisa===0?'Bukti Pelunasan Booking':'Bukti Pembayaran Booking'}</p>
+          <AksiPdfStruk hook={paymentProof} transactionId={tx.id} ringkas />
+          {latestPaymentIds.length>0 && <ReceiptPaymentsButton paymentIds={latestPaymentIds} />}
+        </section>}
         {actionable && bill.sisa === 0 && <Button type="button" className="h-12 w-full font-bold" disabled={busy}
           onClick={() => void checkIn()}>{busy ? 'Memproses…' : 'Konfirmasi Check-in'}</Button>}
       </>}
