@@ -156,7 +156,7 @@ export async function downloadExtraGuestMiniPdf(input: ExtraGuestMiniPdfInput): 
   const url = URL.createObjectURL(blob);
   const anchor = globalThis.document.createElement('a');
   anchor.href = url;
-  anchor.download = paymentProofFilename(document, 'TAMBAHTAMU', 'pdf', input.paymentIds);
+  anchor.download = paymentProofFilename(document, 'EG', 'pdf', input.paymentIds);
   globalThis.document.body.appendChild(anchor);
   try { anchor.click(); } finally {
     anchor.remove();
