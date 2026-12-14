@@ -13,7 +13,7 @@ const wib = (v: string | null) => v ? new Intl.DateTimeFormat('id-ID', { timeZon
 
 /** PDF + WhatsApp manual steps; server revalidates role, Training and the chosen transaction. */
 export function AksiPdfStruk({ hook, transactionId, ringkas = false }: { hook: Hook; transactionId: string; ringkas?: boolean }) {
-  const [busy, setBusy] = useState<'' | 'pdf' | 'jpg' | 'wa'>('');
+  const [busy, setBusy] = useState<'' | 'pdf' | 'wa'>('');
   const [unduh, setUnduh] = useState(false);
   const [ledgerRevisiPdf, setLedgerRevisiPdf] = useState('');
   const [pesan, setPesan] = useState('');
@@ -25,7 +25,6 @@ export function AksiPdfStruk({ hook, transactionId, ringkas = false }: { hook: H
     if (jenis !== 'wa') setDigitalReady(false);
     try {
       if (jenis === 'pdf') { const data = await hook.download(transactionId); setLedgerRevisiPdf(data.ledgerRevision); setUnduh(true); setDigitalReady(true); setPesan('PDF dibuat. Periksa folder unduhan perangkat.'); }
-      else if (jenis === 'jpg') { await hook.downloadJpg(transactionId); setDigitalReady(true); setPesan('JPG dibuat. Periksa folder unduhan perangkat.'); }
       else if (ringkas) { const result = await hook.openDigitalWhatsApp(transactionId); setDraft(result.message); setPesan('Tujuan WhatsApp disiapkan. Periksa nomor, salin draf bila perlu dan lampirkan bukti manual.'); }
       else await hook.openWhatsApp(transactionId);
     } catch (e) { if (jenis === 'pdf') { setUnduh(false); setLedgerRevisiPdf(''); } setPesan(e instanceof Error ? e.message : 'Gagal.'); }
@@ -35,15 +34,13 @@ export function AksiPdfStruk({ hook, transactionId, ringkas = false }: { hook: H
     <div className="space-y-2">
       <div className="grid min-w-0 grid-cols-1 gap-2 min-[360px]:grid-cols-2">
         <Button type="button" variant="outline" size="sm" className={actionClass} disabled={!!busy} onClick={() => void jalankan('pdf')}><Download />{busy === 'pdf' ? 'Menyiapkan...' : ringkas ? 'Unduh PDF' : '1. Unduh PDF'}</Button>
-        {ringkas ? (
-          <Button type="button" variant="outline" size="sm" className={actionClass} disabled={!!busy} onClick={() => void jalankan('jpg')}><Download />{busy === 'jpg' ? 'Menyiapkan...' : 'Unduh JPG'}</Button>
-        ) : (
+        {!ringkas && (
           <Button type="button" variant="outline" size="sm" className={actionClass} disabled={!!busy || !unduh} onClick={() => void jalankan('wa')}><MessageCircle />2. Buka WhatsApp</Button>
         )}
       </div>
       {ringkas && <Button type="button" variant="outline" size="sm" className={actionClass} disabled={!!busy || !digitalReady} onClick={() => void jalankan('wa')}><MessageCircle />{busy === 'wa' ? 'Memverifikasi…' : 'Buka WhatsApp'}</Button>}
       {draft && <textarea aria-label="Draf WhatsApp" readOnly value={draft} rows={5} className="w-full rounded-md border p-2 text-xs" />}
-      <p className="text-[11px] text-muted-foreground">{ringkas ? 'Unduh bukti pembayaran dalam format PDF atau JPG, lalu bagikan kepada tamu melalui WhatsApp.' : 'Lampirkan PDF secara manual. Belum otomatis terkirim.'}</p>
+      <p className="text-[11px] text-muted-foreground">{ringkas ? 'Unduh bukti pembayaran dalam format PDF, lalu bagikan kepada tamu melalui WhatsApp.' : 'Lampirkan PDF secara manual. Belum otomatis terkirim.'}</p>
       {unduh && ledgerRevisiPdf && <PesanTemplateKonfirmasi transactionId={transactionId} pdfReady={unduh} expectedLedgerRevision={ledgerRevisiPdf} />}
       {pesan && <p role="status" className="text-xs text-foreground/90">{pesan}</p>}
     </div>
