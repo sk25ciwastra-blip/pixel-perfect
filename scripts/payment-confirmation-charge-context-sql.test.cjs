@@ -131,5 +131,33 @@ test('local PostgreSQL: role/Training/transaction authorization, RLS isolation, 
     assert.equal(metadata.anon,false); assert.equal(metadata.authenticated,true);
     assert.equal((await db.query("SELECT has_function_privilege('service_role','public.read_payment_confirmation_refunds(uuid)','EXECUTE') AS allowed")).rows[0].allowed,false);
     assert.ok(metadata.proconfig.some(v=>v.startsWith('search_path=')));
+    await db.exec(`
+      ALTER TABLE public.employees ADD COLUMN name text;
+      UPDATE public.employees SET name='Rina current' WHERE user_id='${uid(3)}';
+      UPDATE public.employees SET name='Siti' WHERE user_id='${uid(2)}';
+      ALTER TABLE public.payments ADD COLUMN recorded_by uuid;
+      UPDATE public.payments SET recorded_by='${uid(3)}' WHERE id='${uid(201)}';
+      UPDATE public.payments SET recorded_by='${uid(2)}' WHERE id='${uid(202)}';
+      CREATE TABLE public.payment_receipts(id uuid PRIMARY KEY,payment_id uuid,transaction_id uuid,served_by uuid,issued_at timestamptz,receipt_snapshot jsonb);
+      INSERT INTO public.payment_receipts VALUES ('${uid(401)}','${uid(201)}','${uid(91)}','${uid(3)}',now(),jsonb_build_object('served_by',jsonb_build_object('name','Rina original','user_id','${uid(3)}')));
+      INSERT INTO public.payment_receipts VALUES ('${uid(402)}','${uid(202)}','${uid(91)}','${uid(3)}',now(),jsonb_build_object('served_by',jsonb_build_object('name','Wrong downloader','user_id','${uid(3)}')));
+    `);
+    const oldHash=(await db.query("SELECT md5(prosrc) AS hash FROM pg_proc WHERE oid='public.read_payment_confirmation_refunds(uuid)'::regprocedure")).rows[0].hash;
+    assert.equal(oldHash,'beace62877546b10b0dce453b6da32fa');
+    await db.exec(fs.readFileSync('drizzle/migrations/0024_payment_confirmation_staff_names.sql','utf8'));
+    for(const actor of [uid(1),uid(2),uid(3)]){
+      const result=await asActor(actor);
+      assert.deepEqual(result.payment_staff,[{id:uid(201),name:'Rina original'},{id:uid(202),name:'Siti'}]);
+      assert.ok(result.payment_staff.every(s=>Object.keys(s).sort().join(',')==='id,name'));
+    }
+    for(const actor of [null,uid(4),uid(5),uid(6),uid(7),uid(9)])await assert.rejects(()=>asActor(actor),e=>e.code==='42501');
+    await db.exec('RESET ROLE');
+    const before=await asActor(uid(3));
+    await db.exec("RESET ROLE; UPDATE public.employees SET name='Siti updated' WHERE user_id='"+uid(2)+"';");
+    const after=await asActor(uid(3));
+    assert.notEqual(before.ledger_revision,after.ledger_revision);
+    assert.equal(after.payment_staff[1].name,'Siti updated');
+    await db.exec('RESET ROLE');
+    assert.deepEqual((await db.query("SELECT tablename,policyname,qual FROM pg_policies ORDER BY tablename,policyname")).rows,policiesBefore);
   } finally { await db.close(); }
 });

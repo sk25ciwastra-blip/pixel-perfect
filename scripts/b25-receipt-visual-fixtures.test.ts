@@ -17,8 +17,8 @@ function fixture(): ConfirmationInput {
     room: { id: 'room', room_number: '03', room_type_id: 'type' }, roomType: { id: 'type', name: 'Superior A' },
     package: { id: 'pkg', name: 'Paket 2 Jam', time_mode: 'duration_midnight_cap' },
     payments: [
-      { id: 'p2', transaction_id: 'tx', amount: 40000, created_at: '2026-11-12T07:12:00+07:00', kind: 'payment', method: 'QRIS' },
-      { id: 'p1', transaction_id: 'tx', amount: 40000, created_at: '2026-11-12T06:00:00+07:00', kind: 'dp', method: 'QRIS' },
+      { id: 'p2', transaction_id: 'tx', amount: 40000, created_at: '2026-11-12T07:12:00+07:00', kind: 'payment', method: 'QRIS', servedBy: 'Siti (Simulasi)' },
+      { id: 'p1', transaction_id: 'tx', amount: 40000, created_at: '2026-11-12T06:00:00+07:00', kind: 'dp', method: 'QRIS', servedBy: 'Rina (Simulasi)' },
     ],
     refunds: [], refundsComplete: true, canReadGuestPhone: true,
     business: { name: 'Baturaden 25 Homestay', address: 'Jl. Baturaden Raya No. 25, Ciwastra', city: 'Kota Bandung', whatsapp: '0811669505' },
@@ -64,7 +64,7 @@ test('generate eight actual mixed landscape and portrait payment PDF previews (s
   if(summary){
    Object.assign(input.transaction,{guest_count:3,extra_guest_count:1,extra_guest_charge:50000,price_snapshot:130000,ends_at:'2026-11-12T10:58:00+07:00'});
    input.chargeEvents=[{id:'eg',transaction_id:'tx',kind:'extra_guest',amount:50000,created_at:'2026-11-12T07:30:00+07:00'},{id:'et',transaction_id:'tx',kind:'extend',amount:80000,created_at:'2026-11-12T08:50:00+07:00'},{id:'ot',transaction_id:'tx',kind:'overtime',amount:50000,created_at:'2026-11-12T11:20:00+07:00'}];
-   for(const event of input.chargeEvents)input.payments.push({id:'p-'+event.id,transaction_id:'tx',kind:'payment',method:'Cash',amount:event.amount,created_at:event.created_at,charge_event_id:event.id});
+   for(const event of input.chargeEvents)input.payments.push({id:'p-'+event.id,transaction_id:'tx',kind:'payment',method:'Cash',servedBy:'Rina (Simulasi)',amount:event.amount,created_at:event.created_at,charge_event_id:event.id});
   }
   const data=buildPaymentConfirmation(input);
   const filename=confirmationDownloadFilename(data,'pdf',summary);
@@ -87,7 +87,7 @@ test('generate eight actual mixed landscape and portrait payment PDF previews (s
    const time='2026-11-12T09:15:00+07:00';
    if(kind==='extra_guest')Object.assign(input.transaction,{guest_count:3,extra_guest_count:1,extra_guest_charge:50000,price_snapshot:130000});
    input.chargeEvents=[{id:eventId,transaction_id:'tx',kind,amount:charge,created_at:time}];
-   input.payments.push({id:paymentId,transaction_id:'tx',amount:charge,created_at:time,kind:'payment',method:'QRIS',charge_event_id:eventId});
+   input.payments.push({id:paymentId,transaction_id:'tx',amount:charge,created_at:time,kind:'payment',method:'QRIS',servedBy:'Siti (Simulasi)',charge_event_id:eventId});
    selected=buildPaymentConfirmation(input);
    captured=undefined;capturedName='';
    const common={transactionId:'tx',transactionNumber:'BTRDTRX-000025',paymentIds:[paymentId],chargeTotal:charge};

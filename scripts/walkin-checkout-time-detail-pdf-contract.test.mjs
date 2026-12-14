@@ -23,7 +23,7 @@ assert.ok(confirmation.includes("value !== 'Not available'"), 'Use real missing-
 assert.ok(confirmation.includes('tersedia(times.checkoutDeadline) ? times.checkoutDeadline : times.scheduledCheckOut'));
 assert.ok(pdf.includes('confirmationStayDisplayTimes(data.times)'));
 assert.ok(pdf.includes('when(stayTimes.checkOut)'));
-assert.ok(pdf.includes("stayTimes.actualCheckOut ? 'Check-out Actual' : 'Check-out Due'"), 'Correctly distinguish due from actual');
+assert.ok(pdf.includes("stayTimes.actualCheckOut ? 'Check-out Aktual (Check-out Actual)' : 'Batas Check-out (Check-out Due)'"), 'Correctly distinguish due from actual');
 assert.ok(!pdf.includes("actualCheckOut !== '-'"), 'Old false nonempty checkout branch must be removed');
 assert.ok(jpg.includes('confirmationPdfToJpg'), 'JPG remains derived from corrected PDF');
 assert.ok(test.includes("Walk-in Paket Malam shows stored 02 Dec 08.00 WIB"), 'Bun integration test for exact regression must exist');

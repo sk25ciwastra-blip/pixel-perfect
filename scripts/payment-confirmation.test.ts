@@ -115,7 +115,9 @@ async function pdfText(pdf: PDFDocument) {
   return result;
 }
 test('real landscape PDF, official logo, one page when it fits, full multipage history', async () => {
-  const data = buildPaymentConfirmation(fixture());
+  const input=fixture();
+  input.payments=input.payments.map(p=>({...p,servedBy:p.kind==='dp'?'Rina':'Siti'}));
+  const data = buildPaymentConfirmation(input);
   const bytes = await generatePaymentConfirmationPdf(data, logo);
   expect(new TextDecoder().decode(bytes.slice(0, 8))).toStartWith('%PDF-');
   const pdf = await PDFDocument.load(bytes);
@@ -126,6 +128,9 @@ test('real landscape PDF, official logo, one page when it fits, full multipage h
   expect(await pdfText(pdf)).toContain('0811669805');
   expect(await pdfText(pdf)).not.toContain('Fixture official contact');
   expect(await pdfText(pdf)).toContain('BTRDTRX-000025');
+  expect(await pdfText(pdf)).toContain('Dilayani oleh');
+  expect(await pdfText(pdf)).toContain('Rina');
+  expect(await pdfText(pdf)).toContain('Siti');
   expect(pdf.getPage(0).node.Resources()?.toString()).toContain('XObject');
   const summary = await PDFDocument.load(await generatePaymentConfirmationPdf(data, logo, undefined, true));
   expect(summary.getPage(0).getWidth()).toBeCloseTo(297*72/25.4,2);

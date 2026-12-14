@@ -64,6 +64,7 @@ export async function generateHistoricalPaymentPdf(data:PaymentConfirmation,paym
   field('Referensi pembayaran',payment.id);
   field('Waktu pembayaran',payment.date);
   field('Metode pembayaran',payment.method.toUpperCase());
+  field('Dilayani oleh',payment.servedBy??'Belum tersedia');
   rule();
   center('NOMINAL TERCATAT',11,bold,muted);
   center(confirmationMoney(payment.amount).replace(/\s/g,' '),24,bold,blue);
