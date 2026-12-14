@@ -1,4 +1,4 @@
-import { CONFIRMATION_EMAIL } from './payment-confirmation-pdf';
+import { CONFIRMATION_EMAIL, CONFIRMATION_WHATSAPP_LABEL, CONFIRMATION_FEEDBACK_LABEL } from './payment-confirmation-pdf';
 import { paymentProofFilename } from './payment-confirmation-filename';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
@@ -75,17 +75,17 @@ export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput): Prom
       ]);
   const image = await pdf.embedPng(logoPng);
   const page = pdf.addPage([A6_WIDTH, A6_HEIGHT]);
-  const paper = rgb(0.995, 0.985, 0.96);
-  const ink = rgb(0.14, 0.13, 0.12);
-  const navy = rgb(0.13, 0.17, 0.28);
-  const muted = rgb(0.4, 0.37, 0.34);
-  const gold = rgb(0.68, 0.46, 0.17);
-  const line = rgb(0.84, 0.8, 0.71);
+  const paper = rgb(1, 1, 1);
+  const ink = rgb(0.10, 0.10, 0.10);
+  const navy = rgb(0.08, 0.08, 0.08);
+  const muted = rgb(0.35, 0.35, 0.35);
+  const accent = rgb(1/255, 142/255, 253/255);
+  const line = rgb(0.84, 0.84, 0.84);
   const x = 20;
   const right = A6_WIDTH - 20;
   const usable = right - x;
   page.drawRectangle({ x: 0, y: 0, width: A6_WIDTH, height: A6_HEIGHT, color: paper });
-  page.drawRectangle({ x: 0, y: A6_HEIGHT - 6, width: A6_WIDTH, height: 6, color: gold });
+  page.drawRectangle({ x: 0, y: A6_HEIGHT - 6, width: A6_WIDTH, height: 6, color: accent });
 
   // Preserve the exact official logo used by the existing payment PDF.
   const logoH = 52;
@@ -165,8 +165,8 @@ export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput): Prom
   rule(56);
   const contact = [document.business.address, document.business.city].filter(Boolean).join(', ');
   if (contact) center(contact, 47, fit(contact, usable, 7.8), false, muted);
-  if (document.business.whatsapp) center('WhatsApp: ' + document.business.whatsapp, 35, 7.6, false, muted);
-  center('Email: ' + CONFIRMATION_EMAIL, 24, 7.6, false, muted);
+  if (document.business.whatsapp) center(CONFIRMATION_WHATSAPP_LABEL + ': ' + document.business.whatsapp, 35, fit(CONFIRMATION_WHATSAPP_LABEL + ': ' + document.business.whatsapp, usable, 7.6), false, muted);
+  center(CONFIRMATION_FEEDBACK_LABEL + ': ' + CONFIRMATION_EMAIL, 24, 7.6, false, muted);
   const ref = input.paymentIds.map(id => id.slice(-8).toUpperCase()).join(' / ');
   center('Ref. Pembayaran ' + ref, 12, fit('Ref. Pembayaran ' + ref, usable, 6.8), false, muted);
   const bytes = await pdf.save();

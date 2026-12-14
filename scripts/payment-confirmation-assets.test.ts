@@ -116,3 +116,17 @@ test('official Daily & Weekly logo pinned by exact public Git blob and all proof
     expect(source).toContain('CONFIRMATION_EMAIL');
   }
 });
+
+test('Owner-approved white paper, neutral ink, logo accent and separate feedback contacts',()=>{
+  const {readFileSync}=require('node:fs');
+  const main=readFileSync('src/lib/payment-confirmation-pdf.ts','utf8');
+  expect(main).toContain("CONFIRMATION_WHATSAPP_LABEL = 'Reservasi & Informasi (24 Jam)'");
+  expect(main).toContain("CONFIRMATION_FEEDBACK_LABEL = 'Kritik & Saran'");
+  expect(main).not.toContain('rgb(0.985, 0.99, 1)');
+  for(const path of ['src/lib/extra-guest-mini-pdf.ts','src/lib/stay-time-mini-pdf.ts','src/lib/payment-history-proof.ts']){
+    const source=readFileSync(path,'utf8');
+    expect(source).toContain('CONFIRMATION_WHATSAPP_LABEL');
+    expect(source).toContain('CONFIRMATION_FEEDBACK_LABEL');
+    expect(source).not.toContain('rgb(0.995, 0.985, 0.96)');
+  }
+});

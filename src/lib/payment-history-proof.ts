@@ -1,4 +1,4 @@
-import { CONFIRMATION_EMAIL } from './payment-confirmation-pdf';
+import { CONFIRMATION_EMAIL, CONFIRMATION_WHATSAPP_LABEL, CONFIRMATION_FEEDBACK_LABEL } from './payment-confirmation-pdf';
 import { paymentProofFilename } from './payment-confirmation-filename';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
@@ -36,7 +36,7 @@ export async function generateHistoricalPaymentPdf(data:PaymentConfirmation,paym
   const bold=assets.fontBytes?await pdf.embedFont(assets.fontBytes.bold,{subset:true}):await pdf.embedFont(StandardFonts.HelveticaBold);
   const logo=await pdf.embedPng(assets.logoPng);
   const width=105*72/25.4,height=148*72/25.4,x=20,usable=width-2*x;
-  const ink=rgb(.12,.15,.20),muted=rgb(.34,.38,.44),blue=rgb(.12,.32,.56);
+  const ink=rgb(.10,.10,.10),muted=rgb(.35,.35,.35),blue=rgb(1/255,142/255,253/255);
   const wrap=(value:string,font=regular,size=9)=>{
     const lines:string[]=[];let line='';
     for(const ch of value.replace(/[\r\n\t\u0000-\u001f]/g,' ')){
@@ -51,7 +51,7 @@ export async function generateHistoricalPaymentPdf(data:PaymentConfirmation,paym
   const center=(value:string,size=9,font=regular,color=ink)=>{
     for(const line of wrap(value,font,size)){page.drawText(line,{x:(width-font.widthOfTextAtSize(line,size))/2,y,size,font,color});y-=size+4;}
   };
-  const rule=()=>{y-=2;page.drawLine({start:{x,y},end:{x:width-x,y},color:rgb(.82,.85,.89),thickness:.6});y-=12;};
+  const rule=()=>{y-=2;page.drawLine({start:{x,y},end:{x:width-x,y},color:rgb(.84,.84,.84),thickness:.6});y-=12;};
   const field=(label:string,value:string)=>{
     page.drawText(label,{x,y,size:8,font:regular,color:muted});y-=12;
     for(const line of wrap(value,bold,10)){page.drawText(line,{x,y,size:10,font:bold,color:ink});y-=12;}
@@ -72,8 +72,8 @@ export async function generateHistoricalPaymentPdf(data:PaymentConfirmation,paym
   rule();
   center(data.business.name,9,bold);
   center([data.business.address,data.business.city].filter(Boolean).join(', '),8,regular,muted);
-  center('WhatsApp: '+data.business.whatsapp,8,regular,muted);
-  center('Email: '+CONFIRMATION_EMAIL,8,regular,muted);
+  center(CONFIRMATION_WHATSAPP_LABEL+': '+data.business.whatsapp,8,regular,muted);
+  center(CONFIRMATION_FEEDBACK_LABEL+': '+CONFIRMATION_EMAIL,8,regular,muted);
   if(y<12)throw Error('Informasi bukti terlalu panjang untuk A6.');
   return pdf.save();
 }

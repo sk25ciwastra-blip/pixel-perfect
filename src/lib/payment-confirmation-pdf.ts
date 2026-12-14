@@ -7,6 +7,8 @@ import { confirmationDownloadFilename } from './payment-confirmation-filename';
 // Exact bundled copy of the official public brand asset (Git blob 19fad2e474a0c947e8ff1e0d6ffa234cfe824375).
 export const CONFIRMATION_LOGO = '/assets/email/b25-daily-weekly.png';
 export const CONFIRMATION_EMAIL = 'hello@baturaden25.com';
+export const CONFIRMATION_WHATSAPP_LABEL = 'Reservasi & Informasi (24 Jam)';
+export const CONFIRMATION_FEEDBACK_LABEL = 'Kritik & Saran';
 
 export type ConfirmationFontBytes = { serif: Uint8Array; regular: Uint8Array; medium: Uint8Array; bold: Uint8Array; italic: Uint8Array; script: Uint8Array };
 export const CONFIRMATION_FONTS: Record<keyof ConfirmationFontBytes, string> = {
@@ -27,7 +29,7 @@ const ICON = {
   users: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M13 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0 M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75',
 };
 
-/** Byte generator only. Layout follows the Owner-approved white–blue "Payment Confirmation" template. */
+/** Byte generator only. White paper and restrained accent from the official DAILY & WEEKLY logo. */
 export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, logoPng: Uint8Array, fontBytes?: ConfirmationFontBytes) {
   const pdf = await PDFDocument.create();
   const presentation = confirmationReceiptPresentation(data);
@@ -45,9 +47,9 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
     italic = await pdf.embedFont(StandardFonts.HelveticaOblique);
   }
   const logo = await pdf.embedPng(logoPng);
-  const blue = rgb(0.1, 0.42, 0.9);
-  const blueSoft = rgb(0.83, 0.91, 0.99);
-  const line = rgb(0.87, 0.9, 0.94);
+  const blue = rgb(1/255, 142/255, 253/255); // Logo verification badge accent only.
+  const blueSoft = rgb(1, 1, 1);
+  const line = rgb(0.87, 0.87, 0.87);
   const ink = rgb(0.06, 0.07, 0.09);
   const text2 = rgb(0.13, 0.14, 0.17);
   const green = rgb(0.11, 0.6, 0.18);
@@ -129,8 +131,8 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
       page.drawRectangle({ x: xr - 36, y: 486.5, width: 36, height: 2.6, color: blue });
       spaced(page, invoiceDate, xr - spacedWidth(invoiceDate, 10, font, 1.4), 468, 10, font, 1.4);
       for (const [x, w] of [[LX, LW], [RX, RW]] as const) {
-        rounded(page, x, panelBottom, w, panelTop - panelBottom, 9, { color: rgb(0.985, 0.99, 1), borderColor: rgb(0.8, 0.88, 0.97), borderWidth: 0.8 });
-        rounded(page, x, panelBottom, w, panelTop - panelBottom, 9, { borderColor: rgb(0.8, 0.88, 0.97), borderWidth: 0.8 });
+        rounded(page, x, panelBottom, w, panelTop - panelBottom, 9, { color: white, borderColor: line, borderWidth: 0.8 });
+        rounded(page, x, panelBottom, w, panelTop - panelBottom, 9, { borderColor: line, borderWidth: 0.8 });
       }
       if (pages.length > 0) page.drawText('(continued)', { x: LX + 18, y: panelTop - 14, size: 7.5, font, color: text2 });
       pages.push(page);
@@ -265,11 +267,13 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
     p.drawRectangle({ x: 503.5, y: 24, width: 1.4, height: 46, color: blue });
     p.drawSvgPath('M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7z', { x: 545, y: 70, scale: 0.65, color: blue });
     p.drawCircle({ x: 552.8, y: 64.2, size: 2.1, color: white });
-    wrap(addr,238,9).slice(0,3).forEach((v,i)=>p.drawText(v,{x:573,y:67-i*11,size:9,font,color:ink}));
+    const addressLines = wrap(addr,238,8.5);
+    if(addressLines.length>3)throw new Error('Alamat resmi terlalu panjang untuk footer dokumen.');
+    addressLines.forEach((v,i)=>p.drawText(v,{x:573,y:72-i*10,size:8.5,font,color:ink}));
     p.drawSvgPath('M7.9 20A9 9 0 1 0 4 16.1L2 22Z', { x: 544, y: 45, scale: 0.68, borderColor: blue, borderWidth: 1.9 });
     p.drawSvgPath('M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-1.8-1-0.9 0.8c-1-0.4-2-1.4-2.4-2.4l0.8-0.9-1-1.8z', { x: 544, y: 45, scale: 0.68, color: blue });
-    p.drawText(`WhatsApp ${clean(data.business.whatsapp)}`, { x: 573, y: 25, size: 9, font, color: ink });
-    p.drawText(`Email: ${CONFIRMATION_EMAIL}`, { x: 573, y: 13, size: 9, font, color: ink });
+    p.drawText(`${CONFIRMATION_WHATSAPP_LABEL}: ${clean(data.business.whatsapp)}`, { x: 573, y: 31, size: 8, font, color: ink });
+    p.drawText(`${CONFIRMATION_FEEDBACK_LABEL}: ${CONFIRMATION_EMAIL}`, { x: 573, y: 19, size: 8, font, color: ink });
     if (all.length > 1) right(p, `Page ${index + 1} / ${all.length}`, 812, 8, 7, font, text2);
   });
   return pdf.save();
