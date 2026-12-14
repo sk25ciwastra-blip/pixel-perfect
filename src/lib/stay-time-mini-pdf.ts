@@ -1,3 +1,4 @@
+import { paymentProofFilename } from './payment-confirmation-filename';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { supabase } from '@/integrations/supabase/client';
@@ -175,8 +176,7 @@ export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput): Prom
   const url = URL.createObjectURL(blob);
   const anchor = globalThis.document.createElement('a');
   anchor.href = url;
-  const safeTrx = input.transactionNumber.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 55);
-  anchor.download = input.kind.toUpperCase() + '-' + safeTrx + '-' + input.paymentIds[0]!.slice(-8) + '.pdf';
+  anchor.download = paymentProofFilename(document, input.kind.toUpperCase(), 'pdf', input.paymentIds);
   globalThis.document.body.appendChild(anchor);
   try { anchor.click(); } finally {
     anchor.remove();
