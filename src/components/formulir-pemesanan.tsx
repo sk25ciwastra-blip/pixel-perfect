@@ -37,7 +37,7 @@ import { toast } from 'sonner';
 import { bookingPhoneInput, canonicalIndonesianWhatsApp, findSameGuest, suggestGuests, type GuestSearchRow } from '@/lib/guest-search';
 import { formatGuestWhatsAppInput, formatGuestAddress } from '@/lib/guest-entry-format';
 import { latestGuestFormNote } from '@/lib/guest-form-note';
-import { offerQueryKey, offerWibFields, type Offer, type OfferDetail } from '@/lib/reservation-offers';
+import { offerQueryKey, offerWib, offerWibFields, type Offer, type OfferDetail } from '@/lib/reservation-offers';
 
 type Mode = 'booking' | 'check_in' | 'offer';
 type DayMode = 'weekday' | 'weekend';
@@ -111,6 +111,7 @@ export function FormulirPemesanan({
   const setAmount = (v: string) => { const selected = methods[0]; if (selected) setNominal(n => ({ ...n, [selected]: v })); };
   const [paymentIdempotencyKeys, setPaymentIdempotencyKeys] = useState<Record<string, string>>({});
   function toggleMethod(m: MetodePembayaran) {
+    if (offer) setPaymentVerified(false);
     const next = choosePaymentMethods(methods, m, featureFlags.combinedPayment && !offer);
     const adding = !methods.includes(m);
     setNominal(current => {
@@ -374,6 +375,12 @@ export function FormulirPemesanan({
   const selectedPackageUnavailable=!offer&&Boolean(selectedPackage)&&
     dayModeReady&&slotStartMs!==null&&
     !paketUrut.some(pack=>pack.id===packageId);
+  // Show a UI-only estimate for a new reservation; use the saved server snapshot
+  // for a reservation being verified. Never change the submission payload.
+  const reservationWindow = isOffer && selectedRoom && selectedPackage && slotStartMs !== null &&
+    dayModeReady && !selectedRoomUnavailable && !selectedPackageUnavailable
+    ? packageStayWindow(selectedPackage, slotStartMs) : null;
+  const reservationCheckout = offer ? Date.parse(offer.scheduled_check_out) : reservationWindow?.endMs;
   useEffect(()=>{
     if(saving||savedNumber||limitedQuote||pending.current||offer||!dayModeReady||slotStartMs===null)return;
     if(roomId&&!availableRooms.some(room=>room.id===roomId)){
@@ -893,6 +900,9 @@ export function FormulirPemesanan({
                   <option value="" disabled hidden>Pilih paket sesuai waktu</option>
                   {paketUrut.map(pack=><option key={pack.id} value={pack.id}>{pack.name}</option>)}
                 </PremiumSelect></Bidang>
+                {(isOffer || offer) && <Bidang label={offer ? "Jadwal Check-out" : "Estimasi Check-out"} lebar><div className={readClass} aria-readonly="true" aria-live="polite">
+                  {typeof reservationCheckout === 'number' && Number.isFinite(reservationCheckout) ? offerWib.format(new Date(reservationCheckout)) + ' WIB' : '—'}
+                </div></Bidang>}
                 <Bidang label="Harga Kamar"><div className={readClass} aria-readonly="true">
                   {selectedPrice>0&&!selectedRoomUnavailable&&!selectedPackageUnavailable?rupiah(selectedPrice):'—'}
                 </div></Bidang>
@@ -914,7 +924,7 @@ export function FormulirPemesanan({
                 <p role="alert" className="ci-notice text-destructive">
                   Kamar atau paket tidak lagi tersedia untuk waktu ini. Silakan pilih ulang.</p>}
               </section>
-              {!isOffer && <><section className="ci-pane"><h3><CreditCard />Pembayaran</h3><p className="ci-method-label">Metode Pembayaran (maks. {featureFlags.combinedPayment && !offer ? '2' : '1'})</p><div className="ci-methods">{(['Cash', 'QRIS', 'Transfer'] as MetodePembayaran[]).map(m => <Button key={m} type="button" variant="outline" aria-pressed={methods.includes(m)} disabled={!methods.includes(m) && methods.length >= 2} onClick={() => toggleMethod(m)}>{m.toUpperCase()}</Button>)}</div>{methods.length === 0 && <p className="ci-notice">Pilih metode pembayaran sesuai transaksi nyata.</p>}<div className="ci-fields">{methods.map(m => <Bidang key={m} label={`Nominal ${m.toUpperCase()}${mode === 'booking' && minimumDp !== null && m === methods[0] ? ` (DP min. ${rupiah(minimumDp)})` : ''}`}><RupiahInput required min={0} max={total > 0 ? total : undefined} value={nominal[m] ?? '0'} readOnly={mode === 'check_in' && methods.length === 1} onChange={value => setNominal(n => ({ ...n, [m]: value }))} onFocus={event => event.currentTarget.select()} className={fieldClass} /></Bidang>)}</div>{methods.length > 1 && <p className="ci-notice">{featureFlags.combinedPayment ? 'Dua metode dicatat dalam satu transaksi dengan riwayat pembayaran masing-masing.' : 'Pembayaran gabungan belum diaktifkan.'}</p>}</section>
+              {!isOffer && <><section className="ci-pane"><h3><CreditCard />Pembayaran</h3><p className="ci-method-label">Metode Pembayaran (maks. {featureFlags.combinedPayment && !offer ? '2' : '1'})</p><div className="ci-methods">{(['Cash', 'QRIS', 'Transfer'] as MetodePembayaran[]).map(m => <Button key={m} type="button" variant="outline" aria-pressed={methods.includes(m)} disabled={!methods.includes(m) && methods.length >= 2} onClick={() => toggleMethod(m)}>{m.toUpperCase()}</Button>)}</div>{methods.length === 0 && <p className="ci-notice">Pilih metode pembayaran sesuai transaksi nyata.</p>}<div className="ci-fields">{methods.map(m => <Bidang key={m} label={`Nominal ${m.toUpperCase()}${mode === 'booking' && minimumDp !== null && m === methods[0] ? ` (DP min. ${rupiah(minimumDp)})` : ''}`}><RupiahInput required min={0} max={total > 0 ? total : undefined} value={nominal[m] ?? '0'} readOnly={mode === 'check_in' && methods.length === 1} onChange={value => { if (offer && value !== (nominal[m] ?? '0')) setPaymentVerified(false); setNominal(n => ({ ...n, [m]: value })); }} onFocus={event => event.currentTarget.select()} className={fieldClass} /></Bidang>)}</div>{methods.length > 1 && <p className="ci-notice">{featureFlags.combinedPayment ? 'Dua metode dicatat dalam satu transaksi dengan riwayat pembayaran masing-masing.' : 'Pembayaran gabungan belum diaktifkan.'}</p>}</section>
               <section className="ci-pane"><h3><FileText />Ringkasan Pembayaran</h3><div className="ci-summary"><Baris k="Harga kamar" v={rupiah(selectedPrice)} /><Baris k={`Tamu tambahan (${extra.tambahan} × ${rupiah(extra.tarif)})`} v={rupiah(extra.total)} /><div className="ci-total"><span>Total Tagihan</span><span>{rupiah(total)}</span></div>{methods.map(m => <Baris key={m} k={`Dibayar ${m.toUpperCase()}`} v={rupiah(Math.max(0, Number(nominal[m]) || 0))} />)}<div className="ci-balance"><span>Sisa Tagihan</span><span>{rupiah(Math.max(0, total - paymentTotal))}</span></div></div>{mode === 'booking' && minimumDp !== null && <p className="ci-notice">Minimum DP {setting?.minimum_dp_mode === 'PERCENTAGE' ? `${Number(setting.minimum_dp_value)}%` : 'Owner'}: {rupiah(minimumDp)}</p>}{extra.tambahan > 0 && !extraGuestOn && <p className="ci-notice text-destructive">Biaya tamu tambahan belum dapat disimpan sistem, menunggu persetujuan Owner.</p>}</section></>}
             </div>
             {offer && <label className="ci-notice flex items-center gap-2">
@@ -934,7 +944,7 @@ export function FormulirPemesanan({
                     <strong className="ci-reservation-amount tabular-nums">{quoteDayReady && selectedPrice > 0 && quoteMinimumDp !== null ? rupiah(Math.ceil(quoteMinimumDp)) : '—'}</strong>
                   </div>
                 </div>
-                <p className="ci-reservation-note">Nilai mengikuti tarif dan minimum DP resmi. Reservasi masuk antrean hingga pembayaran diverifikasi.</p>
+                <p className="ci-reservation-note">Nilai mengikuti tarif dan minimum DP resmi. Jadwal Check-out di atas merupakan estimasi sesuai paket. Reservasi belum mengunci kamar hingga pembayaran diverifikasi.</p>
               </section>
             )}
             {showQuote && !isOffer && !saving && <BookingQuote
@@ -950,6 +960,7 @@ export function FormulirPemesanan({
             <footer className="ci-footer"><p className="ci-reminder"><Info />{isOffer ? 'Kirim rincian harga dan lampiran QRIS resmi secara manual. Nomor TRX belum diterbitkan.' : 'Pastikan paket yang dipilih telah sesuai dengan waktu yang dibutuhkan'}</p><div className={isOffer ? 'ci-footer-actions max-w-full flex-wrap' : 'ci-footer-actions'}><Button type="button" variant="outline" disabled={saving} onClick={requestClose}>Batal</Button><Button type="submit" disabled={saving || (isOffer ? quoteLoading : dataLoading) || !dayModeReady ||
               slotStartMs===null || selectedRoomUnavailable || selectedPackageUnavailable ||
               (!isOffer && methods.length === 0) ||
+              (Boolean(offer) && !paymentVerified) ||
               (!offer && !paketUrut.some(pack=>pack.id===packageId))}>{saving ? 'Menyimpan…' : isOffer ? 'Simpan Reservasi & Lihat Kartu' : offer ? 'Verifikasi Pembayaran & Terbitkan TRX' : mode === 'booking' ? 'Booking' : 'Check-in'}</Button></div></footer>
           </form>
         )}

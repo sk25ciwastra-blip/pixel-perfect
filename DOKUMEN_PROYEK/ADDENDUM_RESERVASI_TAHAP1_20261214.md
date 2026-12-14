@@ -1,0 +1,6 @@
+# Penyempurnaan Reservasi — tahap 1, 14 Desember 2026
+Owner requested reservation UI/flow work after email preactivation preparation. No new screenshot specification; decisions for this stage: mobile cards, desktop compact table without forced horizontal scrolling, direct Telah Dibayar action that only reads current reservation and opens existing verification form, secondary Detail (manual WhatsApp/QRIS/cancellation unchanged), separate check-in/check-out times, total and minimum DP, masked phone and no fictitious TRX. List remains five preview rows with existing pagination.
+- Fresh read rejects inactive reservations, role and duplicate-click guard. Server remains sole authority for payment verification, room conflicts, session, DP and atomic TRX. No new RPC, SQL, data, payment, automatic sending or feature-flag changes.
+- New reservation form shows package-based checkout estimate; conversion form displays saved server checkout schedule. No alteration to official timing, tariff, guest count or checkout payload.
+- Existing approval: ALUR_RESERVASI_SATU_PINTU_20261125.md. Prior UI contract and additional source tests preserved. Actual browser mobile/desktop UAT and staff workflow remain separate before LIVE publication.
+- Email activation item #07 stays unchanged. No new paid activation item. No publish.

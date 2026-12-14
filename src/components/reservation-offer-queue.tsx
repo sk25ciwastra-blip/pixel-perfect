@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CheckCheck, ChevronRight, Copy, CreditCard, Download, FileText, Image as ImageIcon, MessageCircle, XCircle } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -56,6 +56,8 @@ export function OfferQueue({ selected, select, owner, conversionAllowed, convert
   const [page, setPage] = useState(0);
   const [listOpen, setListOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const verifyLock = useRef(false);
   const list = useQuery({
     queryKey: [...offerQueryKey, 'queue', page],
     queryFn: () => readOffers(page),
@@ -70,11 +72,42 @@ export function OfferQueue({ selected, select, owner, conversionAllowed, convert
     return () => { void supabase.removeChannel(channel); };
   }, [client]);
 
+  async function verifyPayment(id: string) {
+    if (!conversionAllowed || verifyLock.current) return;
+    verifyLock.current = true;
+    setVerifyingId(id);
+    try {
+      // Refresh the saved reservation before opening the existing verification form.
+      // This reads only; no payment, booking, or TRX is created by this action.
+      const current = await readOffer(id);
+      if (!current || (current.status !== 'DRAFT' && current.status !== 'SENT')) {
+        toast.error('Reservasi tidak lagi aktif. Periksa riwayat atau bukti pembayaran sebelum melanjutkan.');
+        void client.invalidateQueries({ queryKey: offerQueryKey });
+        return;
+      }
+      setListOpen(false);
+      convert(current);
+    } catch {
+      toast.error('Reservasi belum dapat diperiksa. Coba lagi sebelum mencatat pembayaran.');
+      void client.invalidateQueries({ queryKey: offerQueryKey });
+    } finally {
+      verifyLock.current = false;
+      setVerifyingId(null);
+    }
+  }
+
   function openList() {
     setPage(0);
     setShowAll(false);
     setListOpen(true);
   }
+
+  const visibleRows = list.isSuccess ? (showAll ? list.data.rows : list.data.rows.slice(0, 5)) : [];
+  const detailAction = (item: Offer) => <div className="flex min-w-0 flex-col gap-1.5">
+    {conversionAllowed && <Button type="button" size="sm" disabled={verifyingId !== null} className="min-h-9 h-auto whitespace-normal bg-[#155b40] px-2 py-2 text-white hover:bg-[#104a33]" onClick={() => void verifyPayment(item.id)}>{verifyingId === item.id ? 'Memeriksa…' : 'Telah Dibayar'}</Button>}
+    <Button type="button" variant="outline" size="sm" disabled={verifyingId !== null} className="min-h-9 h-auto whitespace-normal px-2 py-2" onClick={() => { setListOpen(false); select(item.id); }}>Detail</Button>
+  </div>;
+  const statusLabel = (item: Offer) => <span className={`inline-block break-words rounded-md border px-2 py-1 text-[11px] font-semibold ${item.status === 'SENT' ? 'border-[#accdb9] bg-[#e9f6ed] text-[#27654c]' : 'border-[#e2c58e] bg-[#fff1d4] text-[#84632c]'}`}>{offerStatus[item.status]}</span>;
 
   return <>
     <button
@@ -94,42 +127,63 @@ export function OfferQueue({ selected, select, owner, conversionAllowed, convert
       <ChevronRight aria-hidden="true" className="db-reservation-arrow size-4 shrink-0 text-gold" />
     </button>
 
-    <Dialog open={listOpen && !selected} onOpenChange={open => { if (!open) setListOpen(false); }}>
-      <DialogContent hideCloseButton className="max-h-[calc(100dvh-2rem)] w-[calc(100%-1.25rem)] max-w-4xl overflow-y-auto rounded-[22px] border border-[#deca9f] bg-[#fffaf0] text-[#2c251b] shadow-[0_22px_60px_rgba(22,17,12,.26)]">
+    <Dialog open={listOpen && !selected} onOpenChange={open => { if (!open && !verifyLock.current) setListOpen(false); }}>
+      <DialogContent hideCloseButton className="max-h-[calc(100dvh-2rem)] w-[calc(100%-1.25rem)] max-w-6xl overflow-y-auto rounded-[22px] border border-[#deca9f] bg-[#fffaf0] text-[#2c251b] shadow-[0_22px_60px_rgba(22,17,12,.26)]">
         <div className="rounded-xl bg-[#292119] px-4 py-4 text-[#fff5e5]"><p className="mb-1 text-[10px] font-semibold uppercase tracking-[.16em] text-[#dabc7e]">Baturaden 25 Homestay · Operasional</p><DialogTitle className="font-serif text-xl">Reservasi Menunggu</DialogTitle></div>
-        <DialogDescription className="text-[var(--premium-ink)]">Antrean permintaan reservasi yang belum menjadi Booking resmi. Kamar tetap tersedia hingga pembayaran diverifikasi.</DialogDescription>
+        <DialogDescription className="text-[var(--premium-ink)]">Reservasi belum mengunci kamar. Ketersediaan dan pembayaran diperiksa kembali sebelum Booking resmi serta nomor TRX diterbitkan.</DialogDescription>
         {list.isPending && <p role="status" className="py-6 text-sm">Memuat reservasi…</p>}
         {list.isError && <p role="alert" className="py-3 text-sm">Daftar reservasi gagal dimuat. <button type="button" className="font-semibold underline" onClick={() => void list.refetch()}>Coba lagi</button></p>}
         {list.isSuccess && <>
           <p className="text-xs">{list.data.count} reservasi menunggu pembayaran</p>
           {!list.data.rows.length && <p className="rounded-xl border border-[var(--premium-line)] p-5 text-center text-sm">Tidak ada reservasi yang menunggu pembayaran.</p>}
-          {list.data.rows.length > 0 && <div className="overflow-x-auto rounded-xl border border-[var(--premium-line)]">
-            <table className="w-full min-w-[630px] table-fixed border-collapse text-left text-xs">
-              <thead className="bg-[#302619] text-[#fff4d5]"><tr>
-                <th className="w-[19%] px-3 py-3">Nama</th>
-                <th className="w-[15%] px-3 py-3">WA</th>
-                <th className="w-[22%] px-3 py-3">Kamar / Tipe</th>
-                <th className="w-[15%] px-3 py-3">Check-in</th>
-                <th className="w-[17%] px-3 py-3">Status</th>
-                <th className="w-[12%] px-3 py-3">Aksi</th>
-              </tr></thead>
-              <tbody className="divide-y divide-[#d8cab1]">
-                {(showAll ? list.data.rows : list.data.rows.slice(0, 5)).map(item => <tr key={item.id} className="bg-[#fffdf8] text-[#28231c] transition-colors hover:bg-[#f5ebd9]">
-                  <td className="break-words px-3 py-3 font-semibold">{item.guest_name}</td>
-                  <td className="px-3 py-3 tabular-nums">••••{item.phone_last4}</td>
-                  <td className="break-words px-3 py-3"><span className="inline-block min-w-8 rounded-md bg-[#30251b] px-2 py-1 text-center font-bold tabular-nums text-[#f6db9e]">{item.room_number}</span><span className="ml-2 text-[#57483a]">{item.room_type}</span></td>
-                  <td className="px-3 py-3 tabular-nums">{offerWib.format(new Date(item.scheduled_check_in))} WIB</td>
-                  <td className="px-3 py-3"><span className={`inline-flex rounded-full border px-2 py-1 font-semibold ${item.status === 'SENT' ? 'border-[#accdb9] bg-[#e9f6ed] text-[#27654c]' : 'border-[#e2c58e] bg-[#fff1d4] text-[#84632c]'}`}>{offerStatus[item.status]}</span></td>
-                  <td className="px-3 py-3"><Button type="button" size="sm" className="h-8 px-3" onClick={() => { setListOpen(false); select(item.id); }}>Lihat</Button></td>
-                </tr>)}
-              </tbody>
-            </table>
-          </div>}
+          {list.data.rows.length > 0 && <>
+            <div className="space-y-3 lg:hidden" aria-label="Daftar reservasi mobile">
+              {visibleRows.map((item, index) => <article key={item.id} className="min-w-0 rounded-xl border border-[#e4d1af] bg-[#fffdf8] p-3 shadow-sm">
+                <div className="flex min-w-0 items-start justify-between gap-2">
+                  <div className="min-w-0"><p className="text-[11px] font-medium text-[#685640]">No. {page * 15 + index + 1} · WA ••••{item.phone_last4}</p><h3 className="mt-1 break-words text-sm font-bold">{item.guest_name}</h3></div>
+                  <span className="shrink-0 rounded-lg bg-[#30251b] px-2.5 py-2 text-sm font-bold text-[#f6db9e]">{item.room_number}</span>
+                </div>
+                <p className="mt-2 break-words text-xs text-[#57483a]">{item.room_type} · {item.package_name}</p>
+                <div className="mt-3 grid min-w-0 grid-cols-2 gap-2 rounded-lg bg-[#f7f1e5] p-2 text-xs tabular-nums">
+                  <div className="min-w-0"><p className="text-[#685640]">Check-in</p><p className="break-words font-semibold">{offerWib.format(new Date(item.scheduled_check_in))} WIB</p></div>
+                  <div className="min-w-0"><p className="text-[#685640]">Check-out</p><p className="break-words font-semibold">{offerWib.format(new Date(item.scheduled_check_out))} WIB</p></div>
+                  <div className="min-w-0"><p className="text-[#685640]">Total Tagihan</p><p className="break-words font-bold">{rupiah(item.total)}</p></div>
+                  <div className="min-w-0"><p className="text-[#685640]">Minimum DP</p><p className="break-words font-bold">{rupiah(item.minimum_dp)}</p></div>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">{statusLabel(item)}<span className="text-[11px] text-[#685640]">TRX belum terbit</span></div>
+                <div className="mt-3 border-t border-[#e4d1af] pt-3">{detailAction(item)}</div>
+              </article>)}
+            </div>
+            <div className="hidden min-w-0 rounded-xl border border-[var(--premium-line)] lg:block">
+              <table className="w-full table-fixed border-collapse text-left text-xs" aria-label="Daftar reservasi menunggu pembayaran">
+                <thead className="bg-[#302619] text-[#fff4d5]"><tr>
+                  <th scope="col" className="w-[5%] px-2 py-3">No.</th>
+                  <th scope="col" className="w-[17%] px-2 py-3">Nama / WA</th>
+                  <th scope="col" className="w-[16%] px-2 py-3">Kamar / Tipe</th>
+                  <th scope="col" className="w-[22%] px-2 py-3">Jadwal Check-in / Check-out</th>
+                  <th scope="col" className="w-[15%] px-2 py-3">Tagihan / DP</th>
+                  <th scope="col" className="w-[12%] px-2 py-3">Status</th>
+                  <th scope="col" className="w-[13%] px-2 py-3">Aksi</th>
+                </tr></thead>
+                <tbody className="divide-y divide-[#d8cab1]">
+                  {visibleRows.map((item, index) => <tr key={item.id} className="bg-[#fffdf8] text-[#28231c] transition-colors hover:bg-[#f5ebd9]">
+                    <td className="px-2 py-3 tabular-nums">{page * 15 + index + 1}</td>
+                    <td className="break-words px-2 py-3"><strong>{item.guest_name}</strong><p className="mt-1 text-[#685640] tabular-nums">••••{item.phone_last4}</p></td>
+                    <td className="break-words px-2 py-3"><span className="inline-block min-w-8 rounded-md bg-[#30251b] px-2 py-1 text-center font-bold tabular-nums text-[#f6db9e]">{item.room_number}</span><p className="mt-1 text-[#57483a]">{item.room_type} · {item.package_name}</p></td>
+                    <td className="break-words px-2 py-3 tabular-nums"><p className="text-[11px] text-[#685640]">Check-in</p><p className="font-medium">{offerWib.format(new Date(item.scheduled_check_in))} WIB</p><p className="mt-1 text-[11px] text-[#685640]">Check-out</p><p className="font-medium">{offerWib.format(new Date(item.scheduled_check_out))} WIB</p></td>
+                    <td className="break-words px-2 py-3 tabular-nums"><p className="font-bold">{rupiah(item.total)}</p><p className="mt-1 text-[11px] text-[#685640]">Min. DP</p><p className="font-semibold">{rupiah(item.minimum_dp)}</p></td>
+                    <td className="break-words px-2 py-3">{statusLabel(item)}<p className="mt-1 text-[11px] text-[#685640]">TRX belum terbit</p></td>
+                    <td className="px-2 py-3">{detailAction(item)}</td>
+                  </tr>)}
+                </tbody>
+              </table>
+            </div>
+          </>}
           {showAll && <PageActions page={page} count={list.data.count} setPage={setPage} />}
         </>}
         <div className="flex flex-wrap justify-end gap-2 border-t border-[#d8cab1] pt-4">
-          <Button type="button" variant="outline" onClick={() => setListOpen(false)}>Tutup</Button>
-          {list.isSuccess && list.data.count > 5 && <Button type="button" onClick={() => { setShowAll(true); setPage(0); }}>Lihat Semua Reservasi</Button>}
+          <Button type="button" variant="outline" disabled={verifyingId !== null} onClick={() => setListOpen(false)}>Tutup</Button>
+          {list.isSuccess && list.data.count > 5 && <Button type="button" disabled={verifyingId !== null} onClick={() => { setShowAll(true); setPage(0); }}>Lihat Semua Reservasi</Button>}
         </div>
       </DialogContent>
     </Dialog>
