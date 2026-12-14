@@ -5,7 +5,7 @@ import thermalLogo from "../assets/receipt-thermal-logo-monochrome.png?inline";
 // Owner-approved thermal presentation override (2026-11-13). Remove once official
 // contact configuration is aligned; never rewrite Cloud templates or old snapshots.
 const THERMAL_CONTACT = Object.freeze({
-  address: "Jl. Baturaden Raya No. 25, Ciwastra", city: "Kota Bandung", whatsapp: "0811669805",
+  address: "Jl. Baturaden Raya No. 25, Ciwastra", city: "Kota Bandung", whatsapp: "0811669805", email: "hello@baturaden25.com",
 });
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type JsonRecord = any;
@@ -102,7 +102,7 @@ export function compactExtraGuestReceiptHtml(data: ReceiptPrintData, info: Compa
     (snap.is_test_print === true ? '<div class="test-receipt-banner">TEST PRINT · DEMO<br>NOT A VALID RECEIPT</div>' : '') +
     '<header><img class="thermal-logo" src="' + esc(thermalLogo) + '" alt="Baturaden 25 Homestay" width="1239" height="496">' +
     '<strong>' + esc(name) + '</strong><span class="thermal-contact">' + esc(THERMAL_CONTACT.address) +
-    '</span><span>' + esc(THERMAL_CONTACT.city) + '</span><span>WhatsApp: ' + esc(THERMAL_CONTACT.whatsapp) + '</span>' +
+    '</span><span>' + esc(THERMAL_CONTACT.city) + '</span><span>WhatsApp: ' + esc(THERMAL_CONTACT.whatsapp) + '</span><span>Kritik &amp; Saran:</span><span>' + esc(THERMAL_CONTACT.email) + '</span>' +
     (copyLabel ? '<b class="copy">' + esc(copyLabel) + '</b>' : '') + '</header>' +
     '<hr><h1>BUKTI TAMU TAMBAHAN</h1>' +
     rowShort('ID Transaksi', snap.registration_number) +
@@ -155,7 +155,7 @@ export function compactStayTimeReceiptHtml(data: ReceiptPrintData, info: Compact
     (snap.is_test_print === true ? '<div class="test-receipt-banner">TEST PRINT · DEMO<br>NOT A VALID RECEIPT</div>' : '') +
     '<header><img class="thermal-logo" src="' + esc(thermalLogo) + '" alt="Baturaden 25 Homestay" width="1239" height="496">' +
     '<strong>' + esc(title) + '</strong><span class="thermal-contact">' + esc(THERMAL_CONTACT.address) +
-    '</span><span>' + esc(THERMAL_CONTACT.city) + '</span><span>WhatsApp: ' + esc(THERMAL_CONTACT.whatsapp) + '</span>' +
+    '</span><span>' + esc(THERMAL_CONTACT.city) + '</span><span>WhatsApp: ' + esc(THERMAL_CONTACT.whatsapp) + '</span><span>Kritik &amp; Saran:</span><span>' + esc(THERMAL_CONTACT.email) + '</span>' +
     (copyLabel ? '<b class="copy">' + esc(copyLabel) + '</b>' : '') + '</header>' +
     '<hr><h1>' + heading + '</h1>' +
     shortRow('ID Transaksi', snap.registration_number) +
@@ -240,7 +240,7 @@ export function receiptHtml(data: ReceiptPrintData) {
       esc(THERMAL_CONTACT.city) +
       "</span><span>WhatsApp: " +
       esc(THERMAL_CONTACT.whatsapp) +
-      "</span>" +
+      "</span><span>Kritik &amp; Saran:</span><span>" + esc(THERMAL_CONTACT.email) + "</span>" +
       (copyLabel ? '<b class="copy">' + esc(copyLabel) + "</b>" : "") +
       "</header>",
     transaction_details:

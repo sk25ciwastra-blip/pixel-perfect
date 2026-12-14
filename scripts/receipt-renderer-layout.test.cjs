@@ -237,6 +237,7 @@ for (const [variant, type, kind] of [['WALK-IN paid', 'WALK_IN', 'FINAL_PAYMENT'
     assert.equal(JSON.stringify(data), before); // Contact override never rewrites historical snapshots.
     const header = html.match(/<header>(.*?)<\/header>/s)[1];
     assert.match(header, /<span class="thermal-contact">Jl\. Baturaden Raya No\. 25, Ciwastra<\/span><span>Kota Bandung<\/span><span>WhatsApp: 0811669805<\/span>/);
+    assert.match(header, /Kritik &amp; Saran:<\/span><span>hello@baturaden25\.com<\/span>/);
     assert.doesNotMatch(header, /0811669505|Historical address|Historical city/);
     assert.equal((header.match(/class="thermal-logo"/g) || []).length, 1);
     assert.match(header, /DAILY &amp; WEEKLY/);

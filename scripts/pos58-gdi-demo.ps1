@@ -122,6 +122,17 @@ public static class Pos58GdiDemo
                 line(details[8], bold, StringFormat.GenericDefault);
             }
             separator();
+            if (officialPreview)
+            {
+                // Contact identity only; demo baseline and all physical margins/feed stay unchanged.
+                line("Jl. Baturaden Raya No. 25, Ciwastra", regular, centered);
+                line("Kota Bandung", regular, centered);
+                line("Reservasi & Informasi (24 Jam)", regular, centered);
+                line("WhatsApp: 0811669805", regular, centered);
+                line("Kritik & Saran:", regular, centered);
+                line("hello@baturaden25.com", regular, centered);
+                separator();
+            }
             line("Terima kasih atas kunjungan", regular, centered);
             line(physicalPrint ? "AKHIR STRUK" : officialPreview ? "AKHIR PRATINJAU" : "AKHIR DEMO", bold, centered);
             using (var rendered = CreateReceiptBitmap(width, (int)Math.Ceiling(y) + 8))
