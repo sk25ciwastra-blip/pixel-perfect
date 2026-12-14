@@ -159,5 +159,34 @@ test('local PostgreSQL: role/Training/transaction authorization, RLS isolation, 
     assert.equal(after.payment_staff[1].name,'Siti updated');
     await db.exec('RESET ROLE');
     assert.deepEqual((await db.query("SELECT tablename,policyname,qual FROM pg_policies ORDER BY tablename,policyname")).rows,policiesBefore);
+    // New test: exact Owner manual package, no external database access.
+    const pack=fs.readFileSync('supabase/owner-activation/01_receipt_0023_0024_REVIEW_ONLY.sql','utf8');
+    const crypto=require('node:crypto');
+    for(const [file,hash] of [
+      ['drizzle/migrations/0023_payment_confirmation_charge_context.sql','dfc0386e2d01f930847d4544b3fecaa2bb0088b6a709893cb61c7b85e67d5124'],
+      ['drizzle/migrations/0024_payment_confirmation_staff_names.sql','df6efeddf92b115ff47ac8e3a5fbc95b8873bd8694c54ee24da97ed170fcdc93']
+    ]){
+      const sql=fs.readFileSync(file,'utf8');
+      assert.equal(crypto.createHash('sha256').update(sql).digest('hex'),hash);
+      assert.ok(pack.includes(sql),'Unmodified tracked SQL must be embedded');
+    }
+    await db.exec(fs.readFileSync('supabase/pending/20261112175446_payment_confirmation_refunds.sql','utf8'));
+    await db.exec("CREATE SCHEMA drizzle; CREATE TABLE drizzle.__drizzle_migrations(id serial PRIMARY KEY,hash text NOT NULL,created_at bigint); INSERT INTO drizzle.__drizzle_migrations(hash,created_at) VALUES ('9667b9c32d0d922b3e7112632e55af68a4d1d01bafd9acf14c46a341e64e4c64',1796707694176);");
+    const state=async()=> (await db.query("SELECT (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM public.payments p) AS payments,(SELECT jsonb_agg(to_jsonb(t) ORDER BY t.id) FROM public.transactions t) AS transactions,(SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM public.finance_charge_events c) AS charges,(SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id) FROM public.finance_refunds r) AS refunds,(SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id) FROM public.payment_receipts r) AS receipts,(SELECT jsonb_agg(to_jsonb(e) ORDER BY e.user_id) FROM public.employees e) AS employees")).rows;
+    const saved=await state();
+    // Prove a late postcondition failure rolls back both functions AND journal.
+    await assert.rejects(()=>db.exec(pack.replace('23ab59e05e6222a1df0057d90a25e6da','00000000000000000000000000000000')),/final function\/ACL mismatch/);
+    await db.exec('ROLLBACK');
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations")).rows[0].n,1);
+    assert.equal((await db.query("SELECT md5(prosrc) AS hash FROM pg_proc WHERE oid='public.read_payment_confirmation_refunds(uuid)'::regprocedure")).rows[0].hash,'b0e6ffc041411809fca36224607af5d2');
+    await db.exec(pack);
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations")).rows[0].n,3);
+    assert.deepEqual(await state(),saved);
+    assert.deepEqual((await asActor(uid(3))).payment_staff,[{id:uid(201),name:'Rina original'},{id:uid(202),name:'Siti updated'}]);
+    await db.exec('RESET ROLE');
+    await assert.rejects(()=>db.exec(pack),/migration ledger not at verified 0022 baseline/);
+    await db.exec('ROLLBACK');
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations")).rows[0].n,3);
+    assert.deepEqual(await state(),saved);
   } finally { await db.close(); }
 });
