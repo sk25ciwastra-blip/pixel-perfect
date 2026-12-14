@@ -176,7 +176,7 @@ export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput): Prom
   const url = URL.createObjectURL(blob);
   const anchor = globalThis.document.createElement('a');
   anchor.href = url;
-  anchor.download = paymentProofFilename(document, input.kind.toUpperCase(), 'pdf', input.paymentIds);
+  anchor.download = paymentProofFilename(document, input.kind === 'overtime' ? 'OT' : 'ET', 'pdf', input.paymentIds);
   globalThis.document.body.appendChild(anchor);
   try { anchor.click(); } finally {
     anchor.remove();
