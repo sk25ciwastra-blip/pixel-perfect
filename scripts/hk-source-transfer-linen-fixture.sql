@@ -11,3 +11,6 @@ CREATE TABLE public.housekeeping_maintenance(
 );
 INSERT INTO public.employees(user_id,name,active,position)
 VALUES ('00000000-0000-0000-0000-000000000002','HK Simulasi',true,'housekeeping');
+
+-- Only the synthetic stub uses _uid; recreate the exact captured _user_id signature.
+DROP FUNCTION public.can_housekeeping(uuid);
