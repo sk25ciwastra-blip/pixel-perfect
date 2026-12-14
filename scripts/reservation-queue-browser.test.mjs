@@ -101,6 +101,8 @@ run().then(result=>parent.postMessage(result,'*')).catch(error=>parent.postMessa
   const out = path.join(dir, 'dist');
   await build({
     configFile: false, root, plugins:[react(),tailwindcss()],
+    // Vite library mode preserves process.env by default; a browser has no Node process.
+    define:{'process.env.NODE_ENV':JSON.stringify('production'),'process.env':JSON.stringify({NODE_ENV:'production'})},
     resolve:{alias:[
       {find:'@/integrations/supabase/client',replacement:mock},
       {find:'@',replacement:path.join(root,'src')}
