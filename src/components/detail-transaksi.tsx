@@ -16,7 +16,7 @@ import { AksiPdfStruk } from '@/components/konfirmasi-pembayaran';
 import { useTable } from '@/lib/data-live';
 import { rupiah } from '@/lib/data-contoh';
 import { waktuWib, jejakWib, tanggalHariWib, jamWib } from '@/lib/waktu-transaksi';
-import { ReceiptTransactionButton, ReceiptPrinterTestButton } from '@/components/receipt-actions';
+import { ReceiptTransactionButton, ReceiptPrinterTestButton, ReceiptPrintButton } from '@/components/receipt-actions';
 import { Pos58DemoDownload } from '@/components/pos58-demo-download';
 import { featureFlags } from '@/lib/feature-flags';
 import { batasCheckoutTransaksi } from '@/lib/transaction-checkout-deadline';
@@ -101,6 +101,15 @@ export function DetailTransaksi({
   const logs = useTable('activity_logs', !restricted, { column: 'entity_id', value: transactionId });
   const [lihatCatatan, setLihatCatatan] = useState(false);
   const [bukaPdf, setBukaPdf] = useState(false);
+  const [historyBusy,setHistoryBusy]=useState('');
+  const [historyNotice,setHistoryNotice]=useState('');
+  async function downloadHistory(paymentId:string){
+    if(historyBusy||restricted||viewOnly||!konfirmasi.pdfAvailable)return;
+    setHistoryBusy(paymentId);setHistoryNotice('');
+    try{await konfirmasi.downloadPayment(transactionId,paymentId);setHistoryNotice('PDF pembayaran terpilih disiapkan. Periksa unduhan.');}
+    catch(error){setHistoryNotice(error instanceof Error?error.message:'Bukti pembayaran belum tersedia.');}
+    finally{setHistoryBusy('');}
+  }
 
   // Warm only public logo/font assets when an authorized operator opens
   // Detail Transaksi. No guest/payment data or generated PDF is prefetched.
@@ -350,8 +359,13 @@ export function DetailTransaksi({
                             <span>{tanggalHariWib(payment.created_at)} · {jamWib(payment.created_at)} WIB</span>
                             {namaPegawai(payment.recorded_by) && <span>· Oleh {namaPegawai(payment.recorded_by)}</span>}
                           </div>
+                          {!restricted && !viewOnly && konfirmasi.pdfAvailable && <div className="flex flex-wrap items-center gap-2 mt-2">
+                            <button type="button" className="dtx-refresh" disabled={!!historyBusy} onClick={()=>void downloadHistory(payment.id)}><Download size={13}/>{historyBusy===payment.id?'Menyiapkan…':'PDF'}</button>
+                            {featureFlags.receipt58mm && <ReceiptPrintButton paymentId={payment.id}/>}
+                          </div>}
                         </li>)}
                       </ol>}
+                  {historyNotice && <p className="text-xs mt-2" role="status">{historyNotice}</p>}
                 </div>
                 <div className="dtx-bayar dtx-dibayar"><span>Total Dibayar</span><strong>{uangTerlihat(rincian.paid)}</strong></div>
                 <div className="dtx-total"><span>Sisa Tagihan</span><strong>{uangTerlihat(rincian.outstanding)}</strong></div>
@@ -419,7 +433,7 @@ export function DetailTransaksi({
                 }}
               />}
               <div className="dtx-pdf">
-                <button type="button" className="dtx-tombol" aria-expanded={bukaPdf} onClick={() => setBukaPdf(v => !v)}><Download />Bukti Digital<ChevronDown className="dtx-panah" /></button>
+                <button type="button" className="dtx-tombol" aria-expanded={bukaPdf} onClick={() => setBukaPdf(v => !v)}><Download />Ringkasan Transaksi<ChevronDown className="dtx-panah" /></button>
                 {bukaPdf && <div className="dtx-pdf-menu"><AksiPdfStruk hook={konfirmasi} transactionId={transaction.id} ringkas /></div>}
               </div>
               <span className="dtx-cetak">
