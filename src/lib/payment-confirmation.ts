@@ -1,5 +1,6 @@
 import type { Database } from '@/integrations/supabase/types';
 import { batasCheckoutTransaksi } from './transaction-checkout-deadline';
+import { hitungRincianTransaksi, type DetailCharge, type DetailChargeKind } from './detail-transaksi-finance';
 
 type Tables = Database['public']['Tables'];
 export type ConfirmationTransaction = Pick<Tables['transactions']['Row'],
@@ -8,7 +9,7 @@ export type ConfirmationTransaction = Pick<Tables['transactions']['Row'],
   'extra_guest_unit_price' | 'guest_count' | 'scheduled_check_in' | 'scheduled_check_out' |
   'started_at' | 'ends_at' | 'checked_out_at' | 'updated_at'>;
 export type ConfirmationPayment = Pick<Tables['payments']['Row'],
-  'id' | 'transaction_id' | 'amount' | 'created_at' | 'kind' | 'method'>;
+  'id' | 'transaction_id' | 'amount' | 'created_at' | 'kind' | 'method'> & { charge_event_id?: string | null };
 export type ConfirmationRefund = Pick<Tables['finance_refunds']['Row'],
   'id' | 'transaction_id' | 'amount' | 'created_at' | 'refund_method'>;
 export type ConfirmationInput = {
@@ -18,6 +19,7 @@ export type ConfirmationInput = {
   roomType: Pick<Tables['room_types']['Row'], 'id' | 'name'>;
   package: Pick<Tables['packages']['Row'], 'id' | 'name' | 'time_mode'>;
   payments: ConfirmationPayment[];
+  chargeEvents?: (DetailCharge & { transaction_id: string })[];
   refunds: ConfirmationRefund[];
   refundsComplete: boolean;
   canReadGuestPhone: boolean;
@@ -62,10 +64,29 @@ export function buildPaymentConfirmation(input: ConfirmationInput) {
   if (['check_in', 'check_out'].includes(t.status) && (!t.started_at || !t.ends_at)) {
     throw new Error('Waktu menginap aktual belum tersedia.');
   }
-  const total = amount(t.price_snapshot, 'Total tagihan');
+  const snapshot = amount(t.price_snapshot, 'Total tagihan');
   const extra = amount(t.extra_guest_charge, 'Biaya extra guest');
-  const base = t.base_price_snapshot === null ? total - extra : amount(t.base_price_snapshot, 'Harga kamar');
-  if (base < 0 || base + extra !== total) throw new Error('Rincian harga tidak cocok dengan total tersimpan.');
+  const events = input.chargeEvents ?? [];
+  if (events.some(event => event.transaction_id !== t.id)) throw new Error('Biaya tambahan tidak cocok dengan transaksi.');
+  const byCharge = new Map(events.map(event => [event.id, event]));
+  const hasChargeEvents = events.length > 0 || input.payments.some(payment => payment.charge_event_id);
+  const charges = { roomTransfer: 0, extend: 0, overtime: 0, extraGuest: 0 };
+  let total = snapshot;
+  let base = t.base_price_snapshot === null ? snapshot - extra : amount(t.base_price_snapshot, 'Harga kamar');
+  if (hasChargeEvents) {
+    const breakdown = hitungRincianTransaksi({ priceSnapshot: t.price_snapshot, extraGuestCharge: t.extra_guest_charge,
+      chargeEvents: events, payments: input.payments });
+    if (!breakdown.valid || breakdown.base === null || breakdown.billed === null) {
+      throw new Error('Rincian biaya tambahan belum terverifikasi: ' + breakdown.issues.join(' '));
+    }
+    base = amount(breakdown.base, 'Harga kamar');
+    total = amount(breakdown.billed, 'Total tagihan');
+    Object.assign(charges, {roomTransfer: breakdown.amounts.room_transfer, extend: breakdown.amounts.extend,
+      overtime: breakdown.amounts.overtime, extraGuest: breakdown.amounts.extra_guest});
+  } else if (base < 0 || base + extra !== snapshot) {
+    throw new Error('Rincian harga tidak cocok dengan total tersimpan.');
+  }
+  const chargeLabels: Record<DetailChargeKind, string> = {extra_guest:'Extra Guest', room_transfer:'Room Transfer', extend:'Extend', overtime:'Overtime'};
   for (const count of [t.guest_count, t.extra_guest_count]) {
     if (!Number.isSafeInteger(count) || count < 0) throw new Error('Jumlah tamu belum valid.');
   }
@@ -74,7 +95,9 @@ export function buildPaymentConfirmation(input: ConfirmationInput) {
   const seen = new Set<string>();
   const entries = [
     ...input.payments.map(p => ({ ...p, type: 'payment' as const, method: p.method, label:
-      p.kind === 'dp' ? 'Deposit (DP)' : p.kind === 'payment' ? 'Payment / Settlement' : '' })),
+      p.charge_event_id ? (chargeLabels[byCharge.get(p.charge_event_id)?.kind as DetailChargeKind] ?? '') :
+      p.kind === 'dp' ? 'Deposit (DP)' : p.kind === 'payment' ? 'Payment / Settlement' : '',
+      chargeKind: p.charge_event_id ? byCharge.get(p.charge_event_id)?.kind as DetailChargeKind | undefined : undefined })), 
     ...input.refunds.map(r => ({ ...r, type: 'refund' as const, method: r.refund_method, label: 'Refund' })),
   ].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id) || a.type.localeCompare(b.type));
   let paid = 0;
@@ -88,7 +111,8 @@ export function buildPaymentConfirmation(input: ConfirmationInput) {
     const value = amount(entry.amount, 'Nominal pembayaran/refund');
     if (entry.type === 'refund') refunded += value; else paid += value;
     return { id: entry.id, type: entry.type, date: confirmationDate(entry.created_at),
-      kind: entry.label, method: entry.method, amount: value / 100 };
+      kind: entry.label, method: entry.method, amount: value / 100,
+      ...('chargeKind' in entry && entry.chargeKind ? {chargeKind: entry.chargeKind, chargeEventId: entry.charge_event_id} : {}) };
   });
   if (!Number.isSafeInteger(paid) || !Number.isSafeInteger(refunded) || refunded > paid) {
     throw new Error('Total pembayaran/refund tidak konsisten.');
@@ -96,7 +120,7 @@ export function buildPaymentConfirmation(input: ConfirmationInput) {
   const net = paid - refunded;
   // The same stored checkout boundary shown in Detail Transaksi and the PDF.
   // Walk-in uses ends_at; Booking keeps the stricter duration boundary.
-  const deadline = batasCheckoutTransaksi(t, input.package.time_mode);
+  const deadline = charges.extend > 0 && t.ends_at ? t.ends_at : batasCheckoutTransaksi(t, input.package.time_mode);
   if (deadline && t.started_at && Date.parse(deadline) <= Date.parse(t.started_at)) {
     throw new Error('Batas checkout tidak valid; periksa transaksi.');
   }
@@ -115,6 +139,7 @@ export function buildPaymentConfirmation(input: ConfirmationInput) {
       refunded: refunded / 100, netPaid: net / 100, remaining: Math.max(total - net, 0) / 100,
       credit: Math.max(net - total, 0) / 100, status: net >= total ? 'PAID' : net > 0 ? 'PARTIALLY PAID' : 'UNPAID' },
     history,
+    charges,
   };
 }
 export type PaymentConfirmation = ReturnType<typeof buildPaymentConfirmation>;
@@ -137,4 +162,28 @@ export function confirmationStayDisplayTimes(times: {
       : tersedia(times.checkoutDeadline) ? times.checkoutDeadline : times.scheduledCheckOut,
     actualCheckOut: tersedia(times.actualCheckOut),
   };
+}
+
+/** Display classification for a CURRENT transaction summary, not a reconstructed historical receipt. */
+export function confirmationReceiptPresentation(data: PaymentConfirmation) {
+  const payments = data.history.filter(item => item.type === 'payment' && !item.chargeKind);
+  const dp = payments.filter(item => item.kind === 'Deposit (DP)').reduce((sum, item) => sum + item.amount, 0);
+  const other = payments.filter(item => item.kind === 'Payment / Settlement').reduce((sum, item) => sum + item.amount, 0);
+  const adjusted = data.history.some(item => item.type === 'refund' || item.chargeKind) || Object.values(data.charges ?? {}).some(v => v > 0);
+  if (data.transactionStatus === 'cancelled' || adjusted || !payments.length || data.totals.credit > 0) return {
+    kind:'SUMMARY', title:'TRANSACTION SUMMARY', note:'Current transaction and recorded payment history.', dp, other
+  } as const;
+  if (data.origin === 'WALK_IN') return {
+    kind:'CHECKIN', title:'CHECK-IN PAYMENT CONFIRMATION', note:'Walk-in payment and recorded stay details.', dp, other
+  } as const;
+  if (data.totals.status === 'PAID') return dp > 0 && other > 0 ? {
+    kind:'BOOKING_SETTLEMENT', title:'BOOKING SETTLEMENT', note:'Deposit and subsequent payments recorded. Balance is paid.', dp, other
+  } as const : {
+    kind:'BOOKING_FULL', title:'BOOKING FULL PAYMENT', note:'Booking payment recorded in full.', dp, other
+  } as const;
+  return {
+    kind:other > 0 ? 'BOOKING_PARTIAL' : 'BOOKING_DP',
+    title:other > 0 ? 'BOOKING PARTIAL PAYMENT' : 'BOOKING DEPOSIT (DP)',
+    note:'Booking payment recorded. Remaining balance is due before check-in.', dp, other
+  } as const;
 }

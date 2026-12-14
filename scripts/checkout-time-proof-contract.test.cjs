@@ -44,7 +44,7 @@ assert.ok(pdf.includes('loadPaymentConfirmation(input.transactionId, supabase)')
   pdf.includes("item.type === 'payment'") &&
   pdf.includes('paymentTotal !== input.chargeTotal'),
   'Proof revalidates full authorized ledger, payment IDs, and exact paid charge');
-assert.ok(pdf.includes("anchor.download = input.kind.toUpperCase()") &&
+assert.ok(pdf.includes("anchor.download = paymentProofFilename(document, input.kind === 'overtime' ? 'OT' : 'ET', 'pdf', input.paymentIds)") &&
   pdf.includes("Bukan total pembayaran kamar.") &&
   !pdf.includes('TOTAL TAGIHAN KAMAR'),
   'PDF title and filename distinguish Overtime/Extend from full room bill');

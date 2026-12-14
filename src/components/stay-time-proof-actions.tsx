@@ -34,6 +34,9 @@ export function StayTimeProofActions({ transactionId, transactionNumber, result,
         paymentIds: ids,
         kind: result.kind,
         newDeadline: result.newDeadline,
+        previousDeadline: result.previousDeadline,
+        billedHours: result.billedHours,
+        extendPackage: result.extendPackage,
         chargeTotal: result.charge,
       });
       setMessage('PDF A6 sudah disiapkan. Periksa folder unduhan.');

@@ -1,3 +1,5 @@
+import { CONFIRMATION_EMAIL, CONFIRMATION_RESERVATION_WHATSAPP, CONFIRMATION_WHATSAPP_LABEL, CONFIRMATION_FEEDBACK_LABEL } from './payment-confirmation-pdf';
+import { paymentProofFilename } from './payment-confirmation-filename';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { supabase } from '@/integrations/supabase/client';
@@ -43,13 +45,13 @@ export async function downloadExtraGuestMiniPdf(input: ExtraGuestMiniPdfInput): 
   }
   const history = input.paymentIds.map(id => {
     const entry = document.history.find(item => item.id === id && item.type === 'payment');
-    if (!entry || !Number.isSafeInteger(entry.amount) || entry.amount <= 0) {
+    if (!entry || entry.chargeKind !== 'extra_guest' || !entry.chargeEventId || !Number.isSafeInteger(entry.amount) || entry.amount <= 0) {
       throw new Error('Referensi pembayaran Tambah Tamu tidak ditemukan pada ledger resmi.');
     }
     return entry;
   });
   const paymentTotal = history.reduce((sum, item) => sum + item.amount, 0);
-  if (paymentTotal !== input.chargeTotal) {
+  if (paymentTotal !== input.chargeTotal || new Set(history.map(h => h.chargeEventId)).size !== 1) {
     throw new Error('Nominal pembayaran tambahan tidak cocok dengan ledger resmi.');
   }
 
@@ -72,22 +74,22 @@ export async function downloadExtraGuestMiniPdf(input: ExtraGuestMiniPdfInput): 
       ]);
   const image = await pdf.embedPng(logoPng);
   const page = pdf.addPage([A6_WIDTH, A6_HEIGHT]);
-  const paper = rgb(0.995, 0.985, 0.96);
-  const ink = rgb(0.14, 0.13, 0.12);
-  const navy = rgb(0.13, 0.17, 0.28);
-  const muted = rgb(0.4, 0.37, 0.34);
-  const gold = rgb(0.68, 0.46, 0.17);
-  const line = rgb(0.84, 0.8, 0.71);
+  const paper = rgb(1, 1, 1);
+  const ink = rgb(0.10, 0.10, 0.10);
+  const navy = rgb(0.08, 0.08, 0.08);
+  const muted = rgb(0.35, 0.35, 0.35);
+  const accent = rgb(1/255, 142/255, 253/255);
+  const line = rgb(0.84, 0.84, 0.84);
   const x = 20;
   const right = A6_WIDTH - 20;
   const usable = right - x;
   page.drawRectangle({ x: 0, y: 0, width: A6_WIDTH, height: A6_HEIGHT, color: paper });
-  page.drawRectangle({ x: 0, y: A6_HEIGHT - 6, width: A6_WIDTH, height: 6, color: gold });
+  page.drawRectangle({ x: 0, y: A6_HEIGHT - 2, width: A6_WIDTH, height: 2, color: accent });
 
   // Preserve the exact official logo used by the existing payment PDF.
-  const logoH = 30;
+  const logoH = 52;
   const logoW = Math.min(155, logoH * image.width / image.height);
-  page.drawImage(image, { x: (A6_WIDTH - logoW) / 2, y: 371, width: logoW, height: logoH });
+  page.drawImage(image, { x: (A6_WIDTH - logoW) / 2, y: 359, width: logoW, height: logoH });
   const center = (value: string, y: number, size: number, isBold = false, color = ink) => {
     const font = isBold ? bold : regular;
     const width = font.widthOfTextAtSize(value, size);
@@ -111,7 +113,6 @@ export async function downloadExtraGuestMiniPdf(input: ExtraGuestMiniPdfInput): 
   };
   const rule = (y: number) => page.drawLine({ start: { x, y }, end: { x: right, y }, thickness: 0.7, color: line });
 
-  center('BATURADEN 25 HOMESTAY', 361, 9.8, true, navy);
   center('BUKTI PEMBAYARAN TAMU TAMBAHAN', 342, 9.5, true, navy);
   rule(334);
   pair('ID Transaksi', document.transactionNumber, 318);
@@ -122,13 +123,18 @@ export async function downloadExtraGuestMiniPdf(input: ExtraGuestMiniPdfInput): 
   page.drawText(guestName, { x, y: 264, size: nameSize, font: bold, color: ink });
   rule(252);
 
-  pair('Tamu ditambahkan', '+' + input.addedCount + ' orang', 236);
-  pair('Total tamu sekarang', input.currentGuestCount + ' orang', 220);
-  rule(207);
-  page.drawText('RINCIAN PEMBAYARAN', { x, y: 190, size: 9.2, font: bold, color: navy });
-  history.forEach((payment, index) => {
-    const y = 174 - index * 16;
-    pair(payment.method.toUpperCase(), formatRupiah(payment.amount), y);
+  const before=input.currentGuestCount-input.addedCount;
+  const billable=Math.max(input.currentGuestCount-2,0)-Math.max(before-2,0);
+  pair('Tamu sebelumnya',before+' orang',239);
+  pair('Tamu ditambahkan','+'+input.addedCount+' orang',224);
+  pair('Total tamu sekarang',input.currentGuestCount+' orang',209);
+  if(billable>0 && Number.isSafeInteger(input.chargeTotal/billable))
+    pair('Biaya tamu tambahan',billable+' x '+formatRupiah(input.chargeTotal/billable),194);
+  const dates=[...new Set(history.map(p=>p.date))];
+  pair(dates.length===1?'Waktu pembayaran':'Pembayaran terakhir',history[history.length-1]!.date,179);
+  rule(166);
+  history.forEach((payment,index)=>{
+    pair(payment.method.toUpperCase(),formatRupiah(payment.amount),153-index*14);
   });
   rule(135);
   pair('TOTAL DITERIMA', formatRupiah(input.chargeTotal), 116, true);
@@ -138,10 +144,11 @@ export async function downloadExtraGuestMiniPdf(input: ExtraGuestMiniPdfInput): 
   center('Bukan total pembayaran kamar.', 67, 7.8, false, muted);
   rule(56);
   const contact = [document.business.address, document.business.city].filter(Boolean).join(', ');
-  if (contact) center(contact, 42, fit(contact, usable, 7.8), false, muted);
-  if (document.business.whatsapp) center('WhatsApp: ' + document.business.whatsapp, 30, 7.6, false, muted);
+  if (contact) center(contact, 47, fit(contact, usable, 7.8), false, muted);
+  center(CONFIRMATION_WHATSAPP_LABEL + ': ' + CONFIRMATION_RESERVATION_WHATSAPP, 35, fit(CONFIRMATION_WHATSAPP_LABEL + ': ' + CONFIRMATION_RESERVATION_WHATSAPP, usable, 7.6), false, muted);
+  center(CONFIRMATION_FEEDBACK_LABEL + ': ' + CONFIRMATION_EMAIL, 24, 7.6, false, muted);
   const ref = input.paymentIds.map(id => id.slice(-8).toUpperCase()).join(' / ');
-  center('Ref. Pembayaran ' + ref, 17, fit('Ref. Pembayaran ' + ref, usable, 6.8), false, muted);
+  center('Ref. Pembayaran ' + ref, 12, fit('Ref. Pembayaran ' + ref, usable, 6.8), false, muted);
   const bytes = await pdf.save();
 
   // Final ledger/identity/access verification after rendering, before download.
@@ -150,8 +157,7 @@ export async function downloadExtraGuestMiniPdf(input: ExtraGuestMiniPdfInput): 
   const url = URL.createObjectURL(blob);
   const anchor = globalThis.document.createElement('a');
   anchor.href = url;
-  const safeTrx = input.transactionNumber.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 55);
-  anchor.download = 'TAMBAHTAMU-' + safeTrx + '-' + input.paymentIds[0]!.slice(-8) + '.pdf';
+  anchor.download = paymentProofFilename(document, 'EG', 'pdf', input.paymentIds);
   globalThis.document.body.appendChild(anchor);
   try { anchor.click(); } finally {
     anchor.remove();

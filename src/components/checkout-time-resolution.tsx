@@ -26,11 +26,15 @@ type ActionResult = {
   new_deadline: string;
   payment_ids: string[];
   replayed: boolean;
+  hours_billed?: number;
 };
 export type StayTimeActionResult = {
   kind: StayTimeKind;
   charge: number;
   newDeadline: string;
+  previousDeadline?: string | undefined;
+  billedHours?: number | undefined;
+  extendPackage?: string | undefined;
   receiptWarning: string;
   paymentIds: string[];
 };
@@ -174,8 +178,17 @@ export function CheckoutTimeResolution({
       } catch (cause) {
         receiptWarning = cause instanceof Error ? cause.message : 'Penerbitan struk belum selesai.';
       }
+      // A matching fresh server quote can supply presentation-only details.
+      // A replay returns the committed IDs/deadline but not its original quote.
+      const quoteMatches = !saved.replayed && Number.isFinite(Date.parse(quote.current_deadline)) &&
+        Date.parse(saved.new_deadline) === Date.parse(quote.new_deadline);
+      const billedHours = Number(saved.hours_billed);
+      const extendPackage = mode === 'extend' && quoteMatches ? available.find(p => p.id === packageId)?.name : undefined;
       onSuccess({
         kind: mode, charge: Number(saved.charge),
+        previousDeadline: quoteMatches ? quote.current_deadline : undefined,
+        billedHours: mode === 'overtime' && Number.isSafeInteger(billedHours) && billedHours > 0 ? billedHours : undefined,
+        extendPackage,
         newDeadline: saved.new_deadline, receiptWarning, paymentIds: settledIds,
       });
     } catch (cause) {

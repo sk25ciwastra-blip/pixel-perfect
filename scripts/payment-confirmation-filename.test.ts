@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildPaymentConfirmation, type ConfirmationInput } from '../src/lib/payment-confirmation';
-import { confirmationDownloadFilename } from '../src/lib/payment-confirmation-filename';
+import { confirmationDownloadFilename, paymentProofFilename } from '../src/lib/payment-confirmation-filename';
 
 function source(scheduled: string | null = '2026-11-12T06:58:00+07:00'): ConfirmationInput {
   return {
@@ -15,30 +15,30 @@ function source(scheduled: string | null = '2026-11-12T06:58:00+07:00'): Confirm
     room: { id: 'room', room_number: '03', room_type_id: 'type' },
     roomType: { id: 'type', name: 'Superior' },
     package: { id: 'pkg', name: 'Paket 2 Jam', time_mode: 'duration_midnight_cap' },
-    payments: [], refunds: [], refundsComplete: true, canReadGuestPhone: true,
+    payments: [{id:'p1',transaction_id:'tx',kind:'payment',method:'Cash',amount:80000,created_at:'2026-11-12T06:00:00+07:00'}], refunds: [], refundsComplete: true, canReadGuestPhone: true,
     business: { name: 'Baturaden 25 Homestay', address: 'Addr', city: 'Bandung', whatsapp: 'official' },
     generatedAt: '2026-11-12T07:14:00+07:00',
   };
 }
 
-test('Booking remains RESERVASI after check-in and checkout; PDF/JPG share naming', () => {
+test('Booking remains BO-LUNAS after check-in and checkout', () => {
   const booking = buildPaymentConfirmation(source());
   expect(booking.origin).toBe('BOOKING');
-  expect(confirmationDownloadFilename(booking, 'pdf')).toBe('RESERVASI-DEWI-PUTRI-7890-BTRDTRX-000025.pdf');
-  expect(confirmationDownloadFilename(booking, 'jpg')).toBe('RESERVASI-DEWI-PUTRI-7890-BTRDTRX-000025.jpg');
+  expect(confirmationDownloadFilename(booking, 'pdf')).toBe('BO-LUNAS-DEWI-7890-BTRDTRX-000025.pdf');
+  expect(confirmationDownloadFilename(booking, 'jpg')).toBe('BO-LUNAS-DEWI-7890-BTRDTRX-000025.jpg');
   const completed = source();
   completed.transaction.status = 'check_out';
   completed.transaction.checked_out_at = '2026-11-12T08:45:00+07:00';
-  expect(confirmationDownloadFilename(buildPaymentConfirmation(completed), 'pdf')).toBe('RESERVASI-DEWI-PUTRI-7890-BTRDTRX-000025.pdf');
+  expect(confirmationDownloadFilename(buildPaymentConfirmation(completed), 'pdf')).toBe('BO-LUNAS-DEWI-7890-BTRDTRX-000025.pdf');
 });
 
-test('Walk-in uses CHECKIN even when complete, and sanitizes unsafe guest names', () => {
+test('Walk-in uses CI even when complete, and sanitizes unsafe guest names', () => {
   const walkIn = source(null);
   walkIn.guest.full_name = '  Rénée / ../ O\\Neil: * Test  ';
-  expect(confirmationDownloadFilename(buildPaymentConfirmation(walkIn), 'pdf')).toBe('CHECKIN-RENEE-O-NEIL-TEST-7890-BTRDTRX-000025.pdf');
+  expect(confirmationDownloadFilename(buildPaymentConfirmation(walkIn), 'pdf')).toBe('CI-RENEE-7890-BTRDTRX-000025.pdf');
   walkIn.transaction.status = 'check_out';
   walkIn.transaction.checked_out_at = '2026-11-12T08:45:00+07:00';
-  expect(confirmationDownloadFilename(buildPaymentConfirmation(walkIn), 'jpg')).toStartWith('CHECKIN-');
+  expect(confirmationDownloadFilename(buildPaymentConfirmation(walkIn), 'jpg')).toStartWith('CI-');
 });
 
 test('no invented four digits when guest phone is absent; invalid identity fails safely', () => {
@@ -50,4 +50,25 @@ test('no invented four digits when guest phone is absent; invalid identity fails
   const valid = buildPaymentConfirmation(source());
   expect(() => confirmationDownloadFilename({ ...valid, transactionNumber: 'other/path' }, 'pdf')).toThrow('Nomor transaksi');
   expect(() => confirmationDownloadFilename({ ...valid, origin: 'UNSUPPORTED' as 'BOOKING' }, 'pdf')).toThrow('Jenis transaksi');
+});
+
+test('Owner short names, first guest token, and no payment suffix',()=>{
+  const input=source();
+  const p=input.payments[0]!;
+  input.payments=[{...p,kind:'dp',amount:40000}];
+  const dp=buildPaymentConfirmation(input);
+  expect(confirmationDownloadFilename(dp,'pdf')).toStartWith('BO-DP-');
+  input.payments.push({...p,id:'p2',amount:40000});
+  expect(confirmationDownloadFilename(buildPaymentConfirmation(input),'pdf')).toStartWith('BO-PELUNASAN-');
+  input.payments[1]!.amount=10000;
+  expect(confirmationDownloadFilename(buildPaymentConfirmation(input),'pdf')).toStartWith('BO-SEBAGIAN-');
+  for(const prefix of ['OT','ET','EG']){
+    const first=paymentProofFilename(dp,prefix,'pdf',['00000000-0000-0000-0000-123456789abc']);
+    expect(first).toBe(prefix+'-DEWI-7890-BTRDTRX-000025.pdf');
+    expect(paymentProofFilename(dp,prefix,'pdf',['00000000-0000-0000-0000-123456789abd'])).toBe(first);
+  }
+  expect(paymentProofFilename(dp,'ET','pdf',['p2','p1'])).toBe(paymentProofFilename(dp,'ET','pdf',['p1','p2']));
+  expect(()=>paymentProofFilename(dp,'ET','pdf',['../unsafe'])).toThrow('Referensi');
+  input.refunds=[{id:'r',transaction_id:'tx',amount:10000,created_at:input.generatedAt,refund_method:'Cash'}];
+  expect(confirmationDownloadFilename(buildPaymentConfirmation(input),'pdf')).toStartWith('RINGKASAN-');
 });

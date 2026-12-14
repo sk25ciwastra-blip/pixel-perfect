@@ -18,6 +18,29 @@ export async function confirmationPages<T>(read: (from: number, to: number) => P
     if (page.length < 100) return rows;
   }
 }
+// The existing authorized ledger digest does not include the charge-event linkage.
+ // Verify those separately, using only scoped RLS reads and no write or privilege change.
+function chargeContext(events: { id: string; transaction_id: string; kind: string; amount: number; created_at: string }[],
+    payments: { id: string; charge_event_id?: string | null }[]) {
+  return JSON.stringify([
+    events.map(e => [e.id, e.transaction_id, e.kind, e.amount, e.created_at]).sort((a,b) => String(a[0]).localeCompare(String(b[0]))),
+    payments.filter(p => p.charge_event_id).map(p => [p.id,p.charge_event_id]).sort((a,b) => a[0]!.localeCompare(b[0]!)),
+  ]);
+}
+async function readChargeEvents(client: SupabaseClient<Database>, transactionId: string) {
+  return confirmationPages((from, to) => client.from('finance_charge_events')
+    .select('id,transaction_id,kind,amount,created_at').eq('transaction_id',transactionId)
+    .order('id',{ascending:true}).range(from,to));
+}
+async function readChargeContext(client: SupabaseClient<Database>, transactionId: string) {
+  const [events, links] = await Promise.all([
+    readChargeEvents(client,transactionId),
+    confirmationPages((from,to) => client.from('payments').select('id,charge_event_id')
+      .eq('transaction_id',transactionId).not('charge_event_id','is',null).order('id',{ascending:true}).range(from,to)),
+  ]);
+  return chargeContext(events,links);
+}
+
 async function frontdesk(client: SupabaseClient<Database>) {
   const { data, error } = await client.auth.getUser();
   if (error || !data.user) throw new Error('Sesi login tidak tersedia.');
@@ -53,7 +76,28 @@ async function completeRefunds(transactionId: string, actorId: string, client: S
       typeof row['refund_method'] !== 'string') throw new Error('Histori refund tidak lengkap atau transaksi tidak cocok.');
     return { id: row['id'], transaction_id: transactionId, amount: row['amount'], created_at: row['created_at'], refund_method: row['refund_method'] };
   });
-  return { refunds, revision: payload['ledger_revision'], paymentCount: payload['payment_count'], paymentDigest: payload['payment_digest'] };
+  // Optional additive server projection; legacy RPCs still use existing RLS-scoped reads.
+  const rawCharge = payload['charge_context'];
+  let authorizedCharge: { events: Awaited<ReturnType<typeof readChargeEvents>>; fingerprint: string } | undefined;
+  if (rawCharge !== undefined) {
+    if (!rawCharge || typeof rawCharge !== 'object' || Array.isArray(rawCharge) || rawCharge['complete'] !== true ||
+        !Array.isArray(rawCharge['events']) || !Array.isArray(rawCharge['links'])) {
+      throw new Error('Proyeksi biaya tambahan tidak lengkap.');
+    }
+    const events = rawCharge['events'].map(row => {
+      if (!row || typeof row !== 'object' || Array.isArray(row) || typeof row['id'] !== 'string' ||
+          row['transaction_id'] !== transactionId || typeof row['kind'] !== 'string' ||
+          typeof row['amount'] !== 'number' || typeof row['created_at'] !== 'string') throw new Error('Proyeksi biaya tambahan tidak valid.');
+      return { id:row['id'],transaction_id:transactionId,kind:row['kind'],amount:row['amount'],created_at:row['created_at'] };
+    });
+    const links = rawCharge['links'].map(row => {
+      if (!row || typeof row !== 'object' || Array.isArray(row) || typeof row['id'] !== 'string' ||
+        typeof row['charge_event_id'] !== 'string') throw new Error('Referensi pembayaran tambahan tidak valid.');
+      return {id:row['id'],charge_event_id:row['charge_event_id']};
+    });
+    authorizedCharge = {events,fingerprint:chargeContext(events,links)};
+  }
+  return { refunds, revision: payload['ledger_revision'], paymentCount: payload['payment_count'], paymentDigest: payload['payment_digest'], authorizedCharge };
 }
 
 /** Read-only browser/RLS queries. No receipt RPC, public URL, storage or financial writes. */
@@ -69,17 +113,18 @@ export async function loadPaymentConfirmation(transactionId: string, client: Sup
   if (!t.package_id) throw new Error('Paket transaksi belum tersedia.');
   // These reads depend only on the transaction ID and may run concurrently.
   // Refund RPC authorization and ledger digest verification remain mandatory.
-  const [guest, room, pkg, payments, templates] = await Promise.all([
+  const [guest, room, pkg, payments, templates, chargeEvents] = await Promise.all([
     required(client.from('guests').select('id,full_name,phone').eq('id', t.guest_id).single(), 'Tamu'),
     required(client.from('rooms').select('id,room_number,room_type_id').eq('id', t.room_id).single(), 'Kamar'),
     required(client.from('packages').select('id,name,time_mode').eq('id', t.package_id).single(), 'Paket'),
     confirmationPages((from, to) => client.from('payments')
-      .select('id,transaction_id,amount,created_at,kind,method').eq('transaction_id', transactionId)
+      .select('id,transaction_id,amount,created_at,kind,method,charge_event_id').eq('transaction_id', transactionId)
       .order('created_at', { ascending: true }).order('id', { ascending: true }).range(from, to)),
     // ACTIVE is the official template contract; published_at may legitimately be NULL.
     confirmationPages((from, to) => client.from('receipt_template_versions').select('header_config')
       .eq('status', 'ACTIVE').eq('language', 'en').eq('paper_width_mm', 58)
       .in('template_kind', ['BOOKING', 'WALK_IN']).order('id', { ascending: true }).range(from, to)),
+    initialRefunds.authorizedCharge?.events ?? readChargeEvents(client,transactionId),
   ]);
   const paymentCanonical = JSON.stringify(payments.map(p => [p.id, p.transaction_id,
     String(Math.round(p.amount * 100)), new Date(p.created_at).toISOString(), p.kind, p.method]));
@@ -106,23 +151,26 @@ export async function loadPaymentConfirmation(transactionId: string, client: Sup
   // Independently recheck the latest transaction, operator and full ledger
   // concurrently. The RPC validates the active actor and Training state, and
   // comparison below must match the original authorized operator.
+  const sourceChargeContext = chargeContext(chargeEvents,payments);
+  if (initialRefunds.authorizedCharge && initialRefunds.authorizedCharge.fingerprint !== sourceChargeContext) throw new Error('Referensi pembayaran tambahan tidak cocok.');
   const [latest, finalAccess, finalRefunds] = await Promise.all([
     required(client.from('transactions').select('updated_at').eq('id', transactionId).single(), 'Validasi transaksi'),
     frontdesk(client),
     completeRefunds(transactionId, access.userId, client),
   ]);
-  if (access.userId !== finalAccess.userId || latest.updated_at !== t.updated_at ||
+  const finalChargeContext = finalRefunds.authorizedCharge?.fingerprint ?? await readChargeContext(client,transactionId);
+  if (sourceChargeContext !== finalChargeContext || access.userId !== finalAccess.userId || latest.updated_at !== t.updated_at ||
     initialRefunds.revision !== finalRefunds.revision || initialRefunds.paymentDigest !== finalRefunds.paymentDigest ||
     initialRefunds.paymentCount !== finalRefunds.paymentCount || JSON.stringify(refunds) !== JSON.stringify(finalRefunds.refunds)) {
     throw new Error('Data atau akses berubah; muat ulang Payment Confirmation.');
   }
-  return { ...buildPaymentConfirmation({ transaction: t, guest, room, roomType, package: pkg, payments, refunds,
+  return { ...buildPaymentConfirmation({ transaction: t, guest, room, roomType, package: pkg, payments, refunds, chargeEvents,
     refundsComplete: true, canReadGuestPhone: true, generatedAt: new Date().toISOString(), business }),
     // Bracketed independent reads, NOT an atomic financial snapshot. Also binds the login.
     ledgerRevision: access.userId + ':' + initialRefunds.revision,
     // Private validation metadata, never rendered in the PDF/JPG or sent to WhatsApp.
     sourceGuestId: guest.id,
-    sourcePaymentDigest: initialRefunds.paymentDigest };
+    sourcePaymentDigest: initialRefunds.paymentDigest, sourceChargeContext };
 }
 
 /** Faster final guard after rendering. The trusted refund RPC's revision hashes
@@ -131,11 +179,11 @@ export async function loadPaymentConfirmation(transactionId: string, client: Sup
  * This replaces a second FULL data load, not the security checks. */
 export async function revalidatePaymentConfirmation(
   document: { transactionId: string; ledgerRevision: string; sourceGuestId?: string;
-    sourcePaymentDigest?: string; guest: { phone: string | null };
+    sourcePaymentDigest?: string; sourceChargeContext?: string; guest: { phone: string | null };
     business: { name: string; address: string; city: string; whatsapp: string } },
   client: SupabaseClient<Database>,
 ) {
-  if (!document.transactionId || !document.sourceGuestId || !document.sourcePaymentDigest ||
+  if (!document.transactionId || !document.sourceGuestId || !document.sourcePaymentDigest || typeof document.sourceChargeContext !== 'string' ||
       !/^[a-f0-9]{64}$/.test(document.sourcePaymentDigest)) {
     throw new Error('Validasi Bukti Digital tidak lengkap; unduh kembali.');
   }
@@ -164,8 +212,9 @@ export async function revalidatePaymentConfirmation(
     throw new Error('Data tamu berubah; unduh PDF kembali.');
   }
   const refundLedger = await completeRefunds(document.transactionId, access.userId, client);
+  const latestChargeContext = refundLedger.authorizedCharge?.fingerprint ?? await readChargeContext(client,document.transactionId);
   if (document.ledgerRevision !== access.userId + ':' + refundLedger.revision ||
-      document.sourcePaymentDigest !== refundLedger.paymentDigest) {
+      document.sourcePaymentDigest !== refundLedger.paymentDigest || document.sourceChargeContext !== latestChargeContext) {
     throw new Error('Data atau sesi berubah; unduh PDF kembali.');
   }
 }

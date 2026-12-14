@@ -69,6 +69,10 @@ export function ReceiptPrintButton({ paymentId }: { paymentId: string }) {
   return <ReceiptAction paymentIds={[paymentId]} label="Cetak Struk" />;
 }
 
+export function ReceiptPaymentsButton({ paymentIds, label = 'Cetak Struk' }: { paymentIds: string[]; label?: string }) {
+  return <ReceiptAction paymentIds={paymentIds} label={label} />;
+}
+
 export function ReceiptHistoryButton({ transactionNumber }: { transactionNumber: string }) {
   return <ReceiptAction transactionNumber={transactionNumber} label="Cetak Riwayat" />;
 }

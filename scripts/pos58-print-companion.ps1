@@ -316,7 +316,18 @@ function Invoke-DemoRender($data, [switch]$Submit, [string]$OutputPath) {
                 $lines += "Check-out snapshot: $($data.check_out)"
             }
         } else {
+        # Presentation only. All financial values, signed snapshots and print/copy guards unchanged.
+        $title = 'PEMBAYARAN BOOKING'
+        if ($data.transaction_type -ceq 'WALK_IN') { $title = 'BUKTI CHECK-IN' }
+        elseif ($data.payment_status -cin @('PAID','PAID IN FULL') -and @($data.payment_history).Count -eq 0) { $title = 'BOOKING LUNAS' }
+        elseif ($payment.kind -cin @('DEPOSIT','dp')) { $title = 'BOOKING DP' }
+        elseif ($data.payment_status -cin @('PAID','PAID IN FULL') -and @($data.payment_history | Where-Object { $_.kind -cin @('DEPOSIT','dp') }).Count -gt 0) { $title = 'PELUNASAN BOOKING' }
+        if ('charge_kind' -cin @($payment.PSObject.Properties.Name)) {
+            $titles = @{ extra_guest = 'BUKTI TAMBAH TAMU'; room_transfer = 'BUKTI PINDAH KAMAR'; extend = 'BUKTI EXTEND'; overtime = 'BUKTI OVERTIME' }
+            if ($titles.ContainsKey($payment.charge_kind)) { $title = $titles[$payment.charge_kind] }
+        }
         $lines = @(
+            $title,
             "No. transaksi: $($data.transaction_number)", "Registrasi: $($data.registration_number)",
             "Referensi: $($data.payment_reference)", "Jenis: $($data.transaction_type)",
             "Kamar $($data.room) - $($data.room_type)", "Paket: $($data.package_name)",

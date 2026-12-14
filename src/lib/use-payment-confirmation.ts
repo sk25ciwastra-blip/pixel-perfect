@@ -32,24 +32,22 @@ export function usePaymentConfirmation() {
       await revalidatePaymentConfirmation(data, supabase);
       if (!pdfAccess.current || !active.current) throw new Error('Sesi berubah; unduhan dibatalkan.');
     },
-    download: async (data) => {
+    download: async (data, forceSummary) => {
       const [{ generatePaymentConfirmationPdf, downloadConfirmationBytes }, { loadConfirmationPdfAssets }] = await Promise.all([
         import('./payment-confirmation-pdf'), import('./payment-confirmation-assets'),
       ]);
       const { logoPng, fontBytes } = await loadConfirmationPdfAssets();
-      const bytes = await generatePaymentConfirmationPdf(data, logoPng, fontBytes);
+      const bytes = await generatePaymentConfirmationPdf(data, logoPng, fontBytes, forceSummary);
       if (!active.current) throw new Error('Sesi berubah; unduhan dibatalkan.');
-      return () => downloadConfirmationBytes(bytes, data);
+      return () => downloadConfirmationBytes(bytes, data, forceSummary);
     },
-    downloadJpg: async (data) => {
-      const [{ generatePaymentConfirmationPdf }, { confirmationPdfToJpg, downloadConfirmationJpg }, { loadConfirmationPdfAssets }] = await Promise.all([
-        import('./payment-confirmation-pdf'), import('./payment-confirmation-jpg'), import('./payment-confirmation-assets'),
+    downloadPayment: async (data,paymentId) => {
+      const [{generateHistoricalPaymentPdf,saveHistoricalPaymentPdf},{loadConfirmationPdfAssets}]=await Promise.all([
+        import('./payment-history-proof'),import('./payment-confirmation-assets'),
       ]);
-      const { logoPng, fontBytes } = await loadConfirmationPdfAssets();
-      const bytes = await generatePaymentConfirmationPdf(data, logoPng, fontBytes);
-      const jpg = await confirmationPdfToJpg(bytes);
-      if (!active.current) throw new Error('Sesi berubah; unduhan dibatalkan.');
-      return () => downloadConfirmationJpg(jpg, data);
+      const bytes=await generateHistoricalPaymentPdf(data,paymentId,await loadConfirmationPdfAssets());
+      if(!active.current||!pdfAccess.current)throw Error('Akses berubah; unduhan dibatalkan.');
+      return ()=>saveHistoricalPaymentPdf(bytes,data,paymentId);
     },
     reserveWhatsApp: reserveConfirmationWhatsAppWindow,
     bookingMessage: async (document) => {
@@ -100,5 +98,6 @@ export function usePaymentConfirmation() {
   useEffect(() => {
     if (!pdfAccess.current) actions.clear();
   }, [siap, masuk, posisiKode, training.status, actions]);
-  return { state, ...actions, pdfAvailable: pdfAccess.current, thermalAvailable: featureFlags.receipt58mm };
+  const { downloadJpg: _removedJpg, ...pdfActions } = actions;
+  return { state, ...pdfActions, pdfAvailable: pdfAccess.current, thermalAvailable: featureFlags.receipt58mm };
 }

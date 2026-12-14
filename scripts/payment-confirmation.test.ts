@@ -1,9 +1,10 @@
+import { confirmationDownloadFilename } from '../src/lib/payment-confirmation-filename';
 import { test, expect } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { PDFDocument, PDFArray, PDFName, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 import { createClient } from '@supabase/supabase-js';
-import { buildPaymentConfirmation, confirmationDate, confirmationStayDisplayTimes, type ConfirmationInput } from '../src/lib/payment-confirmation';
+import { buildPaymentConfirmation, confirmationDate, confirmationStayDisplayTimes, confirmationReceiptPresentation, type ConfirmationInput } from '../src/lib/payment-confirmation';
 import { loadPaymentConfirmation, loadCheckInSuccess, revalidatePaymentConfirmation } from '../src/lib/payment-confirmation-data';
 import { generatePaymentConfirmationPdf, downloadConfirmationBytes } from '../src/lib/payment-confirmation-pdf';
 import { createPaymentConfirmationActions, type ConfirmationDependencies, type ConfirmationState } from '../src/lib/payment-confirmation-actions';
@@ -100,7 +101,7 @@ test('incomplete/denied/mismatched data fails closed, phone redaction, determini
   expect(() => buildPaymentConfirmation(input)).toThrow('tidak cocok');
 });
 
-const logo = new Uint8Array(readFileSync('public/assets/Logo_BTRD25_Wordmark_Gelap.png'));
+const logo = new Uint8Array(readFileSync('public/assets/email/b25-daily-weekly.png'));
 async function pdfText(pdf: PDFDocument) {
   let result = '';
   for (const page of pdf.getPages()) {
@@ -113,16 +114,23 @@ async function pdfText(pdf: PDFDocument) {
   }
   return result;
 }
-test('real landscape PDF, official logo, one page when it fits, full multipage history', async () => {
+test('real portrait PDF, official logo, one page when it fits, full multipage history', async () => {
   const data = buildPaymentConfirmation(fixture());
   const bytes = await generatePaymentConfirmationPdf(data, logo);
   expect(new TextDecoder().decode(bytes.slice(0, 8))).toStartWith('%PDF-');
   const pdf = await PDFDocument.load(bytes);
   expect(pdf.getPageCount()).toBe(1);
-  expect(pdf.getPage(0).getWidth()).toBeGreaterThan(pdf.getPage(0).getHeight());
-  expect(await pdfText(pdf)).toContain('PAYMENT CONFIRMATION');
+  expect(pdf.getPage(0).getWidth()).toBeLessThan(pdf.getPage(0).getHeight());
+  expect(await pdfText(pdf)).toContain('BUKTI PELUNASAN BOOKING');
+  expect(await pdfText(pdf)).toContain('hello@baturaden25.com');
+  expect(await pdfText(pdf)).toContain('0811669805');
+  expect(await pdfText(pdf)).not.toContain('Fixture official contact');
   expect(await pdfText(pdf)).toContain('BTRDTRX-000025');
   expect(pdf.getPage(0).node.Resources()?.toString()).toContain('XObject');
+  const summary = await PDFDocument.load(await generatePaymentConfirmationPdf(data, logo, undefined, true));
+  expect(summary.getPage(0).getWidth()).toBeCloseTo(210*72/25.4,2);
+  expect(await pdfText(summary)).toContain('RINGKASAN TRANSAKSI');
+  expect(confirmationDownloadFilename(data,'pdf',true)).toStartWith('RINGKASAN-');
   data.history = Array.from({ length: 205 }, (_, i) => ({ ...data.history[0]!, id: `p${i}`, method: `METHOD-${String(i).padStart(3, '0')}` }));
   const many = await PDFDocument.load(await generatePaymentConfirmationPdf(data, logo));
   expect(many.getPageCount()).toBeGreaterThan(1);
@@ -181,10 +189,11 @@ function templateFixture(kind = 'BOOKING') {
 function transport(options: { role?: string; position?: string; loggedIn?: boolean; fail?: string; count?: number; stale?: boolean;
   templates?: ReturnType<typeof templateFixture>[]; active?: boolean; training?: boolean; ledgerChanged?: boolean;
   revokeOnFinal?: boolean; actorChanged?: boolean; refunds?: ConfirmationInput['refunds']; paymentOmitted?: boolean; paymentTampered?: boolean;
-  refundPayload?: (payload: Record<string, unknown>, call: number) => unknown } = {}) {
+  refundPayload?: (payload: Record<string, unknown>, call: number) => unknown;
+  charges?: NonNullable<ConfirmationInput['chargeEvents']>; extraPayments?: ConfirmationInput['payments'] } = {}) {
   const input = fixture(), requests: URL[] = [];
   const paymentRows = (options.count ? Array.from({ length: options.count }, (_, i) => ({ ...input.payments[0]!, id: `p${String(i).padStart(4, '0')}` }))
-    : input.payments).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id));
+    : [...input.payments, ...(options.extraPayments ?? [])]).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id));
   const paymentDigest = createHash('sha256').update(JSON.stringify(paymentRows.map(p => [p.id, p.transaction_id,
     String(Math.round(p.amount * 100)), new Date(p.created_at).toISOString(), p.kind, p.method]))).digest('hex');
   let txReads = 0, rpcReads = 0, authReads = 0;
@@ -225,10 +234,18 @@ function transport(options: { role?: string; position?: string; loggedIn?: boole
       const offset = Number(u.searchParams.get('offset') ?? 0), limit = Number(u.searchParams.get('limit') ?? 100);
       body = rows.slice(offset, offset + limit);
     }
+    if (table === 'finance_charge_events') {
+      const offset = Number(u.searchParams.get('offset') ?? 0), limit = Number(u.searchParams.get('limit') ?? 100);
+      body = (options.charges ?? []).slice(offset,offset+limit);
+    }
     if (table === 'payments' || table === 'finance_refunds') {
       const offset = Number(u.searchParams.get('offset') ?? 0), limit = Number(u.searchParams.get('limit') ?? 100);
       body = table === 'finance_refunds' ? [] : (options.paymentOmitted ? paymentRows.slice(1) : options.paymentTampered
         ? paymentRows.map((p, i) => i === 0 ? { ...p, amount: p.amount + 1 } : p) : paymentRows).slice(offset, offset + limit);
+    }
+    if (table === 'payments' && u.searchParams.get('select') === 'id,charge_event_id') {
+      const offset = Number(u.searchParams.get('offset') ?? 0), limit = Number(u.searchParams.get('limit') ?? 100);
+      body = paymentRows.filter(p=>p.charge_event_id).map(p=>({id:p.id,charge_event_id:p.charge_event_id})).slice(offset,offset+limit);
     }
     expect(init?.method ?? 'GET').toBe('GET');
     return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
@@ -239,7 +256,7 @@ function transport(options: { role?: string; position?: string; loggedIn?: boole
 test('RLS-scoped reads paginate history, select same TRX, never mutate; auth/permission/error/staleness gates', async () => {
   const { client, requests } = transport({ count: 205 });
   expect((await loadPaymentConfirmation('tx', client)).history).toHaveLength(205);
-  expect(requests.filter(u => u.pathname.endsWith('/payments'))).toHaveLength(3);
+  expect(requests.filter(u => u.pathname.endsWith('/payments') && u.searchParams.get('select') !== 'id,charge_event_id')).toHaveLength(3);
   for (const u of requests.filter(u => /\/(payments|finance_refunds)$/.test(u.pathname))) expect(u.searchParams.get('transaction_id')).toBe('eq.tx');
   expect((await loadCheckInSuccess('tx', 'BTRDTRX-000025', client)).id).toBe('tx');
   await expect(loadCheckInSuccess('tx', 'wrong', client)).rejects.toThrow('Jangan ulang');
@@ -368,9 +385,10 @@ test('fast final PDF check verifies server ledger, role and identity without a s
   expect(followUp).toContain('read_payment_confirmation_refunds');
   expect(followUp).toContain('guests');
   expect(followUp).toContain('receipt_template_versions');
-  for (const table of ['payments', 'room_types', 'packages', 'rooms', 'transactions'])
+  for (const table of ['room_types', 'packages', 'rooms', 'transactions'])
     expect(followUp).not.toContain(table);
   expect(followUp.filter(name => name === 'read_payment_confirmation_refunds')).toHaveLength(1);
+  expect(requests.slice(before).filter(u=>u.pathname.endsWith('/payments')).every(u=>u.searchParams.get('select')==='id,charge_event_id')).toBe(true);
   options.ledgerChanged = true;
   await expect(revalidatePaymentConfirmation(data, client)).rejects.toThrow('Data atau sesi berubah');
   options.ledgerChanged = false;
@@ -421,7 +439,7 @@ test('download uses a local PDF Blob and filename, no print window or public upl
   }) } as never;
   try { downloadConfirmationBytes(new Uint8Array([1, 2, 3]), buildPaymentConfirmation(fixture())); }
   finally { globalThis.document = previousDocument; URL.createObjectURL = previousCreate; URL.revokeObjectURL = previousRevoke; }
-  expect([clicked, removed, filename]).toEqual([true, true, 'RESERVASI-FIXTURE-GUEST-7890-BTRDTRX-000025.pdf']);
+  expect([clicked, removed, filename]).toEqual([true, true, 'BO-PELUNASAN-FIXTURE-7890-BTRDTRX-000025.pdf']);
 });
 
 test('Booking integration adds headless success capture only, no new UI or second check-in path', () => {
@@ -462,4 +480,130 @@ test('shortened Walk-in keeps full package price and actual 10.00 deadline in PD
   expect(draft).toContain('10.00');
   expect(draft).not.toContain('10.25');
   expect(draft).toContain('Paket 2 Jam');
+});
+
+test('separate check-in, booking full, deposit, settlement and adjusted summary with correct receipts', async () => {
+  const booked=fixture(); booked.transaction.status='booking'; booked.transaction.started_at=null; booked.transaction.ends_at=null;
+  const dp={...booked.payments[1]!,amount:40000};
+  const settlement={...booked.payments[0]!,amount:40000};
+  for (const [rows,kind,heading] of [
+    [[{...dp,amount:80000}], 'BOOKING_FULL','BOOKING FULL PAYMENT'],
+    [[dp], 'BOOKING_DP','BOOKING DEPOSIT (DP)'],
+    [[dp,settlement], 'BOOKING_SETTLEMENT','BOOKING SETTLEMENT'],
+  ] as const) {
+    booked.payments=[...rows];
+    const doc=buildPaymentConfirmation(booked);
+    expect(confirmationReceiptPresentation(doc).kind).toBe(kind);
+    const rendered=await pdfText(await PDFDocument.load(await generatePaymentConfirmationPdf(doc,logo)));
+    expect(rendered).toContain(heading);
+    expect(rendered).toContain('TRANSACTION ID');
+    expect(rendered).toContain('Remaining balance');
+    expect(rendered).not.toContain('your booking');
+  }
+  const walk=fixture(); walk.transaction.scheduled_check_in=null;walk.transaction.scheduled_check_out=null;
+  walk.payments=[{...walk.payments[0]!,amount:80000}];
+  const doc=buildPaymentConfirmation(walk);
+  expect(confirmationReceiptPresentation(doc).kind).toBe('CHECKIN');
+  expect(await pdfText(await PDFDocument.load(await generatePaymentConfirmationPdf(doc,logo)))).toContain('CHECK-IN PAYMENT CONFIRMATION');
+});
+
+test('extra guest and transfer embedded, extend and overtime additive, exact charge-linked payment labels', async () => {
+  const input=fixture();
+  Object.assign(input.transaction,{price_snapshot:145000,base_price_snapshot:95000,extra_guest_charge:50000,extra_guest_count:1,guest_count:3,ends_at:'2026-11-12T10:58:00+07:00'});
+  const amounts=[['extra_guest',50000],['room_transfer',15000],['extend',80000],['overtime',50000]] as const;
+  input.chargeEvents=amounts.map(([kind,amount],i)=>({id:'charge'+i,transaction_id:'tx',kind,amount,created_at:input.generatedAt}));
+  input.payments=[...input.payments,...amounts.map(([kind,amount],i)=>({id:'add'+i,transaction_id:'tx',kind:'payment',amount,created_at:input.generatedAt,method:'Cash',charge_event_id:'charge'+i}))];
+  const doc=buildPaymentConfirmation(input);
+  expect(doc.totals).toMatchObject({room:80000,extraGuest:50000,bill:275000,netPaid:275000,remaining:0});
+  expect(doc.charges).toEqual({roomTransfer:15000,extend:80000,overtime:50000,extraGuest:50000});
+  expect(doc.times.checkoutDeadline).toContain('10:58');
+  expect(confirmationReceiptPresentation(doc).kind).toBe('SUMMARY');
+  expect(doc.history.filter(h=>h.chargeKind).map(h=>h.kind).sort()).toEqual(['Extend','Extra Guest','Overtime','Room Transfer']);
+  const rendered=await pdfText(await PDFDocument.load(await generatePaymentConfirmationPdf(doc,logo)));
+  for(const label of ['TRANSACTION SUMMARY','Extra guest','Room transfer','Extend','Overtime'])expect(rendered).toContain(label);
+  input.chargeEvents=input.chargeEvents.slice(1);
+  expect(()=>buildPaymentConfirmation(input)).toThrow('biaya tambahan');
+});
+
+test('read-only charge context rejects hidden events or changed category before saving', async () => {
+  const event={id:'ext',transaction_id:'tx',kind:'extend',amount:80000,created_at:'2026-11-12T07:14:00+07:00'};
+  const p={id:'ext-pay',transaction_id:'tx',kind:'payment',method:'Cash',amount:80000,created_at:event.created_at,charge_event_id:event.id};
+  const options:Parameters<typeof transport>[0]={charges:[event],extraPayments:[p]};
+  const {client}=transport(options);
+  const doc=await loadPaymentConfirmation('tx',client);
+  expect(doc.totals.bill).toBe(160000);
+  expect(doc.history.at(-1)?.chargeKind).toBe('extend');
+  await revalidatePaymentConfirmation(doc,client);
+  options.charges=[{...event,kind:'overtime'}];
+  await expect(revalidatePaymentConfirmation(doc,client)).rejects.toThrow('Data atau sesi berubah');
+  options.charges=[];
+  await expect(loadPaymentConfirmation('tx',client)).rejects.toThrow('biaya tambahan');
+});
+
+test('authorized server charge projection works across receptionist shifts without widening table privileges', async () => {
+  const charge={id:'other-shift',transaction_id:'tx',kind:'overtime',amount:50000,created_at:'2026-11-12T09:00:00+07:00'};
+  const p={id:'other-shift-payment',transaction_id:'tx',kind:'payment',method:'Cash',amount:50000,created_at:charge.created_at,charge_event_id:charge.id};
+  const {client,requests}=transport({role:'employee',position:'receptionist',extraPayments:[p],
+    fail:'finance_charge_events',refundPayload:(payload)=>({...payload,charge_context:{complete:true,events:[charge],links:[{id:p.id,charge_event_id:charge.id}]}})});
+  const doc=await loadPaymentConfirmation('tx',client);
+  expect(doc.totals).toMatchObject({bill:130000,netPaid:130000,remaining:0});
+  expect(doc.history.at(-1)?.chargeKind).toBe('overtime');
+  await revalidatePaymentConfirmation(doc,client);
+  expect(requests.some(u=>u.pathname.endsWith('/finance_charge_events'))).toBe(false);
+});
+
+test('operational payment proof exposes PDF and thermal only; no JPG production wiring', () => {
+  for(const path of ['src/components/check-in-berhasil.tsx','src/components/konfirmasi-pembayaran.tsx']){
+    const source=readFileSync(path,'utf8');
+    expect(source).toContain('Unduh PDF');
+    expect(source).not.toContain('Unduh JPG');
+    expect(source).not.toContain('downloadJpg');
+  }
+  const hook=readFileSync('src/lib/use-payment-confirmation.ts','utf8');
+  expect(hook).not.toContain("import('./payment-confirmation-jpg')");
+  const booking=readFileSync('src/components/dashboard-booking-checkin.tsx','utf8');
+  expect(booking).toContain('Bukti Pelunasan Booking');
+  expect(booking).toContain('p.idempotency_key===attempt.components[item.method]');
+  expect(booking).toContain('ReceiptPaymentsButton paymentIds={latestPaymentIds}');
+  const guest=readFileSync('src/lib/extra-guest-mini-pdf.ts','utf8');
+  const time=readFileSync('src/lib/stay-time-mini-pdf.ts','utf8');
+  expect(guest).toContain("entry.chargeKind !== 'extra_guest'");
+  expect(guest).toContain('Tamu sebelumnya');
+  expect(time).toContain('entry.chargeKind !== input.kind');
+  expect(time).toContain('Batas sebelumnya');
+  expect(time).toContain('Biaya ditagihkan');
+});
+
+test('individual historical PDF contains only selected payment, real logo, contact, and safe historical disclaimer', async () => {
+  const {generateHistoricalPaymentPdf,selectHistoricalPayment}=await import('../src/lib/payment-history-proof');
+  const doc=buildPaymentConfirmation(fixture());
+  expect(selectHistoricalPayment(doc,'p1').title).toBe('PEMBAYARAN BOOKING (DP)');
+  expect(selectHistoricalPayment(doc,'p2').title).toBe('PEMBAYARAN LANJUTAN BOOKING');
+  const pdf=await PDFDocument.load(await generateHistoricalPaymentPdf(doc,'p2',{logoPng:logo}));
+  expect(pdf.getPageCount()).toBe(1);
+  expect(pdf.getPage(0).getWidth()).toBeLessThan(pdf.getPage(0).getHeight());
+  const rendered=await pdfText(pdf);
+  for(const value of ['PEMBAYARAN LANJUTAN BOOKING','BTRDTRX-000025','42.000','QRIS','0811669805','hello@baturaden25.com','Salinan riwayat pembayaran'])expect(rendered).toContain(value);
+  expect(rendered).not.toContain('38.000');
+  expect(rendered).not.toContain('80.000');
+  expect(rendered).not.toContain('Fixture Type');
+  expect(()=>selectHistoricalPayment(doc,'missing')).toThrow('tidak ditemukan');
+});
+
+test('individual payment download revalidates access before saving, rejects foreign ID and cancellation',async()=>{
+  const doc={...buildPaymentConfirmation(fixture()),ledgerRevision:'fixture'};
+  let saves=0,validations=0,denied=false;
+  const actions=createPaymentConfirmationActions({
+    changed:()=>{},thermalEnabled:()=>false,refreshCheckIn:async()=>{throw Error('unused')},
+    load:async()=>doc,download:async()=>()=>{},
+    downloadPayment:async(_data,id)=>{expect(id).toBe('p2');return()=>{saves++;}},
+    revalidate:async()=>{validations++;if(denied)throw Error('access denied');},
+    print:async()=>{},reserveWhatsApp:()=>({close:()=>{},navigate:()=>{}}),
+  });
+  await actions.downloadPayment('tx','p2');
+  expect([saves,validations]).toEqual([1,1]);
+  await expect(actions.downloadPayment('tx','foreign')).rejects.toThrow('tidak cocok');
+  denied=true;
+  await expect(actions.downloadPayment('tx','p2')).rejects.toThrow('access denied');
+  expect(saves).toBe(1);
 });
