@@ -52,6 +52,8 @@ test('LIVE compatibility review preserves legacy issuance and receipt records, r
       ('${uid(21)}','${uid(31)}','${uid(10)}',30000,80000,0,'PAID IN FULL','FINAL_PAYMENT',
       '{"registration_number":"BTRD-SYNTHETIC","payment_reference":"${uid(31)}","current_payment":{"method":"QRIS","amount":30000}}','{}','${uid(1)}');
     `);
+    await db.exec(fs.readFileSync(path.join(__dirname,'fixtures/pos58-live-issuer.sql'),'utf8'));
+    assert.equal((await db.query("select md5(pg_get_functiondef('public.issue_payment_receipt(uuid)'::regprocedure)) as hash")).rows[0].hash,'1eeb33688214987a20063522725b593d');
     const signatures=['issue_payment_receipt(uuid)','request_receipt_print(uuid,uuid)','record_receipt_print_result(uuid,text,text,text,boolean)'];
     let patch=read('pos58_live_compatibility_REVIEW.sql');
     const hashes=['1eeb33688214987a20063522725b593d','717e5feb976d69d619c7a34706ad8477','600b9d6fe8145f2044a745deb73a27c1'];
@@ -96,5 +98,36 @@ test('LIVE compatibility review preserves legacy issuance and receipt records, r
     await db.exec('reset role');
     assert.deepEqual((await db.query('select * from public.payment_receipts order by id')).rows,before);
     assert.equal((await db.query('select status from public.receipt_print_requests where id=$1',[gdi.print_request_id])).rows[0].status,'PHYSICAL_CONFIRMED');
+    // A fresh shortened Walk-in is issued by the exact captured LIVE issuer.
+    // Old receipts above were not backfilled; this tests only a new snapshot.
+    await db.exec(`
+      insert into public.guests values ('${uid(80)}','Fixture guest','081234567890');
+      insert into public.room_types values ('${uid(81)}','Standard');
+      insert into public.rooms values ('${uid(82)}','02','${uid(81)}');
+      insert into public.packages values ('${uid(83)}','2 Jam');
+      insert into public.employees values ('${uid(1)}','Original operator');
+      insert into public.receipt_template_versions(template_kind,status,language,paper_width_mm,blocks,version,preset)
+        values ('WALK_IN','ACTIVE','en',58,'[]',1,'fixture');
+      insert into public.transactions(id,transaction_number,guest_id,room_id,package_id,status,price_snapshot,base_price_snapshot,started_at,ends_at,guest_count,extra_guest_count,extra_guest_charge)
+        values ('${uid(84)}','BTRD-SHORT-FIXTURE','${uid(80)}','${uid(82)}','${uid(83)}','check_in',100000,100000,'2026-12-14T08:25:00+07:00','2026-12-14T10:00:00+07:00',2,0,0);
+      insert into public.payments(id,transaction_id,amount,method,kind,created_at,recorded_by,cash_session_id)
+        values ('${uid(85)}','${uid(84)}',100000,'Cash','payment',now(),'${uid(1)}','${uid(86)}');
+    `);
+    await db.exec('set role authenticated');await actor(1);
+    const newGdi=await prep(85,87);
+    assert.equal(new Date(newGdi.receipt_snapshot.estimated_check_out).toISOString(),'2026-12-14T03:00:00.000Z');
+    assert.equal(newGdi.receipt_snapshot.actual_check_out,null);
+    assert.equal(newGdi.receipt_snapshot.total_bill,100000);
+    assert.equal(newGdi.receipt_snapshot.served_by.name,'Original operator');
+    await db.exec('reset role');
+    await db.query("update public.transactions set ends_at='2026-12-14T11:00:00+07:00' where id=$1",[uid(84)]);
+    await db.exec('set role authenticated');await actor(2);
+    const copy=await prep(85,88);
+    assert.equal(copy.print_no,2);
+    assert.deepEqual(copy.receipt_snapshot,newGdi.receipt_snapshot);
+    await db.exec('reset role');
+    assert.equal((await db.query('select count(*)::int as n from public.payment_receipts where payment_id=$1',[uid(85)])).rows[0].n,1);
+    assert.deepEqual((await db.query('select * from public.payment_receipts where payment_id in ($1,$2) order by id',[uid(30),uid(31)])).rows,before);
+    console.log('PASS captured LIVE issuer: shortened deadline, immutable reprint, original operator, unchanged old snapshots');
   } finally { await db.close(); }
 });
