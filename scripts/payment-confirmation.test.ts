@@ -100,7 +100,7 @@ test('incomplete/denied/mismatched data fails closed, phone redaction, determini
   expect(() => buildPaymentConfirmation(input)).toThrow('tidak cocok');
 });
 
-const logo = new Uint8Array(readFileSync('public/assets/Logo_BTRD25_Wordmark_Gelap.png'));
+const logo = new Uint8Array(readFileSync('public/assets/email/b25-daily-weekly.png'));
 async function pdfText(pdf: PDFDocument) {
   let result = '';
   for (const page of pdf.getPages()) {
@@ -121,6 +121,7 @@ test('real landscape PDF, official logo, one page when it fits, full multipage h
   expect(pdf.getPageCount()).toBe(1);
   expect(pdf.getPage(0).getWidth()).toBeGreaterThan(pdf.getPage(0).getHeight());
   expect(await pdfText(pdf)).toContain('PAYMENT CONFIRMATION');
+  expect(await pdfText(pdf)).toContain('hello@baturaden25.com');
   expect(await pdfText(pdf)).toContain('BTRDTRX-000025');
   expect(pdf.getPage(0).node.Resources()?.toString()).toContain('XObject');
   data.history = Array.from({ length: 205 }, (_, i) => ({ ...data.history[0]!, id: `p${i}`, method: `METHOD-${String(i).padStart(3, '0')}` }));
@@ -575,7 +576,7 @@ test('individual historical PDF contains only selected payment, real logo, conta
   expect(pdf.getPageCount()).toBe(1);
   expect(pdf.getPage(0).getWidth()).toBeLessThan(pdf.getPage(0).getHeight());
   const rendered=await pdfText(pdf);
-  for(const value of ['PEMBAYARAN LANJUTAN BOOKING','BTRDTRX-000025','42.000','QRIS','Fixture official contact','Salinan riwayat pembayaran'])expect(rendered).toContain(value);
+  for(const value of ['PEMBAYARAN LANJUTAN BOOKING','BTRDTRX-000025','42.000','QRIS','Fixture official contact','hello@baturaden25.com','Salinan riwayat pembayaran'])expect(rendered).toContain(value);
   expect(rendered).not.toContain('38.000');
   expect(rendered).not.toContain('80.000');
   expect(rendered).not.toContain('Fixture Type');
