@@ -531,3 +531,15 @@ test('read-only charge context rejects hidden events or changed category before 
   options.charges=[];
   await expect(loadPaymentConfirmation('tx',client)).rejects.toThrow('biaya tambahan');
 });
+
+test('authorized server charge projection works across receptionist shifts without widening table privileges', async () => {
+  const charge={id:'other-shift',transaction_id:'tx',kind:'overtime',amount:50000,created_at:'2026-11-12T09:00:00+07:00'};
+  const p={id:'other-shift-payment',transaction_id:'tx',kind:'payment',method:'Cash',amount:50000,created_at:charge.created_at,charge_event_id:charge.id};
+  const {client,requests}=transport({role:'employee',position:'receptionist',extraPayments:[p],
+    fail:'finance_charge_events',refundPayload:(payload)=>({...payload,charge_context:{complete:true,events:[charge],links:[{id:p.id,charge_event_id:charge.id}]}})});
+  const doc=await loadPaymentConfirmation('tx',client);
+  expect(doc.totals).toMatchObject({bill:130000,netPaid:130000,remaining:0});
+  expect(doc.history.at(-1)?.chargeKind).toBe('overtime');
+  await revalidatePaymentConfirmation(doc,client);
+  expect(requests.some(u=>u.pathname.endsWith('/finance_charge_events'))).toBe(false);
+});
