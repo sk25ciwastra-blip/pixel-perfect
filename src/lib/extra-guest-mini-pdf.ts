@@ -90,7 +90,11 @@ export async function downloadExtraGuestMiniPdf(input: ExtraGuestMiniPdfInput): 
 
   // Preserve the exact official logo used by the existing payment PDF.
   const logoSize = confirmationLogoSize(image);
-  page.drawImage(image, { x: (A5_WIDTH - logoSize.width) / 2, y: A5_HEIGHT - 13 - logoSize.height, ...logoSize });
+  page.drawImage(image, { x, y: A5_HEIGHT - 18 - logoSize.height, ...logoSize });
+  const idX=right-168;
+  page.drawRectangle({x:idX,y:A5_HEIGHT-64,width:168,height:40,color:paper,borderColor:line,borderWidth:.7});
+  page.drawText('ID TRANSAKSI',{x:idX+9,y:A5_HEIGHT-39,size:9,font:regular,color:muted});
+  page.drawText(document.transactionNumber,{x:idX+9,y:A5_HEIGHT-54,size:11,font:bold,color:ink});
   const center = (value: string, y: number, size: number, isBold = false, color = ink) => {
     const font = isBold ? bold : regular;
     const width = font.widthOfTextAtSize(value, size*fontScale);
@@ -109,41 +113,48 @@ export async function downloadExtraGuestMiniPdf(input: ExtraGuestMiniPdfInput): 
   const pair = (label: string, value: string, y: number, emphasize = false) => {
     const size = fit(value, usable * 0.54, emphasize ? 14 : 8.8, emphasize);
     const labelSize=fit(label,usable*.44,emphasize?9.1:8.4,emphasize);
-    page.drawText(label, { x, y: y*sy, size: labelSize*fontScale, font: emphasize ? bold : regular, color: emphasize ? navy : muted });
-    page.drawText(value, { x: right - (emphasize ? bold : regular).widthOfTextAtSize(value, size*fontScale),
+    page.drawText(label, { x:x+8, y: y*sy, size: labelSize*fontScale, font: emphasize ? bold : regular, color: emphasize ? navy : muted });
+    page.drawText(value, { x: right - 8 - (emphasize ? bold : regular).widthOfTextAtSize(value, size*fontScale),
       y: (y - (emphasize ? 0.6 : 0))*sy, size: size*fontScale, font: emphasize ? bold : regular, color: emphasize ? navy : ink });
   };
   const rule = (y: number) => page.drawLine({ start: { x, y: y*sy }, end: { x: right, y: y*sy }, thickness: 0.7, color: line });
 
   center('BUKTI PEMBAYARAN TAMU TAMBAHAN', 350, 11, true, navy);
-  rule(334);
-  pair('ID Transaksi', document.transactionNumber, 318);
+  page.drawRectangle({x,y:252*sy,width:usable,height:82*sy,color:paper,borderColor:line,borderWidth:.7});
+  page.drawRectangle({x,y:315*sy,width:usable,height:19*sy,color:rgb(.94,.96,.98),borderColor:line,borderWidth:.7});
+  page.drawText('Informasi Tamu',{x:x+9,y:321*sy,size:11.5,font:bold,color:accent});
   pair('Kamar', document.room.number + ' / ' + document.room.type, 300);
   const guestName = document.guest.name.replace(/[\r\n\t]+/g, ' ').trim();
-  const nameSize = fit(guestName, usable, 10.5, true);
-  page.drawText('Nama tamu', { x, y: 279*sy, size: 8.2*fontScale, font: regular, color: muted });
-  page.drawText(guestName, { x, y: 264*sy, size: nameSize*fontScale, font: bold, color: ink });
-  rule(252);
+  const nameSize = fit(guestName, usable-16, 10.5, true);
+  page.drawText('Nama tamu', { x:x+8, y: 279*sy, size: 8.2*fontScale, font: regular, color: muted });
+  page.drawText(guestName, { x:x+8, y: 264*sy, size: nameSize*fontScale, font: bold, color: ink });
+  page.drawRectangle({x,y:128*sy,width:usable,height:118*sy,color:paper,borderColor:line,borderWidth:.7});
+  page.drawRectangle({x,y:231*sy,width:usable,height:15*sy,color:rgb(.94,.96,.98),borderColor:line,borderWidth:.7});
+  page.drawText('Detail Pembayaran',{x:x+9,y:235*sy,size:11.5,font:bold,color:accent});
 
   const before=input.currentGuestCount-input.addedCount;
   const billable=Math.max(input.currentGuestCount-2,0)-Math.max(before-2,0);
-  pair('Tamu sebelumnya',before+' orang',239);
-  pair('Tamu ditambahkan','+'+input.addedCount+' orang',224);
-  pair('Total tamu sekarang',input.currentGuestCount+' orang',209);
+  pair('Tamu sebelumnya',before+' orang',220);
+  pair('Tamu ditambahkan','+'+input.addedCount+' orang',207);
+  pair('Total tamu sekarang',input.currentGuestCount+' orang',194);
   if(billable>0 && Number.isSafeInteger(input.chargeTotal/billable))
-    pair('Biaya tamu tambahan',billable+' x '+formatRupiah(input.chargeTotal/billable),194);
+    pair('Biaya tamu tambahan',billable+' x '+formatRupiah(input.chargeTotal/billable),181);
   const dates=[...new Set(history.map(p=>p.date))];
-  pair(dates.length===1?'Waktu pembayaran':'Pembayaran terakhir',history[history.length-1]!.date,179);
-  rule(166);
+  pair(dates.length===1?'Waktu pembayaran':'Pembayaran terakhir',history[history.length-1]!.date,168);
+  rule(161);
   history.forEach((payment,index)=>{
-    pair(payment.method.toUpperCase(),formatRupiah(payment.amount),153-index*14);
+    pair(payment.method.toUpperCase(),formatRupiah(payment.amount),151-index*12);
   });
-  rule(135);
-  pair('TOTAL DITERIMA', formatRupiah(input.chargeTotal), 116, true);
+  rule(128);
 
-  center('PEMBAYARAN TAMBAHAN BERHASIL', 93, 8.4, true, navy);
-  center('Hanya biaya tamu yang baru ditambahkan.', 78, 7.8, false, muted);
-  center('Bukan total pembayaran kamar.', 67, 7.8, false, muted);
+  const staff=history.map(h=> (history.length>1?h.method.toUpperCase()+': ':'')+(h.servedBy??'Belum tersedia')).join(' / ');
+  const served='Dilayani oleh: '+staff;
+  center(served, 117, fit(served,usable,8.4),false,muted);
+  page.drawRectangle({x,y:67*sy,width:usable,height:40*sy,color:rgb(.94,.96,.98),borderColor:line,borderWidth:.7});
+  page.drawText('Total Pembayaran',{x:x+10,y:95*sy,size:11,font:bold,color:accent});
+  page.drawText(formatRupiah(input.chargeTotal),{x:x+10,y:77*sy,size:22,font:bold,color:accent});
+  page.drawText('LUNAS',{x:right-57,y:84*sy,size:12,font:bold,color:rgb(.08,.40,.22)});
+  center('Bukan total pembayaran kamar.', 59, 7.4, false, muted);
   rule(56);
   const contact = [document.business.address, document.business.city].filter(Boolean).join(', ');
   if (contact) center(contact, 47, fit(contact, usable, 7.8), false, muted);

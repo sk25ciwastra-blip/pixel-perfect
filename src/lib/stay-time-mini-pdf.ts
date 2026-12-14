@@ -91,7 +91,11 @@ export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput): Prom
 
   // Preserve the exact official logo used by the existing payment PDF.
   const logoSize = confirmationLogoSize(image);
-  page.drawImage(image, { x: (A5_WIDTH - logoSize.width) / 2, y: A5_HEIGHT - 13 - logoSize.height, ...logoSize });
+  page.drawImage(image, { x, y: A5_HEIGHT - 18 - logoSize.height, ...logoSize });
+  const idX=right-168;
+  page.drawRectangle({x:idX,y:A5_HEIGHT-64,width:168,height:40,color:paper,borderColor:line,borderWidth:.7});
+  page.drawText('ID TRANSAKSI',{x:idX+9,y:A5_HEIGHT-39,size:9,font:regular,color:muted});
+  page.drawText(document.transactionNumber,{x:idX+9,y:A5_HEIGHT-54,size:11,font:bold,color:ink});
   const center = (value: string, y: number, size: number, isBold = false, color = ink) => {
     const font = isBold ? bold : regular;
     const width = font.widthOfTextAtSize(value, size*fontScale);
@@ -110,21 +114,24 @@ export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput): Prom
   const pair = (label: string, value: string, y: number, emphasize = false) => {
     const size = fit(value, usable * 0.54, emphasize ? 14 : 8.8, emphasize);
     const labelSize=fit(label,usable*.44,emphasize?9.1:8.4,emphasize);
-    page.drawText(label, { x, y: y*sy, size: labelSize*fontScale, font: emphasize ? bold : regular, color: emphasize ? navy : muted });
-    page.drawText(value, { x: right - (emphasize ? bold : regular).widthOfTextAtSize(value, size*fontScale),
+    page.drawText(label, { x:x+8, y: y*sy, size: labelSize*fontScale, font: emphasize ? bold : regular, color: emphasize ? navy : muted });
+    page.drawText(value, { x: right - 8 - (emphasize ? bold : regular).widthOfTextAtSize(value, size*fontScale),
       y: (y - (emphasize ? 0.6 : 0))*sy, size: size*fontScale, font: emphasize ? bold : regular, color: emphasize ? navy : ink });
   };
   const rule = (y: number) => page.drawLine({ start: { x, y: y*sy }, end: { x: right, y: y*sy }, thickness: 0.7, color: line });
 
   center('BUKTI PEMBAYARAN ' + kindLabel.toUpperCase(), 350, 11, true, navy);
-  rule(334);
-  pair('ID Transaksi', document.transactionNumber, 318);
+  page.drawRectangle({x,y:252*sy,width:usable,height:82*sy,color:paper,borderColor:line,borderWidth:.7});
+  page.drawRectangle({x,y:315*sy,width:usable,height:19*sy,color:rgb(.94,.96,.98),borderColor:line,borderWidth:.7});
+  page.drawText('Informasi Tamu',{x:x+9,y:321*sy,size:11.5,font:bold,color:accent});
   pair('Kamar', document.room.number + ' / ' + document.room.type, 300);
   const guestName = document.guest.name.replace(/[\r\n\t]+/g, ' ').trim();
-  const nameSize = fit(guestName, usable, 10.5, true);
-  page.drawText('Nama tamu', { x, y: 279*sy, size: 8.2*fontScale, font: regular, color: muted });
-  page.drawText(guestName, { x, y: 264*sy, size: nameSize*fontScale, font: bold, color: ink });
-  rule(252);
+  const nameSize = fit(guestName, usable-16, 10.5, true);
+  page.drawText('Nama tamu', { x:x+8, y: 279*sy, size: 8.2*fontScale, font: regular, color: muted });
+  page.drawText(guestName, { x:x+8, y: 264*sy, size: nameSize*fontScale, font: bold, color: ink });
+  page.drawRectangle({x,y:128*sy,width:usable,height:118*sy,color:paper,borderColor:line,borderWidth:.7});
+  page.drawRectangle({x,y:231*sy,width:usable,height:15*sy,color:rgb(.94,.96,.98),borderColor:line,borderWidth:.7});
+  page.drawText('Detail Pembayaran',{x:x+9,y:235*sy,size:11.5,font:bold,color:accent});
 
   const deadline = new Intl.DateTimeFormat('id-ID', {
     timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short',
@@ -133,8 +140,8 @@ export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput): Prom
   const formatDeadline = (value: string) => new Intl.DateTimeFormat('id-ID', {
     timeZone:'Asia/Jakarta',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
   }).format(new Date(value)) + ' WIB';
-  let detailY=239;
-  const detail=(label:string,value:string)=>{pair(label,value,detailY);detailY-=15;};
+  let detailY=220;
+  const detail=(label:string,value:string)=>{pair(label,value,detailY);detailY-=13;};
   if(input.kind==='extend'){
     if(input.previousDeadline && Number.isFinite(Date.parse(input.previousDeadline)) && Date.parse(input.previousDeadline)<Date.parse(input.newDeadline)){
       detail('Batas sebelumnya',formatDeadline(input.previousDeadline));
@@ -153,17 +160,21 @@ export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput): Prom
   const dates=[...new Set(history.map(p=>p.date))];
   if(dates.length===1)detail('Waktu pembayaran',dates[0]!);
   else detail('Pembayaran terakhir',history[history.length-1]!.date);
-  rule(161);
+  rule(157);
   history.forEach((payment, index) => {
-    const y = 150 - index * 12;
+    const y = 148 - index * 12;
     pair(payment.method.toUpperCase(), formatRupiah(payment.amount), y);
   });
   rule(128);
-  pair('TOTAL DITERIMA', formatRupiah(input.chargeTotal), 111, true);
 
-  center(kindLabel.toUpperCase() + ' BERHASIL DIBAYAR', 93, 8.4, true, navy);
-  center('Hanya biaya ' + kindLabel + ' yang baru dicatat.', 78, 7.8, false, muted);
-  center('Bukan total pembayaran kamar.', 67, 7.8, false, muted);
+  const staff=history.map(h=> (history.length>1?h.method.toUpperCase()+': ':'')+(h.servedBy??'Belum tersedia')).join(' / ');
+  const served='Dilayani oleh: '+staff;
+  center(served, 117, fit(served,usable,8.4),false,muted);
+  page.drawRectangle({x,y:67*sy,width:usable,height:40*sy,color:rgb(.94,.96,.98),borderColor:line,borderWidth:.7});
+  page.drawText('Total Pembayaran',{x:x+10,y:95*sy,size:11,font:bold,color:accent});
+  page.drawText(formatRupiah(input.chargeTotal),{x:x+10,y:77*sy,size:22,font:bold,color:accent});
+  page.drawText('LUNAS',{x:right-57,y:84*sy,size:12,font:bold,color:rgb(.08,.40,.22)});
+  center('Bukan total pembayaran kamar.', 59, 7.4, false, muted);
   rule(56);
   const contact = [document.business.address, document.business.city].filter(Boolean).join(', ');
   if (contact) center(contact, 47, fit(contact, usable, 7.8), false, muted);

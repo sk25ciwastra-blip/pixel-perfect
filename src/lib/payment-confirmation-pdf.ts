@@ -68,7 +68,7 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
     if(current||!lines.length)lines.push(current);return lines;
   }
   const pages:PDFPage[]=[];let page!:PDFPage;let y=0;
-  const bottom=76;
+  const bottom=69;
   function draw(t:string,px:number,py:number,size=12,f=font,color=ink){page.drawText(t,{x:px,y:py,size,font:f,color});}
   function rect(px:number,py:number,w:number,h:number,fill=white){page.drawRectangle({x:px,y:py,width:w,height:h,color:fill,borderColor:line,borderWidth:.6});}
   function rule(at:number,color=line){page.drawLine({start:{x,y:at},end:{x:right,y:at},color,thickness:.65});}
@@ -82,7 +82,7 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
     page.drawImage(logo,{x,y:height-18-logoSize.height,...logoSize});
     const idW=285,idX=right-idW;
     rect(idX,height-65,idW,42);
-    draw('ID TRANSAKSI',idX+12,height-37,9,font,muted);
+    draw('ID TRANSAKSI / TRANSACTION ID',idX+12,height-37,9,font,muted);
     draw(data.transactionNumber,idX+12,height-54,13,bold);
     const code=codes[kind],codeW=bold.widthOfTextAtSize(code,10)+18;
     page.drawRectangle({x:right-codeW-9,y:height-55,width:codeW,height:22,color:accent});
@@ -116,10 +116,9 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
   next();
   const stayTimes=confirmationStayDisplayTimes(data.times);
   section('Informasi Tamu');
-  guestRow([['Nama Tamu',data.guest.name],['No. WhatsApp',data.guest.phone??'Tidak tersedia'],['No. Kamar',data.room.number]]);
-  guestRow([['Tipe Kamar',data.room.type],['Paket',data.package.name],['Jumlah Tamu',data.guests.total+' Orang'+(data.guests.extra?' / +'+data.guests.extra:'')]]);
-  guestRow([[data.transactionStatus==='booking'?'Jadwal Check-in':'Check-in',when(stayTimes.checkIn)],[stayTimes.actualCheckOut ? 'Check-out Aktual (Check-out Actual)' : 'Batas Check-out (Check-out Due)',when(stayTimes.checkOut)]]);
-  y-=10;
+  guestRow([['Nama Tamu',data.guest.name],['No. WhatsApp',data.guest.phone??'Tidak tersedia'],['No. Kamar',data.room.number],['Tipe Kamar',data.room.type]]);
+  guestRow([['Paket',data.package.name],['Jumlah Tamu',data.guests.total+' Orang'+(data.guests.extra?' / +'+data.guests.extra:'')],[data.transactionStatus==='booking'?'Jadwal Check-in':'Check-in',when(stayTimes.checkIn)],[stayTimes.actualCheckOut ? 'Check-out Aktual (Check-out Actual)' : 'Batas Check-out (Check-out Due)',when(stayTimes.checkOut)]]);
+  y-=7;
   section('Detail Pembayaran');
   const cols=[.19,.245,.115,.25,.20],starts=cols.map((_,i)=>x+usable*cols.slice(0,i).reduce((s,n)=>s+n,0));
   const widths=cols.map(v=>v*usable);
@@ -155,11 +154,11 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
   if(data.totals.refunded>0)totals.push(['Refund',-data.totals.refunded]);
   if(data.totals.credit>0)totals.push(['Kelebihan bayar',data.totals.credit]);
   const rows=Math.max(charges.length,totals.length);
-  const totalH=rows*15+16;
-  need(totalH+49);
+  const totalH=rows*13+12;
+  need(totalH+44);
   rect(x,y-totalH,usable,totalH);
   for(let i=0;i<rows;i++){
-    const at=y-15-i*15;
+    const at=y-12-i*13;
     for(const [entry,px,rpx] of [[charges[i],x+11,x+usable/2-15],[totals[i],x+usable/2+12,right-11]] as const){
       if(entry){draw(entry[0],px,at,10,font,muted);const m=money(entry[1]);draw(m,rpx-bold.widthOfTextAtSize(m,11),at,11,bold);}
     }
