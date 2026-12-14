@@ -32,9 +32,9 @@ export type StayTimeActionResult = {
   kind: StayTimeKind;
   charge: number;
   newDeadline: string;
-  previousDeadline?: string;
-  billedHours?: number;
-  extendPackage?: string;
+  previousDeadline?: string | undefined;
+  billedHours?: number | undefined;
+  extendPackage?: string | undefined;
   receiptWarning: string;
   paymentIds: string[];
 };
