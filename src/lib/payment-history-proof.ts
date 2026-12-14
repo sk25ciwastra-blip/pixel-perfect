@@ -19,7 +19,7 @@ export function selectHistoricalPayment(document: PaymentConfirmation, paymentId
   const title=payment.chargeKind ? labels[payment.chargeKind] :
     document.origin==='WALK_IN' ? 'PEMBAYARAN CHECK-IN' :
     payment.kind==='Deposit (DP)' ? 'PEMBAYARAN BOOKING (DP)' :
-    document.history.some(p=>p.type==='payment' && p.kind==='Deposit (DP)' && p.date<=payment.date)
+    document.history.slice(0,document.history.indexOf(payment)).some(p=>p.type==='payment' && p.kind==='Deposit (DP)' && !p.chargeKind)
       ? 'PEMBAYARAN LANJUTAN BOOKING' : 'PEMBAYARAN BOOKING';
   if(!title)throw new Error('Jenis pembayaran belum didukung.');
   return {title,payment};
