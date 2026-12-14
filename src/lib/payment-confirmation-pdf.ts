@@ -89,10 +89,10 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
   }
   const need=(h:number)=>{if(y-h<bottom)next();};
   function section(value:string){need(26);page.drawText(value,{x,y,size:bodySize,font:bold,color:ink});y-=5;rule(y);y-=11;}
-  function row(label:string,value:string,emphasis=false){
+  function row(label:string,value:string,emphasis=false,labelFraction=.40){
     const sz=emphasis?strongSize:bodySize,f=emphasis?bold:font;
     const step=summary?sz+2:12;
-    const leftWidth=usable*.40,rightWidth=usable-leftWidth-10;
+    const leftWidth=usable*labelFraction,rightWidth=usable-leftWidth-10;
     const labels=wrap(label,leftWidth,sz,f),values=wrap(value,rightWidth,sz,f);
     const count=Math.max(labels.length,values.length);
     for(let i=0;i<count;i++){
@@ -136,7 +136,7 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
   for(const h of data.history){
     need(29);
     const label=h.type==='refund'?'Refund':h.kind==='Deposit (DP)'?(presentation.kind==='BOOKING_FULL'?'Pembayaran penuh':'DP'):h.chargeKind?h.kind:'Pembayaran';
-    row(label+' / '+h.method,(h.type==='refund'?'-':'')+money(h.amount));
+    row(label+' / '+h.method,(h.type==='refund'?'-':'')+money(h.amount),false,.65);
     const dates=wrap(when(h.date)+'  |  Ref: '+h.id,usable,8.5);
     for(const t of dates){need(11);page.drawText(t,{x,y,size:8.5,font,color:muted});y-=11;}
     rule(y);y-=8;
