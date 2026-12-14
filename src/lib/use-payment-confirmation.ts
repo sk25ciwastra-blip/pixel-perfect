@@ -41,6 +41,14 @@ export function usePaymentConfirmation() {
       if (!active.current) throw new Error('Sesi berubah; unduhan dibatalkan.');
       return () => downloadConfirmationBytes(bytes, data);
     },
+    downloadPayment: async (data,paymentId) => {
+      const [{generateHistoricalPaymentPdf,saveHistoricalPaymentPdf},{loadConfirmationPdfAssets}]=await Promise.all([
+        import('./payment-history-proof'),import('./payment-confirmation-assets'),
+      ]);
+      const bytes=await generateHistoricalPaymentPdf(data,paymentId,await loadConfirmationPdfAssets());
+      if(!active.current||!pdfAccess.current)throw Error('Akses berubah; unduhan dibatalkan.');
+      return ()=>saveHistoricalPaymentPdf(bytes,data.transactionNumber,paymentId);
+    },
     reserveWhatsApp: reserveConfirmationWhatsAppWindow,
     bookingMessage: async (document) => {
       if (!pdfAccess.current || document.transactionStatus !== 'booking') throw new Error('Konfirmasi Booking tidak tersedia.');
