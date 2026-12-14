@@ -107,8 +107,10 @@ export function compactExtraGuestReceiptHtml(data: ReceiptPrintData, info: Compa
     '<hr><h1>BUKTI TAMU TAMBAHAN</h1>' +
     rowShort('ID Transaksi', snap.registration_number) +
     rowShort('Ref. Pembayaran', snap.payment_reference) +
+    rowShort('Waktu pembayaran', current.created_at) +
     rowShort('Kamar', String(room.number ?? '—') + ' / ' + String(room.type ?? '—')) +
     '<hr>' +
+    rowShort('Tamu sebelumnya', String(info.currentGuestCount - info.addedCount) + ' orang') +
     rowShort('Tamu ditambahkan', '+' + String(info.addedCount) + ' orang') +
     rowShort('Jumlah tamu sekarang', String(info.currentGuestCount) + ' orang') +
     rowShort('Total biaya tambahan', money(info.chargeTotal)) +
@@ -158,6 +160,7 @@ export function compactStayTimeReceiptHtml(data: ReceiptPrintData, info: Compact
     '<hr><h1>' + heading + '</h1>' +
     shortRow('ID Transaksi', snap.registration_number) +
     shortRow('Ref. Pembayaran', snap.payment_reference) +
+    shortRow('Waktu pembayaran', current.created_at) +
     shortRow('Kamar', String(room.number ?? '—') + ' / ' + String(room.type ?? '—')) +
     shortRow(deadlineLabel, deadline) +
     (info.paymentCount > 1 ? '<p class="compact-note">Pembayaran terbagi menjadi ' + info.paymentCount + ' struk.</p>' : '') +
@@ -216,6 +219,15 @@ export function receiptHtml(data: ReceiptPrintData) {
     (s.transaction_type === "BOOKING" ? "Thank you for booking" : "Thank you for your visit");
   // Presentation only: retain the authoritative snapshot status below the emphasis.
   const statusTitle = s.payment_status === "BALANCE DUE" ? "NOT PAID IN FULL" : s.payment_status;
+  const chargeTitle: Record<string,string> = {extra_guest:'EXTRA GUEST PAYMENT',room_transfer:'ROOM TRANSFER PAYMENT',extend:'EXTEND PAYMENT',overtime:'OVERTIME PAYMENT'};
+  const isDeposit = current.kind === 'DEPOSIT' || current.kind === 'dp';
+  const isPaidInFull = ['PAID','PAID IN FULL'].includes(s.payment_status);
+  const priorDeposit = history.some((payment:JsonRecord)=>payment.kind==='DEPOSIT'||payment.kind==='dp');
+  const receiptTitle = chargeTitle[current.charge_kind] ?? (s.transaction_type==='WALK_IN'
+    ? 'CHECK-IN PAYMENT RECEIPT'
+    : isPaidInFull && !hasHistory ? 'BOOKING FULL PAYMENT'
+    : isPaidInFull && priorDeposit && !isDeposit ? 'BOOKING SETTLEMENT'
+    : isDeposit ? 'BOOKING DEPOSIT (DP)' : 'BOOKING PAYMENT');
 
   const content: Record<string, string> = {
     header:
@@ -232,7 +244,7 @@ export function receiptHtml(data: ReceiptPrintData) {
       (copyLabel ? '<b class="copy">' + esc(copyLabel) + "</b>" : "") +
       "</header>",
     transaction_details:
-      "<hr><h1>PAYMENT RECEIPT</h1>" +
+      "<hr><h1>" + esc(receiptTitle) + "</h1>" +
       row("Registration Number", s.registration_number) +
       row("Receipt Reference", s.payment_reference) +
       row("Served by", s.served_by?.name || s.served_by?.user_id) +
