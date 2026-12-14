@@ -431,7 +431,7 @@ test('download uses a local PDF Blob and filename, no print window or public upl
   }) } as never;
   try { downloadConfirmationBytes(new Uint8Array([1, 2, 3]), buildPaymentConfirmation(fixture())); }
   finally { globalThis.document = previousDocument; URL.createObjectURL = previousCreate; URL.revokeObjectURL = previousRevoke; }
-  expect([clicked, removed, filename]).toEqual([true, true, 'BOOKING-PELUNASAN-FIXTURE-GUEST-7890-BTRDTRX-000025.pdf']);
+  expect([clicked, removed, filename]).toEqual([true, true, 'BO-PELUNASAN-FIXTURE-7890-BTRDTRX-000025.pdf']);
 });
 
 test('Booking integration adds headless success capture only, no new UI or second check-in path', () => {
