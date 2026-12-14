@@ -24,6 +24,7 @@ export type ConfirmationDependencies = {
   /** Optional fast final check. When absent, retain the old full-reload guard. */
   revalidate?: (data: ConfirmationDocument) => Promise<void>;
   download: (data: ConfirmationDocument) => Promise<() => void>;
+  downloadPayment?: (data: ConfirmationDocument, paymentId: string) => Promise<() => void>;
   /** Legacy isolated-test adapter only; the production hook no longer wires JPG. */
   downloadJpg?: (data: ConfirmationDocument) => Promise<() => void>;
   reserveWhatsApp: () => ConfirmationWhatsAppWindow;
@@ -95,6 +96,27 @@ export function createPaymentConfirmationActions(deps: ConfirmationDependencies)
       }
       return data;
     } finally { busy = false; }
+  }
+  async function downloadPayment(transactionId: string,paymentId:string) {
+    if(!deps.downloadPayment)throw Error('Bukti riwayat belum tersedia.');
+    if(busy)throw Error('Dokumen sedang disiapkan.');
+    const current=generation;busy=true;
+    try{
+      const data=await deps.load(transactionId);
+      if(generation!==current || data.transactionId!==transactionId ||
+        data.history.filter(p=>p.id===paymentId&&p.type==='payment').length!==1)
+        throw Error('Referensi pembayaran tidak cocok atau permintaan ditutup.');
+      const save=await deps.downloadPayment(data,paymentId);
+      if(generation!==current)throw Error('Permintaan dokumen sudah ditutup.');
+      if(deps.revalidate)await deps.revalidate(data);
+      else{
+        const latest=await deps.load(transactionId);
+        if(latest.transactionId!==transactionId || latest.ledgerRevision!==data.ledgerRevision ||
+          latest.sourceChargeContext!==data.sourceChargeContext)throw Error('Data atau sesi berubah.');
+      }
+      if(generation!==current)throw Error('Permintaan dokumen sudah ditutup.');
+      save();
+    }finally{busy=false;}
   }
   async function downloadJpg(transactionId: string) {
     if (!deps.downloadJpg) throw new Error('Format JPG tidak tersedia. Gunakan PDF.');
@@ -201,5 +223,5 @@ export function createPaymentConfirmationActions(deps: ConfirmationDependencies)
     if (!deps.thermalEnabled()) throw new Error('Cetak struk 58mm belum diaktifkan.');
     return deps.print(transactionNumber);
   }
-  return { captureCheckInSuccess, download, downloadJpg, openWhatsApp, openDigitalWhatsApp, print, clear };
+  return { captureCheckInSuccess, download, downloadPayment, downloadJpg, openWhatsApp, openDigitalWhatsApp, print, clear };
 }
