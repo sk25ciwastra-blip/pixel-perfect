@@ -21,3 +21,18 @@ test('no activation statements for gated functions',()=>{
  assert.doesNotMatch(walk,/UPDATE\s+b25_limited_walkin\.config\s+SET\s+enabled\s*=\s*true/i);
  assert.match(walk,/insert into b25_limited_walkin\.config values\(true,false\)/i);
 });
+
+test('all 23 historically applied Drizzle files equal observed LIVE SHA256 and timestamps',()=>{
+ const l=JSON.parse(fs.readFileSync(root+'live-ledger-baseline.json','utf8'));
+ const j=JSON.parse(fs.readFileSync('drizzle/migrations/meta/_journal.json','utf8'));
+ assert.equal(l.entries.length,23);
+ for(const [i,e] of l.entries.entries()){
+  const recorded=j.entries[i];
+  assert.equal(recorded.when,e.created_at,recorded.tag);
+  const b=fs.readFileSync('drizzle/migrations/'+recorded.tag+'.sql');
+  assert.equal(crypto.createHash('sha256').update(b).digest('hex'),e.hash,recorded.tag);
+ }
+ const fixed=fs.readFileSync('drizzle/migrations/0015_finance_auto_deposit_final_snapshot.sql');
+ assert.equal(fixed.at(-1),10);
+ assert.equal(crypto.createHash('sha256').update(fixed.subarray(0,-1)).digest('hex'),l.sourceCorrection.oldSha256);
+});
