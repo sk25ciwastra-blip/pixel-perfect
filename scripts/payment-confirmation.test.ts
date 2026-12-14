@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { PDFDocument, PDFArray, PDFName, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 import { createClient } from '@supabase/supabase-js';
-import { buildPaymentConfirmation, confirmationDate, confirmationStayDisplayTimes, type ConfirmationInput } from '../src/lib/payment-confirmation';
+import { buildPaymentConfirmation, confirmationDate, confirmationStayDisplayTimes, confirmationReceiptPresentation, type ConfirmationInput } from '../src/lib/payment-confirmation';
 import { loadPaymentConfirmation, loadCheckInSuccess, revalidatePaymentConfirmation } from '../src/lib/payment-confirmation-data';
 import { generatePaymentConfirmationPdf, downloadConfirmationBytes } from '../src/lib/payment-confirmation-pdf';
 import { createPaymentConfirmationActions, type ConfirmationDependencies, type ConfirmationState } from '../src/lib/payment-confirmation-actions';
@@ -181,10 +181,11 @@ function templateFixture(kind = 'BOOKING') {
 function transport(options: { role?: string; position?: string; loggedIn?: boolean; fail?: string; count?: number; stale?: boolean;
   templates?: ReturnType<typeof templateFixture>[]; active?: boolean; training?: boolean; ledgerChanged?: boolean;
   revokeOnFinal?: boolean; actorChanged?: boolean; refunds?: ConfirmationInput['refunds']; paymentOmitted?: boolean; paymentTampered?: boolean;
-  refundPayload?: (payload: Record<string, unknown>, call: number) => unknown } = {}) {
+  refundPayload?: (payload: Record<string, unknown>, call: number) => unknown;
+  charges?: NonNullable<ConfirmationInput['chargeEvents']>; extraPayments?: ConfirmationInput['payments'] } = {}) {
   const input = fixture(), requests: URL[] = [];
   const paymentRows = (options.count ? Array.from({ length: options.count }, (_, i) => ({ ...input.payments[0]!, id: `p${String(i).padStart(4, '0')}` }))
-    : input.payments).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id));
+    : [...input.payments, ...(options.extraPayments ?? [])]).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id));
   const paymentDigest = createHash('sha256').update(JSON.stringify(paymentRows.map(p => [p.id, p.transaction_id,
     String(Math.round(p.amount * 100)), new Date(p.created_at).toISOString(), p.kind, p.method]))).digest('hex');
   let txReads = 0, rpcReads = 0, authReads = 0;
@@ -225,10 +226,18 @@ function transport(options: { role?: string; position?: string; loggedIn?: boole
       const offset = Number(u.searchParams.get('offset') ?? 0), limit = Number(u.searchParams.get('limit') ?? 100);
       body = rows.slice(offset, offset + limit);
     }
+    if (table === 'finance_charge_events') {
+      const offset = Number(u.searchParams.get('offset') ?? 0), limit = Number(u.searchParams.get('limit') ?? 100);
+      body = (options.charges ?? []).slice(offset,offset+limit);
+    }
     if (table === 'payments' || table === 'finance_refunds') {
       const offset = Number(u.searchParams.get('offset') ?? 0), limit = Number(u.searchParams.get('limit') ?? 100);
       body = table === 'finance_refunds' ? [] : (options.paymentOmitted ? paymentRows.slice(1) : options.paymentTampered
         ? paymentRows.map((p, i) => i === 0 ? { ...p, amount: p.amount + 1 } : p) : paymentRows).slice(offset, offset + limit);
+    }
+    if (table === 'payments' && u.searchParams.get('select') === 'id,charge_event_id') {
+      const offset = Number(u.searchParams.get('offset') ?? 0), limit = Number(u.searchParams.get('limit') ?? 100);
+      body = paymentRows.filter(p=>p.charge_event_id).map(p=>({id:p.id,charge_event_id:p.charge_event_id})).slice(offset,offset+limit);
     }
     expect(init?.method ?? 'GET').toBe('GET');
     return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
@@ -239,7 +248,7 @@ function transport(options: { role?: string; position?: string; loggedIn?: boole
 test('RLS-scoped reads paginate history, select same TRX, never mutate; auth/permission/error/staleness gates', async () => {
   const { client, requests } = transport({ count: 205 });
   expect((await loadPaymentConfirmation('tx', client)).history).toHaveLength(205);
-  expect(requests.filter(u => u.pathname.endsWith('/payments'))).toHaveLength(3);
+  expect(requests.filter(u => u.pathname.endsWith('/payments') && u.searchParams.get('select') !== 'id,charge_event_id')).toHaveLength(3);
   for (const u of requests.filter(u => /\/(payments|finance_refunds)$/.test(u.pathname))) expect(u.searchParams.get('transaction_id')).toBe('eq.tx');
   expect((await loadCheckInSuccess('tx', 'BTRDTRX-000025', client)).id).toBe('tx');
   await expect(loadCheckInSuccess('tx', 'wrong', client)).rejects.toThrow('Jangan ulang');
@@ -368,9 +377,10 @@ test('fast final PDF check verifies server ledger, role and identity without a s
   expect(followUp).toContain('read_payment_confirmation_refunds');
   expect(followUp).toContain('guests');
   expect(followUp).toContain('receipt_template_versions');
-  for (const table of ['payments', 'room_types', 'packages', 'rooms', 'transactions'])
+  for (const table of ['room_types', 'packages', 'rooms', 'transactions'])
     expect(followUp).not.toContain(table);
   expect(followUp.filter(name => name === 'read_payment_confirmation_refunds')).toHaveLength(1);
+  expect(requests.slice(before).filter(u=>u.pathname.endsWith('/payments')).every(u=>u.searchParams.get('select')==='id,charge_event_id')).toBe(true);
   options.ledgerChanged = true;
   await expect(revalidatePaymentConfirmation(data, client)).rejects.toThrow('Data atau sesi berubah');
   options.ledgerChanged = false;
@@ -462,4 +472,62 @@ test('shortened Walk-in keeps full package price and actual 10.00 deadline in PD
   expect(draft).toContain('10.00');
   expect(draft).not.toContain('10.25');
   expect(draft).toContain('Paket 2 Jam');
+});
+
+test('separate check-in, booking full, deposit, settlement and adjusted summary with correct receipts', async () => {
+  const booked=fixture(); booked.transaction.status='booking'; booked.transaction.started_at=null; booked.transaction.ends_at=null;
+  const dp={...booked.payments[1]!,amount:40000};
+  const settlement={...booked.payments[0]!,amount:40000};
+  for (const [rows,kind,heading] of [
+    [[{...dp,amount:80000}], 'BOOKING_FULL','BOOKING FULL PAYMENT'],
+    [[dp], 'BOOKING_DP','BOOKING DEPOSIT (DP)'],
+    [[dp,settlement], 'BOOKING_SETTLEMENT','BOOKING SETTLEMENT'],
+  ] as const) {
+    booked.payments=[...rows];
+    const doc=buildPaymentConfirmation(booked);
+    expect(confirmationReceiptPresentation(doc).kind).toBe(kind);
+    const rendered=await pdfText(await PDFDocument.load(await generatePaymentConfirmationPdf(doc,logo)));
+    expect(rendered).toContain(heading);
+    expect(rendered).toContain('TRANSACTION ID');
+    expect(rendered).toContain('Remaining balance');
+    expect(rendered).not.toContain('your booking');
+  }
+  const walk=fixture(); walk.transaction.scheduled_check_in=null;walk.transaction.scheduled_check_out=null;
+  walk.payments=[{...walk.payments[0]!,amount:80000}];
+  const doc=buildPaymentConfirmation(walk);
+  expect(confirmationReceiptPresentation(doc).kind).toBe('CHECKIN');
+  expect(await pdfText(await PDFDocument.load(await generatePaymentConfirmationPdf(doc,logo)))).toContain('CHECK-IN PAYMENT CONFIRMATION');
+});
+
+test('extra guest and transfer embedded, extend and overtime additive, exact charge-linked payment labels', async () => {
+  const input=fixture();
+  Object.assign(input.transaction,{price_snapshot:145000,base_price_snapshot:95000,extra_guest_charge:50000,extra_guest_count:1,guest_count:3,ends_at:'2026-11-12T10:58:00+07:00'});
+  const amounts=[['extra_guest',50000],['room_transfer',15000],['extend',80000],['overtime',50000]] as const;
+  input.chargeEvents=amounts.map(([kind,amount],i)=>({id:'charge'+i,transaction_id:'tx',kind,amount,created_at:input.generatedAt}));
+  input.payments=[...input.payments,...amounts.map(([kind,amount],i)=>({id:'add'+i,transaction_id:'tx',kind:'payment',amount,created_at:input.generatedAt,method:'Cash',charge_event_id:'charge'+i}))];
+  const doc=buildPaymentConfirmation(input);
+  expect(doc.totals).toMatchObject({room:80000,extraGuest:50000,bill:275000,netPaid:275000,remaining:0});
+  expect(doc.charges).toEqual({roomTransfer:15000,extend:80000,overtime:50000,extraGuest:50000});
+  expect(doc.times.checkoutDeadline).toContain('10:58');
+  expect(confirmationReceiptPresentation(doc).kind).toBe('SUMMARY');
+  expect(doc.history.filter(h=>h.chargeKind).map(h=>h.kind).sort()).toEqual(['Extend','Extra Guest','Overtime','Room Transfer']);
+  const rendered=await pdfText(await PDFDocument.load(await generatePaymentConfirmationPdf(doc,logo)));
+  for(const label of ['TRANSACTION SUMMARY','Extra guest','Room transfer','Extend','Overtime'])expect(rendered).toContain(label);
+  input.chargeEvents=input.chargeEvents.slice(1);
+  expect(()=>buildPaymentConfirmation(input)).toThrow('biaya tambahan');
+});
+
+test('read-only charge context rejects hidden events or changed category before saving', async () => {
+  const event={id:'ext',transaction_id:'tx',kind:'extend',amount:80000,created_at:'2026-11-12T07:14:00+07:00'};
+  const p={id:'ext-pay',transaction_id:'tx',kind:'payment',method:'Cash',amount:80000,created_at:event.created_at,charge_event_id:event.id};
+  const options:Parameters<typeof transport>[0]={charges:[event],extraPayments:[p]};
+  const {client}=transport(options);
+  const doc=await loadPaymentConfirmation('tx',client);
+  expect(doc.totals.bill).toBe(160000);
+  expect(doc.history.at(-1)?.chargeKind).toBe('extend');
+  await revalidatePaymentConfirmation(doc,client);
+  options.charges=[{...event,kind:'overtime'}];
+  await expect(revalidatePaymentConfirmation(doc,client)).rejects.toThrow('Data atau sesi berubah');
+  options.charges=[];
+  await expect(loadPaymentConfirmation('tx',client)).rejects.toThrow('biaya tambahan');
 });
