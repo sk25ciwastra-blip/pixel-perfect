@@ -1489,6 +1489,90 @@ export type Database = {
           },
         ]
       }
+      hk_linen_inspections: {
+        Row: {
+          answers: NonNullable<Json>
+          choice: string
+          cleaning_history_id: string
+          id: string
+          inspected_at: string
+          maintenance_id: string | null
+          performed_by: string
+          performed_by_name: string
+          previous_change_at: string | null
+          result: string
+          room_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answers?: NonNullable<Json>
+          choice: string
+          cleaning_history_id: string
+          id: string
+          inspected_at?: string
+          maintenance_id?: string | null
+          performed_by: string
+          performed_by_name: string
+          previous_change_at?: string | null
+          result: string
+          room_id: string
+        }
+        Update: {
+          answers?: NonNullable<Json>
+          choice?: string
+          cleaning_history_id?: string
+          id?: string
+          inspected_at?: string
+          maintenance_id?: string | null
+          performed_by?: string
+          performed_by_name?: string
+          previous_change_at?: string | null
+          result?: string
+          room_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hk_linen_inspections_cleaning_history_id_fkey"
+            columns: ["cleaning_history_id"]
+            isOneToOne: false
+            referencedRelation: "housekeeping_history"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hk_linen_inspections_maintenance_id_fkey"
+            columns: ["maintenance_id"]
+            isOneToOne: false
+            referencedRelation: "housekeeping_maintenance"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hk_linen_inspections_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hk_linen_policy_config: {
+        Row: {
+          enforce_ready: boolean
+          singleton: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          enforce_ready?: boolean
+          singleton?: boolean
+          updated_at?: string
+        }
+        Update: {
+          enforce_ready?: boolean
+          singleton?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       hk_operational_events: {
         Row: {
           action: string
@@ -3408,6 +3492,22 @@ export type Database = {
         }
         Returns: string
       }
+      complete_housekeeping_checklist_with_linen: {
+        Args: {
+          _ashtray_ok: boolean
+          _checklist_id: string
+          _exhaust_fan_ok: boolean
+          _fan_ok: boolean
+          _issue_note?: string
+          _linen_choice: string
+          _mineral_water_ok: boolean
+          _room_id: string
+          _tissue_ok: boolean
+          _towel_ok: boolean
+          _tv_remote_ok: boolean
+        }
+        Returns: string
+      }
       confirm_finance_drawer_handover: {
         Args: { _actual_amount: number; _handoff_id: string; _reason?: string }
         Returns: undefined
@@ -3716,6 +3816,20 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      hk_linen_inspection_status: {
+        Args: { _inspection_id: string }
+        Returns: Json
+      }
+      hk_linen_status: { Args: { _room_id: string }; Returns: Json }
+      hk_maintenance_transaction_events: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          checked_out_at: string
+          room_id: string
+          started_at: string
+          status: string
+        }[]
       }
       is_receptionist: { Args: { _user_id: string }; Returns: boolean }
       issue_payment_receipt: { Args: { _payment_id: string }; Returns: string }
