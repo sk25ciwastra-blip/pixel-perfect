@@ -176,6 +176,13 @@
       "when": 1797251400000,
       "tag": "0024_payment_confirmation_staff_names",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797351109085,
+      "tag": "0025_housekeeping_source_room_transfer",
+      "breakpoints": true
     }
   ]
 }

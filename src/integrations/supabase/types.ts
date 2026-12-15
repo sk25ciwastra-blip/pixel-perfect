@@ -1761,6 +1761,7 @@ export type Database = {
           id: string
           job_number: string
           room_id: string
+          source_transfer_event_id: string | null
           transaction_id: string | null
         }
         ComputedFields: never
@@ -1771,6 +1772,7 @@ export type Database = {
           id?: string
           job_number?: string
           room_id: string
+          source_transfer_event_id?: string | null
           transaction_id?: string | null
         }
         Update: {
@@ -1780,6 +1782,7 @@ export type Database = {
           id?: string
           job_number?: string
           room_id?: string
+          source_transfer_event_id?: string | null
           transaction_id?: string | null
         }
         Relationships: [
@@ -1788,6 +1791,13 @@ export type Database = {
             columns: ["room_id"]
             isOneToOne: false
             referencedRelation: "rooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "housekeeping_jobs_source_transfer_event_id_fkey"
+            columns: ["source_transfer_event_id"]
+            isOneToOne: true
+            referencedRelation: "room_transfer_events"
             referencedColumns: ["id"]
           },
           {
@@ -3987,6 +3997,10 @@ export type Database = {
           _status: string
         }
         Returns: undefined
+      }
+      resolve_housekeeping_source_transfer: {
+        Args: { _room_id: string }
+        Returns: string
       }
       resolve_housekeeping_transaction: {
         Args: { _room_id: string }
