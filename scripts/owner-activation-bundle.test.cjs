@@ -10,7 +10,7 @@ test('review bundle pins exact source bytes, not rewritten SQL',()=>{
  assert.deepEqual(m.items.map(x=>x.item),['+1','06','03','04','02','01']);
  assert.deepEqual(m.nonSql.map(x=>x.item),['05','07']);
  const journal=JSON.parse(fs.readFileSync('drizzle/migrations/meta/_journal.json','utf8'));
- assert.equal(journal.entries.length,30);
+ assert.equal(journal.entries.length,31);
  assert.equal(journal.entries[24].tag,'0024_payment_confirmation_staff_names');
  assert.equal(new Set(m.items.map(x=>x.proposed)).size,6);
 });
@@ -40,7 +40,7 @@ test('all 23 historically applied Drizzle files equal observed LIVE SHA256 and t
 test('registered 0025–0029 match reviewed SQL except outer transaction envelope',()=>{
  const j=JSON.parse(fs.readFileSync('drizzle/migrations/meta/_journal.json','utf8'));
  const tags=["0025_housekeeping_source_transfer","0026_housekeeping_linen_72h","0027_closing_mandatory_setor","0028_limited_walkin","0029_pos58_live_compatibility"];
- assert.deepEqual(j.entries.slice(25).map(e=>e.tag),tags);
+ assert.deepEqual(j.entries.slice(25,30).map(e=>e.tag),tags);
  for(let i=0;i<tags.length;i++){
   const file=m.items[i+1].file;
   const source=fs.readFileSync(root+file,'utf8');
@@ -52,4 +52,12 @@ test('registered 0025–0029 match reviewed SQL except outer transaction envelop
   assert.equal(j.entries[i+25].idx,i+25);
   assert.ok(j.entries[i+25].when>j.entries[i+24].when);
  }
+});
+
+test('0030 matches reviewed Owner PIN SQL except runner-owned outer transaction',()=>{
+ const j=JSON.parse(fs.readFileSync('drizzle/migrations/meta/_journal.json','utf8'));
+ assert.equal(j.entries[30].tag,'0030_owner_checkout_pin');
+ assert.ok(j.entries[30].when>j.entries[29].when);
+ const source=fs.readFileSync('supabase/pending/owner_checkout_pin_REVIEW_ONLY.sql','utf8');
+ assert.equal(fs.readFileSync('drizzle/migrations/0030_owner_checkout_pin.sql','utf8'),source.replace('\nBEGIN;\n','\n').replace(/\nCOMMIT;\s*$/,'\n'));
 });

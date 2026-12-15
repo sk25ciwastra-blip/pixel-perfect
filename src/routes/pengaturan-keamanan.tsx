@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { KeyRound, ShieldCheck } from 'lucide-react';
 import { Kerangka } from '@/components/kerangka';
 import { SubPengaturan } from '@/components/pengaturan-sub';
@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { changeOwnPassword } from '@/lib/own-password';
 import { meta } from '@/lib/meta';
+import { usePeran } from '@/lib/peran';
+import { rpc } from '@/lib/data-live';
 
 export const Route = createFileRoute('/pengaturan-keamanan')({
   head: () => meta('Keamanan Akun', 'Ganti password akun sendiri di Baturaden 25 Homestay.'),
@@ -16,6 +18,7 @@ export const Route = createFileRoute('/pengaturan-keamanan')({
 const inputClass = 'mt-1.5 h-11 w-full rounded-lg border border-input bg-background/70 px-3 text-sm text-foreground outline-none focus-visible:border-gold focus-visible:ring-2 focus-visible:ring-gold/30';
 
 function KeamananAkun() {
+  const { peran, masuk, posisiKode } = usePeran();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -121,7 +124,55 @@ function KeamananAkun() {
             </Button>
           </form>
         </section>
+        {masuk && peran === 'owner' && posisiKode === 'owner' && <OwnerCheckoutPinSettings />}
       </SubPengaturan>
     </Kerangka>
   );
+}
+
+function OwnerCheckoutPinSettings() {
+  const [configured, setConfigured] = useState<boolean | null>(null);
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  useEffect(() => {
+    let live = true;
+    void rpc('owner_checkout_pin_status', {}).then(({ data, error }) => {
+      if (!live) return;
+      if (error || typeof data?.configured !== 'boolean') setNotice('Fitur PIN Owner belum diaktifkan.');
+      else setConfigured(data.configured);
+    }).catch(() => { if (live) setNotice('Status PIN belum dapat dimuat.'); });
+    return () => { live = false; };
+  }, []);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || configured === null) return;
+    if (!/^\d{6}$/.test(next) || next !== confirm) { setNotice('PIN baru harus enam digit dan konfirmasinya sama.'); return; }
+    setBusy(true); setNotice('');
+    try {
+      const { data, error } = await rpc('owner_checkout_pin_set', { _current_pin: configured ? current : null, _new_pin: next });
+      if (!error && data?.ok === true) { setConfigured(true); setNext(''); setConfirm(''); setNotice('PIN Owner berhasil disimpan.'); }
+      else {
+        const messages: Record<string, string> = { PIN_INVALID: 'PIN saat ini salah.', PIN_LOCKED: 'PIN terkunci 15 menit.', PIN_WEAK: 'Hindari PIN berulang atau urutan angka umum.', PIN_ALREADY_SET: 'PIN sudah dibuat. Muat ulang halaman.' };
+        setNotice(messages[data?.code] ?? 'PIN belum dapat disimpan.');
+      }
+    } catch { setNotice('Penyimpanan PIN belum dapat dipastikan. Muat ulang halaman.'); }
+    finally { setCurrent(''); setBusy(false); }
+  }
+  function digits(value: string) { return value.replace(/[^0-9]/g, '').slice(0,6); }
+  return <section className="panel-mewah mx-auto mt-5 max-w-2xl p-5 sm:p-7" aria-labelledby="owner-pin-title">
+    <div className="mb-5 flex items-start gap-3"><span className="ikon-bulat flex size-11 shrink-0 items-center justify-center text-gold"><ShieldCheck size={22}/></span>
+      <div><h2 id="owner-pin-title" className="font-serif text-xl font-bold">PIN Owner</h2><p className="mt-1 text-sm text-muted-foreground">Khusus persetujuan Check-out tanpa tagihan Overtime tambahan. PIN tidak dapat ditampilkan kembali.</p></div>
+    </div>
+    {configured !== null && <form onSubmit={event => void submit(event)} className="space-y-4">
+      {configured && <label className="block text-sm font-semibold">PIN saat ini<input className={inputClass} type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{6}" maxLength={6} required disabled={busy} value={current} onChange={e => setCurrent(digits(e.target.value))}/></label>}
+      <label className="block text-sm font-semibold">PIN baru<input className={inputClass} type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{6}" maxLength={6} required disabled={busy} value={next} onChange={e => setNext(digits(e.target.value))}/></label>
+      <label className="block text-sm font-semibold">Konfirmasi PIN baru<input className={inputClass} type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{6}" maxLength={6} required disabled={busy} value={confirm} onChange={e => setConfirm(digits(e.target.value))}/></label>
+      <p className="text-xs text-muted-foreground">Enam digit, tanpa PIN bawaan. Lima percobaan salah mengunci PIN selama 15 menit. Simpan PIN di tempat aman.</p>
+      <Button className="w-full" disabled={busy} type="submit">{busy ? 'Memverifikasi…' : configured ? 'Ubah PIN Owner' : 'Buat PIN Owner'}</Button>
+    </form>}
+    {notice && <p role="status" className="mt-3 rounded-lg border border-border bg-background/60 px-3 py-2 text-sm">{notice}</p>}
+  </section>;
 }

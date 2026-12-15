@@ -6,7 +6,7 @@ root=pathlib.Path(".")
 bundle=(root/"supabase/owner-activation/B25_ATOMIC_SQL_EDITOR_CANDIDATE_REVIEW_ONLY.sql").read_text(encoding="utf-8")
 journal=json.loads((root/"drizzle/migrations/meta/_journal.json").read_text())
 baseline=json.loads((root/"supabase/owner-activation/review-bundle/live-ledger-baseline.json").read_text())["entries"]
-assert len(baseline)==23 and len(journal["entries"])==30
+assert len(baseline)==23 and len(journal["entries"])==31
 assert len(re.findall(r"INSERT INTO drizzle\.__drizzle_migrations",bundle))==7
 test=bundle
 fixtures=[
@@ -16,7 +16,7 @@ fixtures=[
 "CREATE SCHEMA b25_limited_walkin; CREATE TABLE b25_limited_walkin.config(enabled boolean); INSERT INTO b25_limited_walkin.config VALUES(false);\n",
 "CREATE TABLE public.b25_test_last(id integer);\n",
 ]
-for e in journal["entries"][23:]:
+for e in journal["entries"][23:30]:
     idx=e["idx"]
     path=root/"drizzle/migrations"/(e["tag"]+".sql")
     raw=path.read_bytes()
