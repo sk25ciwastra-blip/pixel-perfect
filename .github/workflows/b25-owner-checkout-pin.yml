@@ -36,7 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           for f in scripts/owner-checkout-pin-fixture.sql drizzle/migrations/0025_owner_checkout_pin.sql scripts/owner-checkout-pin-runtime.sql; do
-            docker exec -i "$CID" psql -X -1 -U postgres -d postgres -v ON_ERROR_STOP=1 < "$f"
+            docker exec -i "$CID" psql -X -1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < "$f"
           done
           node scripts/checkout-popup-no-retagih-price.test.cjs
           node scripts/no7g-checkout-training-receipt-gates.test.cjs
