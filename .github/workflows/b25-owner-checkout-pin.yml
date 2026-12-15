@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'supabase/pending/owner_checkout_pin_REVIEW_ONLY.sql'
+      - 'drizzle/migrations/0025_owner_checkout_pin.sql'
+      - 'drizzle/migrations/meta/_journal.json'
       - 'scripts/owner-checkout-pin-*.sql'
       - 'src/components/checkout-premium-popup*'
       - 'src/routes/index.tsx'
@@ -33,8 +35,8 @@ jobs:
           CID: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          for f in scripts/owner-checkout-pin-fixture.sql supabase/pending/owner_checkout_pin_REVIEW_ONLY.sql scripts/owner-checkout-pin-runtime.sql; do
-            docker exec -i "$CID" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < "$f"
+          for f in scripts/owner-checkout-pin-fixture.sql drizzle/migrations/0025_owner_checkout_pin.sql scripts/owner-checkout-pin-runtime.sql; do
+            docker exec -i "$CID" psql -X -1 -U postgres -d postgres -v ON_ERROR_STOP=1 < "$f"
           done
           node scripts/checkout-popup-no-retagih-price.test.cjs
           node scripts/no7g-checkout-training-receipt-gates.test.cjs
