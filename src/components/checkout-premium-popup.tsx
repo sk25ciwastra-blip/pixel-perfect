@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BedDouble, CalendarDays, CheckCircle2, Clock3, ClockAlert, FileText, LogOut, ShieldCheck, UserRound, RefreshCcw, CalendarPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PopupBerhasil } from '@/components/check-in-berhasil';
@@ -26,7 +26,7 @@ function waktuWib(value: string | null) {
   }).format(time) + ' WIB';
 }
 
-export function KonfirmasiCheckout({ checkout, processing, error, onClose, onConfirm, onOvertime, onExtend, nowMs, overtimeResolved = false }: {
+export function KonfirmasiCheckout({ checkout, processing, error, onClose, onConfirm, onOvertime, onExtend, nowMs, overtimeResolved = false, onOwnerConfirm, ownerPinConfigured }: {
   checkout: CheckoutPresentation;
   processing: boolean;
   error: string;
@@ -36,19 +36,27 @@ export function KonfirmasiCheckout({ checkout, processing, error, onClose, onCon
   onExtend: () => void;
   nowMs: number;
   overtimeResolved?: boolean;
+  onOwnerConfirm?: (pin: string, reason: string) => Promise<void>;
+  ownerPinConfigured?: boolean;
 }) {
   const timeState = checkoutTimeWindow(checkout.endsAt, nowMs);
   const needsAction = timeState.overdue && !overtimeResolved;
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const [ownerOpen, setOwnerOpen] = useState(false);
+  const [pin, setPin] = useState('');
+  const [reason, setReason] = useState('');
+  const ownerVisible = needsAction && Boolean(onOwnerConfirm);
+  function closeOwner() { setOwnerOpen(false); setPin(''); setReason(''); }
+  useEffect(() => { if (!ownerVisible) { setOwnerOpen(false); setPin(''); setReason(''); } }, [ownerVisible]);
   useEffect(() => { cancelRef.current?.focus(); }, []);
   useEffect(() => {
     if (processing) return;
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') { if (ownerOpen) closeOwner(); else onClose(); }
     }
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [processing, onClose]);
+  }, [processing, onClose, ownerOpen]);
 
   return <div className="cib-overlay">
     <section className="cib-popup co-popup co-confirm" role="dialog" aria-modal="true" aria-labelledby="co-title" aria-describedby="co-description">
@@ -85,7 +93,25 @@ export function KonfirmasiCheckout({ checkout, processing, error, onClose, onCon
         Rincian pembayaran tetap tersedia di Detail Transaksi.
       </p>}
       {error && <p className="co-error" role="alert">{error}</p>}
-      {needsAction ? (
+      {needsAction && ownerVisible && ownerOpen ? (
+        <form className="co-owner-pin-form" onSubmit={async (event) => {
+          event.preventDefault();
+          if (processing || !ownerPinConfigured || !onOwnerConfirm || !/^\d{6}$/.test(pin) || reason.trim().length < 5) return;
+          const enteredPin = pin; setPin('');
+          await onOwnerConfirm(enteredPin, reason.trim());
+        }}>
+          <div className="co-owner-heading"><ShieldCheck size={20}/> Konfirmasi PIN Owner</div>
+          <p>Check-out tanpa tagihan overtime tambahan. Pelunasan sebelumnya tetap wajib dan keputusan dicatat.</p>
+          {!ownerPinConfigured ? <p role="status">PIN belum dibuat. Buka Pengaturan → Keamanan → PIN Owner.</p> : <>
+            <label>PIN Owner<input autoFocus type="password" inputMode="numeric" autoComplete="off" maxLength={6} pattern="[0-9]{6}" required disabled={processing} value={pin} onChange={e => setPin(e.target.value.replace(/[^0-9]/g, '').slice(0,6))}/></label>
+            <label>Alasan keputusan<textarea required minLength={5} maxLength={200} disabled={processing} value={reason} onChange={e => setReason(e.target.value)} placeholder="Contoh: dispensasi Owner"/></label>
+          </>}
+          <div className="co-actions">
+            <Button type="button" variant="outline" disabled={processing} onClick={closeOwner}>Batal</Button>
+            <Button type="submit" disabled={processing || !ownerPinConfigured || pin.length !== 6 || reason.trim().length < 5}>{processing ? 'Memproses…' : 'Konfirmasi Check-out'}</Button>
+          </div>
+        </form>
+      ) : needsAction ? (
         <div className="co-time-choices" aria-label="Pilihan penanganan keterlambatan">
           <Button type="button" disabled={processing} onClick={onOvertime}>
             <RefreshCcw className="size-5"/> Overtime
@@ -93,6 +119,9 @@ export function KonfirmasiCheckout({ checkout, processing, error, onClose, onCon
           <Button type="button" disabled={processing} onClick={onExtend}>
             <CalendarPlus className="size-5"/> Extend
           </Button>
+          {ownerVisible && <Button className="co-owner-access" type="button" disabled={processing} onClick={() => setOwnerOpen(true)}>
+            <ShieldCheck className="size-5"/> Hak Akses Owner
+          </Button>}
         </div>
       ) : (
         <div className="co-actions">
