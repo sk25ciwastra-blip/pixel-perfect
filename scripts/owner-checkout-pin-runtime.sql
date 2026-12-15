@@ -18,7 +18,7 @@ END $$;
 DO $$ DECLARE result jsonb; BEGIN
  FOR i IN 1..4 LOOP
  result:=public.owner_checkout_without_overtime('00000000-0000-0000-0000-000000000021','999999','fixture reason');
- IF result->>'code' <> CASE WHEN i=4 THEN 'PIN_LOCKED' ELSE 'PIN_INVALID' END THEN RAISE EXCEPTION 'failure counter mismatch %',result; END IF;
+ IF result->>'code' <> (CASE WHEN i=4 THEN 'PIN_LOCKED' ELSE 'PIN_INVALID' END) THEN RAISE EXCEPTION 'failure counter mismatch %',result; END IF;
  END LOOP;
 END $$;
 DO $$ BEGIN

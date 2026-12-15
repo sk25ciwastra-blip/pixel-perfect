@@ -36,7 +36,7 @@ export function KonfirmasiCheckout({ checkout, processing, error, onClose, onCon
   onExtend: () => void;
   nowMs: number;
   overtimeResolved?: boolean;
-  onOwnerConfirm?: (pin: string, reason: string) => Promise<void>;
+  onOwnerConfirm?: ((pin: string, reason: string) => Promise<void>) | undefined;
   ownerPinConfigured?: boolean;
 }) {
   const timeState = checkoutTimeWindow(checkout.endsAt, nowMs);
