@@ -318,6 +318,17 @@ function Ringkasan() {
   const [checkoutPending, setCheckoutPending] = useState<CheckoutPresentation | null>(null);
   const [checkoutSuccess, setCheckoutSuccess] = useState<{ checkout: CheckoutPresentation; checkedOutAt: string } | null>(null);
   const [checkoutError, setCheckoutError] = useState("");
+  const canOwnerCheckout = masuk && peran === 'owner' && posisiKode === 'owner' && !training.is_training && !isCheckoutTraining;
+  const ownerCheckoutPin = useQuery({
+    queryKey: ['owner-checkout-pin-status'],
+    enabled: canOwnerCheckout,
+    retry: false, staleTime: 0, refetchOnMount: 'always',
+    queryFn: async () => {
+      const { data, error } = await rpc('owner_checkout_pin_status', {});
+      if (error || typeof data?.configured !== 'boolean') throw new Error('PIN Owner belum tersedia');
+      return data.configured as boolean;
+    },
+  });
   const [checkoutTimeMode, setCheckoutTimeMode] = useState<StayTimeKind | null>(null);
   const [checkoutTimeResult, setCheckoutTimeResult] = useState<{
     checkout: CheckoutPresentation; result: StayTimeActionResult;
@@ -446,7 +457,7 @@ function Ringkasan() {
     return "";
   }
 
-  async function checkOut(itemId: string, confirmed = false) {
+  async function checkOut(itemId: string, confirmed = false, ownerOverride?: { pin: string; reason: string }) {
     const item = transaksi.find((transaction) => transaction.id === itemId);
     const room = kamar.find((roomItem) => roomItem.id === item?.room_id);
     const guest = guests.rows.find((guestItem) => guestItem.id === item?.guest_id);
@@ -483,10 +494,11 @@ function Ringkasan() {
       return;
     }
     if (checkoutPending?.id !== item.id) return;
+    if (ownerOverride && (!canOwnerCheckout || !ownerCheckoutPin.isSuccess || !ownerCheckoutPin.data)) return;
     // Recheck with the live clock before calling RPC. This is UI defense only:
     // the database checkout guard is the authoritative rule.
     if (checkoutTimeWindow(item.ends_at, Date.now()).overdue &&
-        checkoutOvertimeApprovedId !== item.id) {
+        checkoutOvertimeApprovedId !== item.id && !ownerOverride) {
       setCheckoutError('Toleransi 15 menit telah berakhir. Pilih Overtime atau Extend terlebih dahulu.');
       return;
     }
@@ -496,14 +508,16 @@ function Ringkasan() {
     setCheckoutError("");
 
     try {
-      const { error } = await rpc(
-        isCheckoutTraining
-          ? "check_out_training_transaction"
-          : "check_out_transaction",
-        isCheckoutTraining
-          ? { _transaction_id: item.id, _session_id: checkoutSessionId }
-          : { _transaction_id: item.id },
-      );
+      const { data, error } = ownerOverride
+        ? await rpc('owner_checkout_without_overtime', { _transaction_id: item.id, _pin: ownerOverride.pin, _reason: ownerOverride.reason })
+        : await rpc(
+            isCheckoutTraining
+              ? "check_out_training_transaction"
+              : "check_out_transaction",
+            isCheckoutTraining
+              ? { _transaction_id: item.id, _session_id: checkoutSessionId }
+              : { _transaction_id: item.id },
+          );
 
       if (error) {
         const reason = `Check-out gagal: ${error.message}`;
@@ -512,12 +526,22 @@ function Ringkasan() {
         return;
       }
 
+      if (ownerOverride && (data?.ok !== true || typeof data?.checked_out_at !== 'string')) {
+        const messages: Record<string, string> = {
+          PIN_NOT_SET: 'Buat PIN di Pengaturan → Keamanan.',
+          PIN_INVALID: 'PIN Owner salah.',
+          PIN_LOCKED: 'PIN terkunci 15 menit setelah lima percobaan gagal.',
+          REASON_REQUIRED: 'Isi alasan keputusan Owner.',
+        };
+        setCheckoutError(messages[data?.code] ?? 'Check-out Owner belum dapat dipastikan. Periksa status transaksi.');
+        return;
+      }
       // The backend has confirmed success. Never leave the dialog actionable if
       // refreshing view state fails; retrying could duplicate operational actions.
       setCheckoutPending(null);
       setCheckoutOvertimeApprovedId(null);
       setCheckoutTimeMode(null);
-      setCheckoutSuccess({ checkout, checkedOutAt: new Date().toISOString() });
+      setCheckoutSuccess({ checkout, checkedOutAt: ownerOverride ? data.checked_out_at : new Date().toISOString() });
       setDashboardMessage(`Check-out ${item.transaction_number} berhasil. Kamar masuk alur Housekeeping.`);
       try {
         await Promise.all([transactions.refresh(), rooms.refresh(), payments.refresh()]);
@@ -1523,6 +1547,8 @@ function Ringkasan() {
           onOvertime={() => { setCheckoutError(''); setCheckoutTimeMode('overtime'); }}
           onExtend={() => { setCheckoutError(''); setCheckoutTimeMode('extend'); }}
           onConfirm={() => void checkOut(checkoutPending.id, true)}
+          ownerPinConfigured={ownerCheckoutPin.data === true}
+          onOwnerConfirm={canOwnerCheckout && ownerCheckoutPin.isSuccess ? (pin, reason) => checkOut(checkoutPending.id, true, { pin, reason }) : undefined}
         />
       )}
       {checkoutPending && checkoutTimeMode && !checkoutTimeResult && !checkoutSuccess && (

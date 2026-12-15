@@ -1,0 +1,109 @@
+{
+  "state": "REVIEW_ONLY_NO_GO",
+  "baseMain": "970ea2c82b9bd8020f353edfc696f5dfd7a4c593",
+  "liveJournalObserved": 22,
+  "activeRepoJournalLast": 24,
+  "items": [
+    {
+      "order": 1,
+      "item": "+1",
+      "name": "Bukti digital",
+      "pr": 450,
+      "ref": "f4486596ec26d7f725a6eb3e7b5c75c02edd6314",
+      "source": "supabase/owner-activation/01_receipt_0023_0024_REVIEW_ONLY.sql",
+      "file": "01_Bukti_digital_REVIEW_ONLY.sql",
+      "tests": 16,
+      "proposed": "0023–0024 (already tracked)",
+      "gitBlobSha": "3d4533f3e823735d8aa2fba739232d0f808989cf",
+      "bytes": 17649
+    },
+    {
+      "order": 2,
+      "item": "06",
+      "name": "Housekeeping pindah kamar",
+      "pr": 451,
+      "ref": "83c6502d92cb3b12cde0e0f69427a1b5af10582e",
+      "source": "supabase/pending/20261213_housekeeping_source_room_transfer_HOTFIX_REVIEW_ONLY.sql",
+      "file": "02_HK_pindah_kamar_REVIEW_ONLY.sql",
+      "tests": 16,
+      "proposed": "0025",
+      "gitBlobSha": "b19155e489e57c330772d6f98875a973a92fceff",
+      "bytes": 8705
+    },
+    {
+      "order": 3,
+      "item": "03",
+      "name": "Sprei 72 jam",
+      "pr": 451,
+      "ref": "83c6502d92cb3b12cde0e0f69427a1b5af10582e",
+      "source": "supabase/pending/20261210_housekeeping_sprei_72h_checklist_REVIEW_ONLY.sql",
+      "file": "03_HK_sprei_72_jam_REVIEW_ONLY.sql",
+      "tests": 16,
+      "proposed": "0026",
+      "gitBlobSha": "b16cfd3321b74ddad2f2a31fbc1c9a32e14cacc8",
+      "bytes": 18408
+    },
+    {
+      "order": 4,
+      "item": "04",
+      "name": "Closing dan setoran",
+      "pr": 452,
+      "ref": "76389685b099597a3dc6dca3deb0af81d7a273dc",
+      "source": "supabase/owner-activation/03_closing_REVIEW_ONLY.sql",
+      "file": "04_Closing_REVIEW_ONLY.sql",
+      "tests": 16,
+      "proposed": "0027",
+      "gitBlobSha": "0347bd745d2cdfc18cf64dccaeec4e0170129375",
+      "bytes": 19206
+    },
+    {
+      "order": 5,
+      "item": "02",
+      "name": "Walk-in terbatas",
+      "pr": 453,
+      "ref": "593410f2107ff7e3e47800f7ca1644158df85957",
+      "source": "supabase/pending/walkin_limited_duration_REVIEW_ONLY.sql",
+      "file": "05_Walkin_REVIEW_ONLY.sql",
+      "tests": 17,
+      "proposed": "0028",
+      "gitBlobSha": "02587cb68b483e9af9520212348a1b980b4cd85b",
+      "bytes": 24973
+    },
+    {
+      "order": 6,
+      "item": "01",
+      "name": "POS58",
+      "pr": 454,
+      "ref": "ba7e96ad04e5b7d9f0560d9aaad0001be885561e",
+      "source": "supabase/pending/pos58_live_compatibility_REVIEW.sql",
+      "file": "06_POS58_REVIEW_ONLY.sql",
+      "tests": 16,
+      "proposed": "0029",
+      "gitBlobSha": "60814946f846db0fbe3b0fa44796719953fef141",
+      "bytes": 18816
+    }
+  ],
+  "nonSql": [
+    {
+      "item": "05",
+      "name": "Ingat Saya",
+      "gate": "publish and browser UAT"
+    },
+    {
+      "item": "07",
+      "name": "Email otomatis",
+      "gate": "sender domain, managed auth handler, server secrets, isolated delivery, security event support"
+    }
+  ],
+  "releaseGates": [
+    "verified private backup and isolated restore",
+    "supported tracked migration execution and journal management",
+    "register 0025+ without collision; exact reviewed files, no silent renumbering",
+    "combined isolated replay with actual dependencies",
+    "fresh LIVE preflight",
+    "Owner authorization before each release",
+    "backend flags OFF until corresponding frontend and UAT",
+    "POS58 physical transport and printer authorization",
+    "email routing and sender verification"
+  ]
+}
