@@ -3568,6 +3568,15 @@ export type Database = {
         Args: { _actual_amount: number; _handoff_id: string; _reason?: string }
         Returns: undefined
       }
+      confirm_pos58_owner_evidence: {
+        Args: {
+          _confirmation_id: string
+          _owner_id: string
+          _print_request_id: string
+          _spool_event_id: string
+        }
+        Returns: undefined
+      }
       create_finance_auto_deposit: {
         Args: { _idempotency_key: string; _session_id: string }
         Returns: string
@@ -3889,6 +3898,10 @@ export type Database = {
       }
       is_receptionist: { Args: { _user_id: string }; Returns: boolean }
       issue_payment_receipt: { Args: { _payment_id: string }; Returns: string }
+      list_pos58_pending_owner_confirmation: {
+        Args: { _limit?: number; _owner_id: string }
+        Returns: Json
+      }
       manage_finance_expense: {
         Args: {
           _action: string
@@ -3936,6 +3949,14 @@ export type Database = {
       owner_save_whatsapp_template: {
         Args: { _body: string; _kind: string }
         Returns: string
+      }
+      prepare_receipt_gdi: {
+        Args: {
+          _idempotency_key: string
+          _payment_id: string
+          _terminal_id: string
+        }
+        Returns: Json
       }
       quote_stay_time_action: {
         Args: { _action: string; _package_id: string; _transaction_id: string }
@@ -4063,6 +4084,18 @@ export type Database = {
           _transaction_id: string
         }
         Returns: string
+      }
+      record_receipt_gdi_evidence: {
+        Args: {
+          _confirmed_by: string
+          _event_id: string
+          _evidence_ref: string
+          _job_id: number
+          _print_request_id: string
+          _status: string
+          _terminal_id: string
+        }
+        Returns: undefined
       }
       record_receipt_print_result: {
         Args: {

@@ -197,6 +197,13 @@
       "when": 1797389927401,
       "tag": "0027_closing_mandatory_setor_legacy_carry_owner",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797390347310,
+      "tag": "0028_pos58_live_compatibility",
+      "breakpoints": true
     }
   ]
 }
