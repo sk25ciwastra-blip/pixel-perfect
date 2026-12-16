@@ -3933,6 +3933,18 @@ export type Database = {
         Args: { _confirmation: string; _id: string }
         Returns: string
       }
+      owner_checkout_pin_set: {
+        Args: { _current_pin: string; _new_pin: string }
+        Returns: Json
+      }
+      owner_checkout_pin_status: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      owner_checkout_without_overtime: {
+        Args: { _pin: string; _reason: string; _transaction_id: string }
+        Returns: Json
+      }
       owner_delete_demo: {
         Args: {
           _confirmation: string
