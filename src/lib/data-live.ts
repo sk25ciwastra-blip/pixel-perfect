@@ -53,7 +53,8 @@ export function useTable<T extends string>(
     }
 
     const baca = (filterArsip: boolean, offset?: number) => {
-      let query = supabase.from(table as keyof Tabel).select('*');
+      const from = supabase.from as unknown as (name: string) => BarisLonggar;
+      let query = from(table).select('*');
       if (table === 'guest_profile_history') query = query.order('changed_at', { ascending: true });
       else if (table !== 'finance_settings') query = query.order('created_at', { ascending: true });
       if (scopeColumn && scopeValue) query = query.eq(scopeColumn, scopeValue);

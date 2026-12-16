@@ -314,6 +314,62 @@ export type Database = {
         }
         Relationships: []
       }
+      finance_carry_remittance_offsets: {
+        Row: {
+          amount: number
+          confirmed_at: string
+          confirmed_by: string
+          deposit_id: string
+          opening_cash_after: number
+          opening_cash_before: number
+          receiving_session_id: string
+          source_session_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          confirmed_at?: string
+          confirmed_by: string
+          deposit_id: string
+          opening_cash_after: number
+          opening_cash_before: number
+          receiving_session_id: string
+          source_session_id: string
+        }
+        Update: {
+          amount?: number
+          confirmed_at?: string
+          confirmed_by?: string
+          deposit_id?: string
+          opening_cash_after?: number
+          opening_cash_before?: number
+          receiving_session_id?: string
+          source_session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_carry_remittance_offsets_deposit_id_fkey"
+            columns: ["deposit_id"]
+            isOneToOne: true
+            referencedRelation: "finance_deposits"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_carry_remittance_offsets_receiving_session_id_fkey"
+            columns: ["receiving_session_id"]
+            isOneToOne: false
+            referencedRelation: "finance_cash_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_carry_remittance_offsets_source_session_id_fkey"
+            columns: ["source_session_id"]
+            isOneToOne: true
+            referencedRelation: "finance_cash_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       finance_cash_sessions: {
         Row: {
           closed_at: string | null
@@ -4089,6 +4145,10 @@ export type Database = {
       }
       rename_finance_expense_option: {
         Args: { _id: string; _kind: string; _new_name: string }
+        Returns: string
+      }
+      request_finance_carried_deposit: {
+        Args: { _idempotency_key: string; _method: string; _session_id: string }
         Returns: string
       }
       request_receipt_print: {
