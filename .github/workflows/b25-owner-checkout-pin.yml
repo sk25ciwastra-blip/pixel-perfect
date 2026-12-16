@@ -1,0 +1,42 @@
+name: B25 Owner overtime PIN review
+on:
+  pull_request:
+    paths:
+      - 'supabase/pending/owner_checkout_pin_REVIEW_ONLY.sql'
+      - 'supabase/pending/owner_checkout_pin_NATIVE_CANDIDATE.sql'
+      - 'drizzle/migrations/meta/_journal.json'
+      - 'scripts/owner-checkout-pin-*.sql'
+      - 'src/components/checkout-premium-popup*'
+      - 'src/routes/index.tsx'
+      - 'src/routes/pengaturan-keamanan.tsx'
+      - '.github/workflows/b25-owner-checkout-pin.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable-test
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Local synthetic checkout contract
+        env:
+          CID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          for f in scripts/owner-checkout-pin-fixture.sql supabase/pending/owner_checkout_pin_NATIVE_CANDIDATE.sql scripts/owner-checkout-pin-runtime.sql; do
+            docker exec -i "$CID" psql -X -1 -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < "$f"
+          done
+          node scripts/checkout-popup-no-retagih-price.test.cjs
+          node scripts/no7g-checkout-training-receipt-gates.test.cjs

@@ -287,3 +287,12 @@
 .co-checkout-clarity-success {
   margin-top: 0;
 }
+
+/* Owner-only exception: preserve the two staff actions and add a distinct dark/gold control. */
+.co-time-choices button.co-owner-access {grid-column:1/-1;background:linear-gradient(140deg,#322719,#161410);color:#f7d88d;border-color:var(--success-gold);min-height:46px;}
+.co-owner-pin-form {display:grid;gap:10px;text-align:left;color:var(--premium-ink);font-size:12px;}
+.co-owner-heading {display:flex;gap:8px;align-items:center;font-size:15px;font-weight:800;color:var(--success-gold-deep);}
+.co-owner-pin-form label {display:grid;gap:6px;font-weight:700;}
+.co-owner-pin-form input,.co-owner-pin-form textarea {width:100%;border:1px solid var(--premium-line);border-radius:10px;background:var(--success-paper);color:var(--premium-ink);padding:10px 12px;min-height:44px;font:inherit;}
+.co-owner-pin-form input:focus-visible,.co-owner-pin-form textarea:focus-visible {outline:2px solid var(--success-gold-deep);outline-offset:1px;}
+.co-owner-pin-form textarea {min-height:64px;resize:vertical;}
