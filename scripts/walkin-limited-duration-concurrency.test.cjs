@@ -81,7 +81,7 @@ test('PostgreSQL 17 concurrency, exact LIVE payment triggers, rollback and 7 per
   await admin.query(patch);
   await admin.query('update b25_limited_walkin.config set enabled=true');
   // Additional synthetic rooms share identical package and future booking.
-  for(const room of [6,7,8]){
+  for(const room of [6,7,8,9]){
    await admin.query("insert into public.rooms values($1,true,'ready',$2)",[uid(room),uid(20)]);
    await admin.query("insert into public.transactions(room_id,package_id,status,price_snapshot,scheduled_check_in,scheduled_check_out) values($1,$2,'booking',100000,now()+interval '95 minutes',now()+interval '215 minutes')",[uid(room),uid(30)]);
   }
@@ -123,8 +123,23 @@ test('PostgreSQL 17 concurrency, exact LIVE payment triggers, rollback and 7 per
   assert.equal((await admin.query('select consumed_transaction_id from b25_limited_walkin.quotes where id=$1',[qd.quote_id])).rows[0].consumed_transaction_id,null);
   assert.equal((await admin.query('select count(*)::int as n from public.finance_payment_batch_idempotency where request_idempotency_key=$1',[uid(100)])).rows[0].n,0);
   console.log('PASS closed cash session rolls back all writes');
-  // Explicit synthetic failure on the second component, after first insert.
+  // Pricing update commits while a consented request is waiting on the room lock.
   await admin.query("update public.finance_cash_sessions set status='OPEN' where id=$1",[uid(40)]);
+  const priceQuote=await quote(a,9);
+  await c.query('begin');
+  await c.query('select id from public.rooms where id=$1 for update',[uid(9)]);
+  await c.query('update public.package_room_type_prices set weekend_price=110000 where package_id=$1',[uid(30)]);
+  const changedPrice=commit(a,priceQuote,120,40,9).then(value=>({value}),error=>({error}));
+  await waitLocked(admin,a);
+  await c.query('commit');
+  assert.match((await changedPrice).error?.message??'',/Jadwal atau harga berubah/);
+  assert.deepEqual(await ledger(admin,9),{stays:0,payments:0,amount:0,commission:0});
+  assert.equal((await admin.query('select status from public.rooms where id=$1',[uid(9)])).rows[0].status,'ready');
+  assert.equal((await admin.query('select consumed_transaction_id from b25_limited_walkin.quotes where id=$1',[priceQuote.quote_id])).rows[0].consumed_transaction_id,null);
+  assert.equal((await admin.query('select count(*)::int as n from public.finance_payment_batch_idempotency where request_idempotency_key=$1',[uid(120)])).rows[0].n,0);
+  await admin.query('update public.package_room_type_prices set weekend_price=100000 where package_id=$1',[uid(30)]);
+  console.log('PASS price change while waiting on room lock: no stale consent or payment');
+  // Explicit synthetic failure on the second component, after first insert.
   const qe=await quote(a,8);
   await admin.query("create function public.test_second_payment_failure() returns trigger language plpgsql as $$begin if new.method='QRIS' then raise exception 'Injected second component failure'; end if; return new; end$$; create trigger zz_test_second_payment_failure before insert on public.payments for each row execute function public.test_second_payment_failure()");
   await assert.rejects(commit(a,qe,110,40,8),/Injected second component failure/);
