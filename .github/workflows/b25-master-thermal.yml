@@ -38,6 +38,22 @@ jobs:
           $null=New-Item -ItemType Directory -Force artifacts
           $logo=(Resolve-Path 'src/assets/receipt-thermal-logo-monochrome.png').Path
           $culture=[Globalization.CultureInfo]::GetCultureInfo('id-ID')
+          $logoOut=Join-Path (Resolve-Path artifacts).Path 'LOGO-NATIVE-203.png'
+          [Pos58GdiDemo]::RenderThermalLogoPreview($logo,$logoOut)
+          $native=[Drawing.Bitmap]::new($logoOut)
+          $original=[Drawing.Bitmap]::new($logo)
+          try {
+            if($native.Width -ne 264 -or [Math]::Abs($native.Height-[Math]::Round(264.0*$original.Height/$original.Width)) -gt 1){throw 'Official logo proportions changed'}
+            $tagStart=[int][Math]::Floor($native.Height*0.84)
+            $tagInk=0;$mainInk=0
+            for($yy=0;$yy -lt $native.Height;$yy++){for($xx=0;$xx -lt $native.Width;$xx++){
+              $px=$native.GetPixel($xx,$yy).ToArgb()
+              if($px -ne [Drawing.Color]::Black.ToArgb() -and $px -ne [Drawing.Color]::White.ToArgb()){throw 'Native logo contains gray pixels'}
+              if($px -eq [Drawing.Color]::Black.ToArgb()){if($yy -ge $tagStart){$tagInk++}else{$mainInk++}}
+            }}
+            if($tagInk -lt 50 -or $mainInk -lt 500){throw 'Logo or tagline missing'}
+            Write-Host "Native binary logo: main ink $mainInk, tagline ink $tagInk"
+          }finally{$native.Dispose();$original.Dispose()}
           $companion=Get-Content 'scripts/pos58-print-companion.ps1' -Raw
           $i=$companion.IndexOf('function Master-Token(')
           $j=$companion.IndexOf('function Invoke-DemoRender(',$i)
@@ -81,6 +97,11 @@ jobs:
                 if($img.GetPixel(8,$y).R -eq 0 -and $img.GetPixel(343,$y).R -eq 0 -and $img.GetPixel(170,$y).R -eq 0){$bar=$true;break}
               }
               if(-not $bar){throw 'Payment bar missing'}
+              # Preserve the calibrated physical-margin trial (2/24 native dots).
+              for($y=0;$y -lt 2;$y++){for($x=0;$x -lt $img.Width;$x++){if($img.GetPixel($x,$y).ToArgb() -ne [Drawing.Color]::White.ToArgb()){throw 'Top margin violated'}}}
+              $firstInk=$false
+              for($x=0;$x -lt $img.Width;$x++){if($img.GetPixel($x,2).ToArgb() -ne [Drawing.Color]::White.ToArgb()){$firstInk=$true;break}}
+              if(-not $firstInk){throw 'Unexpected extra top whitespace'}
               # Exactly 24 blank rows after the final printed pixel, with an ID divider.
               for($y=$img.Height-24;$y -lt $img.Height;$y++){for($x=0;$x -lt $img.Width;$x++){if($img.GetPixel($x,$y).ToArgb() -ne [Drawing.Color]::White.ToArgb()){throw 'Bottom safety margin violated'}}}
               $lastInk=$false
@@ -108,7 +129,7 @@ jobs:
             DOKUMEN_PROYEK/MASTER_STRUK_58MM_20261218.md
       - uses: actions/upload-artifact@v4
         with:
-          name: B25-POS58-Part30-Final-Master
+          name: B25-POS58-Part30-Final-Contrast
           path: |
             scripts/UPDATE-POS58-Part30.cmd
             scripts/Pendamping-POS58-Cetak-Resmi.cmd
