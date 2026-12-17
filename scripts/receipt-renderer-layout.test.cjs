@@ -234,7 +234,9 @@ for(const [variant,type,kind] of [['WALK-IN paid','WALK_IN','FINAL_PAYMENT'],['B
     assert.doesNotMatch(html,/CATATAN &amp; KETENTUAN|Ciwastra - Kota Bandung/);
     assert.match(html,/<header>.*<div class="master-address">Jl\. Baturaden Raya No\. 25<\/div>.*<\/header>/);
     assert.match(html,/\.master-trx\{[^}]*font-family:\x27Courier New\x27,monospace/);
-    assert.match(html,/<footer>.*WhatsApp \+62811669805/);
+    assert.match(html,/<footer>.*<br>WhatsApp \+62811669805<br>hello@baturaden25\.com/);
+    assert.match(html,/<div class="master-trx">[^<]+<\/div><hr class="master-id-divider">/);
+    assert.match(html,/\.master-id-divider\{border:0;border-top:2px solid #000\}/);
     assert.match(html,/Ref: /);
     assert.match(html,/hello@baturaden25\.com/);
     assert.doesNotMatch(html,/0811669505|Permintaan Tamu|Batas Check-out/);

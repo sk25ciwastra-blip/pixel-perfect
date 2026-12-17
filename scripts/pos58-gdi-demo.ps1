@@ -144,7 +144,14 @@ public static class Pos58GdiDemo
                 string kind=fields[0],value=fields.Length>1?fields[1]:"";
                 switch(kind){
                     case "R":if(fields.Length!=3)throw new InvalidOperationException("Master row invalid.");row(value,fields[2]);break;
-                    case "S":separator();break;
+                    case "S":
+                        if(i==4){
+                            // Two whole black dots, aligned to the native 203dpi raster.
+                            int sy=(int)Math.Ceiling(y)+1;
+                            paint.Add(g=>g.FillRectangle(Brushes.Black,6,sy,width-12,2));
+                            y+=5;
+                        }else separator();
+                        break;
                     case "C":line(value,i==3?codeFont:i<=2?headline:bold,centered);break;
                     case "T":line(value,bold,centered);break;
                     case "D":if(fields.Length!=5)throw new InvalidOperationException("Master time row invalid.");timePair(value,fields[2],fields[3],fields[4]);break;
@@ -159,7 +166,7 @@ public static class Pos58GdiDemo
                         // Older companion may still emit N; render only a divider.
                         separator();break;
                     case "F":
-                        line(value,bold,centered);line("WhatsApp +62811669805",bold,centered);
+                        line(value,bold,centered);line("WhatsApp +62811669805",small,centered);
                         line("hello@baturaden25.com",small,centered);break;
                     default:throw new InvalidOperationException("Master layout token invalid.");
                 }
@@ -170,7 +177,9 @@ public static class Pos58GdiDemo
                     graphics.TextRenderingHint=System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
                     foreach(var draw in paint)draw(graphics);
                 }
-                return TrimVerticalWhitespace(rendered);
+                // Master only: 24 fewer dots = approximately 3.0 mm at 203dpi.
+                // Keep 24 dots of footer safety; physical tear-off remains a UAT gate.
+                return TrimVerticalWhitespace(rendered,24);
             }
         }
     }
@@ -263,12 +272,11 @@ public static class Pos58GdiDemo
         }
     }
 
-    private static Bitmap TrimVerticalWhitespace(Bitmap rendered)
+    private static Bitmap TrimVerticalWhitespace(Bitmap rendered, int bottomPadding = 48)
     {
         const int topPadding = 2;
-        // Job 11 clipped the footer with only 12 dots after the final ink row.
-        // Job 12 passed with 48 dots plus page rounding (about 6.1 mm).
-        const int bottomPadding = 48;
+        // Demo baseline retains 48 dots; master uses 24 dots for the Owner trial.
+        // Job 11 clipped at 12 dots, so never reduce below 24.
         int first = rendered.Height;
         int last = -1;
         for (int y = 0; y < rendered.Height; y++)

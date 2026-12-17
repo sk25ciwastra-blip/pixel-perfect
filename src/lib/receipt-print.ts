@@ -385,13 +385,13 @@ export function masterReceiptHtml(data:ReceiptPrintData,compact?:CompactExtraGue
   return '<article class="receipt"><div class="master-ticket">'+
     (s.is_test_print===true?'<div class="test-receipt-banner">TEST PRINT · DEMO<br>NOT A VALID RECEIPT</div>':'')+
     '<header><img class="thermal-logo" src="'+esc(thermalLogo)+'" alt="Baturaden 25 Homestay — DAILY &amp; WEEKLY" width="1239" height="496" loading="eager" decoding="sync"><div class="master-address">Jl. Baturaden Raya No. 25</div>'+copy+'</header>'+
-    '<hr><h1>BUKTI PEMBAYARAN<br>'+esc(title)+'</h1><div class="master-trx">'+esc(s.registration_number)+'</div><hr>'+info+
+    '<hr><h1>BUKTI PEMBAYARAN<br>'+esc(title)+'</h1><div class="master-trx">'+esc(s.registration_number)+'</div><hr class="master-id-divider">'+info+
     '<div class="master-times">'+times+'</div><h2 class="master-bar">DETAIL PEMBAYARAN</h2>'+details+
     '<div class="master-total"><b>'+(history.length&&!charge?'DIBAYAR SAAT INI':'TOTAL DIBAYAR')+'</b><strong>'+esc(masterMoney(amount))+'</strong></div>'+
     pair('Metode Pembayaran',String(c.method??'-').toUpperCase())+pair('Payment Status',status)+pair('Served by',s.served_by?.name)+
     '<div class="master-meta">'+esc(issued.date+' · '+issued.time)+'<br>Ref: '+esc(s.payment_reference)+'</div>'+
     (scope?'<p class="master-scope">'+esc(scope)+'</p>':'')+
-    '<footer><strong>'+(booking?'Thank you for your booking':'Thank you for your visit')+'</strong><br><b>WhatsApp +62811669805</b><br>hello@baturaden25.com<br><small>Print #'+esc(data.print_no)+'</small></footer></div></article>';
+    '<footer><strong>'+(booking?'Thank you for your booking':'Thank you for your visit')+'</strong><br>WhatsApp +62811669805<br>hello@baturaden25.com<br><small>Print #'+esc(data.print_no)+'</small></footer></div></article>';
 }
 
 export function openReceiptPrintWindow() {
@@ -486,7 +486,7 @@ export async function openReceiptPrintPreview(
     @font-face{font-family:B25Lato;src:url('/fonts/pdf/Lato-BoldItalic.ttf') format('truetype');font-style:italic;font-weight:700;font-display:swap}
     .master-ticket{width:44mm;margin:auto;font:10px/1.17 B25Roboto,Arial,sans-serif}
     .master-ticket header{padding:0;gap:0}.master-ticket .thermal-logo{width:34mm;margin:0 auto .6mm}
-    .master-ticket hr{margin:.9mm 0}.master-ticket h1{font-size:12px;line-height:1.16;margin:.8mm 0 .4mm;letter-spacing:0}
+    .master-ticket hr{margin:.9mm 0}.master-ticket .master-id-divider{border:0;border-top:2px solid #000}.master-ticket h1{font-size:12px;line-height:1.16;margin:.8mm 0 .4mm;letter-spacing:0}
     .master-address{font-size:9px;line-height:1.15;text-align:center}
     .master-trx{text-align:center;font-family:'Courier New',monospace;font-weight:700;font-size:10px;letter-spacing:.35px}
     .master-ticket .row{grid-template-columns:minmax(0,1fr) minmax(0,1.14fr);gap:1mm;margin:.35mm 0}
