@@ -1,0 +1,25 @@
+name: B25 Shared Data API Client Binding
+on:
+  pull_request:
+    paths:
+      - 'src/lib/data-live.ts'
+      - 'src/lib/read-lifecycle.ts'
+      - 'scripts/auth-data-loading.test.ts'
+      - '.github/workflows/b25-shared-read-client-binding.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Actual SDK and shared hook regressions (no LIVE requests)
+        run: bun test scripts/auth-data-loading.test.ts scripts/p38-remember-me-auth-storage.test.ts scripts/housekeeping-sprei-72h.test.ts scripts/housekeeping-live-cutover-contract.test.ts
+      - run: bun run build
+      - run: bunx tsc --noEmit

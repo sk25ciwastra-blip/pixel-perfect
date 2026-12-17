@@ -60,8 +60,8 @@ export function useTable<T extends string>(
     setError('');
     const read = (signal: AbortSignal) => {
       const baca = (filterArsip: boolean, offset?: number) => {
-        const from = supabase.from as unknown as (name: string) => BarisLonggar;
-        let query = from(table).select('*');
+        // SupabaseClient.from uses this.rest; preserve its client receiver.
+        let query = (supabase.from as unknown as (name: string) => BarisLonggar)(table).select('*');
         if (table === 'guest_profile_history') query = query.order('changed_at', { ascending: true });
         else if (table !== 'finance_settings') query = query.order('created_at', { ascending: true });
         if (scopeColumn && scopeValue) query = query.eq(scopeColumn, scopeValue);
