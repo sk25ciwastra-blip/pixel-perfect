@@ -17,7 +17,7 @@ const context = { exports: {}, require(name) {
 vm.runInNewContext(ts.transpileModule(source, { compilerOptions: {
   target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS,
 } }).outputText, context);
-const { receiptHtml, openReceiptPrintPreview, printReceiptSelfTest } = context.exports;
+const { receiptHtml, masterReceiptHtml, openReceiptPrintPreview, printReceiptSelfTest } = context.exports;
 const format = value => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(value);
 function fixture(type = 'WALK_IN', kind = 'FINAL_PAYMENT') {
   const deposit = kind === 'DEPOSIT';
@@ -220,45 +220,41 @@ test('thermal logo is bounded inside printable header without new page rules or 
   assert.doesNotMatch(fs.readFileSync('src/lib/payment-confirmation-pdf.ts', 'utf8'), /receipt-thermal-logo/);
 });
 
-for (const [variant, type, kind] of [['WALK-IN paid', 'WALK_IN', 'FINAL_PAYMENT'],
-  ['BOOKING deposit', 'BOOKING', 'DEPOSIT'], ['BOOKING settlement', 'BOOKING', 'FINAL_PAYMENT']]) {
-  test('thermal header/footer: ' + variant, async () => {
-    const data = fixture(type, kind);
-    data.template_snapshot.header.whatsapp = '0811669505';
-    data.receipt_snapshot.header = { address: 'Historical address', city: 'Historical city', whatsapp: '0811669505' };
-    if (variant === 'BOOKING settlement') {
-      data.receipt_snapshot.payment_history = [{ kind: 'dp', amount: 52000, created_at: 'dummy-prior-time' }];
-      data.receipt_snapshot.current_payment.amount = 78000;
-    }
-    const before = JSON.stringify(data);
-    const p = makePrintPopup();
-    await openReceiptPrintPreview([data], p.popup);
-    const html = p.output;
-    assert.equal(JSON.stringify(data), before); // Contact override never rewrites historical snapshots.
-    const header = html.match(/<header>(.*?)<\/header>/s)[1];
-    assert.match(header, /<span class="thermal-contact">Jl\. Baturaden Raya No\. 25, Ciwastra<\/span><span>Kota Bandung<\/span><span>WhatsApp: 0811669805<\/span>/);
-    assert.match(header, /Kritik &amp; Saran:<\/span><span>hello@baturaden25\.com<\/span>/);
-    assert.doesNotMatch(header, /0811669505|Historical address|Historical city/);
-    assert.equal((header.match(/class="thermal-logo"/g) || []).length, 1);
-    assert.match(header, /DAILY &amp; WEEKLY/);
-    assert.match(html, /\.thermal-logo\{display:block;width:40mm;max-width:100%;height:auto;[^}]*margin:0 auto 1mm/);
-    assert.match(html, /header \.thermal-contact,header \.thermal-contact~span\{font-size:10px;line-height:1\.25;color:#000;text-align:center\}/);
-    const note = html.match(/<section class="payment-note">(.*?)<\/section>/s)[1];
-    assert.equal((html.match(/>CATATAN</g) || []).length, 1);
-    assert.equal(note, '<h2>CATATAN</h2><p>Pembayaran yang telah diterima <strong><em>tidak dapat dibatalkan maupun dikembalikan</em></strong> dengan alasan apa pun.</p>');
-    assert.match(html, /footer \.payment-note h2\{[^}]*font-weight:700/);
-    assert.match(html, /footer \.payment-note strong em\{font-weight:700;font-style:italic\}/);
-    const totals = html.indexOf('<section class="totals">'), status = html.indexOf('<div class="payment-status">');
-    const footer = html.indexOf('<footer>'), noteAt = html.indexOf('<section class="payment-note">');
-    const thanks = html.indexOf('<strong>Thank you', noteAt), request = html.indexOf('Printed request #', thanks);
-    assert.ok(totals < status && status < footer && footer < noteAt && noteAt < thanks && thanks < request);
-    assert.match(html, /footer\{[^}]*border-top:1px dashed #000/);
-    assert.ok(html.includes(kind === 'DEPOSIT' ? '<strong>NOT PAID IN FULL</strong>' : '<strong>PAID IN FULL</strong>'));
-    if (variant === 'BOOKING settlement') assert.ok(html.indexOf('PAYMENT HISTORY') < html.indexOf('CURRENT PAYMENT'));
-    assert.equal((html.match(/<article class="receipt">/g) || []).length, 1);
+for(const [variant,type,kind] of [['WALK-IN paid','WALK_IN','FINAL_PAYMENT'],['BOOKING deposit','BOOKING','DEPOSIT'],['BOOKING settlement','BOOKING','FINAL_PAYMENT'],['BOOKING full','BOOKING','FINAL_PAYMENT']]){
+  test('approved master thermal: '+variant,async()=>{
+    const data=fixture(type,kind);data.template_snapshot.header.whatsapp='0811669505';
+    if(variant==='BOOKING settlement'){data.receipt_snapshot.current_payment.amount=78000;data.receipt_snapshot.payment_history=[{kind:'dp',amount:52000,method:'Cash',created_at:'2026-11-12T08:00:00+07:00'}];}
+    data.receipt_snapshot.current_payment.created_at='2026-11-12T10:00:00+07:00';
+    const before=JSON.stringify(data),p=makePrintPopup();
+    await openReceiptPrintPreview([data],p.popup);
+    const html=p.output;
+    assert.equal(JSON.stringify(data),before);
+    assert.match(html,/<div class="master-ticket">/);
+    assert.match(html,/<h2 class="master-bar">DETAIL PEMBAYARAN<\/h2>/);
+    assert.match(html,/CATATAN &amp; KETENTUAN/);
+    assert.match(html,/<strong>tidak dapat dibatalkan atau dikembalikan\.<\/strong>/);
+    assert.match(html,/<strong>biaya overtime atau extend\.<\/strong>/);
+    assert.match(html,/\+62811669805/);
+    assert.match(html,/hello@baturaden25\.com/);
+    assert.doesNotMatch(html,/0811669505|Permintaan Tamu|Batas Check-out/);
+    assert.match(html,/Check-in/);assert.match(html,/Check-out/);
+    assert.match(html,kind==='DEPOSIT'?/DOWN PAYMENT/:/PAID IN FULL/);
+    if(variant==='BOOKING settlement'){assert.match(html,/PELUNASAN BOOKING/);assert.match(html,/Rp52\.000/);assert.match(html,/Rp78\.000/);assert.match(html,/DIBAYAR SAAT INI/);}
   });
 }
-
+test('all charge types display only selected payment, never whole room bill',()=>{
+ for(const kind of ['extra_guest','room_transfer','extend','overtime']){
+   const d=fixture();d.receipt_snapshot.current_payment.charge_kind=kind;d.receipt_snapshot.current_payment.amount=50000;
+   const html=masterReceiptHtml(d);
+   assert.match(html,/Rp50\.000/);assert.doesNotMatch(html,/Rp130\.000/);
+   assert.match(html,/PAYMENT RECEIVED/);assert.match(html,/bukan pelunasan seluruh tagihan/);
+ }
+});
+test('refunds stay reconciled, no false paid mark',()=>{
+ const d=fixture();Object.assign(d.receipt_snapshot,{refund_total:30000,outstanding_balance:30000,payment_status:'BALANCE DUE',total_paid:130000,total_paid_basis:'gross'});
+ const html=masterReceiptHtml(d);assert.match(html,/Rp100\.000/);assert.match(html,/Rp30\.000/);assert.doesNotMatch(html,/>PAID IN FULL</);
+ d.receipt_snapshot.outstanding_balance=1;assert.throws(()=>masterReceiptHtml(d),/snapshot tidak cocok/);
+});
 test('Owner self-test prints clearly DEMO-labelled 58mm receipt without any RPC or cloud data', async () => {
   const p = makePrintPopup();
   let opened = 0;

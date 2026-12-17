@@ -60,6 +60,8 @@ export function StayTimeProofActions({ transactionId, transactionNumber, result,
         newDeadline: result.newDeadline,
         chargeTotal: result.charge,
         paymentCount: ids.length,
+        previousDeadline: result.previousDeadline,
+        extendPackage: result.extendPackage,
       });
       setMessage(route === 'physical' ? 'Paket resmi diserahkan ke Pendamping POS58. Periksa hasil fisik printer.' : route === 'preview' ? 'Paket pratinjau diserahkan. Tidak ada cetak fisik.' : 'Dialog cetak struk 58 mm sudah dibuka. Periksa hasil fisik printer.');
     } catch (error) {
