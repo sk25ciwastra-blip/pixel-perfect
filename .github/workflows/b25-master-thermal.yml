@@ -63,6 +63,9 @@ jobs:
             $lines=@(Get-MasterReceiptLines $d)
             if($lines[2].Split([char]9)[1] -cne $title){throw ('Wrong title '+$title)}
             if($lines.Count -gt 48){throw 'Master too long'}
+            if($lines -contains 'N' -or ($lines -match 'bukan pelunasan seluruh tagihan|Status pembayaran hanya untuk biaya tambahan')){throw 'Removed receipt notes returned'}
+            if(-not ($lines -match 'Ref: SIM-PAY-001')){throw 'Payment reference missing'}
+            if($source -notmatch 'line\("Jl\. Baturaden Raya No\. 25",small,centered\)' -or $source -notmatch 'line\("WhatsApp \+62811669805",bold,centered\)' -or $source -notmatch 'i==3\?codeFont'){throw 'Compact master layout missing'}
             if($d.current_payment.charge_kind -and ($lines -match 'Total Tagihan')){throw 'Supplemental leaked room bill'}
             $out=Join-Path (Resolve-Path artifacts).Path ($title.Replace(' ','-')+'.png')
             [Pos58GdiDemo]::RenderMasterPreviewImage($logo,$out,$lines)

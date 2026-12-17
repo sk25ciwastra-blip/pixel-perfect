@@ -377,23 +377,21 @@ export function masterReceiptHtml(data:ReceiptPrintData,compact?:CompactExtraGue
     if(charge==='room_transfer')info+=pair('Kamar asal',s.room_transfer?.source_room)+pair('Kamar tujuan',s.room_transfer?.target_room);
     details=cost(({extra_guest:'Tamu Tambahan',room_transfer:'Biaya Pindah Kamar',extend:'Biaya Extend',overtime:'Biaya Overtime'} as Record<string,string>)[charge]!,amount);
     if(eventTotal!==null&&eventTotal!==amount)details+=cost('Total biaya tambahan',eventTotal);
-    scope='Bukti pembayaran ini saja, bukan pelunasan seluruh tagihan menginap.';
-    if(same&&compact.paymentCount>1)scope+=' Pembayaran terbagi menjadi '+compact.paymentCount+' struk.';
+    if(same&&compact.paymentCount>1)scope='Pembayaran terbagi menjadi '+compact.paymentCount+' struk.';
   }
   const status=charge?(eventTotal===amount&&refund===0?'PAID IN FULL':'PAYMENT RECEIVED'):full?'PAID IN FULL':dp&&refund===0?'DOWN PAYMENT':display(s.payment_status);
   const issued=masterTime(c.created_at),copyNo=Number(data.print_no);
   const copy=Number.isInteger(copyNo)&&copyNo>1?'<b class="copy">SALINAN '+(copyNo-1)+'/COPY '+(copyNo-1)+'</b>':'';
   return '<article class="receipt"><div class="master-ticket">'+
     (s.is_test_print===true?'<div class="test-receipt-banner">TEST PRINT · DEMO<br>NOT A VALID RECEIPT</div>':'')+
-    '<header><img class="thermal-logo" src="'+esc(thermalLogo)+'" alt="Baturaden 25 Homestay — DAILY &amp; WEEKLY" width="1239" height="496" loading="eager" decoding="sync">'+copy+'</header>'+
+    '<header><img class="thermal-logo" src="'+esc(thermalLogo)+'" alt="Baturaden 25 Homestay — DAILY &amp; WEEKLY" width="1239" height="496" loading="eager" decoding="sync"><div class="master-address">Jl. Baturaden Raya No. 25</div>'+copy+'</header>'+
     '<hr><h1>BUKTI PEMBAYARAN<br>'+esc(title)+'</h1><div class="master-trx">'+esc(s.registration_number)+'</div><hr>'+info+
     '<div class="master-times">'+times+'</div><h2 class="master-bar">DETAIL PEMBAYARAN</h2>'+details+
     '<div class="master-total"><b>'+(history.length&&!charge?'DIBAYAR SAAT INI':'TOTAL DIBAYAR')+'</b><strong>'+esc(masterMoney(amount))+'</strong></div>'+
     pair('Metode Pembayaran',String(c.method??'-').toUpperCase())+pair('Payment Status',status)+pair('Served by',s.served_by?.name)+
     '<div class="master-meta">'+esc(issued.date+' · '+issued.time)+'<br>Ref: '+esc(s.payment_reference)+'</div>'+
     (scope?'<p class="master-scope">'+esc(scope)+'</p>':'')+
-    '<section class="master-terms"><h2>CATATAN &amp; KETENTUAN</h2><p>• Pembayaran yang telah diterima <strong>tidak dapat dibatalkan atau dikembalikan.</strong></p><p>• Keterlambatan Check-out dapat dikenakan <strong>biaya overtime atau extend.</strong></p></section>'+
-    '<footer><strong>'+(booking?'Thank you for your booking':'Thank you for your visit')+'</strong><br>Jl. Baturaden Raya No. 25<br>Ciwastra - Kota Bandung<br><b>+62811669805</b><br>hello@baturaden25.com<br><small>Print #'+esc(data.print_no)+'</small></footer></div></article>';
+    '<footer><strong>'+(booking?'Thank you for your booking':'Thank you for your visit')+'</strong><br><b>WhatsApp +62811669805</b><br>hello@baturaden25.com<br><small>Print #'+esc(data.print_no)+'</small></footer></div></article>';
 }
 
 export function openReceiptPrintWindow() {
@@ -489,7 +487,8 @@ export async function openReceiptPrintPreview(
     .master-ticket{width:44mm;margin:auto;font:10px/1.17 B25Roboto,Arial,sans-serif}
     .master-ticket header{padding:0;gap:0}.master-ticket .thermal-logo{width:34mm;margin:0 auto .6mm}
     .master-ticket hr{margin:.9mm 0}.master-ticket h1{font-size:12px;line-height:1.16;margin:.8mm 0 .4mm;letter-spacing:0}
-    .master-trx{text-align:center;font-weight:700;font-size:10px}
+    .master-address{font-size:9px;line-height:1.15;text-align:center}
+    .master-trx{text-align:center;font-family:'Courier New',monospace;font-weight:700;font-size:10px;letter-spacing:.35px}
     .master-ticket .row{grid-template-columns:minmax(0,1fr) minmax(0,1.14fr);gap:1mm;margin:.35mm 0}
     .master-times{display:grid;grid-template-columns:1fr 1fr;gap:1mm;text-align:center;border-top:1px solid #000;border-bottom:1px solid #000;padding:1mm 0;margin:1mm 0}
     .master-time b,.master-time small,.master-time strong{display:block}.master-time small{font-size:8px}.master-time strong{font-size:13px;line-height:1.25}
@@ -498,8 +497,6 @@ export async function openReceiptPrintPreview(
     .master-total b,.master-total strong{display:block}.master-total strong{font-size:21px;line-height:1.1}
     .master-meta,.master-scope,.master-history{font-size:8.5px;overflow-wrap:anywhere}.master-scope{margin:.6mm 0}
     .master-history{margin-top:.8mm;border-top:1px dashed #000;padding-top:.6mm}
-    .master-terms{border-top:1px dashed #000;margin-top:1mm;padding-top:.5mm}.master-terms h2{font-size:10px;margin:.5mm 0}
-    .master-terms p{font:italic 9px/1.25 B25Lato,Arial,sans-serif;margin:.5mm 0}.master-terms strong{font-weight:700;font-style:italic}
     .master-ticket footer{margin-top:1mm;padding-top:.8mm;font-size:9px;line-height:1.17}.master-ticket footer strong{font-size:10px}
     `;
   popup.document.write(

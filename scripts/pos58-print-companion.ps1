@@ -381,9 +381,8 @@ function Get-MasterReceiptLines($data) {
     $lines+=Master-Row 'Served by' '-'
     $lines+=Master-Token M (Master-Time $payment.created_at)
     $lines+=Master-Token M ('Ref: '+$data.payment_reference)
-    if($charge){$lines+=Master-Token M 'Bukti pembayaran ini saja, bukan pelunasan seluruh tagihan menginap.'}
     $lines+=Master-Token M ('Print #'+$data.print_no)
-    $lines+='N'
+    $lines+='S'
     $lines+=Master-Token F $(if($booking){'Thank you for your booking'}else{'Thank you for your visit'})
     return $lines
 }
