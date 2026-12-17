@@ -58,4 +58,11 @@ check('Receipt activation depends on product/backend/Owner consent gates',()=>{
  for(const key of ['VITE_FEATURE_RECEIPT_58MM','VITE_FEATURE_RECEIPT_BACKEND_READY','VITE_FEATURE_RECEIPT_OWNER_APPROVED']) assert.ok(flags.includes(key));
  assert.ok(flags.includes('values.every(envTrue)'));
 });
+check('Approved LIVE browser receipt build enables all three product flags without enabling unregistered GDI',()=>{
+ const env=read('.env').split(/\r?\n/);
+ for(const key of ['VITE_FEATURE_RECEIPT_58MM','VITE_FEATURE_RECEIPT_BACKEND_READY','VITE_FEATURE_RECEIPT_OWNER_APPROVED']){
+   assert.deepEqual(env.filter(line=>line.startsWith(key+'=')),[key+'="true"']);
+ }
+ for(const key of ['VITE_POS58_OFFICIAL_PHYSICAL_ENABLED','VITE_POS58_OFFICIAL_PREVIEW_ENABLED'])assert.ok(!env.some(line=>line.startsWith(key+'=')&&line.includes('true')));
+});
 console.log('No7G checkout-training-receipt source guards',pass+'/'+pass,'PASS');
