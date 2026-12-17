@@ -3,6 +3,7 @@ import type { PDFFont, PDFPage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { confirmationMoney, confirmationStayDisplayTimes, confirmationReceiptPresentation, type PaymentConfirmation } from './payment-confirmation';
 import { confirmationDownloadFilename } from './payment-confirmation-filename';
+import { generateMasterPrimaryPdf } from './payment-proof-master-a5';
 
 // Exact bundled copy of the official public brand asset (Git blob 19fad2e474a0c947e8ff1e0d6ffa234cfe824375).
 export const CONFIRMATION_LOGO = '/assets/email/b25-daily-weekly.png';
@@ -14,8 +15,8 @@ export function confirmationLogoSize(image: {width:number;height:number}) {
 export const CONFIRMATION_EMAIL = 'hello@baturaden25.com';
 // Owner-approved public contact; older ACTIVE templates contain 0811669505.
 // Display only: keep original template identity intact for ledger revalidation.
-export const CONFIRMATION_RESERVATION_WHATSAPP = '0811669805';
-export const CONFIRMATION_WHATSAPP_LABEL = 'Reservasi & Informasi (24 Jam)';
+export const CONFIRMATION_RESERVATION_WHATSAPP = '+62811669805';
+export const CONFIRMATION_WHATSAPP_LABEL = 'Reservasi & Informasi';
 export const CONFIRMATION_FEEDBACK_LABEL = 'Kritik & Saran';
 
 export type ConfirmationFontBytes = { serif: Uint8Array; regular: Uint8Array; medium: Uint8Array; bold: Uint8Array; italic: Uint8Array; script: Uint8Array };
@@ -34,7 +35,11 @@ export const CONFIRMATION_FONTS: Record<keyof ConfirmationFontBytes, string> = {
 export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, logoPng: Uint8Array, fontBytes?: ConfirmationFontBytes, forceSummary = false) {
   const pdf = await PDFDocument.create();
   const presentation = confirmationReceiptPresentation(data);
-  const summary = forceSummary || presentation.kind === 'SUMMARY';
+  if(!forceSummary && presentation.kind!=='SUMMARY') {
+    const compact=await generateMasterPrimaryPdf(data,logoPng,fontBytes);
+    if(compact)return compact;
+  }
+  const summary = forceSummary || presentation.kind === 'SUMMARY' || data.history.length>8;
   const titles = {
     CHECKIN:'BUKTI PEMBAYARAN CHECK-IN', BOOKING_FULL:'BUKTI BOOKING LUNAS',
     BOOKING_DP:'BUKTI PEMBAYARAN DP', BOOKING_SETTLEMENT:'BUKTI PELUNASAN BOOKING',
@@ -180,7 +185,7 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
   if(summary){need(13);draw('Ringkasan seluruh transaksi. Bukan bukti penerimaan uang baru.',x,y-10,9,font,muted);y-=13;}
   for(let i=0;i<pages.length;i++){
     page=pages[i]!;rule(64,accent);
-    const fields: [string,string][]=[['Alamat',[data.business.address,data.business.city].filter(Boolean).join(', ')],[CONFIRMATION_WHATSAPP_LABEL,CONFIRMATION_RESERVATION_WHATSAPP],[CONFIRMATION_FEEDBACK_LABEL,CONFIRMATION_EMAIL]];
+    const fields: [string,string][]=[['Alamat','Jl. Baturaden Raya No. 25, Ciwastra - Kota Bandung'],[CONFIRMATION_WHATSAPP_LABEL,CONFIRMATION_RESERVATION_WHATSAPP],[CONFIRMATION_FEEDBACK_LABEL,CONFIRMATION_EMAIL]];
     const fw=usable/3;
     fields.forEach(([label,value],j)=>{
       const px=x+j*fw+8;draw(label,px,49,9,font,muted);

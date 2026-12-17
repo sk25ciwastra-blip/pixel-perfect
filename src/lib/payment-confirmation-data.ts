@@ -124,7 +124,7 @@ export async function loadPaymentConfirmation(transactionId: string, client: Sup
   // These reads depend only on the transaction ID and may run concurrently.
   // Refund RPC authorization and ledger digest verification remain mandatory.
   const [guest, room, pkg, payments, templates, chargeEvents] = await Promise.all([
-    required(client.from('guests').select('id,full_name,phone').eq('id', t.guest_id).single(), 'Tamu'),
+    required(client.from('guests').select('id,full_name,phone,address').eq('id', t.guest_id).single(), 'Tamu'),
     required(client.from('rooms').select('id,room_number,room_type_id').eq('id', t.room_id).single(), 'Kamar'),
     required(client.from('packages').select('id,name,time_mode').eq('id', t.package_id).single(), 'Paket'),
     confirmationPages((from, to) => client.from('payments')
@@ -191,7 +191,7 @@ export async function loadPaymentConfirmation(transactionId: string, client: Sup
  * This replaces a second FULL data load, not the security checks. */
 export async function revalidatePaymentConfirmation(
   document: { transactionId: string; ledgerRevision: string; sourceGuestId?: string;
-    sourcePaymentDigest?: string; sourceChargeContext?: string; guest: { phone: string | null };
+    sourcePaymentDigest?: string; sourceChargeContext?: string; guest: { phone: string | null; name?: string; address?: string };
     business: { name: string; address: string; city: string; whatsapp: string } },
   client: SupabaseClient<Database>,
 ) {
@@ -201,7 +201,7 @@ export async function revalidatePaymentConfirmation(
   }
   const [access, guest, templates] = await Promise.all([
     frontdesk(client),
-    required(client.from('guests').select('id,phone').eq('id', document.sourceGuestId).single(), 'Validasi tamu'),
+    required(client.from('guests').select('id,phone,full_name,address').eq('id', document.sourceGuestId).single(), 'Validasi tamu'),
     confirmationPages((from, to) => client.from('receipt_template_versions').select('header_config')
       .eq('status', 'ACTIVE').eq('language', 'en').eq('paper_width_mm', 58)
       .in('template_kind', ['BOOKING', 'WALK_IN']).order('id', { ascending: true }).range(from, to)),
@@ -220,7 +220,7 @@ export async function revalidatePaymentConfirmation(
   if (JSON.stringify(identity[0]) !== JSON.stringify(document.business)) {
     throw new Error('Identitas resmi PDF berubah; unduh kembali.');
   }
-  if (guest.id !== document.sourceGuestId || guest.phone !== document.guest.phone) {
+  if (guest.id !== document.sourceGuestId || guest.phone !== document.guest.phone || (document.guest.name!==undefined && guest.full_name!==document.guest.name) || (document.guest.address!==undefined && (guest.address??'')!==document.guest.address)) {
     throw new Error('Data tamu berubah; unduh PDF kembali.');
   }
   const refundLedger = await completeRefunds(document.transactionId, access.userId, client);

@@ -128,7 +128,8 @@ test('real landscape PDF, official logo, one page when it fits, full multipage h
   expect(await pdfText(pdf)).toContain('0811669805');
   expect(await pdfText(pdf)).not.toContain('Fixture official contact');
   expect(await pdfText(pdf)).toContain('BTRDTRX-000025');
-  expect(await pdfText(pdf)).toContain('Dilayani oleh');
+  expect(await pdfText(pdf)).toContain('Served by');
+  expect(pdf.getPage(0).getWidth()).toBeCloseTo(210*72/25.4,2);
   expect(await pdfText(pdf)).toContain('Rina');
   expect(await pdfText(pdf)).toContain('Siti');
   expect(pdf.getPage(0).node.Resources()?.toString()).toContain('XObject');
@@ -172,7 +173,7 @@ test('Walk-in Paket Malam shows stored 02 Dec 08.00 WIB deadline in Detail/PDF/J
   const bytes = await generatePaymentConfirmationPdf(proof, logo);
   const pdfTextOutput = await pdfText(await PDFDocument.load(bytes));
   expect(pdfTextOutput).toContain('Check-out Due');
-  expect(pdfTextOutput).toContain('02 Dec 2026');
+  expect(pdfTextOutput).toContain('02 Des 2026');
   expect(pdfTextOutput).toContain('08.00');
   expect(pdfTextOutput).not.toContain('Not available');
   // JPG uses this very PDF as input, so the same times appear in both.
@@ -504,7 +505,7 @@ test('separate check-in, booking full, deposit, settlement and adjusted summary 
     const rendered=await pdfText(await PDFDocument.load(await generatePaymentConfirmationPdf(doc,logo)));
     expect(rendered).toContain(heading);
     expect(rendered).toContain('TRANSACTION ID');
-    expect(rendered).toContain('Remaining balance');
+    expect(rendered).toContain('Sisa Tagihan');
     expect(rendered).not.toContain('your booking');
   }
   const walk=fixture(); walk.transaction.scheduled_check_in=null;walk.transaction.scheduled_check_out=null;
@@ -575,10 +576,10 @@ test('operational payment proof exposes PDF and thermal only; no JPG production 
   const guest=readFileSync('src/lib/extra-guest-mini-pdf.ts','utf8');
   const time=readFileSync('src/lib/stay-time-mini-pdf.ts','utf8');
   expect(guest).toContain("entry.chargeKind !== 'extra_guest'");
-  expect(guest).toContain('Tamu sebelumnya');
+  expect(guest).toContain('Jumlah tamu sebelumnya');
   expect(time).toContain('entry.chargeKind !== input.kind');
-  expect(time).toContain('Batas sebelumnya');
-  expect(time).toContain('Biaya ditagihkan');
+  expect(time).toContain('Batas Check-out Sebelumnya');
+  expect(time).toContain('Overtime tertagih');
 });
 
 test('individual historical PDF contains only selected payment, real logo, contact, and safe historical disclaimer', async () => {
