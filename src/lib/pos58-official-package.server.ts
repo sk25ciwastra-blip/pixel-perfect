@@ -61,7 +61,7 @@ const verifiedRequest = z.object({
 export function readPos58PrivateKey(secret: string) {
   try {
     if (typeof secret !== 'string' || secret.length > 20000) throw new Error();
-    const normalized = secret.trim().replace(/\\r\\n|\\n|\\r/g, '\n');
+    const normalized = secret.trim().replace(/\\r\\n|\\n|\\r/g, '\n').trim();
     const pem = /^-----BEGIN (PRIVATE KEY|RSA PRIVATE KEY)-----\s*([\s\S]+?)\s*-----END \1-----$/.exec(normalized);
     const tagged = /^PKCS8_BASE64:([A-Za-z0-9+/=\s]+)$/.exec(normalized);
     if (!pem && !tagged) throw new Error();
