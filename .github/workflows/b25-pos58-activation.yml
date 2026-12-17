@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - '.env'
+      - 'src/lib/pos58-official-download.ts'
+      - 'src/components/receipt-actions.tsx'
+      - 'scripts/pos58-physical-contract.test.cjs'
       - 'scripts/Siapkan-Pendamping-POS58*'
       - '.github/workflows/b25-pos58-activation.yml'
   workflow_dispatch:

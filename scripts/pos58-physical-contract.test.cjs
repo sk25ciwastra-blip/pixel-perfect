@@ -308,3 +308,45 @@ test('LIVE gross refund and STAGING net refund normalize once; missing historica
   assert.equal(signFixture({estimated_check_out:null,actual_check_out:null}).check_out,null);
   assert.equal(signFixture({actual_check_out:'2026-12-05T15:55:00+07:00'}).check_out,'2026-12-05T15:55:00+07:00');
 });
+
+test('physical route never opens directory picker, downloads separate signed packages and preserves request keys', async () => {
+  const keys = new Map(), downloads = [], blobs = new Map(), timers = [];
+  const ids = [randomUUID(),randomUUID()];
+  const store = { getItem: k=>keys.get(k), setItem:(k,v)=>keys.set(k,v) };
+  let pickerCalls=0, rpcCalls=0;
+  const api=load('src/lib/pos58-official-download.ts',{
+    './pos58-official.functions': {
+      async downloadPos58OfficialPhysical({data}) {
+        rpcCalls++;
+        return {contents:signature.signPos58OfficialPhysical({...fixture,payment_id:data.paymentId,print_no:1},terminal,printPem)};
+      }
+    }
+  },{
+    __env:{VITE_POS58_OFFICIAL_PHYSICAL_ENABLED:'true'},
+    sessionStorage:store,crypto:{randomUUID},Blob,
+    URL:{createObjectURL(blob){const id='blob:'+randomUUID();blobs.set(id,blob);return id;},revokeObjectURL(id){blobs.delete(id);}},
+    window:{showDirectoryPicker(){pickerCalls++;throw Error('Denied');},setTimeout(fn){timers.push(fn);}},
+    document:{body:{appendChild(){}},createElement(){return {style:{},click(){downloads.push({name:this.download,blob:blobs.get(this.href)});},remove(){}};}}
+  });
+  const sink=await api.selectPos58Inbox();
+  await api.openPos58OfficialPrint(ids,sink);
+  assert.equal(pickerCalls,0);
+  assert.equal(rpcCalls,2);
+  assert.equal(downloads.length,2);
+  for(let i=0;i<2;i++){
+    assert.equal(downloads[i].name,'baturaden-struk-resmi-'+api.pos58PhysicalRequestKey(ids[i],store)+'.pos58');
+    const packet=unpack(await downloads[i].blob.text());
+    assert.equal(packet.prefix,'B25POS58P1');
+    assert.equal(packet.payload.payment_id,ids[i]);
+    assert.equal(verify('RSA-SHA256',packet.raw,printKeys.publicKey,packet.signatureBytes),true);
+  }
+  assert.equal(blobs.size,2);
+  timers.forEach(fn=>fn());
+  assert.equal(blobs.size,0);
+  const file=await sink.getFileHandle(downloads[0].name,{create:true});
+  const writer=await file.createWritable();
+  await assert.rejects(writer.write('B25POS58O1.fake.preview'),/tidak valid/);
+  await writer.abort();
+  await assert.rejects(writer.close(),/belum lengkap/);
+  assert.equal(downloads.length,2);
+});
