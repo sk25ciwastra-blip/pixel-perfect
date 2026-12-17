@@ -333,8 +333,13 @@ function Get-MasterReceiptLines($data) {
     }elseif($charge -ceq 'extend'){
         $lines+=Master-Row 'Paket sebelumnya' $data.package_name
         $lines+=Master-Row 'Paket tambahan' '-'
-        $lines+=Master-Row 'Check-out Lama' '-'
-    }elseif($charge -ceq 'overtime'){
+     }elseif($charge -ceq 'overtime'){
+        $late='-'
+        if($data.check_out){
+            $minutes=[Math]::Floor(([DateTimeOffset]::Parse($payment.created_at)-[DateTimeOffset]::Parse($data.check_out)).TotalMinutes)
+            if($minutes -ge 0){$late=([string]$minutes+' Menit')}
+        }
+        $lines+=Master-Row 'Keterlambatan tercatat' $late
         $lines+=Master-Row 'Toleransi' '15 Menit'
         $lines+=Master-Row 'Tarif per jam' (Master-Money 50000)
     }elseif($charge -ceq 'room_transfer'){
@@ -342,10 +347,11 @@ function Get-MasterReceiptLines($data) {
         $lines+=Master-Row 'Kamar tujuan' '-'
     }
     $lines+='S'
-    $lines+=Master-Token C 'Check-in'
-    $lines+=Master-Token T (Master-Time $data.check_in)
-    $lines+=Master-Token C 'Check-out'
-    $lines+=Master-Token T (Master-Time $data.check_out)
+    $firstLabel=if($charge -ceq 'extend'){'Check-out Lama'}elseif($charge -ceq 'overtime'){'Check-out'}else{'Check-in'}
+    $secondLabel=if($charge -ceq 'extend'){'Check-out Baru'}elseif($charge -ceq 'overtime'){'Waktu Overtime'}else{'Check-out'}
+    $firstValue=if($charge -ceq 'extend'){'-'}elseif($charge -ceq 'overtime'){Master-Time $data.check_out}else{Master-Time $data.check_in}
+    $secondValue=if($charge -ceq 'overtime'){Master-Time $payment.created_at}else{Master-Time $data.check_out}
+    $lines+=(@('D',$firstLabel,$firstValue,$secondLabel,$secondValue) -join [char]9)
     $lines+=Master-Token B 'DETAIL PEMBAYARAN'
     if($charge){
         $label=@{extra_guest='Tamu Tambahan';room_transfer='Biaya Pindah Kamar';extend='Biaya Extend';overtime='Biaya Overtime'}[$charge]

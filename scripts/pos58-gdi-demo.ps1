@@ -105,6 +105,22 @@ public static class Pos58GdiDemo
                 var l=new RectangleF(6,y,leftWidth,h);var r=new RectangleF(12+leftWidth,y,rightWidth,h);
                 paint.Add(g=>{g.DrawString(label,regular,Brushes.Black,l);g.DrawString(value,bold,Brushes.Black,r,right);});y+=h;
             };
+            Action<string,string,string,string> timePair=(label1,value1,label2,value2)=>{
+                float cellWidth=width/2f-10, x1=6, x2=width/2f+4;
+                string[] v1=value1.EndsWith(" WIB")?new[]{value1.Substring(0,value1.Length-10),value1.Substring(value1.Length-9)}:new[]{value1,"-"};
+                string[] v2=value2.EndsWith(" WIB")?new[]{value2.Substring(0,value2.Length-10),value2.Substring(value2.Length-9)}:new[]{value2,"-"};
+                string[] left={label1,v1[0],v1[1]},rightText={label2,v2[0],v2[1]};
+                for(int r=0;r<3;r++){
+                    Font f=r==0?bold:r==1?small:headline;
+                    float h=(float)Math.Ceiling(Math.Max(measure.MeasureString(left[r],f,(int)cellWidth,centered).Height,
+                        measure.MeasureString(rightText[r],f,(int)cellWidth,centered).Height))+1;
+                    var rect1=new RectangleF(x1,y,cellWidth,h);var rect2=new RectangleF(x2,y,cellWidth,h);
+                    string t1=left[r],t2=rightText[r];Font font=f;
+                    paint.Add(g=>{g.DrawString(t1,font,Brushes.Black,rect1,centered);g.DrawString(t2,font,Brushes.Black,rect2,centered);});
+                    y+=h;
+                }
+                separator();
+            };
             Action<string,string> term=(prefix,important)=>{
                 float cursor=6,lineHeight=(float)Math.Ceiling(italic.GetHeight(measure))+2;
                 foreach(var part in new[]{new KeyValuePair<string,Font>(prefix,italic),new KeyValuePair<string,Font>(important,emph)}){
@@ -129,6 +145,7 @@ public static class Pos58GdiDemo
                     case "S":separator();break;
                     case "C":line(value,i<=3?headline:bold,centered);break;
                     case "T":line(value,bold,centered);break;
+                    case "D":if(fields.Length!=5)throw new InvalidOperationException("Master time row invalid.");timePair(value,fields[2],fields[3],fields[4]);break;
                     case "A":line(value,amount,centered);break;
                     case "M":line(value,small,StringFormat.GenericDefault);break;
                     case "B":
