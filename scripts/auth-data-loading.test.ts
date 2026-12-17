@@ -56,7 +56,7 @@ describe('auth callback and shared read regressions (no network)', () => {
 // No auth session, real rows, network, or writes are involved.
 import ts from 'typescript';
 import { readFileSync } from 'node:fs';
-function tableHarness(request: () => Promise<unknown>) {
+function tableHarness(request: () => Promise<unknown>, realClient?: ReturnType<typeof createClient>) {
   const source = readFileSync('src/lib/data-live.ts', 'utf8');
   const ast = ts.createSourceFile('data-live.ts', source, ts.ScriptTarget.Latest, true);
   const hook = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'useTable')!;
@@ -67,7 +67,11 @@ function tableHarness(request: () => Promise<unknown>) {
   const run = new Function('useState','useRef','useCallback','useEffect','useId','supabase','boundedRead','bacaTransaksiOperasional', compiled + '\nreturn useTable;')(
     (initial: any) => { const id = slot++; state[id] = initial; return [initial, (v: any) => { state[id] = v; }]; },
     (value: any) => ({ current: value }), (fn: any) => fn, (fn: any) => effects.push(fn), () => 'test',
-    { from: () => query, channel: () => ({ on: () => ({ subscribe: () => ({}) }) }), removeChannel: async () => {} },
+    realClient ? new Proxy(realClient, { get(target, prop, receiver) {
+      if (prop === 'channel') return () => ({ on: () => ({ subscribe: () => ({}) }) });
+      if (prop === 'removeChannel') return async () => {};
+      return Reflect.get(target, prop, receiver);
+    } }) : { from: () => query, channel: () => ({ on: () => ({ subscribe: () => ({}) }) }), removeChannel: async () => {} },
     boundedRead, () => { throw new Error('unused'); });
   const result = run('rooms');
   const cleanups = effects.map(effect => effect());
@@ -128,4 +132,27 @@ test('actual PeranProvider listener schedules verified-user refresh outside call
   const cleanup = effectFn(); listener!('SIGNED_IN'); expect(calls).toBe(0);
   await tick(); expect(calls).toBe(1); expect(states[0]?.posisiKode).toBe('owner'); expect(states[0]?.masuk).toBe(true);
   listener!('SIGNED_OUT'); cleanup(); await tick(); expect(calls).toBe(1);
+});
+
+test('actual installed SDK rejects a detached from method; shared hook reads real nonempty REST response via client receiver', async () => {
+  const rows = [{ id: 'synthetic-room', active: true, status: 'occupied' }];
+  let requests = 0;
+  const client = createClient('http://localhost:1', 'synthetic-test-key', {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { fetch: async (input) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+      expect(url.pathname).toBe('/rest/v1/rooms');
+      requests++;
+      return new Response(JSON.stringify(rows), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    } },
+  });
+  const detached = client.from as (name: string) => unknown;
+  expect(() => detached('rooms')).toThrow();
+  const h = tableHarness(async () => { throw new Error('unused mock'); }, client);
+  await h.result.refresh();
+  expect(requests).toBeGreaterThan(0);
+  expect(h.state[0]).toEqual(rows);
+  expect(h.state[1]).toBe('');
+  expect(h.state[2]).toBe(false);
+  h.cleanup();
 });
