@@ -58,6 +58,7 @@ test('generate nine actual mixed landscape and portrait payment PDF previews (sy
   if(kind==='CI'){input.transaction.scheduled_check_in=null;input.transaction.scheduled_check_out=null;input.payments=[{...input.payments[0]!,amount:80000}];}
   if(kind==='BO-LUNAS')input.payments=[{...input.payments[0]!,amount:80000}];
   if(kind==='BO-DP')input.payments=[input.payments[1]!];
+  if(kind==='BO-DP'||kind==='BO-LUNAS')Object.assign(input.transaction,{status:'booking',started_at:null,ends_at:null});
   const summary=kind==='RINGKASAN';
   if(summary){
    Object.assign(input.transaction,{guest_count:3,extra_guest_count:1,extra_guest_charge:50000,price_snapshot:130000,ends_at:'2026-11-12T10:58:00+07:00'});

@@ -197,7 +197,8 @@ export async function generateMasterPrimaryPdf(data:PaymentConfirmation,logoPng:
     const refs=data.history.map(h=>h.id).join(' / ');
     const refDisplay=d.measure('Ref: '+refs,6.2,fonts.regular)<=usable*.77?refs:data.history.map(h=>h.id.slice(-8).toUpperCase()).join(' / ');
     d.text('Ref: '+refDisplay,x+2,y+33,d.fit('Ref: '+refDisplay,usable*.77,6.2,fonts.regular),fonts.regular,muted);
-    d.stamp(data.totals.status==='PAID'?'LUNAS':'DP',right-84,y+6,79,29);
+    // The 7-degree tilt raises the right corner by about 9.6 pt. Keep the entire stamp clear of the amounts table.
+    d.stamp(data.totals.status==='PAID'?'LUNAS':'DP',right-84,y+12,79,29);
     d.terms(y+42);d.footer(false);
     // Preserve the existing complete summary for atypically long input.
     if(y+91>height-28)throw new MasterOverflow('Ruang dokumen A5 tidak mencukupi.');
