@@ -63,6 +63,7 @@ jobs:
           foreach($title in 'CHECK-IN','BOOKING DP','BOOKING LUNAS','PELUNASAN BOOKING','EXTEND','OVERTIME','PINDAH KAMAR','TAMBAH TAMU') {
             $d=[pscustomobject]@{
               transaction_type='WALK_IN';transaction_number='SIM-TRX-001';payment_reference='SIM-PAY-001'
+              display_details=[pscustomobject]@{guest_name='Fixture Guest';guest_phone='081234567890';served_by_name='Fixture Staff';guest_count=2;day_mode='weekday'}
               room='04';room_type='Superior B';package_name='Paket 4 Jam';check_in='2026-12-17T12:04:00+07:00';check_out='2026-12-17T16:04:00+07:00'
               total_bill=100000;total_paid=100000;outstanding_balance=0;extra_guest_charge=0;room_transfer_charge=0;extend_charge=0;overtime_charge=0;refund_total=0
               payment_status='PAID IN FULL';print_no=1;payment_history=@()
@@ -78,6 +79,12 @@ jobs:
             }
             $lines=@(Get-MasterReceiptLines $d)
             if($lines[2].Split([char]9)[1] -cne $title){throw ('Wrong title '+$title)}
+            if($lines -notcontains (Master-Row 'Nama Tamu' 'Fixture Guest') -or $lines -notcontains (Master-Row 'Served by' 'Fixture Staff')){throw 'Frozen guest/staff missing'}
+            if(-not $d.current_payment.charge_kind){
+              foreach($expected in @((Master-Row 'No. WhatsApp' '081234567890'),(Master-Row 'Paket' '4 Jam'),(Master-Row 'Season' 'Weekday'),(Master-Row 'Jumlah Tamu' '2 Orang'))){if($lines -notcontains $expected){throw ('Missing '+$expected)}}
+            }
+            if($lines[4] -notmatch 'Kamis, 17/12/2026 12\.04 WIB'){throw 'Numeric payment date missing'}
+            if($lines -notcontains (Master-Row 'Metode Bayar' 'CASH')){throw 'Compact payment label missing'}
             if($lines.Count -gt 48){throw 'Master too long'}
             if($lines -contains 'N' -or ($lines -match 'bukan pelunasan seluruh tagihan|Status pembayaran hanya untuk biaya tambahan')){throw 'Removed receipt notes returned'}
             if($lines -match 'Ref:|SIM-PAY-001'){throw 'Internal reference leaked into receipt'}
@@ -129,7 +136,7 @@ jobs:
             DOKUMEN_PROYEK/MASTER_STRUK_58MM_20261218.md
       - uses: actions/upload-artifact@v4
         with:
-          name: B25-POS58-Part30-Final-Contrast
+          name: B25-POS58-Part30-Complete-Details
           path: |
             scripts/UPDATE-POS58-Part30.cmd
             scripts/Pendamping-POS58-Cetak-Resmi.cmd

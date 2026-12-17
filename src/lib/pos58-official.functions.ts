@@ -2,6 +2,33 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@/integrations/supabase/types';
+
+// Older immutable LIVE snapshots omit day_mode. Read only the bound payment's
+// transaction using the authenticated (RLS-scoped) client, after RPC authorization.
+// Do not guess holidays or reconstruct season after a changed booking schedule.
+export async function withVerifiedPos58Season(bound: Record<string, unknown>, client: SupabaseClient<Database>) {
+  const raw=bound['receipt_snapshot'];
+  if (!raw || typeof raw!=='object' || Array.isArray(raw)) return bound;
+  const s=raw as Record<string,unknown>;
+  if (s['day_mode']==='weekday'||s['day_mode']==='weekend') return bound;
+  try {
+    const paymentId=bound['payment_id'];
+    if(typeof paymentId!=='string')return bound;
+    const p=await client.from('payments').select('transaction_id').eq('id',paymentId).maybeSingle();
+    if(p.error||!p.data?.transaction_id)return bound;
+    const t=await client.from('transactions').select('transaction_number,day_mode,scheduled_check_in,started_at').eq('id',p.data.transaction_id).maybeSingle();
+    if(t.error||!t.data||t.data.transaction_number!==bound['transaction_number'])return bound;
+    const season=t.data.day_mode;
+    if(season!=='weekday'&&season!=='weekend')return bound;
+    const booked=s['transaction_type']==='BOOKING';
+    const original=booked?s['scheduled_check_in']:s['actual_check_in'];
+    const current=booked?t.data.scheduled_check_in:t.data.started_at;
+    if(typeof original!=='string'||!current||!Number.isFinite(Date.parse(original))||Date.parse(original)!==Date.parse(current))return bound;
+    return {...bound,receipt_snapshot:{...s,day_mode:season}};
+  } catch { return bound; } // Denied/unavailable enrichment must not consume another print request.
+}
 
 const terminalPattern = /^[A-Za-z0-9+/]{43}=$/;
 
@@ -105,7 +132,7 @@ export const downloadPos58OfficialPreview = createServerFn({ method: 'POST' })
       throw new Error('Binding pembayaran atau operator tidak cocok.');
     }
     const { signPos58OfficialPreview } = await import('./pos58-official-package.server');
-    return { contents: signPos58OfficialPreview(bound, terminal, key, Date.now(), data.layout) };
+    return { contents: signPos58OfficialPreview(await withVerifiedPos58Season(bound,context.supabase), terminal, key, Date.now(), data.layout) };
   });
 
 
@@ -151,5 +178,5 @@ export const downloadPos58OfficialPhysical = createServerFn({ method: 'POST' })
     if (bound['payment_id'] !== data.paymentId.toLowerCase() || bound['actor_id'] !== context.userId) {
       throw new Error('Pembayaran atau identitas operator tidak sesuai.');
     }
-    return { contents: signPos58OfficialPhysical(bound, terminal, signingKey, Date.now(), data.layout) };
+    return { contents: signPos58OfficialPhysical(await withVerifiedPos58Season(bound,context.supabase), terminal, signingKey, Date.now(), data.layout) };
   });
