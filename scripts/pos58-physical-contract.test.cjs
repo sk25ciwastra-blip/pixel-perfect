@@ -204,7 +204,10 @@ test('physical GDI document and spool observer use identical request-bound names
   assert.ok(renderer.includes('physicalPrint ? "BUKTI PEMBAYARAN" : officialPreview ? "PRATINJAU - BELUM DICETAK" : "DEMO - STRUK UJI"'));
   assert.ok(renderer.includes('physicalPrint ? "AKHIR STRUK" : officialPreview ? "AKHIR PRATINJAU" : "AKHIR DEMO"'));
   assert.match(renderer,/if \(officialPreview\)\s*\{\s*\/\/ Contact identity only;[\s\S]*?line\("hello@baturaden25\.com", regular, centered\);/);
-  assert.ok(renderer.includes('const int bottomPadding = 48;'));
+  // Keep the proven demo baseline, with a separate master-only physical trial.
+  assert.ok(renderer.includes('TrimVerticalWhitespace(Bitmap rendered, int bottomPadding = 48)'));
+  assert.ok(renderer.includes('return TrimVerticalWhitespace(rendered,24);'));
+  assert.ok(renderer.includes('return TrimVerticalWhitespace(rendered);'));
   assert.ok(renderer.includes('new PaperSize("DEMO 58 mm", 228, height)'));
   assert.ok(renderer.includes('VerifyMedia(dc, "Preflight", targetHeight, receipt)'));
 });
