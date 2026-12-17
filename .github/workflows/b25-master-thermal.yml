@@ -1,0 +1,91 @@
+name: B25 Master Thermal 58mm
+on:
+  pull_request:
+    paths:
+      - 'src/lib/receipt-print.ts'
+      - 'scripts/pos58-print-companion.ps1'
+      - 'scripts/pos58-gdi-demo.ps1'
+      - 'scripts/receipt-renderer-layout.test.cjs'
+      - '.github/workflows/b25-master-thermal.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: node --test scripts/receipt-renderer-layout.test.cjs scripts/pos58-physical-contract.test.cjs scripts/pos58-official-preview.test.cjs
+      - run: bunx tsc --noEmit
+      - run: bun run build
+  gdi-image-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile and render sample without printer
+        shell: powershell
+        run: |
+          $source = Get-Content 'scripts/pos58-gdi-demo.ps1' -Raw
+          $start = "Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'"
+          $tail = $source.Substring($source.IndexOf($start) + $start.Length)
+          Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition $tail.Substring(0,$tail.IndexOf("'@")) -ErrorAction Stop
+          $null=New-Item -ItemType Directory -Force artifacts
+          $logo=(Resolve-Path 'src/assets/receipt-thermal-logo-monochrome.png').Path
+          $culture=[Globalization.CultureInfo]::GetCultureInfo('id-ID')
+          $companion=Get-Content 'scripts/pos58-print-companion.ps1' -Raw
+          $i=$companion.IndexOf('function Master-Token(')
+          $j=$companion.IndexOf('function Invoke-DemoRender(',$i)
+          if($i -lt 0 -or $j -le $i){throw 'Master mapper missing'}
+          # Extract and run ONLY the pure renderer mapping, not the watcher/terminal/print code.
+          . ([scriptblock]::Create($companion.Substring($i,$j-$i)))
+          foreach($title in 'CHECK-IN','BOOKING DP','BOOKING LUNAS','PELUNASAN BOOKING','EXTEND','OVERTIME','PINDAH KAMAR','TAMBAH TAMU') {
+            $d=[pscustomobject]@{
+              transaction_type='WALK_IN';transaction_number='SIM-TRX-001';payment_reference='SIM-PAY-001'
+              room='04';room_type='Superior B';package_name='Paket 4 Jam';check_in='2026-12-17T12:04:00+07:00';check_out='2026-12-17T16:04:00+07:00'
+              total_bill=100000;total_paid=100000;outstanding_balance=0;extra_guest_charge=0;room_transfer_charge=0;extend_charge=0;overtime_charge=0;refund_total=0
+              payment_status='PAID IN FULL';print_no=1;payment_history=@()
+              current_payment=[pscustomobject]@{kind='FINAL_PAYMENT';method='Cash';amount=100000;created_at='2026-12-17T12:04:00+07:00';charge_kind=''}
+            }
+            if($title -like '*BOOKING*'){$d.transaction_type='BOOKING'}
+            if($title -eq 'BOOKING DP'){$d.current_payment.kind='DEPOSIT';$d.current_payment.amount=50000;$d.total_paid=50000;$d.outstanding_balance=50000;$d.payment_status='BALANCE DUE'}
+            if($title -eq 'PELUNASAN BOOKING'){$d.current_payment.amount=50000;$d.payment_history=@([pscustomobject]@{kind='DEPOSIT';amount=50000;method='QRIS'})}
+            if($title -cin @('EXTEND','OVERTIME','PINDAH KAMAR','TAMBAH TAMU')){
+              $d.current_payment.charge_kind=@{'EXTEND'='extend';'OVERTIME'='overtime';'PINDAH KAMAR'='room_transfer';'TAMBAH TAMU'='extra_guest'}[$title]
+              $d.current_payment.amount=50000
+              $d.total_paid=150000;$d.total_bill=150000
+            }
+            $lines=@(Get-MasterReceiptLines $d)
+            if($lines[2].Split([char]9)[1] -cne $title){throw ('Wrong title '+$title)}
+            if($lines.Count -gt 48){throw 'Master too long'}
+            if($d.current_payment.charge_kind -and ($lines -match 'Total Tagihan')){throw 'Supplemental leaked room bill'}
+            $out=Join-Path (Resolve-Path artifacts).Path ($title.Replace(' ','-')+'.png')
+            [Pos58GdiDemo]::RenderMasterPreviewImage($logo,$out,$lines)
+            $img=[Drawing.Bitmap]::new($out)
+            try{
+              if($img.Width -ne 352 -or $img.VerticalResolution -lt 202){throw 'Wrong bitmap geometry'}
+              # At least one long solid black run for the approved payment heading.
+              $bar=$false
+              for($y=0;$y -lt $img.Height;$y++){
+                if($img.GetPixel(8,$y).R -eq 0 -and $img.GetPixel(343,$y).R -eq 0 -and $img.GetPixel(170,$y).R -eq 0){$bar=$true;break}
+              }
+              if(-not $bar){throw 'Payment bar missing'}
+              for($y=$img.Height-48;$y -lt $img.Height;$y++){for($x=0;$x -lt $img.Width;$x++){if($img.GetPixel($x,$y).R -ne 255){throw 'Bottom safety margin violated'}}}
+            }finally{$img.Dispose()}
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: B25-master-thermal-image-only
+          path: artifacts/*.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: B25-POS58-master-renderer-update
+          path: |
+            scripts/pos58-print-companion.ps1
+            scripts/pos58-gdi-demo.ps1
+            DOKUMEN_PROYEK/MASTER_STRUK_58MM_20261218.md

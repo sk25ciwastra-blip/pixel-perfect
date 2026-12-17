@@ -61,7 +61,13 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
     if (rpcImpl) return rpcImpl(name, args);
     if (name === 'issue_payment_receipt') return { data: 'receipt-' + args._payment_id };
     if (name === 'request_receipt_print') return { data: {
-      print_request_id: 'request-' + args._receipt_id, print_no: 1, copy_label: '', receipt_snapshot: {},
+      print_request_id: 'request-' + args._receipt_id, print_no: 1, copy_label: '', receipt_snapshot: {
+        transaction_type:'WALK_IN', registration_number:'SIM-TRX-001',payment_reference:'SIM-PAY-'+args._receipt_id,
+        room:{number:'04',type:'Superior B'},package:'Paket 4 Jam',actual_check_in:'2026-12-17T12:04:00+07:00',estimated_check_out:'2026-12-17T16:04:00+07:00',
+        total_bill:100000,total_paid:100000,outstanding_balance:0,payment_status:'PAID IN FULL',
+        current_payment:{kind:'FINAL_PAYMENT',method:'Cash',amount:50000,created_at:'2026-12-17T12:04:00+07:00'},
+        payment_history:[{kind:'FINAL_PAYMENT',method:'QRIS',amount:50000,created_at:'2026-12-17T12:04:00+07:00'}]
+      },
       template_snapshot: { language: 'en', paper_width_mm: 58,
         blocks: ['header', 'transaction_details', 'description', 'payment_history', 'current_payment', 'totals', 'footer'].map(key => ({ key })) },
     } };
@@ -175,6 +181,14 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
     assert.equal(popup.prints, 1); assert.equal(keys.size, 0);
     const records = h.calls.filter(([name]) => name === 'record_receipt_print_result'); assert.equal(records.length, 2);
     assert.ok(records.every(([, args]) => args._status === 'PRINT_DIALOG_OPENED' && !('_physical_confirmed' in args)));
+  });
+  await check('Incomplete financial snapshot cannot print or mark a physical result', async()=>{
+    const h=receiptHarness({rpcImpl:(name)=>name==='issue_payment_receipt'?{data:'receipt-p'}:{data:{
+      print_request_id:'req-p',print_no:1,receipt_snapshot:{},template_snapshot:{language:'en',paper_width_mm:58,blocks:['header','transaction_details','description','current_payment','totals','footer'].map(key=>({key}))}
+    }}});
+    const popup=h.api.openReceiptPrintWindow();
+    await assert.rejects(()=>h.api.printReceiptBatch(['p'],popup,new Map()),/Nominal snapshot/);
+    assert.equal(popup.prints,0);assert.ok(!h.calls.some(([n])=>n==='record_receipt_print_result'));
   });
   await check('Failed preparation retains request key for explicit retry and never prints', async () => {
     const h = receiptHarness({ rpcImpl: (name) => name === 'issue_payment_receipt' ? { data: 'r' } : { error: { message: 'dummy failure' } } });

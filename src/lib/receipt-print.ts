@@ -28,6 +28,8 @@ export type CompactStayTimePrint = {
   chargeTotal: number;
   paymentCount: number;
   newDeadline: string;
+  previousDeadline?: string | undefined;
+  extendPackage?: string | undefined;
 };
 function esc(value: unknown) {
   return String(value ?? "").replace(
@@ -303,6 +305,97 @@ export function receiptHtml(data: ReceiptPrintData) {
     : '';
   return '<article class="receipt">' + testBanner + blocks.map((key) => content[key]).join("") + "</article>";
 }
+
+/** Master 58mm: frozen payment snapshots, never today's guest/room details. */
+const masterMoney=(v:number)=>'Rp'+new Intl.NumberFormat('id-ID').format(v);
+function masterTime(raw:unknown){
+  if(typeof raw!=='string'||!Number.isFinite(Date.parse(raw)))return {date:'-',time:'-'};
+  const d=new Date(raw);
+  return {date:new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'2-digit',month:'short',year:'numeric'}).format(d),
+    time:new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d).replace(':','.')+' WIB'};
+}
+export function masterReceiptHtml(data:ReceiptPrintData,compact?:CompactExtraGuestPrint|CompactStayTimePrint){
+  receiptHtml(data); // Preserve the original financial/template guards.
+  if(compact)('kind' in compact ? compactStayTimeReceiptHtml(data,compact) : compactExtraGuestReceiptHtml(data,compact));
+  const s=data.receipt_snapshot,c=s.current_payment??{},room=s.room??{},guest=s.guest??{};
+  const history:JsonRecord[]=Array.isArray(s.payment_history)?s.payment_history:[];
+  const labels:Record<string,string>={extra_guest:'TAMBAH TAMU',room_transfer:'PINDAH KAMAR',extend:'EXTEND',overtime:'OVERTIME'};
+  const charge=String(c.charge_kind??''),booking=s.transaction_type==='BOOKING',dp=['dp','DEPOSIT'].includes(c.kind);
+  if(charge&&!Object.prototype.hasOwnProperty.call(labels,charge))throw Error('Jenis biaya struk tidak dikenal.');
+  const amount=Number(c.amount),bill=Number(s.total_bill),paid=Number(s.total_paid),remaining=Number(s.outstanding_balance),refund=Number(s.refund_total??0),net=bill-remaining;
+  if(![amount,bill,paid,remaining,refund].every(n=>Number.isSafeInteger(n)&&n>=0)||amount<=0||remaining>bill)throw Error('Nominal snapshot struk belum valid.');
+  if(s.total_paid_basis==='gross'?paid-refund!==net:s.total_paid_basis==='net'?paid!==net:paid!==net&&paid-refund!==net)throw Error('Total pembayaran/refund snapshot tidak cocok.');
+  const full=remaining===0&&['PAID','PAID IN FULL'].includes(s.payment_status);
+  const priorDp=history.filter(h=>['dp','DEPOSIT'].includes(h.kind)).reduce((n,h)=>n+Number(h.amount),0);
+  if(!Number.isSafeInteger(priorDp)||priorDp<0)throw Error('Nominal DP tidak valid.');
+  const title=charge?labels[charge]:!booking?'CHECK-IN':full&&!history.length?'BOOKING LUNAS':dp?'BOOKING DP':full&&priorDp>0?'PELUNASAN BOOKING':'BOOKING';
+  const display=(v:unknown)=>v===null||v===undefined||String(v).trim()===''?'-':String(v);
+  const pair=(k:string,v:unknown)=>row(k,display(v));
+  const cost=(k:string,v:number,zero=false)=>{if(!Number.isSafeInteger(v)||v<0)throw Error('Nominal rincian tidak valid.');return pair(k,zero&&v===0?'-':masterMoney(v));};
+  const time=(k:string,raw:unknown)=>{const t=masterTime(raw);return '<div class="master-time"><b>'+esc(k)+'</b><small>'+esc(t.date)+'</small><strong>'+esc(t.time)+'</strong></div>';};
+  let info=pair('Nama Tamu',guest.name??guest.full_name??s.guest_name);
+  if(!charge)info+=pair('No. WhatsApp',guest.phone??s.guest_phone);
+  info+=pair('Tipe Kamar',room.type)+pair('No. Kamar',room.number);
+  const ci=s.actual_check_in??s.scheduled_check_in,co=s.estimated_check_out??s.scheduled_check_out??s.actual_check_out;
+  let times=time('Check-in',ci)+time('Check-out',co),details='',scope='';
+  const same=compact&&('kind' in compact?compact.kind===charge:charge==='extra_guest');
+  const eventTotal=same?compact.chargeTotal:null;
+  if(!charge){
+    const eg=Number(s.extra_guest_charge??0),rt=Number(s.room_transfer_charge??0),et=Number(s.extend_charge??0),ot=Number(s.overtime_charge??0);
+    const season=String(s.day_mode??s.season??'').toLowerCase();
+    info+=pair('Paket',s.package)+pair('Season',season==='weekday'?'Weekday':season==='weekend'?'Weekend':'-')+pair('Jumlah Tamu',Number.isSafeInteger(s.guest_count)&&s.guest_count>0?s.guest_count+' Orang':'-');
+    details=cost('Harga Kamar',bill-eg-rt-et-ot)+cost('Tamu Tambahan',eg,true);
+    for(const [k,v] of [['Pindah Kamar',rt],['Extend',et],['Overtime',ot]] as const)if(v)details+=cost(k,v);
+    details+=cost('Total Tagihan',bill);
+    if(booking&&(dp||priorDp>0))details+=cost('DP Diterima',priorDp+(dp?amount:0));
+    if(booking&&!dp&&priorDp>0)details+=cost('Pelunasan',amount);
+    if(history.length||net!==amount||refund)details+=cost('Total Dibayar',net);
+    if(refund)details+=cost('Refund',refund);
+    details+=cost('Sisa Tagihan',remaining);
+    const other=history.filter(h=>!booking||!['dp','DEPOSIT'].includes(h.kind));
+    if(other.length)details+='<div class="master-history"><b>Riwayat pembayaran saat terbit</b>'+other.map(h=>cost(String(h.method??'Pembayaran'),Number(h.amount))).join('')+'</div>';
+  }else{
+    if(charge==='extra_guest'&&compact&&!('kind' in compact)){
+      info+=pair('Tamu sebelumnya',(compact.currentGuestCount-compact.addedCount)+' Orang')+pair('Tamu tambahan',compact.addedCount+' Orang')+pair('Jumlah tamu sekarang',compact.currentGuestCount+' Orang');
+      const n=Math.max(compact.currentGuestCount-2,0)-Math.max(compact.currentGuestCount-compact.addedCount-2,0);
+      info+=pair('Tarif per orang',n>0&&Number.isSafeInteger(compact.chargeTotal/n)?masterMoney(compact.chargeTotal/n):'-');
+    }
+    if(charge==='extend'){
+      const x=compact&&'kind' in compact?compact:undefined;
+      info+=pair('Paket sebelumnya',s.package)+pair('Paket tambahan',x?.extendPackage);
+      const m=x?.previousDeadline?Math.floor((Date.parse(x.newDeadline)-Date.parse(x.previousDeadline))/60000):0;
+      info+=pair('Durasi tambahan',Number.isFinite(m)&&m>0?Math.floor(m/60)+' Jam '+m%60+' Menit':'-');
+      times=time('Check-out Lama',x?.previousDeadline)+time('Check-out Baru',x?.newDeadline??co);
+    }
+    if(charge==='overtime'){
+      const x=compact&&'kind' in compact?compact:undefined;
+      const deadline=x?.newDeadline??co;
+      const m=typeof deadline==='string'?Math.floor((Date.parse(c.created_at)-Date.parse(deadline))/60000):NaN;
+      info+=pair('Keterlambatan',Number.isFinite(m)&&m>=0?m+' Menit':'-')+pair('Toleransi','15 Menit')+pair('Overtime tertagih',eventTotal!==null&&eventTotal%50000===0?eventTotal/50000+' Jam':'-')+cost('Tarif per jam',50000);
+      times=time('Check-out',deadline)+time('Waktu Overtime',c.created_at);
+    }
+    if(charge==='room_transfer')info+=pair('Kamar asal',s.room_transfer?.source_room)+pair('Kamar tujuan',s.room_transfer?.target_room);
+    details=cost(({extra_guest:'Tamu Tambahan',room_transfer:'Biaya Pindah Kamar',extend:'Biaya Extend',overtime:'Biaya Overtime'} as Record<string,string>)[charge]!,amount);
+    if(eventTotal!==null&&eventTotal!==amount)details+=cost('Total biaya tambahan',eventTotal);
+    scope='Bukti pembayaran ini saja, bukan pelunasan seluruh tagihan menginap.';
+    if(same&&compact.paymentCount>1)scope+=' Pembayaran terbagi menjadi '+compact.paymentCount+' struk.';
+  }
+  const status=charge?(eventTotal===amount&&refund===0?'PAID IN FULL':'PAYMENT RECEIVED'):full?'PAID IN FULL':dp&&refund===0?'DOWN PAYMENT':display(s.payment_status);
+  const issued=masterTime(c.created_at),copyNo=Number(data.print_no);
+  const copy=Number.isInteger(copyNo)&&copyNo>1?'<b class="copy">SALINAN '+(copyNo-1)+'/COPY '+(copyNo-1)+'</b>':'';
+  return '<article class="receipt"><div class="master-ticket">'+
+    (s.is_test_print===true?'<div class="test-receipt-banner">TEST PRINT · DEMO<br>NOT A VALID RECEIPT</div>':'')+
+    '<header><img class="thermal-logo" src="'+esc(thermalLogo)+'" alt="Baturaden 25 Homestay — DAILY &amp; WEEKLY" width="1239" height="496" loading="eager" decoding="sync">'+copy+'</header>'+
+    '<hr><h1>BUKTI PEMBAYARAN<br>'+esc(title)+'</h1><div class="master-trx">'+esc(s.registration_number)+'</div><hr>'+info+
+    '<div class="master-times">'+times+'</div><h2 class="master-bar">DETAIL PEMBAYARAN</h2>'+details+
+    '<div class="master-total"><b>'+(history.length&&!charge?'DIBAYAR SAAT INI':'TOTAL DIBAYAR')+'</b><strong>'+esc(masterMoney(amount))+'</strong></div>'+
+    pair('Metode Pembayaran',String(c.method??'-').toUpperCase())+pair('Payment Status',status)+pair('Served by',s.served_by?.name)+
+    '<div class="master-meta">'+esc(issued.date+' · '+issued.time)+'<br>Ref: '+esc(s.payment_reference)+'</div>'+
+    (scope?'<p class="master-scope">'+esc(scope)+'</p>':'')+
+    '<section class="master-terms"><h2>CATATAN &amp; KETENTUAN</h2><p>• Pembayaran yang telah diterima <strong>tidak dapat dibatalkan atau dikembalikan.</strong></p><p>• Keterlambatan Check-out dapat dikenakan <strong>biaya overtime atau extend.</strong></p></section>'+
+    '<footer><strong>'+(booking?'Thank you for your booking':'Thank you for your visit')+'</strong><br>Jl. Baturaden Raya No. 25<br>Ciwastra - Kota Bandung<br><b>+62811669805</b><br>hello@baturaden25.com<br><small>Print #'+esc(data.print_no)+'</small></footer></div></article>';
+}
+
 export function openReceiptPrintWindow() {
   // Open synchronously on the user click, before any asynchronous RPC.
   // A blocked popup must not consume a receipt print-request number.
@@ -388,15 +481,32 @@ export async function openReceiptPrintPreview(
     .compact-stay-time .compact-paid{margin-top:2mm;padding:2mm 0;border-top:1px dashed #000;border-bottom:2px solid #000;font-size:12px;font-weight:800}
     .compact-stay-time .compact-note{font-size:8px;line-height:1.35;margin:1.5mm 0}
     .compact-stay-time footer{margin-top:1mm;border-top:0;padding-top:1mm}
-    .compact-stay-time footer strong{font-size:10px}`;
+    .compact-stay-time footer strong{font-size:10px}
+    @font-face{font-family:B25Roboto;src:url('/fonts/pdf/roboto-latin-400-normal.ttf') format('truetype');font-weight:400;font-display:swap}
+    @font-face{font-family:B25Roboto;src:url('/fonts/pdf/roboto-latin-700-normal.ttf') format('truetype');font-weight:700;font-display:swap}
+    @font-face{font-family:B25Lato;src:url('/fonts/pdf/Lato-Italic.ttf') format('truetype');font-style:italic;font-weight:400;font-display:swap}
+    @font-face{font-family:B25Lato;src:url('/fonts/pdf/Lato-BoldItalic.ttf') format('truetype');font-style:italic;font-weight:700;font-display:swap}
+    .master-ticket{width:44mm;margin:auto;font:10px/1.17 B25Roboto,Arial,sans-serif}
+    .master-ticket header{padding:0;gap:0}.master-ticket .thermal-logo{width:34mm;margin:0 auto .6mm}
+    .master-ticket hr{margin:.9mm 0}.master-ticket h1{font-size:12px;line-height:1.16;margin:.8mm 0 .4mm;letter-spacing:0}
+    .master-trx{text-align:center;font-weight:700;font-size:10px}
+    .master-ticket .row{grid-template-columns:minmax(0,1fr) minmax(0,1.14fr);gap:1mm;margin:.35mm 0}
+    .master-times{display:grid;grid-template-columns:1fr 1fr;gap:1mm;text-align:center;border-top:1px solid #000;border-bottom:1px solid #000;padding:1mm 0;margin:1mm 0}
+    .master-time b,.master-time small,.master-time strong{display:block}.master-time small{font-size:8px}.master-time strong{font-size:13px;line-height:1.25}
+    .master-bar{background:#000;color:#fff;text-align:center;padding:.7mm 0;margin:1mm 0 .6mm;font-size:10px;letter-spacing:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+    .master-total{border-top:1px dashed #000;border-bottom:1px solid #000;text-align:center;padding:1mm 0;margin:1mm 0;break-inside:avoid}
+    .master-total b,.master-total strong{display:block}.master-total strong{font-size:21px;line-height:1.1}
+    .master-meta,.master-scope,.master-history{font-size:8.5px;overflow-wrap:anywhere}.master-scope{margin:.6mm 0}
+    .master-history{margin-top:.8mm;border-top:1px dashed #000;padding-top:.6mm}
+    .master-terms{border-top:1px dashed #000;margin-top:1mm;padding-top:.5mm}.master-terms h2{font-size:10px;margin:.5mm 0}
+    .master-terms p{font:italic 9px/1.25 B25Lato,Arial,sans-serif;margin:.5mm 0}.master-terms strong{font-weight:700;font-style:italic}
+    .master-ticket footer{margin-top:1mm;padding-top:.8mm;font-size:9px;line-height:1.17}.master-ticket footer strong{font-size:10px}
+    `;
   popup.document.write(
     '<!doctype html><html><head><meta charset="utf-8"><title>Payment Receipt</title><style>' +
       css +
       "</style></head><body>" +
-      receipts.map(receipt => compact
-        ? ('kind' in compact ? compactStayTimeReceiptHtml(receipt, compact)
-            : compactExtraGuestReceiptHtml(receipt, compact))
-        : receiptHtml(receipt)).join("") +
+      receipts.map(receipt => masterReceiptHtml(receipt, compact)).join("") +
       "</body></html>",
   );
   popup.document.close();
