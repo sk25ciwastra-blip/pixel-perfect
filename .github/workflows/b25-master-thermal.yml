@@ -1,0 +1,57 @@
+name: B25 Master Thermal 58mm
+on:
+  pull_request:
+    paths:
+      - 'src/lib/receipt-print.ts'
+      - 'scripts/pos58-print-companion.ps1'
+      - 'scripts/pos58-gdi-demo.ps1'
+      - 'scripts/receipt-renderer-layout.test.cjs'
+      - '.github/workflows/b25-master-thermal.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: node --test scripts/receipt-renderer-layout.test.cjs scripts/pos58-physical-contract.test.cjs scripts/pos58-official-preview.test.cjs
+      - run: bunx tsc --noEmit
+      - run: bun run build
+  gdi-image-only:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile and render sample without printer
+        shell: powershell
+        run: |
+          $source = Get-Content 'scripts/pos58-gdi-demo.ps1' -Raw
+          $start = "Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'"
+          $tail = $source.Substring($source.IndexOf($start) + $start.Length)
+          Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition $tail.Substring(0,$tail.IndexOf("'@")) -ErrorAction Stop
+          $null=New-Item -ItemType Directory -Force artifacts
+          $logo=(Resolve-Path 'src/assets/receipt-thermal-logo-monochrome.png').Path
+          $tab=[char]9
+          foreach($title in 'CHECK-IN','BOOKING DP','BOOKING LUNAS','PELUNASAN BOOKING','EXTEND','OVERTIME','PINDAH KAMAR','TAMBAH TAMU') {
+            $lines=@('@MASTER1',("C"+$tab+"BUKTI PEMBAYARAN"),("C"+$tab+$title),("C"+$tab+"SIM-TRX-001"),'S',("R"+$tab+"Tipe Kamar"+$tab+"Superior B"),("R"+$tab+"No. Kamar"+$tab+"04"),("B"+$tab+"DETAIL PEMBAYARAN"),("R"+$tab+"Pembayaran"+$tab+"Rp100.000"),'S',("C"+$tab+"TOTAL DIBAYAR"),("A"+$tab+"Rp100.000"),'S',("R"+$tab+"Metode Pembayaran"+$tab+"CASH"),("R"+$tab+"Payment Status"+$tab+"PAYMENT RECEIVED"),'N',("F"+$tab+"Thank you for your visit"))
+            $out=Join-Path (Resolve-Path artifacts).Path ($title.Replace(' ','-')+'.png')
+            [Pos58GdiDemo]::RenderMasterPreviewImage($logo,$out,$lines)
+            $img=[Drawing.Image]::FromFile($out);try{if($img.Width -ne 352 -or $img.VerticalResolution -lt 202){throw 'Wrong bitmap geometry'}}finally{$img.Dispose()}
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: B25-master-thermal-image-only
+          path: artifacts/*.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: B25-POS58-master-renderer-update
+          path: |
+            scripts/pos58-print-companion.ps1
+            scripts/pos58-gdi-demo.ps1
+            DOKUMEN_PROYEK/MASTER_STRUK_58MM_20261218.md

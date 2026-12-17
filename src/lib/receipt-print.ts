@@ -316,7 +316,7 @@ function masterTime(raw:unknown){
 }
 export function masterReceiptHtml(data:ReceiptPrintData,compact?:CompactExtraGuestPrint|CompactStayTimePrint){
   receiptHtml(data); // Preserve the original financial/template guards.
-  if(compact)('kind' in compact?compactStayTimeReceiptHtml(data,compact):compactExtraGuestReceiptHtml(data,compact));
+  if(compact)('kind' in compact ? compactStayTimeReceiptHtml(data,compact) : compactExtraGuestReceiptHtml(data,compact));
   const s=data.receipt_snapshot,c=s.current_payment??{},room=s.room??{},guest=s.guest??{};
   const history:JsonRecord[]=Array.isArray(s.payment_history)?s.payment_history:[];
   const labels:Record<string,string>={extra_guest:'TAMBAH TAMU',room_transfer:'PINDAH KAMAR',extend:'EXTEND',overtime:'OVERTIME'};

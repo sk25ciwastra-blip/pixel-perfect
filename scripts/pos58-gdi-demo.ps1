@@ -68,8 +68,107 @@ public static class Pos58GdiDemo
         return target;
     }
 
+
+    private static Bitmap RenderMasterReceipt(string logoPath,string[] details,string copyLabel,bool physicalPrint)
+    {
+        const int width=352;
+        using(var logo=Image.FromFile(logoPath))
+        using(var regular=new Font("Arial",7.6f))
+        using(var bold=new Font("Arial",7.6f,FontStyle.Bold))
+        using(var headline=new Font("Arial",9.5f,FontStyle.Bold))
+        using(var amount=new Font("Arial",16f,FontStyle.Bold))
+        using(var small=new Font("Arial",7.0f))
+        using(var italic=new Font("Arial",7.2f,FontStyle.Italic))
+        using(var emph=new Font("Arial",7.2f,FontStyle.Italic|FontStyle.Bold))
+        using(var mb=CreateReceiptBitmap(1,1))
+        using(var measure=Graphics.FromImage(mb))
+        using(var centered=new StringFormat{Alignment=StringAlignment.Center})
+        using(var right=new StringFormat{Alignment=StringAlignment.Far})
+        using(var words=(StringFormat)StringFormat.GenericTypographic.Clone())
+        {
+            words.FormatFlags|=StringFormatFlags.MeasureTrailingSpaces;
+            var paint=new List<Action<Graphics>>();
+            float y=6, lw=264, lh=lw*logo.Height/logo.Width, logoTop=y;
+            paint.Add(g=>g.DrawImage(logo,(width-lw)/2,logoTop,lw,lh));y+=lh+3;
+            Action<string,Font,StringFormat> line=(value,font,format)=>{
+                float h=(float)Math.Ceiling(measure.MeasureString(value,font,width-12,format).Height)+1;
+                var area=new RectangleF(6,y,width-12,h);
+                paint.Add(g=>g.DrawString(value,font,Brushes.Black,area,format));y+=h;
+            };
+            Action separator=()=>{
+                float sy=y+2;paint.Add(g=>g.DrawLine(Pens.Black,6,sy,width-6,sy));y+=5;
+            };
+            Action<string,string> row=(label,value)=>{
+                float leftWidth=158,rightWidth=width-18-leftWidth;
+                float h=(float)Math.Ceiling(Math.Max(measure.MeasureString(label,regular,(int)leftWidth).Height,
+                    measure.MeasureString(value,bold,(int)rightWidth,right).Height))+1;
+                var l=new RectangleF(6,y,leftWidth,h);var r=new RectangleF(12+leftWidth,y,rightWidth,h);
+                paint.Add(g=>{g.DrawString(label,regular,Brushes.Black,l);g.DrawString(value,bold,Brushes.Black,r,right);});y+=h;
+            };
+            Action<string,string> term=(prefix,important)=>{
+                float cursor=6,lineHeight=(float)Math.Ceiling(italic.GetHeight(measure))+2;
+                foreach(var part in new[]{new KeyValuePair<string,Font>(prefix,italic),new KeyValuePair<string,Font>(important,emph)}){
+                    foreach(string word in part.Key.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries)){
+                        string value=word+" ";Font font=part.Value;
+                        float w=measure.MeasureString(value,font,1000,words).Width;
+                        if(cursor+w>width-6&&cursor>6){cursor=6;y+=lineHeight;}
+                        float tx=cursor,ty=y;
+                        paint.Add(g=>g.DrawString(value,font,Brushes.Black,new PointF(tx,ty),words));cursor+=w;
+                    }
+                }
+                y+=lineHeight;
+            };
+            if(!physicalPrint)line("PRATINJAU - BELUM DICETAK",small,centered);
+            if(!String.IsNullOrEmpty(copyLabel))line(copyLabel,bold,centered);
+            separator();
+            for(int i=1;i<details.Length;i++){
+                string[] fields=details[i].Split('\t');
+                string kind=fields[0],value=fields.Length>1?fields[1]:"";
+                switch(kind){
+                    case "R":if(fields.Length!=3)throw new InvalidOperationException("Master row invalid.");row(value,fields[2]);break;
+                    case "S":separator();break;
+                    case "C":line(value,i<=3?headline:bold,centered);break;
+                    case "T":line(value,bold,centered);break;
+                    case "A":line(value,amount,centered);break;
+                    case "M":line(value,small,StringFormat.GenericDefault);break;
+                    case "B":
+                        float bh=(float)Math.Ceiling(measure.MeasureString(value,bold,width-16,centered).Height)+5;
+                        var bar=new RectangleF(6,y,width-12,bh);var txt=new RectangleF(8,y+2,width-16,bh-2);
+                        paint.Add(g=>{g.FillRectangle(Brushes.Black,bar);g.DrawString(value,bold,Brushes.White,txt,centered);});
+                        y+=bh+3;break;
+                    case "N":
+                        separator();line("CATATAN & KETENTUAN",bold,StringFormat.GenericDefault);
+                        term("\u2022 Pembayaran yang telah diterima","tidak dapat dibatalkan atau dikembalikan.");
+                        term("\u2022 Keterlambatan Check-out dapat dikenakan","biaya overtime atau extend.");
+                        separator();break;
+                    case "F":
+                        line(value,bold,centered);line("Jl. Baturaden Raya No. 25",small,centered);
+                        line("Ciwastra - Kota Bandung",small,centered);line("+62811669805",bold,centered);
+                        line("hello@baturaden25.com",small,centered);break;
+                    default:throw new InvalidOperationException("Master layout token invalid.");
+                }
+            }
+            using(var rendered=CreateReceiptBitmap(width,(int)Math.Ceiling(y)+8)){
+                using(var graphics=Graphics.FromImage(rendered)){
+                    graphics.Clear(Color.White);
+                    graphics.TextRenderingHint=System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
+                    foreach(var draw in paint)draw(graphics);
+                }
+                return TrimVerticalWhitespace(rendered);
+            }
+        }
+    }
+
+    // Test-only bitmap output: does not instantiate PrintDocument or access a printer.
+    public static void RenderMasterPreviewImage(string logoPath,string output,string[] details){
+        using(var image=RenderMasterReceipt(logoPath,details,"",false))
+            image.Save(output,System.Drawing.Imaging.ImageFormat.Png);
+    }
+
     private static Bitmap RenderReceipt(string logoPath, string[] details, string copyLabel, bool officialPreview, bool physicalPrint)
     {
+        if (officialPreview && details.Length>0 && details[0]=="@MASTER1")
+            return RenderMasterReceipt(logoPath,details,copyLabel,physicalPrint);
         const int width = 352;
         using (var logo = Image.FromFile(logoPath))
         using (var regular = new Font("Arial", 8.5f))

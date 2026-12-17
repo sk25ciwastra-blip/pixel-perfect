@@ -295,71 +295,99 @@ function Open-PrintReservation($directory, $data) {
     }
 }
 
+
+# All master tokens below are generated locally AFTER the signed package is verified.
+# The wire format, authorization, keys, replay journal and driver are unchanged.
+function Master-Token($kind,$value) { return (@($kind,$value) -join [char]9) }
+function Master-Row($label,$value) { return (@('R',$label,$value) -join [char]9) }
+function Master-Money($value) { return ('Rp' + ([long]$value).ToString('N0',$culture)) }
+function Master-Time($value) {
+    if (-not $value) { return '-' }
+    $t = [DateTimeOffset]::Parse($value,[Globalization.CultureInfo]::InvariantCulture).ToOffset([TimeSpan]::FromHours(7))
+    return ($t.ToString('dddd, dd MMM yyyy',$culture) + ' ' + $t.ToString('HH.mm') + ' WIB')
+}
+function Get-MasterReceiptLines($data) {
+    $payment=$data.current_payment
+    $charge=[string]$payment.charge_kind
+    $booking=$data.transaction_type -ceq 'BOOKING'
+    $paid=$data.outstanding_balance -eq 0 -and $data.payment_status -cin @('PAID','PAID IN FULL')
+    $dp=$payment.kind -cin @('dp','DEPOSIT')
+    $priorDp=0
+    foreach($h in @($data.payment_history)){if($h.kind -cin @('dp','DEPOSIT')){$priorDp+=$h.amount}}
+    $title=if(-not $booking){'CHECK-IN'}elseif($paid -and @($data.payment_history).Count -eq 0){'BOOKING LUNAS'}elseif($dp){'BOOKING DP'}elseif($paid -and $priorDp -gt 0){'PELUNASAN BOOKING'}else{'BOOKING'}
+    $titles=@{extra_guest='TAMBAH TAMU';room_transfer='PINDAH KAMAR';extend='EXTEND';overtime='OVERTIME'}
+    if($charge){$title=$titles[$charge]}
+    $lines=@('@MASTER1',(Master-Token C 'BUKTI PEMBAYARAN'),(Master-Token C $title),(Master-Token C $data.transaction_number),'S')
+    $lines+=Master-Row 'Nama Tamu' '-'
+    if(-not $charge){$lines+=Master-Row 'No. WhatsApp' '-'}
+    $lines+=Master-Row 'Tipe Kamar' $data.room_type
+    $lines+=Master-Row 'No. Kamar' $data.room
+    if(-not $charge){
+        $lines+=Master-Row 'Paket' $data.package_name
+        $lines+=Master-Row 'Season' '-'
+        $lines+=Master-Row 'Jumlah Tamu' '-'
+    }elseif($charge -ceq 'extra_guest'){
+        $lines+=Master-Row 'Tamu sebelumnya' '-'
+        $lines+=Master-Row 'Tamu tambahan' '-'
+        $lines+=Master-Row 'Jumlah tamu sekarang' '-'
+    }elseif($charge -ceq 'extend'){
+        $lines+=Master-Row 'Paket sebelumnya' $data.package_name
+        $lines+=Master-Row 'Paket tambahan' '-'
+        $lines+=Master-Row 'Check-out Lama' '-'
+    }elseif($charge -ceq 'overtime'){
+        $lines+=Master-Row 'Toleransi' '15 Menit'
+        $lines+=Master-Row 'Tarif per jam' (Master-Money 50000)
+    }elseif($charge -ceq 'room_transfer'){
+        $lines+=Master-Row 'Kamar asal' '-'
+        $lines+=Master-Row 'Kamar tujuan' '-'
+    }
+    $lines+='S'
+    $lines+=Master-Token C 'Check-in'
+    $lines+=Master-Token T (Master-Time $data.check_in)
+    $lines+=Master-Token C 'Check-out'
+    $lines+=Master-Token T (Master-Time $data.check_out)
+    $lines+=Master-Token B 'DETAIL PEMBAYARAN'
+    if($charge){
+        $label=@{extra_guest='Tamu Tambahan';room_transfer='Biaya Pindah Kamar';extend='Biaya Extend';overtime='Biaya Overtime'}[$charge]
+        $lines+=Master-Row $label (Master-Money $payment.amount)
+    }else{
+        $base=$data.total_bill-$data.extra_guest_charge-[long]$data.room_transfer_charge-[long]$data.extend_charge-[long]$data.overtime_charge
+        if($base -lt 0){throw 'Rincian tagihan snapshot tidak cocok.'}
+        $lines+=Master-Row 'Harga Kamar' (Master-Money $base)
+        $lines+=Master-Row 'Tamu Tambahan' $(if($data.extra_guest_charge -gt 0){Master-Money $data.extra_guest_charge}else{'-'})
+        foreach($spec in @(@{Key='room_transfer_charge';Label='Pindah Kamar'},@{Key='extend_charge';Label='Extend'},@{Key='overtime_charge';Label='Overtime'})){
+            if($data.($spec.Key) -gt 0){$lines+=Master-Row $spec.Label (Master-Money $data.($spec.Key))}
+        }
+        $lines+=Master-Row 'Total Tagihan' (Master-Money $data.total_bill)
+        if($booking -and ($dp -or $priorDp -gt 0)){$lines+=Master-Row 'DP Diterima' (Master-Money ($priorDp+$(if($dp){$payment.amount}else{0})))}
+        if($booking -and -not $dp -and $priorDp -gt 0){$lines+=Master-Row 'Pelunasan' (Master-Money $payment.amount)}
+        if(@($data.payment_history).Count -gt 0 -or $data.total_paid -ne $payment.amount -or $data.refund_total -gt 0){$lines+=Master-Row 'Total Dibayar' (Master-Money $data.total_paid)}
+        if($data.refund_total -gt 0){$lines+=Master-Row 'Refund' (Master-Money $data.refund_total)}
+        $lines+=Master-Row 'Sisa Tagihan' (Master-Money $data.outstanding_balance)
+    }
+    $lines+='S'
+    $lines+=Master-Token C $(if(-not $charge -and @($data.payment_history).Count -gt 0){'DIBAYAR SAAT INI'}else{'TOTAL DIBAYAR'})
+    $lines+=Master-Token A (Master-Money $payment.amount)
+    $lines+='S'
+    $lines+=Master-Row 'Metode Pembayaran' $payment.method.ToUpperInvariant()
+    $status=if($charge){'PAYMENT RECEIVED'}elseif($paid){'PAID IN FULL'}elseif($dp -and -not $data.refund_total){'DOWN PAYMENT'}else{$data.payment_status}
+    $lines+=Master-Row 'Payment Status' $status
+    $lines+=Master-Row 'Served by' '-'
+    $lines+=Master-Token M (Master-Time $payment.created_at)
+    $lines+=Master-Token M ('Ref: '+$data.payment_reference)
+    if($charge){$lines+=Master-Token M 'Bukti pembayaran ini saja, bukan pelunasan seluruh tagihan menginap.'}
+    $lines+=Master-Token M ('Print #'+$data.print_no)
+    $lines+='N'
+    $lines+=Master-Token F $(if($booking){'Thank you for your booking'}else{'Thank you for your visit'})
+    return $lines
+}
+
 function Invoke-DemoRender($data, [switch]$Submit, [string]$OutputPath) {
     $previewMode = Test-PackagePreviewOnly $data
     if ($previewMode -and $Submit) { throw 'Preview Only: pengiriman fisik dinonaktifkan.' }
     if ($data.schema -cin @('pos58-official-preview-v1','pos58-official-print-v1')) {
         $copy = if ($data.print_no -gt 1) { 'SALINAN ' + ($data.print_no - 1) } else { '' }
-        $payment = $data.current_payment
-        $checkoutText = if ($data.check_out) { $data.check_out } else { 'Tidak tercatat' }
-        if ($data.layout -ceq 'compact_charge') {
-            $labels = @{ extra_guest = 'TAMBAH TAMU'; extend = 'EXTEND'; overtime = 'OVERTIME' }
-            $lines = @(
-                "BUKTI $($labels[$payment.charge_kind])",
-                "No. transaksi: $($data.transaction_number)", "Referensi: $($data.payment_reference)",
-                "Kamar $($data.room) - $($data.room_type)",
-                "Waktu bayar: $($payment.created_at)",
-                "DIBAYAR - $($payment.method): Rp $($payment.amount.ToString('N0',$culture))",
-                "Pembayaran ini saja, bukan total kamar.", "Nomor cetak: $($data.print_no)"
-            )
-            if ($payment.charge_kind -ceq 'extend' -and $data.check_out) {
-                $lines += "Check-out snapshot: $($data.check_out)"
-            }
-        } else {
-        # Presentation only. All financial values, signed snapshots and print/copy guards unchanged.
-        $title = 'PEMBAYARAN BOOKING'
-        if ($data.transaction_type -ceq 'WALK_IN') { $title = 'BUKTI CHECK-IN' }
-        elseif ($data.payment_status -cin @('PAID','PAID IN FULL') -and @($data.payment_history).Count -eq 0) { $title = 'BOOKING LUNAS' }
-        elseif ($payment.kind -cin @('DEPOSIT','dp')) { $title = 'BOOKING DP' }
-        elseif ($data.payment_status -cin @('PAID','PAID IN FULL') -and @($data.payment_history | Where-Object { $_.kind -cin @('DEPOSIT','dp') }).Count -gt 0) { $title = 'PELUNASAN BOOKING' }
-        if ('charge_kind' -cin @($payment.PSObject.Properties.Name)) {
-            $titles = @{ extra_guest = 'BUKTI TAMBAH TAMU'; room_transfer = 'BUKTI PINDAH KAMAR'; extend = 'BUKTI EXTEND'; overtime = 'BUKTI OVERTIME' }
-            if ($titles.ContainsKey($payment.charge_kind)) { $title = $titles[$payment.charge_kind] }
-        }
-        $lines = @(
-            $title,
-            "No. transaksi: $($data.transaction_number)", "Registrasi: $($data.registration_number)",
-            "Referensi: $($data.payment_reference)", "Jenis: $($data.transaction_type)",
-            "Kamar $($data.room) - $($data.room_type)", "Paket: $($data.package_name)",
-            "Check-in: $($data.check_in)", "Check-out snapshot: $checkoutText",
-            "Pembayaran: $($payment.kind) - $($payment.method)",
-            "Nominal: Rp $($payment.amount.ToString('N0',$culture))", "Waktu bayar: $($payment.created_at)",
-            "Total tagihan: Rp $($data.total_bill.ToString('N0',$culture))",
-            "Total dibayar bersih: Rp $($data.total_paid.ToString('N0',$culture))",
-            "Sisa tagihan: Rp $($data.outstanding_balance.ToString('N0',$culture))",
-            "Tamu tambahan: Rp $($data.extra_guest_charge.ToString('N0',$culture))",
-            "Status: $($data.payment_status)", "Nomor cetak: $($data.print_no)"
-        )
-        foreach ($spec in @(
-            @{ Key = 'room_transfer_charge'; Label = 'Pindah Kamar' },
-            @{ Key = 'extend_charge'; Label = 'Extend' },
-            @{ Key = 'overtime_charge'; Label = 'Overtime' }
-        )) {
-            if ($spec.Key -cin @($data.PSObject.Properties.Name) -and $data.($spec.Key) -gt 0) {
-                $lines += "$($spec.Label): Rp $($data.($spec.Key).ToString('N0',$culture))"
-            }
-        }
-        if ('charge_kind' -cin @($payment.PSObject.Properties.Name)) {
-            $chargeLabels = @{ extra_guest = 'Tambah Tamu'; room_transfer = 'Pindah Kamar'; extend = 'Extend'; overtime = 'Overtime' }
-            $lines += "Jenis biaya: $($chargeLabels[$payment.charge_kind])"
-        }
-        if ('refund_total' -cin @($data.PSObject.Properties.Name)) {
-            $lines += "Refund: Rp $($data.refund_total.ToString('N0',$culture))"
-        }
-        foreach ($entry in $data.payment_history) {
-            $lines += "Riwayat: $($entry.kind) $($entry.method) Rp $($entry.amount.ToString('N0',$culture)) $($entry.created_at)"
-        }
-        }
+        $lines = @(Get-MasterReceiptLines $data)
         if ($data.schema -ceq 'pos58-official-print-v1' -and $Submit) {
             & $renderer -OfficialPrint -PrintOnce -ReceiptLines $lines -CopyLabel $copy -RequestId ([guid]$data.print_request_id)
         } else {
