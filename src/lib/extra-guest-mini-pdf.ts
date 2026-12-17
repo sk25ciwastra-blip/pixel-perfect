@@ -31,7 +31,7 @@ const formatRupiah = (amount: number) => new Intl.NumberFormat('id-ID', {
  * revalidation but downloads a separate compact document. It performs no
  * receipt issuance, printing, storage writes or financial mutations.
  */
-export async function downloadExtraGuestMiniPdf(input: ExtraGuestMiniPdfInput): {
+export async function downloadExtraGuestMiniPdf(input: ExtraGuestMiniPdfInput) {
   if (!input.transactionId || !input.transactionNumber ||
       extraGuestPaymentIds(input.paymentIds).length !== input.paymentIds.length ||
       !input.paymentIds.length || !Number.isSafeInteger(input.chargeTotal) || input.chargeTotal <= 0 ||

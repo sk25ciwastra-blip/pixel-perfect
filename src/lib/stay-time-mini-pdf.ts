@@ -31,7 +31,7 @@ const formatRupiah = (amount: number) => new Intl.NumberFormat('id-ID', {
 /** One-page A5 receipt for the NEW Overtime/Extend settlement only.
  * Uses existing authenticated Frontdesk/Owner and full-ledger digest checks.
  * This read-only renderer never recharges, issues or stores a receipt. */
-export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput): {
+export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput) {
   if (!input.transactionId || !input.transactionNumber ||
       stayTimePaymentIds(input.paymentIds).length !== input.paymentIds.length ||
       !input.paymentIds.length || input.paymentIds.length > 2 ||

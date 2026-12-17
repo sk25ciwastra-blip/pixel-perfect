@@ -25,7 +25,7 @@ const formatRupiah = (amount: number) => new Intl.NumberFormat('id-ID', {
 }).format(amount);
 
 /** One A5 payment proof for a committed room transfer, including split tender. */
-export async function downloadRoomTransferMiniPdf(input: RoomTransferMiniPdfInput): {
+export async function downloadRoomTransferMiniPdf(input: RoomTransferMiniPdfInput) {
   if (!input.roomTransferId || extraGuestPaymentIds(input.paymentIds).length!==input.paymentIds.length) throw Error('Referensi Pindah Kamar belum lengkap.');
   const document=await loadPaymentConfirmation(input.transactionId,supabase);
   const history=selectSupplementalPayments(document,{...input,kind:'room_transfer'});

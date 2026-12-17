@@ -75,12 +75,12 @@ export function PindahKamarBerhasil({ transfer, onClose }: {
     let popup:Window|null=null;
     try{
       const route=pos58GdiRoute();
-      const folder=route?selectPos58Inbox():null;
+      const folder=route?await selectPos58Inbox():null;
       if(!route)popup=openReceiptPrintWindow();
       const doc=await loadPaymentConfirmation(proof.transactionId,supabase);
       selectSupplementalPayments(doc,proof);await revalidatePaymentConfirmation(doc,supabase);
       if(!active.current)throw Error('Akses berubah; cetak dibatalkan.');
-      if(route&&folder){const handle=await folder;if(!active.current)throw Error('Akses berubah; cetak dibatalkan.');
+      if(route&&folder){const handle=folder;if(!active.current)throw Error('Akses berubah; cetak dibatalkan.');
         if(route==='physical')await openPos58OfficialPrint(proof.paymentIds,handle);
         else await openPos58OfficialPreview(proof.paymentIds,handle);
       }else if(popup)await printReceiptBatch(proof.paymentIds,popup,keys.current);
@@ -94,7 +94,7 @@ export function PindahKamarBerhasil({ transfer, onClose }: {
       ? 'Booking berhasil dipindahkan ke kamar tujuan.'
       : 'Tamu telah dipindahkan ke kamar tujuan.'}
     number={transfer.transactionNumber}
-    onClose={onClose}>
+    onClose={()=>{if(!inFlight.current)onClose();}}>
     <dl className="cib-details">
       <div className="cib-row"><BedDouble /><dt>Kamar Asal</dt><span>:</span><dd>{transfer.sourceRoomNumber}</dd></div>
       <div className="cib-row"><ArrowLeftRight /><dt>Kamar Tujuan</dt><span>:</span><dd>{transfer.destinationRoomNumber}</dd></div>
