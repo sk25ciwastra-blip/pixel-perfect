@@ -88,7 +88,8 @@ jobs:
               if(-not $lastInk){throw 'Unexpected extra blank rows after footer'}
               if($lines[5] -cne 'S'){throw 'Missing separator token after date'}
               $divider=$false
-              for($y=0;$y -lt 280;$y++){
+              # The new payment timestamp increases header height; check the top 400 native dots only.
+              for($y=0;$y -lt 400;$y++){
                 if($img.GetPixel(6,$y).ToArgb() -eq [Drawing.Color]::Black.ToArgb() -and $img.GetPixel(345,$y).ToArgb() -eq [Drawing.Color]::Black.ToArgb() -and $img.GetPixel(6,$y+1).ToArgb() -eq [Drawing.Color]::Black.ToArgb() -and $img.GetPixel(345,$y+1).ToArgb() -eq [Drawing.Color]::Black.ToArgb()){$divider=$true;break}
               }
               if(-not $divider){throw 'ID divider not visible at native resolution'}
