@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'src/lib/payment-confirmation*.ts'
+      - 'src/lib/payment-proof-master-a5.ts'
+      - 'public/fonts/pdf/**'
       - 'src/lib/*mini-pdf.ts'
       - 'src/lib/payment-history-proof.ts'
       - 'scripts/b25-receipt-visual-fixtures.test.ts'
@@ -29,13 +31,13 @@ jobs:
             pdftoppm -r 160 -png -singlefile "$pdf" "${pdf%.pdf}"
             pdftotext "$pdf" "${pdf%.pdf}.txt"
             grep -q 'hello@baturaden25.com' "${pdf%.pdf}.txt"
-            grep -q '0811669805' "${pdf%.pdf}.txt"
+            grep -Fq '+62811669805' "${pdf%.pdf}.txt"
             if grep -q '0811669505' "${pdf%.pdf}.txt"; then exit 1; fi
           done
-          test "$(find artifacts/b25-receipt-preview -name '*.pdf' | wc -l)" -eq 8
+          test "$(find artifacts/b25-receipt-preview -name '*.pdf' | wc -l)" -eq 9
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: b25-eight-receipt-previews-synthetic
+          name: b25-nine-receipt-previews-synthetic
           path: artifacts/b25-receipt-preview/
           retention-days: 14

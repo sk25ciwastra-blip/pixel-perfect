@@ -7,14 +7,14 @@ export type ConfirmationTransaction = Pick<Tables['transactions']['Row'],
   'id' | 'transaction_number' | 'status' | 'guest_id' | 'room_id' | 'package_id' |
   'price_snapshot' | 'base_price_snapshot' | 'extra_guest_charge' | 'extra_guest_count' |
   'extra_guest_unit_price' | 'guest_count' | 'scheduled_check_in' | 'scheduled_check_out' |
-  'started_at' | 'ends_at' | 'checked_out_at' | 'updated_at'>;
+  'started_at' | 'ends_at' | 'checked_out_at' | 'updated_at'> & { day_mode?: string | null };
 export type ConfirmationPayment = Pick<Tables['payments']['Row'],
   'id' | 'transaction_id' | 'amount' | 'created_at' | 'kind' | 'method'> & { charge_event_id?: string | null; servedBy?: string | null };
 export type ConfirmationRefund = Pick<Tables['finance_refunds']['Row'],
   'id' | 'transaction_id' | 'amount' | 'created_at' | 'refund_method'>;
 export type ConfirmationInput = {
   transaction: ConfirmationTransaction;
-  guest: Pick<Tables['guests']['Row'], 'id' | 'full_name' | 'phone'>;
+  guest: Pick<Tables['guests']['Row'], 'id' | 'full_name' | 'phone'> & {address?: string};
   room: Pick<Tables['rooms']['Row'], 'id' | 'room_number' | 'room_type_id'>;
   roomType: Pick<Tables['room_types']['Row'], 'id' | 'name'>;
   package: Pick<Tables['packages']['Row'], 'id' | 'name' | 'time_mode'>;
@@ -113,7 +113,7 @@ export function buildPaymentConfirmation(input: ConfirmationInput) {
     return { id: entry.id, type: entry.type, date: confirmationDate(entry.created_at),
       kind: entry.label, method: entry.method, amount: value / 100,
       servedBy: entry.type==='payment' && 'servedBy' in entry ? entry.servedBy ?? null : null,
-      ...('chargeKind' in entry && entry.chargeKind ? {chargeKind: entry.chargeKind, chargeEventId: entry.charge_event_id} : {}) };
+      ...('chargeKind' in entry && entry.chargeKind ? {chargeKind: entry.chargeKind, chargeEventId: entry.charge_event_id, chargeEventAt: byCharge.get(entry.charge_event_id??'')?.created_at??null} : {}) };
   });
   if (!Number.isSafeInteger(paid) || !Number.isSafeInteger(refunded) || refunded > paid) {
     throw new Error('Total pembayaran/refund tidak konsisten.');
@@ -129,7 +129,8 @@ export function buildPaymentConfirmation(input: ConfirmationInput) {
     transactionId: t.id, transactionNumber: t.transaction_number, transactionStatus: t.status,
     origin: t.scheduled_check_in ? 'BOOKING' as const : 'WALK_IN' as const,
     generatedAt: confirmationDate(input.generatedAt), business: { ...input.business },
-    guest: { name: input.guest.full_name, phone: input.canReadGuestPhone ? input.guest.phone : null },
+    guest: { name: input.guest.full_name, phone: input.canReadGuestPhone ? input.guest.phone : null, address: input.canReadGuestPhone ? input.guest.address ?? '' : '' },
+    season: t.day_mode?.toLowerCase()==='weekday'?'Weekday':t.day_mode?.toLowerCase()==='weekend'?'Weekend':null,
     room: { number: input.room.room_number, type: input.roomType.name },
     package: { code: packageCodes[input.package.name] ?? '', name: input.package.name },
     guests: { total: t.guest_count, extra: t.extra_guest_count, unitPrice: unit / 100 },

@@ -67,9 +67,10 @@ test('A5 guest and stay-time supplements also have safe font fallback without by
   const { readFileSync } = require('node:fs');
   for (const path of ['src/lib/extra-guest-mini-pdf.ts', 'src/lib/stay-time-mini-pdf.ts']) {
     const src = readFileSync(path, 'utf8') as string;
-    expect(src).toMatch(/const \[regular, bold\] = fontBytes\s*\?/);
-    expect(src).toContain('StandardFonts.Helvetica');
-    expect(src).toContain('StandardFonts.HelveticaBold');
+    const master = readFileSync('src/lib/payment-proof-master-a5.ts','utf8') as string;
+    expect(src).toContain('generateMasterSupplementPdf(document,');
+    expect(master).toContain('StandardFonts.Helvetica');
+    expect(master).toContain('StandardFonts.HelveticaBold');
     expect(src).toContain('loadPaymentConfirmation(input.transactionId, supabase)');
     expect(src).toContain('revalidatePaymentConfirmation');
   }
@@ -113,28 +114,41 @@ test('official Daily & Weekly logo pinned by exact public Git blob and all proof
   expect(full).toContain("CONFIRMATION_EMAIL = 'hello@baturaden25.com'");
   for(const path of ['src/lib/extra-guest-mini-pdf.ts','src/lib/stay-time-mini-pdf.ts','src/lib/payment-history-proof.ts']) {
     const source=readFileSync(path,'utf8');
-    expect(source).toContain('CONFIRMATION_EMAIL');
+    expect(source.includes('CONFIRMATION_EMAIL') || (source.includes('generateMasterSupplementPdf') && readFileSync('src/lib/payment-proof-master-a5.ts','utf8').includes('hello@baturaden25.com'))).toBe(true);
   }
 });
 
 test('Owner-approved white paper, neutral ink, logo accent and separate feedback contacts',()=>{
   const {readFileSync}=require('node:fs');
   const main=readFileSync('src/lib/payment-confirmation-pdf.ts','utf8');
-  expect(main).toContain("CONFIRMATION_WHATSAPP_LABEL = 'Reservasi & Informasi (24 Jam)'");
+  expect(main).toContain("CONFIRMATION_WHATSAPP_LABEL = 'Reservasi & Informasi'");
   expect(main).toContain("CONFIRMATION_FEEDBACK_LABEL = 'Kritik & Saran'");
   expect(main).not.toContain('rgb(0.985, 0.99, 1)');
   for(const path of ['src/lib/extra-guest-mini-pdf.ts','src/lib/stay-time-mini-pdf.ts','src/lib/payment-history-proof.ts']){
     const source=readFileSync(path,'utf8');
-    expect(source).toContain('CONFIRMATION_WHATSAPP_LABEL');
-    expect(source).toContain('CONFIRMATION_FEEDBACK_LABEL');
+    const renderer = source.includes('generateMasterSupplementPdf') ? readFileSync('src/lib/payment-proof-master-a5.ts','utf8') : source;
+    expect(renderer.includes('CONFIRMATION_WHATSAPP_LABEL')||renderer.includes('Reservasi & Informasi')).toBe(true);
+    expect(renderer.includes('CONFIRMATION_FEEDBACK_LABEL')||renderer.includes('Kritik & Saran')).toBe(true);
     expect(source).not.toContain('rgb(0.995, 0.985, 0.96)');
   }
 });
 
-test('All PDF renderers use the exact summary logo size, not independently stretched assets',()=>{
+test('All PDF renderers retain the exact official logo proportions; approved A5 logo is smaller',()=>{
  const {readFileSync}=require('node:fs');
  const main=readFileSync('src/lib/payment-confirmation-pdf.ts','utf8');
  expect(main).toContain('CONFIRMATION_LOGO_HEIGHT = 58');
  expect(main).toContain('confirmationLogoSize(logo)');
- for(const path of ['src/lib/extra-guest-mini-pdf.ts','src/lib/stay-time-mini-pdf.ts','src/lib/payment-history-proof.ts'])expect(readFileSync(path,'utf8')).toMatch(/confirmationLogoSize\((image|logo)\)/);
+ const master=readFileSync('src/lib/payment-proof-master-a5.ts','utf8');
+ expect(master).toContain('lh*logo.width/logo.height');
+ for(const path of ['src/lib/extra-guest-mini-pdf.ts','src/lib/stay-time-mini-pdf.ts','src/lib/room-transfer-mini-pdf.ts'])expect(readFileSync(path,'utf8')).toContain('generateMasterSupplementPdf');
+ expect(readFileSync('src/lib/payment-history-proof.ts','utf8')).toMatch(/confirmationLogoSize\((image|logo)\)/);
+});
+
+test('optional Lato failure preserves six official fonts and retries only through asset loader',async()=>{
+ let fail=true;
+ const load=createPaymentConfirmationAssetLoader('logo',{...urls,termsItalic:'terms-i',termsBoldItalic:'terms-b'},async url=>{
+  if(url==='terms-i'&&fail)throw Error('optional missing');return new Uint8Array([url.length]);
+ });
+ const first=await load();expect(first.fontBytes?.regular).toBeInstanceOf(Uint8Array);expect(first.fontBytes?.termsItalic).toBeUndefined();
+ fail=false;const second=await load();expect(second.fontBytes?.termsItalic).toBeInstanceOf(Uint8Array);expect(await load()).toBe(second);
 });

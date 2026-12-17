@@ -1,4 +1,4 @@
-import type { ConfirmationFontBytes } from './payment-confirmation-pdf';
+import type { ConfirmationFontBytes, ConfirmationFontUrls } from './payment-confirmation-pdf';
 import { CONFIRMATION_FONTS, CONFIRMATION_LOGO } from './payment-confirmation-pdf';
 
 export type ConfirmationPdfAssets = {
@@ -23,7 +23,7 @@ export function isConfirmationFontFile(bytes: Uint8Array): boolean {
  * Failed font downloads are not cached; a later click may recover full typography. */
 export function createPaymentConfirmationAssetLoader(
   logoUrl: string,
-  fontUrls: Record<keyof ConfirmationFontBytes, string>,
+  fontUrls: ConfirmationFontUrls,
   fetchAsset: (url: string, errorText: string) => Promise<Uint8Array>,
 ) {
   let pending: Promise<ConfirmationPdfAssets> | null = null;
@@ -34,17 +34,18 @@ export function createPaymentConfirmationAssetLoader(
         fetchAsset(logoUrl, 'Logo resmi PDF tidak tersedia.'),
         Promise.allSettled(fonts.map(([, url]) => fetchAsset(url, 'Font PDF tidak tersedia.'))),
       ]).then(([logoPng, fontResults]) => {
-        if (fontResults.some(result => result.status !== 'fulfilled')) {
+        if (fontResults.some((result,index) => result.status !== 'fulfilled' && !fonts[index]![0].startsWith('terms'))) {
           // Don't leave the logo and usable PDF blocked by a single missing font.
           // Do not cache the fallback, so subsequent downloads retry the real fonts.
           pending = null;
           return { logoPng };
         }
+        if(fontResults.some(result=>result.status!=='fulfilled'))pending=null; // retry optional typography next time
         return {
           logoPng,
-          fontBytes: Object.fromEntries(fonts.map(([name], index) => [
-            name, (fontResults[index] as PromiseFulfilledResult<Uint8Array>).value,
-          ])) as ConfirmationFontBytes,
+          fontBytes: Object.fromEntries(fonts.flatMap(([name],index)=>{
+            const result=fontResults[index];return result?.status==='fulfilled'?[[name,result.value]]:[];
+          })) as ConfirmationFontBytes,
         };
       }).catch(error => {
         pending = null;

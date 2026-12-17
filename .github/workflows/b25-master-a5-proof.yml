@@ -1,0 +1,25 @@
+name: B25 Master A5 payment proof
+on:
+  pull_request:
+    paths:
+      - 'src/lib/payment-proof-master-a5.ts'
+      - 'src/lib/payment-confirmation*.ts'
+      - 'src/lib/*mini-pdf.ts'
+      - 'scripts/master-a5-payment-proof.test.ts'
+      - '.github/workflows/b25-master-a5-proof.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun test scripts/master-a5-payment-proof.test.ts scripts/payment-confirmation.test.ts
+      - run: bunx tsc --noEmit
+      - run: bun run build
