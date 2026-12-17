@@ -16,6 +16,7 @@ param(
     [Parameter(Mandatory, ParameterSetName='Inbox')][switch]$WatchInbox,
     [Parameter(ParameterSetName='Inbox')][switch]$ScanOnce,
     [Parameter(ParameterSetName='Inbox')][string]$InboxPath,
+    [Parameter(ParameterSetName='Inbox')][string]$DownloadsPath,
     [Parameter(Mandatory, ParameterSetName='Test')][switch]$SelfTest,
     [Parameter(ParameterSetName='Test')][guid]$ReplayTestId = [guid]::Empty
 )
@@ -416,18 +417,78 @@ function Invoke-DemoRender($data, [switch]$Submit, [string]$OutputPath) {
     & $renderer @options
 }
 
-function Receive-Pos58Inbox($folder, $state, [switch]$Once) {
+# Only completed, explicitly named receipt files are candidates; never recurse.
+function Get-Pos58DownloadsFolder($override) {
+    $path=$override
+    if (-not $path) {
+        $shell=Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -ErrorAction SilentlyContinue
+        $path=$shell.'{374DE290-123F-4565-9164-39C4925E467B}'
+        if (-not $path) { $path=Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Downloads' }
+    }
+    $path=[Environment]::ExpandEnvironmentVariables($path)
+    if ($path -notmatch '^[A-Za-z]:\\' -or -not (Test-Path -LiteralPath $path -PathType Container)) {
+        throw 'Folder Downloads lokal tidak ditemukan. Periksa lokasi unduhan Edge.'
+    }
+    return (Get-Item -LiteralPath $path).FullName
+}
+function Get-Pos58WatchFiles($folder,$downloads) {
+    $roots=@($folder)
+    if ($downloads -and $downloads -ine $folder) { $roots+=$downloads }
+    foreach ($root in $roots) {
+        foreach ($file in Get-ChildItem -LiteralPath $root -File -Filter 'baturaden-struk-*.pos58' -ErrorAction Stop) {
+            if ($file.Length -lt 1 -or $file.Length -gt 16000 -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+            if ($file.Name -cnotmatch '^baturaden-struk-(preview|resmi)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?: \([1-9][0-9]*\))?\.pos58$') { continue }
+            if ($root -ine $folder -and $file.Name -cnotmatch '^baturaden-struk-resmi-') { continue }
+            $file
+        }
+    }
+}
+function Get-Pos58FileStamp($file) {
+    return ('{0}:{1}:{2}' -f $file.Length,$file.CreationTimeUtc.Ticks,$file.LastWriteTimeUtc.Ticks)
+}
+function Initialize-Pos58Seen($folder,$downloads,$seen) {
+    $count=0
+    foreach ($file in Get-Pos58WatchFiles $folder $downloads) {
+        if ($file.Name -cmatch '^baturaden-struk-resmi-') {
+            $seen[$file.FullName]=Get-Pos58FileStamp $file
+            $count++
+        }
+    }
+    return $count
+}
+function Get-Pos58ReadyFiles($folder,$downloads,$seen,$observed,[switch]$Once) {
+    foreach ($file in Get-Pos58WatchFiles $folder $downloads) {
+        $stamp=Get-Pos58FileStamp $file
+        if ($seen[$file.FullName] -eq $stamp) { continue }
+        if (-not $Once -and $observed[$file.FullName] -ne $stamp) {
+            $observed[$file.FullName]=$stamp
+            continue
+        }
+        $seen[$file.FullName]=$stamp
+        $observed.Remove($file.FullName)
+        $file
+    }
+}
+
+function Receive-Pos58Inbox($folder,$state,$downloads,$seen,[switch]$Once) {
+    $observed=@{}
     for (;;) {
-        foreach ($file in Get-ChildItem -LiteralPath $folder -File -Filter 'baturaden-struk-*.pos58') {
-            if ($file.Length -lt 1 -or $file.Name -cnotmatch '^baturaden-struk-(preview|resmi)-[0-9a-f-]{36}\.pos58$' -or
-                ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
-            try { $package = Import-DemoData $file.FullName } catch { continue }
+        foreach ($file in Get-Pos58ReadyFiles $folder $downloads $seen $observed -Once:$Once) {
+            try { $package = Import-DemoData $file.FullName } catch {
+                Write-Warning "Paket ditolak ($($file.Name)): $($_.Exception.Message) Tidak mencetak."
+                continue
+            }
+            if (($file.Name -cmatch '^baturaden-struk-resmi-' -and $package.schema -cne 'pos58-official-print-v1') -or
+                ($file.Name -cmatch '^baturaden-struk-preview-' -and $package.schema -cne 'pos58-official-preview-v1')) {
+                Write-Warning "Jenis paket tidak sesuai nama file: $($file.Name). Tidak mencetak."
+                continue
+            }
             $requestId = ([guid]$package.print_request_id).ToString('D')
             if ($package.schema -ceq 'pos58-official-print-v1') {
                 if (-not $EnableOfficialPhysicalPrint -or $PreviewOnly) { continue }
                 $ledger = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Baturaden25\Pos58Official\journal'
-                try { Invoke-DemoRender $package } catch {
-                    Write-Warning "Printer resmi belum siap: $requestId. Tidak mencetak."
+                try { Invoke-DemoRender $package; Assert-DemoExpiry $package } catch {
+                    Write-Warning "Paket belum dikirim ke printer ($requestId): $($_.Exception.Message) Tidak mencetak."
                     continue
                 }
                 $reservation = $null
@@ -442,7 +503,7 @@ function Receive-Pos58Inbox($folder, $state, [switch]$Once) {
                         Write-Warning "Status cetak $requestId tidak pasti. Jangan klik ulang atau mengirim ulang otomatis."
                     }
                 } catch {
-                    Write-Warning "Permintaan $requestId sudah ditangani atau tidak dapat dicadangkan."
+                    Write-Warning "Permintaan $requestId tidak dikirim: $($_.Exception.Message) Jangan buat nomor cetak baru jika hasil sebelumnya belum pasti."
                 } finally { if ($reservation) { $reservation.Dispose() } }
                 continue
             }
@@ -489,15 +550,26 @@ if ($WatchInbox) {
     }
     $folder = [IO.Directory]::CreateDirectory($InboxPath).FullName
     $state = [IO.Directory]::CreateDirectory((Join-Path $folder '.preview-state')).FullName
+    $downloads=$null
+    $seen=@{}
+    if ($EnableOfficialPhysicalPrint -and -not $ScanOnce) { $downloads=Get-Pos58DownloadsFolder $DownloadsPath }
     if (-not $ScanOnce) {
+        $old=Initialize-Pos58Seen $folder $downloads $seen
         Add-Type -AssemblyName System.Windows.Forms
         Add-Type -AssemblyName System.Drawing
         [Windows.Forms.Clipboard]::SetText($folder)
         $mode = if ($EnableOfficialPhysicalPrint) { 'CETAK FISIK RESMI DIAKTIFKAN. Hanya paket bertanda tangan khusus cetak yang akan dikirim ke POS-58 (1).' }
             else { 'Preview Only: pengiriman fisik OFF.' }
-        [void][Windows.Forms.MessageBox]::Show("$mode`nFolder disalin. Pilih folder ini di browser: $folder", 'Pendamping POS58')
+        $message=$mode+[Environment]::NewLine+"Inbox: $folder"
+        if ($downloads) { $message += [Environment]::NewLine+"Downloads: $downloads" }
+        $message += [Environment]::NewLine+"$old paket resmi lama diabaikan saat startup. Klik OK sebelum membuat permintaan cetak baru."
+        [void][Windows.Forms.MessageBox]::Show($message,'Pendamping POS58')
+        Write-Host 'SIAP - Pendamping POS58 aktif.' -ForegroundColor Green
+        Write-Host "Inbox: $folder"
+        if ($downloads) { Write-Host "Downloads: $downloads" }
+        if ($old) { Write-Warning "$old paket resmi lama diabaikan. Jangan pindahkan atau cetak ulang paket lama." }
     }
-    Receive-Pos58Inbox $folder $state -Once:$ScanOnce
+    Receive-Pos58Inbox $folder $state $downloads $seen -Once:$ScanOnce
     return
 }
 

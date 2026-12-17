@@ -29,7 +29,7 @@ function ReceiptAction({ paymentIds, transactionNumber, label }: {
         const folder = await selectPos58Inbox();
         const ids = transactionNumber ? await receiptPaymentIds(transactionNumber) : paymentIds ?? [];
         await openPos58OfficialPrint(ids, folder);
-        setNotice('Unduhan paket struk resmi dimulai. Pastikan tersimpan di folder unduhan yang dipantau Pendamping POS58. Hasil fisik belum dikonfirmasi; jangan klik ulang jika belum pasti.');
+        setNotice('Paket struk resmi diunduh. Pendamping POS58 harus aktif dan memantau Downloads. Hasil fisik belum dikonfirmasi. Jika paket ditolak kedaluwarsa dan dipastikan belum dikirim ke printer, gunakan tombol yang sama pada tab ini setelah Pendamping siap.');
         return;
       }
       if (import.meta.env['VITE_POS58_OFFICIAL_PREVIEW_ENABLED'] === 'true') {
