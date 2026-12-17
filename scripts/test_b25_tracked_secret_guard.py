@@ -12,7 +12,7 @@ class GuardTests(unittest.TestCase):
             + "\nVITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_" + "a"*24
             + "\nSUPABASE_URL=https://example.supabase.co\nVITE_FEATURE_EXTRA_GUEST=false"), [])
     def test_receipt_public_boolean_only(self):
-        keys = ("VITE_FEATURE_RECEIPT_58MM", "VITE_FEATURE_RECEIPT_BACKEND_READY", "VITE_FEATURE_RECEIPT_OWNER_APPROVED")
+        keys = ("VITE_POS58_OFFICIAL_PHYSICAL_ENABLED", "VITE_FEATURE_RECEIPT_58MM", "VITE_FEATURE_RECEIPT_BACKEND_READY", "VITE_FEATURE_RECEIPT_OWNER_APPROVED")
         self.assertEqual(guard.env_errors("\n".join(k+'="true"' for k in keys)), [])
         for k in keys:
             self.assertTrue(guard.env_errors(k+"=not-a-boolean"))

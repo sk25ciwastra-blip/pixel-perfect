@@ -13,6 +13,7 @@ for prefix in ("", "VITE_"):
 for feature in ("COMBINED_PAYMENT", "EXTRA_GUEST"):
     for suffix in ("", "_BACKEND_READY", "_OWNER_APPROVED"):
         PUBLIC["VITE_FEATURE_" + feature + suffix] = r"(?:true|false)"
+PUBLIC["VITE_POS58_OFFICIAL_PHYSICAL_ENABLED"] = r"(?:true|false)"
 PUBLIC["VITE_FEATURE_RECEIPT_58MM"] = r"(?:true|false)"
 PUBLIC["VITE_FEATURE_RECEIPT_BACKEND_READY"] = r"(?:true|false)"
 PUBLIC["VITE_FEATURE_RECEIPT_OWNER_APPROVED"] = r"(?:true|false)"

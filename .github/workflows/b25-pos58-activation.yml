@@ -1,0 +1,49 @@
+name: B25 POS58 registered physical activation
+on:
+  pull_request:
+    paths:
+      - '.env'
+      - 'scripts/Siapkan-Pendamping-POS58*'
+      - '.github/workflows/b25-pos58-activation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: node --test scripts/pos58-physical-contract.test.cjs scripts/pos58-official-preview.test.cjs scripts/receipt-renderer-layout.test.cjs
+      - run: node scripts/no7g-checkout-training-receipt-gates.test.cjs
+      - run: python3 scripts/test_b25_tracked_secret_guard.py && python3 scripts/b25-tracked-secret-guard.py
+      - run: bunx tsc --noEmit
+      - run: bun run build
+  companion:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check PowerShell syntax without running setup or printing
+        shell: powershell
+        run: |
+          foreach($p in @('scripts/Siapkan-Pendamping-POS58.ps1','scripts/pos58-print-companion.ps1','scripts/pos58-gdi-demo.ps1')){
+            $tokens=$null; $errors=$null
+            $null=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $p).Path,[ref]$tokens,[ref]$errors)
+            if($errors.Count -gt 0){throw ($errors | Out-String)}
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: B25-POS58-Pendamping-Lengkap
+          path: |
+            scripts/Siapkan-Pendamping-POS58.cmd
+            scripts/Siapkan-Pendamping-POS58.ps1
+            scripts/Pendamping-POS58-Cetak-Resmi.cmd
+            scripts/pos58-print-companion.ps1
+            scripts/pos58-gdi-demo.ps1
+            src/assets/receipt-thermal-logo-monochrome.png
+            DOKUMEN_PROYEK/MASTER_STRUK_58MM_20261218.md
