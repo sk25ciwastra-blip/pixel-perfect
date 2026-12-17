@@ -27,7 +27,8 @@ assert.ok(booking.includes("isTraining ? 'check_in_training_booking' : 'check_in
 assert.ok(booking.includes('if (selectedRemaining > 0)'),'Full payment required');
 assert.ok(booking.includes("booking.status === 'booking' ? booking.scheduled_check_in : booking.started_at"));
 assert.ok(booking.includes("booking.status === 'booking' ? booking.scheduled_check_out : booking.status === 'check_out' ? booking.checked_out_at : booking.ends_at"));
-assert.ok(booking.includes('Batas Check-out dihitung dari waktu Check-in aktual'));
+assert.ok(booking.includes('Batas Check-out tetap mengikuti jadwal Booking'));
+assert.ok(dashboardModal.includes('Batas Check-out tetap mengikuti jadwal Booking'));
 assert.ok(deadline.includes("packageTimeMode === 'duration_midnight_cap'"));
 assert.ok(!deadline.includes("packageTimeMode === 'duration' || packageTimeMode"));
 assert.ok(deadline.includes('return actualDeadline ?? planned'));
@@ -40,5 +41,5 @@ assert.ok(migration.includes("IF NOT public.finance_is_booking_operator(auth.uid
 assert.ok(migration.includes("r.status = 'ready'"));
 assert.ok(migration.includes("status = 'occupied'"));
 assert.ok(!migration.includes('UPDATE public.payments'));
-assert.ok(proofTests.includes("P24 booked stay uses actual check-in plus 24 hours"));
-console.log('PASS: dashboard Booking action, secured check-in, full P12/P24 duration, cap/fixed windows preserved');
+assert.ok(proofTests.includes("P24 booked stay preserves agreed checkout"));
+console.log('PASS: secured Booking entrypoints, confirmed deadline notice, historical migration contract preserved');

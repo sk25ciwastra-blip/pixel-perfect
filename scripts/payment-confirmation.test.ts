@@ -74,18 +74,18 @@ test('old late ends_at cannot leak as deadline; fixed modes and checked_out_at r
   expect(buildPaymentConfirmation(input).times).toMatchObject({ checkoutDeadline: '12 Nov 2026, 16:00 WIB', actualCheckOut: '12 Nov 2026, 15:42 WIB' });
 });
 
-test('P24 booked stay uses actual check-in plus 24 hours in receipt; scheduled time stays history', () => {
+test('P24 booked stay preserves agreed checkout in receipt; actual arrival remains recorded', () => {
   const input = fixture();
   input.package.name = 'Paket 24 Jam';
   input.package.time_mode = 'duration';
   input.transaction.scheduled_check_in = '2026-12-03T07:00:00+07:00';
   input.transaction.scheduled_check_out = '2026-12-04T07:00:00+07:00';
   input.transaction.started_at = '2026-12-03T07:20:00+07:00';
-  input.transaction.ends_at = '2026-12-04T07:20:00+07:00';
+  input.transaction.ends_at = '2026-12-04T07:00:00+07:00';
   const result = buildPaymentConfirmation(input);
   expect(result.times.scheduledCheckOut).toBe('04 Dec 2026, 07:00 WIB');
   expect(result.times.actualCheckIn).toBe('03 Dec 2026, 07:20 WIB');
-  expect(result.times.checkoutDeadline).toBe('04 Dec 2026, 07:20 WIB');
+  expect(result.times.checkoutDeadline).toBe('04 Dec 2026, 07:00 WIB');
   expect(result.times.actualCheckOut).toBe('Not available');
 });
 
@@ -614,4 +614,16 @@ test('individual payment download revalidates access before saving, rejects fore
   denied=true;
   await expect(actions.downloadPayment('tx','p2')).rejects.toThrow('access denied');
   expect(saves).toBe(1);
+});
+
+test('P12 delayed Booking displays stored agreed deadline; valid later Extend remains stored', () => {
+  const input=fixture();
+  input.package.name='Paket 12 Jam'; input.package.time_mode='duration';
+  input.transaction.scheduled_check_in='2026-12-17T18:30:00+07:00';
+  input.transaction.scheduled_check_out='2026-12-18T06:30:00+07:00';
+  input.transaction.started_at='2026-12-17T20:09:54+07:00';
+  input.transaction.ends_at='2026-12-18T06:30:00+07:00';
+  expect(buildPaymentConfirmation(input).times.checkoutDeadline).toBe('18 Dec 2026, 06:30 WIB');
+  input.transaction.ends_at='2026-12-18T08:30:00+07:00';
+  expect(buildPaymentConfirmation(input).times.checkoutDeadline).toBe('18 Dec 2026, 08:30 WIB');
 });

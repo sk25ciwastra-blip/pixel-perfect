@@ -1,0 +1,29 @@
+name: B25 Booking agreed deadline regression
+on:
+  pull_request:
+    paths:
+      - 'supabase/pending/20261218_booking_lock_agreed_checkout.sql'
+      - 'scripts/booking-lock-agreed-checkout-pg.test.cjs'
+      - 'src/routes/booking.tsx'
+      - 'src/components/dashboard-booking-checkin.tsx'
+      - 'src/lib/transaction-checkout-deadline.ts'
+      - 'scripts/payment-confirmation.test.ts'
+      - '.github/workflows/b25-booking-agreed-deadline-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: npm install --prefix /tmp/BTRD25-pdf-db-test --no-save --no-package-lock --ignore-scripts @electric-sql/pglite@0.3.16
+      - run: node --test scripts/booking-lock-agreed-checkout-pg.test.cjs
+      - run: node scripts/booking-dashboard-p24-contract.test.cjs
+      - run: bun test scripts/payment-confirmation.test.ts
+      - run: bunx tsc --noEmit
+      - run: bun run build
