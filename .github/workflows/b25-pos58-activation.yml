@@ -25,7 +25,7 @@ jobs:
       - run: node --test scripts/pos58-physical-contract.test.cjs scripts/pos58-official-preview.test.cjs scripts/receipt-renderer-layout.test.cjs
       - run: node scripts/no7g-checkout-training-receipt-gates.test.cjs
       - run: python3 scripts/test_b25_tracked_secret_guard.py && python3 scripts/b25-tracked-secret-guard.py
-      - run: bun scripts/pos58-physical-contract.test.cjs
+      - run: bun test scripts/pos58-physical-contract.test.cjs
       - run: bunx tsc --noEmit
       - run: bun run build
   companion:
