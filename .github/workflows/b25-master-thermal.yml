@@ -64,8 +64,11 @@ jobs:
             if($lines[2].Split([char]9)[1] -cne $title){throw ('Wrong title '+$title)}
             if($lines.Count -gt 48){throw 'Master too long'}
             if($lines -contains 'N' -or ($lines -match 'bukan pelunasan seluruh tagihan|Status pembayaran hanya untuk biaya tambahan')){throw 'Removed receipt notes returned'}
-            if(-not ($lines -match 'Ref: SIM-PAY-001')){throw 'Payment reference missing'}
-            if($source -notmatch 'line\("Jl\. Baturaden Raya No\. 25",small,centered\)' -or $source -notmatch 'line\("WhatsApp \+62811669805",bold,centered\)' -or $source -notmatch 'i==3\?codeFont'){throw 'Compact master layout missing'}
+            if($lines -match 'Ref:|SIM-PAY-001'){throw 'Internal reference leaked into receipt'}
+            if($d.payment_reference -cne 'SIM-PAY-001'){throw 'Audit reference changed'}
+            if($lines[4] -cne (Master-Token H (Master-Time $d.current_payment.created_at))){throw 'Payment date missing below ID'}
+            if(-not ($lines -match 'Print #1')){throw 'Print number missing'}
+            if($source -notmatch 'line\("Jl\. Baturaden Raya No\. 25",small,centered\)' -or $source -notmatch 'line\("Kritik & Saran:",italic,centered\)' -or $source -notmatch 'line\("hello@baturaden25.com",italic,centered\)' -or $source -notmatch 'i==3\?codeFont'){throw 'Compact master layout missing'}
             if($d.current_payment.charge_kind -and ($lines -match 'Total Tagihan')){throw 'Supplemental leaked room bill'}
             $out=Join-Path (Resolve-Path artifacts).Path ($title.Replace(' ','-')+'.png')
             [Pos58GdiDemo]::RenderMasterPreviewImage($logo,$out,$lines)
@@ -78,7 +81,18 @@ jobs:
                 if($img.GetPixel(8,$y).R -eq 0 -and $img.GetPixel(343,$y).R -eq 0 -and $img.GetPixel(170,$y).R -eq 0){$bar=$true;break}
               }
               if(-not $bar){throw 'Payment bar missing'}
-              for($y=$img.Height-48;$y -lt $img.Height;$y++){for($x=0;$x -lt $img.Width;$x++){if($img.GetPixel($x,$y).R -ne 255){throw 'Bottom safety margin violated'}}}
+              # Exactly 24 blank rows after the final printed pixel, with an ID divider.
+              for($y=$img.Height-24;$y -lt $img.Height;$y++){for($x=0;$x -lt $img.Width;$x++){if($img.GetPixel($x,$y).ToArgb() -ne [Drawing.Color]::White.ToArgb()){throw 'Bottom safety margin violated'}}}
+              $lastInk=$false
+              for($x=0;$x -lt $img.Width;$x++){if($img.GetPixel($x,$img.Height-25).ToArgb() -ne [Drawing.Color]::White.ToArgb()){$lastInk=$true;break}}
+              if(-not $lastInk){throw 'Unexpected extra blank rows after footer'}
+              if($lines[5] -cne 'S'){throw 'Missing separator token after date'}
+              $divider=$false
+              # The new payment timestamp increases header height; check the top 400 native dots only.
+              for($y=0;$y -lt 400;$y++){
+                if($img.GetPixel(6,$y).ToArgb() -eq [Drawing.Color]::Black.ToArgb() -and $img.GetPixel(345,$y).ToArgb() -eq [Drawing.Color]::Black.ToArgb() -and $img.GetPixel(6,$y+1).ToArgb() -eq [Drawing.Color]::Black.ToArgb() -and $img.GetPixel(345,$y+1).ToArgb() -eq [Drawing.Color]::Black.ToArgb()){$divider=$true;break}
+              }
+              if(-not $divider){throw 'ID divider not visible at native resolution'}
             }finally{$img.Dispose()}
           }
       - uses: actions/upload-artifact@v4
@@ -92,3 +106,11 @@ jobs:
             scripts/pos58-print-companion.ps1
             scripts/pos58-gdi-demo.ps1
             DOKUMEN_PROYEK/MASTER_STRUK_58MM_20261218.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: B25-POS58-Part30-Final-Master
+          path: |
+            scripts/UPDATE-POS58-Part30.cmd
+            scripts/Pendamping-POS58-Cetak-Resmi.cmd
+            scripts/pos58-print-companion.ps1
+            scripts/pos58-gdi-demo.ps1

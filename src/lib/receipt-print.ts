@@ -385,13 +385,13 @@ export function masterReceiptHtml(data:ReceiptPrintData,compact?:CompactExtraGue
   return '<article class="receipt"><div class="master-ticket">'+
     (s.is_test_print===true?'<div class="test-receipt-banner">TEST PRINT · DEMO<br>NOT A VALID RECEIPT</div>':'')+
     '<header><img class="thermal-logo" src="'+esc(thermalLogo)+'" alt="Baturaden 25 Homestay — DAILY &amp; WEEKLY" width="1239" height="496" loading="eager" decoding="sync"><div class="master-address">Jl. Baturaden Raya No. 25</div>'+copy+'</header>'+
-    '<hr><h1>BUKTI PEMBAYARAN<br>'+esc(title)+'</h1><div class="master-trx">'+esc(s.registration_number)+'</div><hr>'+info+
+    '<hr><h1>BUKTI PEMBAYARAN<br>'+esc(title)+'</h1><div class="master-trx">'+esc(s.registration_number)+'</div><div class="master-issued">'+esc(issued.date+' '+issued.time)+'</div><hr class="master-id-divider">'+info+
     '<div class="master-times">'+times+'</div><h2 class="master-bar">DETAIL PEMBAYARAN</h2>'+details+
     '<div class="master-total"><b>'+(history.length&&!charge?'DIBAYAR SAAT INI':'TOTAL DIBAYAR')+'</b><strong>'+esc(masterMoney(amount))+'</strong></div>'+
     pair('Metode Pembayaran',String(c.method??'-').toUpperCase())+pair('Payment Status',status)+pair('Served by',s.served_by?.name)+
-    '<div class="master-meta">'+esc(issued.date+' · '+issued.time)+'<br>Ref: '+esc(s.payment_reference)+'</div>'+
+    '<div class="master-meta">Print #'+esc(data.print_no)+'</div>'+
     (scope?'<p class="master-scope">'+esc(scope)+'</p>':'')+
-    '<footer><strong>'+(booking?'Thank you for your booking':'Thank you for your visit')+'</strong><br><b>WhatsApp +62811669805</b><br>hello@baturaden25.com<br><small>Print #'+esc(data.print_no)+'</small></footer></div></article>';
+    '<footer><strong>'+(booking?'Thank you for your booking':'Thank you for your visit')+'</strong><br><em>Kritik &amp; Saran:</em><br><em>hello@baturaden25.com</em></footer></div></article>';
 }
 
 export function openReceiptPrintWindow() {
@@ -486,9 +486,10 @@ export async function openReceiptPrintPreview(
     @font-face{font-family:B25Lato;src:url('/fonts/pdf/Lato-BoldItalic.ttf') format('truetype');font-style:italic;font-weight:700;font-display:swap}
     .master-ticket{width:44mm;margin:auto;font:10px/1.17 B25Roboto,Arial,sans-serif}
     .master-ticket header{padding:0;gap:0}.master-ticket .thermal-logo{width:34mm;margin:0 auto .6mm}
-    .master-ticket hr{margin:.9mm 0}.master-ticket h1{font-size:12px;line-height:1.16;margin:.8mm 0 .4mm;letter-spacing:0}
+    .master-ticket hr{margin:.9mm 0}.master-ticket .master-id-divider{border:0;border-top:2px solid #000}.master-ticket h1{font-size:12px;line-height:1.16;margin:.8mm 0 .4mm;letter-spacing:0}
     .master-address{font-size:9px;line-height:1.15;text-align:center}
     .master-trx{text-align:center;font-family:'Courier New',monospace;font-weight:700;font-size:10px;letter-spacing:.35px}
+    .master-issued{text-align:center;font-size:9px;line-height:1.17;margin-top:.35mm}
     .master-ticket .row{grid-template-columns:minmax(0,1fr) minmax(0,1.14fr);gap:1mm;margin:.35mm 0}
     .master-times{display:grid;grid-template-columns:1fr 1fr;gap:1mm;text-align:center;border-top:1px solid #000;border-bottom:1px solid #000;padding:1mm 0;margin:1mm 0}
     .master-time b,.master-time small,.master-time strong{display:block}.master-time small{font-size:8px}.master-time strong{font-size:13px;line-height:1.25}
@@ -497,7 +498,7 @@ export async function openReceiptPrintPreview(
     .master-total b,.master-total strong{display:block}.master-total strong{font-size:21px;line-height:1.1}
     .master-meta,.master-scope,.master-history{font-size:8.5px;overflow-wrap:anywhere}.master-scope{margin:.6mm 0}
     .master-history{margin-top:.8mm;border-top:1px dashed #000;padding-top:.6mm}
-    .master-ticket footer{margin-top:1mm;padding-top:.8mm;font-size:9px;line-height:1.17}.master-ticket footer strong{font-size:10px}
+    .master-ticket footer{margin-top:1mm;padding-top:.8mm;font-size:9px;line-height:1.17}.master-ticket footer strong{font-size:10px}.master-ticket footer em{font-family:B25Lato,Arial,sans-serif;font-weight:400;font-style:italic;color:#000}
     `;
   popup.document.write(
     '<!doctype html><html><head><meta charset="utf-8"><title>Payment Receipt</title><style>' +
