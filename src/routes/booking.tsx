@@ -4,6 +4,7 @@ import { rpc } from "@/lib/data-live";
 import { openWhatsApp, whatsAppReservationRecipient, contextualTransactionDraft } from '@/lib/whatsapp';
 import { DetailTransaksi } from '@/components/detail-transaksi';
 import { PindahKamarBerhasil, type RoomTransferSuccess } from '@/components/pindah-kamar-berhasil';
+import { extraGuestPaymentIds } from '@/lib/extra-guest-receipt';
 import '@/components/tambah-tamu-reference.css';
 import '@/components/pindah-kamar-reference.css';
 import '@/components/transaksi-warm.css';
@@ -381,7 +382,7 @@ const {
       // Legacy same-type, no-fee Booking may continue on its audited RPC.
       const legacy = transferBooking.status === 'booking' && fee === 0
         && transferSourceRoom?.room_type_id === destination.room_type_id;
-      const {error} = legacy
+      const {data,error} = legacy
         ? await rpc('reassign_booking_room', {
           _transaction_id: transferBooking.id, _target_room_id: transferTargetRoomId,
           _confirmation: transferConfirmation, _reason: transferReason.trim(),
@@ -403,7 +404,10 @@ const {
       const movedNumber = transferBooking.transaction_number;
       setTransferBookingId('');
       setTransferSuccess({
+        transactionId: transferBooking.id,
         transactionNumber: movedNumber,
+        roomTransferId: typeof data?.room_transfer_id === 'string' ? data.room_transfer_id : '',
+        paymentIds: fee > 0 && Number(data?.charge) === fee && extraGuestPaymentIds(data?.payment_ids).length === paymentsToRecord.length ? extraGuestPaymentIds(data.payment_ids) : [],
         sourceRoomNumber: oldRoom,
         destinationRoomNumber: destination.room_number,
         charge: fee,
