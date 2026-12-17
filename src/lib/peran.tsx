@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { deferredRefresh } from './read-lifecycle';
 import { supabase } from '@/integrations/supabase/client';
 import { getTrainingContext, NO_TRAINING_CONTEXT, type TrainingContext } from '@/lib/training';
 
@@ -55,11 +56,10 @@ export function PeranProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    let alive = true;
-
-    async function refresh() {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!alive) return;
+    async function refresh(current: () => boolean) {
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!current()) return;
 
       if (!user) {
         setState({
@@ -74,14 +74,15 @@ export function PeranProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      const { data: role } = await supabase
+      const { data: role, error: roleError } = await supabase
         .from('user_roles')
         .select('role')
         .eq('user_id', user.id)
         .maybeSingle();
 
-      if (!alive) return;
+      if (!current()) return;
 
+      if (roleError) throw roleError;
       if (role?.role === 'owner') {
         setState({
           peran: 'owner',
@@ -95,20 +96,21 @@ export function PeranProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      const { data: employee } = await supabase
+      const { data: employee, error: employeeError } = await supabase
         .from('employees')
         .select('name, position, active')
         .eq('user_id', user.id)
         .maybeSingle();
 
-      if (!alive) return;
+      if (!current()) return;
 
+      if (employeeError) throw employeeError;
       const posisiKode = (employee?.position ?? null) as PosisiKaryawan | null;
       const training = role?.role === 'employee' && employee?.active
         ? await getTrainingContext().catch(() => NO_TRAINING_CONTEXT)
         : NO_TRAINING_CONTEXT;
 
-      if (!alive) return;
+      if (!current()) return;
 
       setState({
         peran: 'karyawan',
@@ -121,16 +123,20 @@ export function PeranProvider({ children }: { children: ReactNode }) {
       });
     }
 
-    void refresh();
+    const refreshQueue = deferredRefresh(refresh, () => {
+      setState({ peran: 'karyawan', nama: '', posisi: '', posisiKode: null,
+        siap: true, masuk: false, training: NO_TRAINING_CONTEXT });
+    });
+    refreshQueue.schedule();
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') {
-        void refresh();
+        refreshQueue.schedule();
       }
     });
 
     return () => {
-      alive = false;
+      refreshQueue.dispose();
       subscription.unsubscribe();
     };
   }, []);

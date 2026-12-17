@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { boundedRead } from './read-lifecycle';
 import { supabase } from '@/integrations/supabase/client';
 import type { Database } from '@/integrations/supabase/types';
 import { bacaTransaksiOperasional } from './demo-archive';
@@ -43,8 +44,11 @@ export function useTable<T extends string>(
   >([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const generation = useRef(0);
+  const active = useRef(true);
 
   const refresh = useCallback(async (options?: { throwOnError?: boolean }) => {
+    const id = ++generation.current;
     if (!enabled) {
       setRows([]);
       setError('');
@@ -52,30 +56,36 @@ export function useTable<T extends string>(
       return;
     }
 
-    const baca = (filterArsip: boolean, offset?: number) => {
-      const from = supabase.from as unknown as (name: string) => BarisLonggar;
-      let query = from(table).select('*');
-      if (table === 'guest_profile_history') query = query.order('changed_at', { ascending: true });
-      else if (table !== 'finance_settings') query = query.order('created_at', { ascending: true });
-      if (scopeColumn && scopeValue) query = query.eq(scopeColumn, scopeValue);
-      if (filterArsip) query = query.is('demo_archived_at', null);
-      if (offset !== undefined) query = query.order('id', { ascending: true }).range(offset, offset + 499);
-      return query;
+    setLoading(true);
+    setError('');
+    const read = (signal: AbortSignal) => {
+      const baca = (filterArsip: boolean, offset?: number) => {
+        const from = supabase.from as unknown as (name: string) => BarisLonggar;
+        let query = from(table).select('*');
+        if (table === 'guest_profile_history') query = query.order('changed_at', { ascending: true });
+        else if (table !== 'finance_settings') query = query.order('created_at', { ascending: true });
+        if (scopeColumn && scopeValue) query = query.eq(scopeColumn, scopeValue);
+        if (filterArsip) query = query.is('demo_archived_at', null);
+        if (offset !== undefined) query = query.order('id', { ascending: true }).range(offset, offset + 499);
+        return query.abortSignal(signal);
+      };
+      // Opt-in for dashboard expenses: avoid silently truncating the most
+      // recent records at the Data API's default row limit. RLS stays in force.
+      const pages = async () => {
+        if (!readAllPages) return transaksiOperasional ? bacaTransaksiOperasional(baca) : baca(false);
+        const all: Baris<T>[] = [];
+        for (let offset = 0; ; offset += 500) {
+          const page = await baca(false, offset);
+          if (page.error) return { data: null, error: page.error };
+          const batch = (page.data ?? []) as unknown as Baris<T>[];
+          all.push(...batch);
+          if (batch.length < 500) return { data: all, error: null };
+        }
+      };
+      return pages();
     };
-    // Opt-in for dashboard expenses: avoid silently truncating the most
-    // recent records at the Data API's default row limit. RLS stays in force.
-    const read = async () => {
-      if (!readAllPages) return transaksiOperasional ? bacaTransaksiOperasional(baca) : baca(false);
-      const all: Baris<T>[] = [];
-      for (let offset = 0; ; offset += 500) {
-        const page = await baca(false, offset);
-        if (page.error) return { data: null, error: page.error };
-        const batch = (page.data ?? []) as unknown as Baris<T>[];
-        all.push(...batch);
-        if (batch.length < 500) return { data: all, error: null };
-      }
-    };
-    const { data, error: failure } = await read();
+    const { data, error: failure } = await boundedRead<Baris<T>[]>(read);
+    if (!active.current || id !== generation.current) return;
 
     setRows(
       (data ?? []) as unknown as Baris<T>[],
@@ -84,6 +94,11 @@ export function useTable<T extends string>(
     setLoading(false);
     if (failure && options?.throwOnError) throw new Error(failure.message);
   }, [table, enabled, scopeColumn, scopeValue, transaksiOperasional, readAllPages]);
+
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; generation.current++; };
+  }, [refresh]);
 
   useEffect(() => {
     if (!enabled) {
@@ -95,7 +110,7 @@ export function useTable<T extends string>(
 
     void refresh();
   }, [enabled, refresh]);
-const channelId = useId();
+  const channelId = useId();
 
   useEffect(() => {
     if (!enabled) return;

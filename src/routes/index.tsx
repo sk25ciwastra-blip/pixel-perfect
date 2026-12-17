@@ -56,6 +56,7 @@ import { DetailTransaksi } from "@/components/detail-transaksi";
 import { TambahTamuAction } from "@/components/tambah-tamu-action";
 import { usePeran } from "@/lib/peran";
 import { rupiah } from "@/lib/data-contoh";
+import { readPresentation } from "@/lib/read-lifecycle";
 import { useTable, useTransaksiOperasional } from "@/lib/data-live";
 import { meta } from "@/lib/meta";
 import { whatsAppReservationRecipient, openWhatsApp, contextualTransactionDraft } from "@/lib/whatsapp";
@@ -803,18 +804,22 @@ function Ringkasan() {
       ? 'Data aktivitas belum dapat dimuat'
       : 'Total aktivitas sewa';
 
+  const roomReadState = readPresentation([rooms, transactions]);
+  const activityReadState = readPresentation([payments, transactions, guests,
+    ...(canReadDashboardExpenses ? [financeExpenses] : [])]);
+  const roomReadCaption = roomReadState === 'error' ? 'Kamar belum dapat dimuat.' : 'Memuat kamar…';
   const statistik: Kpi[] = canQuote ? [
     {
       label: "Kamar Terisi",
-      nilai: String(jumlahTerisi),
-      catatan: `dari ${kamarAktif.length} kamar`,
+      nilai: roomReadState === "ready" ? String(jumlahTerisi) : "—",
+      catatan: roomReadState === "ready" ? `dari ${kamarAktif.length} kamar` : roomReadCaption,
       ikon: BedDouble,
       varian: "emas",
-      cincin: persenTerisi,
+      ...(roomReadState === "ready" ? { cincin: persenTerisi } : {}),
     },
     {
       label: "Perlu Tindakan",
-      nilai: indikator.perluTindakan === null ? "—" : String(indikator.perluTindakan),
+      nilai: roomReadState !== 'ready' || housekeepingChecklists.loading || indikator.perluTindakan === null ? "—" : String(indikator.perluTindakan),
       catatan: "kamar butuh perhatian",
       ikon: Info,
       varian: "amber",
@@ -822,22 +827,22 @@ function Ringkasan() {
   ] : [
     {
       label: "Booking Aktif",
-      nilai: String(bookingAktif.length),
+      nilai: roomReadState === "ready" ? String(bookingAktif.length) : "—",
       catatan: "menunggu kedatangan",
       ikon: CalendarDays,
       varian: "emas",
     },
     {
       label: "Kamar Terisi",
-      nilai: String(jumlahTerisi),
-      catatan: `dari ${kamarAktif.length} kamar`,
+      nilai: roomReadState === "ready" ? String(jumlahTerisi) : "—",
+      catatan: roomReadState === "ready" ? `dari ${kamarAktif.length} kamar` : roomReadCaption,
       ikon: BedDouble,
       varian: "emas",
-      cincin: persenTerisi,
+      ...(roomReadState === "ready" ? { cincin: persenTerisi } : {}),
     },
     {
       label: "Perlu Dibersihkan",
-      nilai: String(jumlahPerlu),
+      nilai: roomReadState === "ready" ? String(jumlahPerlu) : "—",
       catatan: "setelah Check-out",
       ikon: Brush,
       varian: "amber",
@@ -917,7 +922,7 @@ function Ringkasan() {
                 {hasilHk.map((h) => <li key={h.id}><Link to="/housekeeping" search={{ bagian: "riwayat" }} className="flex items-center gap-2 py-3 text-gold-light"><Sparkles className="size-4" />{h.job_number} — Kamar {kamar.find((r) => r.id === h.room_id)?.room_number ?? "—"}</Link></li>)}
                 {hasilPengeluaran.map((e) => <li key={e.id}><Link to="/keuangan" search={{ view: 'Pengeluaran' }} className="flex items-center gap-2 py-3 text-gold-light"><ArrowUpRight className="size-4" />{e.expense_number} — {e.category} · {rupiah(e.amount)}</Link></li>)}
               </ul>
-              {hasilTransaksi.length + hasilHk.length + hasilPengeluaran.length === 0 && <p className="py-3 text-sm text-muted-foreground">Tidak ada hasil pada data yang dapat Anda akses.</p>}
+              {roomReadState === "ready" && activityReadState === "ready" && hasilTransaksi.length + hasilHk.length + hasilPengeluaran.length === 0 && <p className="py-3 text-sm text-muted-foreground">Tidak ada hasil pada data yang dapat Anda akses.</p>}
             </section>
           )}
 
@@ -956,7 +961,7 @@ function Ringkasan() {
                     <div className="db-mini-content">
                       <div className="db-mini-heading">
                         <h2>Perlu Tindakan</h2>
-                        <strong className="tabular-nums">{indikator.perluTindakan === null ? '—' : indikator.perluTindakan}</strong>
+                        <strong className="tabular-nums">{roomReadState !== 'ready' || housekeepingChecklists.loading || indikator.perluTindakan === null ? '—' : indikator.perluTindakan}</strong>
                       </div>
                       <p>kamar butuh perhatian</p>
                     </div>
@@ -1000,7 +1005,7 @@ function Ringkasan() {
                     >
                       <span className="size-1.5 shrink-0 rounded-full" style={{ background: status.warna }} aria-hidden="true" />
                       <span className="whitespace-nowrap text-foreground/85">{status.label}</span>
-                      <span className="font-bold tabular-nums" style={{ color: status.warna }}>{status.nilai ?? "—"}</span>
+                      <span className="font-bold tabular-nums" style={{ color: status.warna }}>{roomReadState !== "ready" || status.label === "Perlu Tindakan" && housekeepingChecklists.loading ? "—" : status.nilai ?? "—"}</span>
                     </span>
                   ))}
                 </div>
@@ -1028,15 +1033,15 @@ function Ringkasan() {
                   </div>
                 </div>
               )}
-              {statusKamarBaris.length === 0 ? (
+              {roomReadState !== "ready" || statusKamarBaris.length === 0 ? (
                 <div className="db-room-status-empty mx-4 mb-3 flex min-w-0 flex-1 items-center justify-center rounded-xl border border-dashed border-gold/25 bg-navy-deep/50 px-4 py-8 text-center sm:mx-5 sm:px-6">
                   <div className="flex max-w-xl flex-col items-center justify-center">
                     <BedDouble className="size-8 shrink-0 text-gold/60" strokeWidth={1.4} aria-hidden="true" />
-                    <h3 className="mt-3 font-serif text-lg font-semibold leading-snug">
-                      {adaKondisiKamarLain ? "Tidak ada kamar terisi atau Booking yang perlu dipantau" : "Belum ada kamar yang perlu dipantau saat ini"}
+                    <h3 role={roomReadState === "error" ? "alert" : "status"} className="mt-3 font-serif text-lg font-semibold leading-snug">
+                      {roomReadState !== "ready" ? roomReadCaption : adaKondisiKamarLain ? "Tidak ada kamar terisi atau Booking yang perlu dipantau" : "Belum ada kamar yang perlu dipantau saat ini"}
                     </h3>
                     <p className="mt-2 max-w-lg text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                      {adaKondisiKamarLain
+                      {roomReadState !== "ready" ? "Jumlah dan status kamar ditampilkan setelah data berhasil dimuat." : adaKondisiKamarLain
                         ? "Kamar yang sedang dibersihkan dapat dipantau melalui Housekeeping. Hasil checklist yang memerlukan tindak lanjut juga tersedia di sana."
                         : "Status kamar terisi, booking, terlambat, toleransi, dan overtime akan muncul di sini secara real-time."}
                     </p>
@@ -1328,11 +1333,11 @@ function Ringkasan() {
                   </div>
                 </div>
               )}
-              {transaksiTerbaru.length === 0 ? (
+              {activityReadState !== "ready" || transaksiTerbaru.length === 0 ? (
                 <div className="db-activity-empty mx-4 mb-0 flex min-w-0 flex-1 items-center justify-center rounded-xl border border-dashed border-gold/25 bg-navy-deep/50 px-4 py-8 text-center">
                   <div>
                     <Receipt className="mx-auto size-8 text-gold/60" strokeWidth={1.4} />
-                    <p className="mt-3 text-sm text-muted-foreground">Belum ada aktivitas tercatat.</p>
+                    <p role={activityReadState === "error" ? "alert" : "status"} className="mt-3 text-sm text-muted-foreground">{activityReadState === "error" ? "Aktivitas belum dapat dimuat." : activityReadState === "loading" ? "Memuat aktivitas…" : "Belum ada aktivitas tercatat."}</p>
                   </div>
                 </div>
               ) : (
@@ -1483,7 +1488,7 @@ function Ringkasan() {
                   </button>
                 ))}
               </div>
-              <Grafik data={dataGrafik} ticks={skalaAdaptif(skalaGrafik[modeGrafik], Math.max(0, ...dataGrafik.map((d) => d.nilai)))} />
+              {payments.loading || payments.error ? <div role={payments.error ? "alert" : "status"} className="mt-3 flex flex-1 items-center justify-center text-sm text-muted-foreground">{payments.error ? "Pendapatan belum dapat dimuat." : "Memuat pendapatan…"}</div> : <Grafik data={dataGrafik} ticks={skalaAdaptif(skalaGrafik[modeGrafik], Math.max(0, ...dataGrafik.map((d) => d.nilai)))} />}
             </section>
 
             <TargetOmzet

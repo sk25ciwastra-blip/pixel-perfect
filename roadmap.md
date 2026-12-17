@@ -326,3 +326,9 @@
 - [ ] RPC pengajuan CASH dari snapshot FINAL, idempotensi, izin dan penolakan Training; migrasi resmi tanpa data/UI/publish.
 - [ ] Preflight menolak pengajuan CASH efektif sebelum Closing; snapshot baru BELUM_DIAJUKAN tanpa mengubah FINAL existing.
 - [ ] Tes rollback dan race lokal; bukti penerapan serta hash sesi/pengajuan existing tetap.
+
+## Release loading regression — 17 December
+- [x] Defer verified-role refresh outside auth callbacks; guard stale results.
+- [x] Bound shared reads and distinguish Dashboard loading/error from real empty.
+- [x] Run isolated regressions and production build; platform typecheck/build OK. Native authorized preview restoration attempted.
+- [ ] Confirm original Owner-reported loading issue in an authenticated browser: native restored session redirects to /auth, so exact runtime cause and authenticated UAT remain blocked.
