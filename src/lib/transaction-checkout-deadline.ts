@@ -5,9 +5,11 @@
  * RPC (including fixed-window packages such as Paket Malam 22:00–08:00).
  * Never infer a deadline from the package name or the device clock.
  *
- * For pure-duration packages (P12/P24), ends_at follows actual check-in
- * and the official package duration. Keep scheduled_check_out only as booking
- * history; midnight-capped P2/P4/P6 preserve the tighter scheduled limit.
+ * On Booking arrival, the database prevents ends_at from moving beyond the
+ * agreed scheduled_check_out (P12/P24 keep that agreed deadline).
+ * Read the stored ends_at rather than recalculate it from actual arrival:
+ * separately authorized stay-time actions may legitimately update the deadline.
+ * The existing midnight-cap compatibility behavior is retained here.
  */
 export function batasCheckoutTransaksi(
   transaction: {

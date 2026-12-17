@@ -1207,11 +1207,9 @@ function judulTanggal(value: string) {
                 <ArrowLeftRight className="mr-2 size-4" /> Pindah Kamar Sebelum Check-in
               </Button>
             )}
-            {packages.rows.find(item => item.id === selectedBooking.package_id)?.time_mode === 'duration' && (
-              <p className="mt-2 text-xs text-muted-foreground">
-                Batas Check-out dihitung dari waktu Check-in aktual menurut durasi paket. Jadwal Booking tetap tersimpan.
-              </p>
-            )}
+            <p className="mt-2 text-xs text-muted-foreground">
+              Batas Check-out tetap mengikuti jadwal Booking. Keterlambatan Check-in tidak memperpanjang waktu sewa.
+            </p>
 
             <p className="mt-5 rounded-xl bg-secondary px-3 py-2 text-sm">
               {activePaymentSession
