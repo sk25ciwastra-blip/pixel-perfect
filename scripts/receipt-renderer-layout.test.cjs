@@ -233,7 +233,9 @@ for(const [variant,type,kind] of [['WALK-IN paid','WALK_IN','FINAL_PAYMENT'],['B
     assert.match(html,/<h2 class="master-bar">DETAIL PEMBAYARAN<\/h2>/);
     assert.doesNotMatch(html,/CATATAN &amp; KETENTUAN|Ciwastra - Kota Bandung/);
     assert.match(html,/<header>.*<div class="master-address">Jl\. Baturaden Raya No\. 25<\/div>.*<\/header>/);
-    assert.match(html,/\.master-trx\{[^}]*font-family:\x27Courier New\x27,monospace/);
+    assert.match(html,/\.master-trx\{[^}]*font-family:\x27Courier New\x27,monospace[^}]*font-size:11px/);
+    assert.match(html,/\.master-issued\{[^}]*font-size:8\.5px/);
+    assert.match(html,/\.master-ticket footer\{border-top:2px solid #000/);
     assert.match(html,/<footer>.*<br><em>Kritik &amp; Saran:<\/em><br><em>hello@baturaden25\.com<\/em>/);
     assert.match(html,/<div class="master-trx">[^<]+<\/div><div class="master-issued">Kamis, 12\/11\/2026 10\.00 WIB<\/div><hr class="master-id-divider">/);
     assert.match(html,/\.master-id-divider\{border:0;border-top:2px solid #000\}/);

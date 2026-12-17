@@ -488,8 +488,8 @@ export async function openReceiptPrintPreview(
     .master-ticket header{padding:0;gap:0}.master-ticket .thermal-logo{width:34mm;margin:0 auto .6mm}
     .master-ticket hr{margin:.9mm 0}.master-ticket .master-id-divider{border:0;border-top:2px solid #000}.master-ticket h1{font-size:12px;line-height:1.16;margin:.8mm 0 .4mm;letter-spacing:0}
     .master-address{font-size:9px;line-height:1.15;text-align:center}
-    .master-trx{text-align:center;font-family:'Courier New',monospace;font-weight:700;font-size:10px;letter-spacing:.35px}
-    .master-issued{text-align:center;font-size:9px;line-height:1.17;margin-top:.35mm}
+    .master-trx{text-align:center;font-family:'Courier New',monospace;font-weight:700;font-size:11px;letter-spacing:.35px}
+    .master-issued{text-align:center;font-size:8.5px;line-height:1.17;margin-top:.35mm}
     .master-ticket .row{grid-template-columns:minmax(0,1fr) minmax(0,1.14fr);gap:1mm;margin:.35mm 0}
     .master-times{display:grid;grid-template-columns:1fr 1fr;gap:1mm;text-align:center;border-top:1px solid #000;border-bottom:1px solid #000;padding:1mm 0;margin:1mm 0}
     .master-time b,.master-time small,.master-time strong{display:block}.master-time small{font-size:8px;white-space:nowrap}.master-time strong{font-size:13px;line-height:1.25}
@@ -498,7 +498,7 @@ export async function openReceiptPrintPreview(
     .master-total b,.master-total strong{display:block}.master-total strong{font-size:21px;line-height:1.1}
     .master-meta,.master-scope,.master-history{font-size:8.5px;overflow-wrap:anywhere}.master-scope{margin:.6mm 0}
     .master-history{margin-top:.8mm;border-top:1px dashed #000;padding-top:.6mm}
-    .master-ticket footer{margin-top:1mm;padding-top:.8mm;font-size:9px;line-height:1.17}.master-ticket footer strong{font-size:10px}.master-ticket footer em{font-family:B25Lato,Arial,sans-serif;font-weight:400;font-style:italic;color:#000}
+    .master-ticket footer{border-top:2px solid #000;margin-top:1mm;padding-top:.8mm;font-size:9px;line-height:1.17}.master-ticket footer strong{font-size:10px}.master-ticket footer em{font-family:B25Lato,Arial,sans-serif;font-weight:400;font-style:italic;color:#000}
     `;
   popup.document.write(
     '<!doctype html><html><head><meta charset="utf-8"><title>Payment Receipt</title><style>' +
