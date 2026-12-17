@@ -54,20 +54,51 @@ const verifiedRequest = z.object({
 }).strict();
 
 /**
+ * Accept canonical PEM, PEM with flattened/escaped line breaks from a secret
+ * form, or explicitly tagged PKCS#8 DER base64. Never log the secret or an
+ * underlying parser exception. No weakening of the existing RSA requirements.
+ */
+export function readPos58PrivateKey(secret: string) {
+  try {
+    if (typeof secret !== 'string' || secret.length > 20000) throw new Error();
+    const normalized = secret.trim().replace(/\\r\\n|\\n|\\r/g, '\n');
+    const pem = /^-----BEGIN (PRIVATE KEY|RSA PRIVATE KEY)-----\s*([\s\S]+?)\s*-----END \1-----$/.exec(normalized);
+    const tagged = /^PKCS8_BASE64:([A-Za-z0-9+/=\s]+)$/.exec(normalized);
+    if (!pem && !tagged) throw new Error();
+    const b64 = (pem?.[2] ?? tagged![1]!).replace(/\s/g, '');
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b64) || b64.length % 4 !== 0) throw new Error();
+    const der = Buffer.from(b64, 'base64');
+    if (der.length < 500 || der.length > 5000 || der.toString('base64') !== b64) throw new Error();
+    const type = pem?.[1] === 'RSA PRIVATE KEY' ? 'pkcs1' : 'pkcs8';
+    const label = type === 'pkcs1' ? 'RSA PRIVATE KEY' : 'PRIVATE KEY';
+    const canonical = '-----BEGIN '+label+'-----\n'+b64.match(/.{1,64}/g)!.join('\n')+'\n-----END '+label+'-----\n';
+    // Runtime implementations differ in their PEM handling. Use DER explicitly
+    // if supported, then try the equivalent canonical PEM, not another key.
+    let key: ReturnType<typeof createPrivateKey>;
+    try { key = createPrivateKey({key:der,format:'der',type}); }
+    catch { key = createPrivateKey(canonical); }
+    const bits = key.asymmetricKeyDetails?.modulusLength ?? 0;
+    if (key.asymmetricKeyType !== 'rsa' || bits < 2048 || bits > 4096 ||
+        key.asymmetricKeyDetails?.publicExponent !== 65537n) throw new Error();
+    return key;
+  } catch {
+    throw new Error('Kunci keamanan POS58 tidak valid. Owner perlu memeriksa Secret; tidak ada paket cetak yang dikirim.');
+  }
+}
+
+/**
  * Offline preparation only. A future authenticated server adapter must supply
  * the verified RPC bindings. Keep this off any browser-callable endpoint.
  */
-function signPos58Official(input: unknown, terminalId: string, privateKeyPem: string, mode: 'preview' | 'physical', now: number, layout?: 'compact_charge') {
+function signPos58Official(input: unknown, terminalId: string, privateKeyPem: string | ReturnType<typeof createPrivateKey>, mode: 'preview' | 'physical', now: number, layout?: 'compact_charge') {
   const request = verifiedRequest.parse(input);
   if (terminalId.length !== 44 || !/^[A-Za-z0-9+/]{43}=$/.test(terminalId)) {
     throw new Error('ID terminal tidak valid.');
   }
-  const key = createPrivateKey(privateKeyPem);
+  const key = typeof privateKeyPem === 'string' ? readPos58PrivateKey(privateKeyPem) : privateKeyPem;
   const bits = key.asymmetricKeyDetails?.modulusLength ?? 0;
-  if (key.asymmetricKeyType !== 'rsa' || bits < 2048 || bits > 4096 ||
-      key.asymmetricKeyDetails?.publicExponent !== 65537n) {
-    throw new Error('Kunci pratinjau struk resmi tidak valid.');
-  }
+  if (key.type !== 'private' || key.asymmetricKeyType !== 'rsa' || bits < 2048 || bits > 4096 ||
+      key.asymmetricKeyDetails?.publicExponent !== 65537n) throw new Error('Kunci keamanan POS58 tidak valid.');
   const receipt = request.receipt_snapshot;
   if (layout === 'compact_charge' && (!['extra_guest', 'extend', 'overtime'].includes(receipt.current_payment.charge_kind ?? '') || receipt.current_payment.amount <= 0)) {
     throw new Error('Snapshot bukan pembayaran biaya tambahan yang sah.');
@@ -127,6 +158,6 @@ export function signPos58OfficialPreview(input: unknown, terminalId: string, pri
 }
 
 /** Separate signed authorization: server feature gate + physical-only key required. */
-export function signPos58OfficialPhysical(input: unknown, terminalId: string, privateKeyPem: string, now = Date.now(), layout?: 'compact_charge') {
+export function signPos58OfficialPhysical(input: unknown, terminalId: string, privateKeyPem: string | ReturnType<typeof createPrivateKey>, now = Date.now(), layout?: 'compact_charge') {
   return signPos58Official(input, terminalId, privateKeyPem, 'physical', now, layout);
 }

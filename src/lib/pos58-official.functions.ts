@@ -131,6 +131,9 @@ export const downloadPos58OfficialPhysical = createServerFn({ method: 'POST' })
     const paired = z.record(z.string().uuid(), z.string().length(44).regex(terminalPattern)).parse(JSON.parse(bindings));
     const terminal = Object.hasOwn(paired, context.userId) ? paired[context.userId] : undefined;
     if (!terminal) throw new Error('Terminal operator belum terdaftar untuk cetak resmi.');
+    // Reject an invalid private key before reserving a receipt/print number.
+    const { readPos58PrivateKey, signPos58OfficialPhysical } = await import('./pos58-official-package.server');
+    const signingKey = readPos58PrivateKey(key);
     const client = context.supabase as unknown as {
       rpc(name: 'prepare_receipt_gdi', args: {
         _payment_id: string; _idempotency_key: string; _terminal_id: string;
@@ -148,6 +151,5 @@ export const downloadPos58OfficialPhysical = createServerFn({ method: 'POST' })
     if (bound['payment_id'] !== data.paymentId.toLowerCase() || bound['actor_id'] !== context.userId) {
       throw new Error('Pembayaran atau identitas operator tidak sesuai.');
     }
-    const { signPos58OfficialPhysical } = await import('./pos58-official-package.server');
-    return { contents: signPos58OfficialPhysical(bound, terminal, key, Date.now(), data.layout) };
+    return { contents: signPos58OfficialPhysical(bound, terminal, signingKey, Date.now(), data.layout) };
   });

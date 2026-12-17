@@ -83,7 +83,7 @@ test('physical server adapter fails closed until all Owner, origin and terminal 
     '@tanstack/react-start': { createServerFn: chainFactory },
     '@tanstack/react-start/server': { getRequest: () => ({ url: currentOrigin }) },
     '@/integrations/supabase/auth-middleware': { requireSupabaseAuth: {} },
-    './pos58-official-package.server': { signPos58OfficialPhysical: signature.signPos58OfficialPhysical },
+    './pos58-official-package.server': signature,
   }, { process: { env }, URL });
   const physical = handlers.at(-1);
   let count = 0;
@@ -105,6 +105,10 @@ test('physical server adapter fails closed until all Owner, origin and terminal 
   currentOrigin = origin;
   await assert.rejects(physical({ data, context: { ...context, userId: randomUUID() } }), /belum terdaftar/);
   assert.equal(count, 0);
+  env.POS58_OFFICIAL_PHYSICAL_PRIVATE_KEY_PEM = 'POS58_OFFICIAL_PHYSICAL_PRIVATE_KEY_PEM';
+  await assert.rejects(physical({ data, context }), /Kunci keamanan POS58 tidak valid/);
+  assert.equal(count, 0);
+  env.POS58_OFFICIAL_PHYSICAL_PRIVATE_KEY_PEM = 'PKCS8_BASE64:' + printKeys.privateKey.export({type:'pkcs8',format:'der'}).toString('base64');
   const first = await physical({ data, context });
   const signed = unpack(first.contents);
   assert.equal(signed.prefix, 'B25POS58P1');
@@ -349,4 +353,16 @@ test('physical route never opens directory picker, downloads separate signed pac
   await writer.abort();
   await assert.rejects(writer.close(),/belum lengkap/);
   assert.equal(downloads.length,2);
+});
+
+test('RSA key transport supports canonical, flattened, escaped PEM and tagged PKCS8; rejects invalid secrets',()=>{
+  const der=printKeys.privateKey.export({format:'der',type:'pkcs8'}).toString('base64');
+  const alternatives=[printPem,printPem.replace(/\r?\n/g,' '),printPem.replace(/\r?\n/g,'\\n'),printPem.replace(/\r?\n/g,''),'PKCS8_BASE64:'+der,printKeys.privateKey.export({format:'pem',type:'pkcs1'})];
+  for(const candidate of alternatives){
+    const packet=unpack(signature.signPos58OfficialPhysical(fixture,terminal,candidate,0));
+    assert(verify('RSA-SHA256',packet.raw,printKeys.publicKey,packet.signatureBytes));
+  }
+  for(const bad of ['POS58_OFFICIAL_PHYSICAL_PRIVATE_KEY_PEM','PKCS8_BASE64:abc',printPem.slice(0,-40),printPem+'extra',printKeys.publicKey.export({format:'pem',type:'spki'}),generateKeyPairSync('rsa',{modulusLength:1024}).privateKey.export({format:'pem',type:'pkcs8'})]){
+    assert.throws(()=>signature.readPos58PrivateKey(bad),/Kunci keamanan POS58 tidak valid/);
+  }
 });
