@@ -143,13 +143,26 @@ public static class Pos58GdiDemo
                 paint.Add(g=>g.FillRectangle(Brushes.Black,6,sy,width-12,1));y+=5;
             };
             Action<string,string> row=(label,value)=>{
-                // Shortened payment label leaves space for the complete payment status.
-                // Long guest names and supplemental labels may wrap safely.
-                float leftWidth=158,rightWidth=width-18-leftWidth;
-                float h=(float)Math.Ceiling(Math.Max(measure.MeasureString(label,regular,(int)leftWidth).Height,
+                // Allocate both columns from the measured, unwrapped text.
+                // Keep the full-size label when it fits; allow genuine long names
+                // and charge labels to wrap, rather than clipping either column.
+                float available=width-18, leftWidth=158;
+                Font labelFont=regular;
+                float labelNeed=(float)Math.Ceiling(measure.MeasureString(label,labelFont).Width)+2;
+                float valueNeed=(float)Math.Ceiling(measure.MeasureString(value,bold).Width)+2;
+                if(labelNeed+valueNeed>available && (label=="Payment Status"||label=="Metode Bayar"||label=="Tamu Tambahan")){
+                    labelFont=small;
+                    labelNeed=(float)Math.Ceiling(measure.MeasureString(label,labelFont).Width)+2;
+                }
+                if(labelNeed+valueNeed<=available)
+                    leftWidth=Math.Max(labelNeed,Math.Min(leftWidth,available-valueNeed));
+                else if(label=="Tamu Tambahan" && valueNeed<available-196) leftWidth=196;
+                float rightWidth=available-leftWidth;
+                float h=(float)Math.Ceiling(Math.Max(measure.MeasureString(label,labelFont,(int)leftWidth).Height,
                     measure.MeasureString(value,bold,(int)rightWidth,right).Height))+1;
                 var l=new RectangleF(6,y,leftWidth,h);var r=new RectangleF(12+leftWidth,y,rightWidth,h);
-                paint.Add(g=>{g.DrawString(label,regular,Brushes.Black,l);g.DrawString(value,bold,Brushes.Black,r,right);});y+=h;
+                Font drawLabel=labelFont;
+                paint.Add(g=>{g.DrawString(label,drawLabel,Brushes.Black,l);g.DrawString(value,bold,Brushes.Black,r,right);});y+=h;
             };
             Action<string,string,string,string> timePair=(label1,value1,label2,value2)=>{
                 float cellWidth=width/2f-10, x1=6, x2=width/2f+4;
