@@ -19,10 +19,6 @@ export type StayTimeMiniPdfInput = {
   chargeTotal: number;
 };
 
-const A5_WIDTH = 148 * 72 / 25.4;
-const A5_HEIGHT = 210 * 72 / 25.4;
-const sy = 210/148;
-const fontScale = 1.35;
 const formatRupiah = (amount: number) => new Intl.NumberFormat('id-ID', {
   style: 'currency', currency: 'IDR', maximumFractionDigits: 0,
 }).format(amount);
@@ -58,17 +54,23 @@ export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput) {
     throw new Error('Biaya Overtime/Extend tidak cocok dengan ledger pembayaran resmi.');
   }
 
-  // Read the committed action; do not infer a previous deadline or billed hours from the present stay.
-  const action=await supabase.from('stay_time_actions').select('transaction_id,kind,deadline_before,deadline_after,hours_billed,created_at,charge_amount,payment_ids').eq('charge_event_id',history[0]!.chargeEventId!).single();
-  const a=action.data;
-  if(action.error||!a||a.transaction_id!==input.transactionId||a.kind!==input.kind||a.charge_amount!==input.chargeTotal||JSON.stringify([...stayTimePaymentIds(a.payment_ids)].sort())!==JSON.stringify([...input.paymentIds].sort()))throw Error('Riwayat Overtime/Extend tidak cocok dengan ledger.');
-  const minutes=Math.max(0,Math.floor((Date.parse(input.kind==='extend'?a.deadline_after:a.created_at)-Date.parse(a.deadline_before))/60000));
+  // The internal stay_time_actions table is private; use only the successful
+  // action response and the already authorized, charge-linked ledger projection.
+  const previous=input.kind==='overtime'?input.newDeadline:input.previousDeadline;
+  const previousValid=Boolean(previous&&Number.isFinite(Date.parse(previous))&&
+    (input.kind==='overtime'||Date.parse(previous!)<Date.parse(input.newDeadline)));
+  const eventAt=history[0]?.chargeEventAt;
+  const eventValid=Boolean(eventAt&&Number.isFinite(Date.parse(eventAt)));
+  const minutes=previousValid&&(input.kind==='extend'||eventValid)
+    ?Math.max(0,Math.floor((Date.parse(input.kind==='extend'?input.newDeadline:eventAt!)-Date.parse(previous!))/60000)):null;
+  const hours=input.kind==='overtime'&&Number.isSafeInteger(input.chargeTotal/50000)&&input.chargeTotal/50000>0?input.chargeTotal/50000:null;
+  if(input.kind==='overtime'&&input.billedHours!==undefined&&input.billedHours!==hours)throw Error('Jam Overtime tidak cocok dengan pembayaran tercatat.');
   const {logoPng,fontBytes}=await loadConfirmationPdfAssets();
-  const details:[string,string][]=input.kind==='extend'?[['Paket sebelumnya',document.package.name],['Paket tambahan',input.extendPackage??'-'],['Durasi tambahan',Math.floor(minutes/60)+' Jam '+minutes%60+' Menit'],['Season',document.season??'-']]:[['Durasi keterlambatan',minutes+' Menit'],['Toleransi','15 Menit'],['Overtime tertagih',a.hours_billed+' Jam'],['Tarif per jam',formatRupiah(50000)]];
+  const details:[string,string][]=input.kind==='extend'?[['Paket sebelumnya',document.package.name],['Paket tambahan',input.extendPackage??'-'],['Durasi tambahan',minutes===null?'-':Math.floor(minutes/60)+' Jam '+minutes%60+' Menit'],['Season',document.season??'-']]:[['Durasi keterlambatan',minutes===null?'-':minutes+' Menit'],['Toleransi','15 Menit'],['Overtime tertagih',hours===null?'-':hours+' Jam'],['Tarif per jam',formatRupiah(50000)]];
   const bytes=await generateMasterSupplementPdf(document,{
     code:input.kind==='extend'?'ET':'OT',title:'BUKTI PEMBAYARAN '+input.kind.toUpperCase(),section:input.kind==='extend'?'Informasi Perpanjangan':'Informasi Overtime',
-    details,times:[['Batas Check-out Sebelumnya',masterDateFromIso(a.deadline_before)],[input.kind==='extend'?'Batas Check-out Baru':'Waktu Perhitungan Overtime',masterDateFromIso(input.kind==='extend'?a.deadline_after:a.created_at)]],
-    costs:[[input.kind==='extend'?'Extend'+(input.extendPackage?' - '+input.extendPackage:''):'Overtime ('+a.hours_billed+' x '+formatRupiah(50000)+')',input.chargeTotal]],history,chargeTotal:input.chargeTotal
+    details,times:[['Batas Check-out Sebelumnya',previousValid?masterDateFromIso(previous!):'-'],[input.kind==='extend'?'Batas Check-out Baru':'Waktu Pencatatan Overtime',input.kind==='extend'?masterDateFromIso(input.newDeadline):eventValid?masterDateFromIso(eventAt!):history[history.length-1]!.date]],
+    costs:[[input.kind==='extend'?'Extend'+(input.extendPackage?' - '+input.extendPackage:''):'Overtime'+(hours===null?'':' ('+hours+' x '+formatRupiah(50000)+')'),input.chargeTotal]],history,chargeTotal:input.chargeTotal
   },logoPng,fontBytes);
 
   // Final ledger/identity/access verification after rendering, before download.

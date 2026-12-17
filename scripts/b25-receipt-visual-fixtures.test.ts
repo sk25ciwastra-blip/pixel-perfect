@@ -3,11 +3,11 @@ import { test, expect, mock } from 'bun:test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { PDFDocument } from 'pdf-lib';
 import { buildPaymentConfirmation, type ConfirmationInput } from '../src/lib/payment-confirmation';
-import { generatePaymentConfirmationPdf, CONFIRMATION_LOGO } from '../src/lib/payment-confirmation-pdf';
+import { generatePaymentConfirmationPdf, CONFIRMATION_LOGO, CONFIRMATION_FONTS } from '../src/lib/payment-confirmation-pdf';
 import { confirmationDownloadFilename } from '../src/lib/payment-confirmation-filename';
 function fixture(): ConfirmationInput {
   return {
-    transaction: { id: 'tx', transaction_number: 'BTRDTRX-000025', status: 'check_in', guest_id: 'guest', room_id: 'room',
+    transaction: { day_mode:'weekday', id: 'tx', transaction_number: 'BTRDTRX-000025', status: 'check_in', guest_id: 'guest', room_id: 'room',
       package_id: 'pkg', price_snapshot: 80000, base_price_snapshot: 80000, extra_guest_charge: 0,
       extra_guest_count: 0, extra_guest_unit_price: 50000, guest_count: 2,
       scheduled_check_in: '2026-11-12T06:58:00+07:00', scheduled_check_out: '2026-11-12T08:58:00+07:00',
@@ -29,9 +29,7 @@ function fixture(): ConfirmationInput {
 
 const dir='artifacts/b25-receipt-preview';
 const logoPng=new Uint8Array(readFileSync('public'+CONFIRMATION_LOGO));
-const regular=new Uint8Array(readFileSync('public/fonts/pdf/roboto-latin-400-normal.ttf'));
-const bold=new Uint8Array(readFileSync('public/fonts/pdf/roboto-latin-700-normal.ttf'));
-const fontBytes={regular,bold,medium:regular,serif:bold,italic:regular,script:regular};
+const fontBytes=Object.fromEntries(Object.entries(CONFIRMATION_FONTS).map(([key,url])=>[key,new Uint8Array(readFileSync('public'+url))])) as import('../src/lib/payment-confirmation-pdf').ConfirmationFontBytes;
 let selected:ReturnType<typeof buildPaymentConfirmation>;
 let revalidated=0;
 let captured:Blob|undefined;
@@ -53,7 +51,7 @@ async function save(name:string,bytes:Uint8Array,width:number,height:number){
  expect(pdf.getPage(0).node.Resources()?.toString()).toContain('XObject');
  writeFileSync(dir+'/'+name,bytes);
 }
-test('generate eight actual mixed landscape and portrait payment PDF previews (synthetic ledger)',async()=>{
+test('generate nine actual mixed landscape and portrait payment PDF previews (synthetic ledger)',async()=>{
  mkdirSync(dir,{recursive:true});
  for(const kind of ['CI','BO-LUNAS','BO-DP','BO-PELUNASAN','RINGKASAN']){
   const input=fixture();
@@ -69,7 +67,7 @@ test('generate eight actual mixed landscape and portrait payment PDF previews (s
   const data=buildPaymentConfirmation(input);
   const filename=confirmationDownloadFilename(data,'pdf',summary);
   expect(filename).toBe(kind+'-DEWI-7890-BTRDTRX-000025.pdf');
-  await save(filename,await generatePaymentConfirmationPdf(data,logoPng,fontBytes,summary),297,210);
+  await save(filename,await generatePaymentConfirmationPdf(data,logoPng,fontBytes,summary),summary?297:210,summary?210:148);
  }
  const create=URL.createObjectURL;
  const revoke=URL.revokeObjectURL;
@@ -99,6 +97,10 @@ test('generate eight actual mixed landscape and portrait payment PDF previews (s
    await save(capturedName,new Uint8Array(await (captured as Blob).arrayBuffer()),148,210);
   }
   expect(revalidated).toBe(3);
+  const {generateMasterSupplementPdf}=await import('../src/lib/payment-proof-master-a5');
+  const sample=buildPaymentConfirmation(fixture());
+  const transferHistory=[{...sample.history[0]!,id:'transfer-cash',method:'Cash',amount:10000},{...sample.history[0]!,id:'transfer-qris',method:'QRIS',amount:15000}];
+  await save('PK-SIMULASI.pdf',await generateMasterSupplementPdf(sample,{code:'PK',title:'BUKTI PEMBAYARAN PINDAH KAMAR',section:'Informasi Pindah Kamar',details:[['Kamar asal','03 / Superior A'],['Kamar tujuan','06 / Deluxe'],['Status saat pindah','Booking'],['Season','Weekday']],times:[['Jadwal Check-in',sample.times.scheduledCheckIn],['Batas Check-out',sample.times.checkoutDeadline]],costs:[['Biaya administrasi',10000],['Selisih tarif kamar',15000]],history:transferHistory,chargeTotal:25000,room:{number:'06',type:'Deluxe'}},logoPng,fontBytes),148,210);
  }finally{
   URL.createObjectURL=create;URL.revokeObjectURL=revoke;
   if(documentDescriptor)Object.defineProperty(globalThis,'document',documentDescriptor);

@@ -18,8 +18,6 @@ export type ExtraGuestMiniPdfInput = {
 
 const A5_WIDTH = 148 * 72 / 25.4;
 const A5_HEIGHT = 210 * 72 / 25.4;
-const sy = 210/148;
-const fontScale = 1.35;
 const formatRupiah = (amount: number) => new Intl.NumberFormat('id-ID', {
   style: 'currency', currency: 'IDR', maximumFractionDigits: 0,
 }).format(amount);

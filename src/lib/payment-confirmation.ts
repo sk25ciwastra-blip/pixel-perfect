@@ -113,7 +113,7 @@ export function buildPaymentConfirmation(input: ConfirmationInput) {
     return { id: entry.id, type: entry.type, date: confirmationDate(entry.created_at),
       kind: entry.label, method: entry.method, amount: value / 100,
       servedBy: entry.type==='payment' && 'servedBy' in entry ? entry.servedBy ?? null : null,
-      ...('chargeKind' in entry && entry.chargeKind ? {chargeKind: entry.chargeKind, chargeEventId: entry.charge_event_id} : {}) };
+      ...('chargeKind' in entry && entry.chargeKind ? {chargeKind: entry.chargeKind, chargeEventId: entry.charge_event_id, chargeEventAt: byCharge.get(entry.charge_event_id??'')?.created_at??null} : {}) };
   });
   if (!Number.isSafeInteger(paid) || !Number.isSafeInteger(refunded) || refunded > paid) {
     throw new Error('Total pembayaran/refund tidak konsisten.');

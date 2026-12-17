@@ -6,6 +6,7 @@ const component = read('src/components/checkout-time-resolution.tsx');
 const dashboard = read('src/routes/index.tsx');
 const buttons = read('src/components/stay-time-proof-actions.tsx');
 const pdf = read('src/lib/stay-time-mini-pdf.ts');
+const master = read('src/lib/payment-proof-master-a5.ts');
 const helper = read('src/lib/stay-time-receipt.ts');
 const renderer = read('src/lib/receipt-print.ts');
 const style = read('src/components/stay-time-proof-actions.css');
@@ -35,9 +36,8 @@ assert.ok(buttons.includes('result.paymentIds') &&
   buttons.includes('chargeTotal: result.charge') &&
   buttons.includes('kind: result.kind'),
   'Paid amounts and types come from actual committed action, never old room invoice');
-assert.ok(pdf.includes("const A5_WIDTH = 148 * 72 / 25.4;") &&
-  pdf.includes("const A5_HEIGHT = 210 * 72 / 25.4;") &&
-  pdf.includes("const page = pdf.addPage([A5_WIDTH, A5_HEIGHT]);"),
+assert.ok(master.includes('MASTER_A5_PORTRAIT=[148*72/25.4,210*72/25.4]') &&
+  master.includes('pdf.addPage([width,height])') && pdf.includes('generateMasterSupplementPdf(document,'),
   'A5 proof is truly 148 x 210 mm');
 assert.ok(pdf.includes('loadPaymentConfirmation(input.transactionId, supabase)') &&
   pdf.includes('revalidatePaymentConfirmation(document, supabase)') &&
@@ -45,7 +45,7 @@ assert.ok(pdf.includes('loadPaymentConfirmation(input.transactionId, supabase)')
   pdf.includes('paymentTotal !== input.chargeTotal'),
   'Proof revalidates full authorized ledger, payment IDs, and exact paid charge');
 assert.ok(pdf.includes("anchor.download = paymentProofFilename(document, input.kind === 'overtime' ? 'OT' : 'ET', 'pdf', input.paymentIds)") &&
-  pdf.includes("Bukan total pembayaran kamar.") &&
+  master.includes('bukan pelunasan seluruh tagihan menginap.') &&
   !pdf.includes('TOTAL TAGIHAN KAMAR'),
   'PDF title and filename distinguish Overtime/Extend from full room bill');
 assert.ok(helper.includes('openReceiptPrintWindow();') &&

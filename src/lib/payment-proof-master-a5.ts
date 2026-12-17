@@ -45,8 +45,8 @@ async function makeDocument(logoPng:Uint8Array,bytes:ConfirmationFontBytes|undef
   const embed=(key:'regular'|'bold'|'italic'|'serif',fallback:StandardFonts)=>bytes?pdf.embedFont(bytes[key],{subset:true}):pdf.embedFont(fallback);
   const [regular,bold,italic,serif,boldItalic]=await Promise.all([
     embed('regular',StandardFonts.Helvetica),embed('bold',StandardFonts.HelveticaBold),
-    embed('italic',StandardFonts.HelveticaOblique),embed('serif',StandardFonts.TimesRomanBold),
-    pdf.embedFont(StandardFonts.HelveticaBoldOblique),
+    bytes?.termsItalic?pdf.embedFont(bytes.termsItalic,{subset:true}):embed('italic',StandardFonts.HelveticaOblique),embed('serif',StandardFonts.TimesRomanBold),
+    bytes?.termsBoldItalic?pdf.embedFont(bytes.termsBoldItalic,{subset:true}):pdf.embedFont(StandardFonts.HelveticaBoldOblique),
   ]);
   const [width,height]=portrait?MASTER_A5_PORTRAIT:MASTER_A5_LANDSCAPE;
   const page=pdf.addPage([width,height]);const logo=await pdf.embedPng(logoPng);
@@ -108,7 +108,7 @@ function drawing(page:PDFPage,width:number,height:number,fonts:Fonts){
     const c=color(MASTER_STAMP_COLORS[status]),theta=7*Math.PI/180;
     const origin={x:px,y:height-top-h};
     const at=(dx:number,dy:number)=>({x:origin.x+dx*Math.cos(theta)-dy*Math.sin(theta),y:origin.y+dx*Math.sin(theta)+dy*Math.cos(theta)});
-    const rect=(dx:number,dy:number,rw:number,rh:number,fill?:RGB,stroke?:RGB,bw=0)=>page.drawRectangle({...at(dx,dy),width:rw,height:rh,rotate:degrees(7),color:fill,borderColor:stroke,borderWidth:bw});
+    const rect=(dx:number,dy:number,rw:number,rh:number,fill?:RGB,stroke?:RGB,bw=0)=>page.drawRectangle({...at(dx,dy),width:rw,height:rh,rotate:degrees(7),...(fill?{color:fill}:{}),...(stroke?{borderColor:stroke}:{}),borderWidth:bw});
     rect(0,0,w,h,white,c,1.1);rect(2,2,w-4,h-4,undefined,c,.55);rect(2,2,w-4,h*.29,c);
     const word=status,sub=status==='DP'?'DOWN PAYMENT':'PAID IN FULL';
     const titleSize=fit(word,w-11,h*.56,serif,9),subSize=fit(sub,w-10,h*.19,bold,4.5);
@@ -193,8 +193,10 @@ export async function generateMasterPrimaryPdf(data:PaymentConfirmation,logoPng:
     d.text('Served by',x+usable*.34,y+4,6.5,fonts.regular,muted);
     d.text(staff,x+usable*.34,y+13,d.fit(staff,usable*.43,8.2,fonts.bold,6.5),fonts.bold);
     d.text('Dibuat: '+masterWibTimestamp(data.generatedAt),x+2,y+25,6.2,fonts.regular,muted);
-    const refs=data.history.map(h=>h.id.slice(-8).toUpperCase()).join(' / ');
-    d.text('Ref: '+refs,x+2,y+33,d.fit('Ref: '+refs,usable*.77,6.2,fonts.regular),fonts.regular,muted);
+    pdf.setKeywords(data.history.map(h=>h.id));
+    const refs=data.history.map(h=>h.id).join(' / ');
+    const refDisplay=d.measure('Ref: '+refs,6.2,fonts.regular)<=usable*.77?refs:data.history.map(h=>h.id.slice(-8).toUpperCase()).join(' / ');
+    d.text('Ref: '+refDisplay,x+2,y+33,d.fit('Ref: '+refDisplay,usable*.77,6.2,fonts.regular),fonts.regular,muted);
     d.stamp(data.totals.status==='PAID'?'LUNAS':'DP',right-84,y+6,79,29);
     d.terms(y+42);d.footer(false);
     // Preserve the existing complete summary for atypically long input.
@@ -235,7 +237,10 @@ export async function generateMasterSupplementPdf(data:PaymentConfirmation,spec:
   d.text('Dibuat: '+masterWibTimestamp(data.generatedAt),x+2,y+32,7,fonts.regular,muted);
   const refs=spec.history.map(p=>p.id.slice(-8).toUpperCase()).join(' / ');
   d.text('Ref: '+refs,x+2,y+42,7,fonts.regular,muted);
-  d.stamp('LUNAS',right-86,y+16,81,32);
+  pdf.setKeywords(spec.history.map(p=>p.id));
+  // Refunds are not linked to a particular charge; do not assert a settled balance after an unallocated refund.
+  if(data.totals.refunded===0)d.stamp('LUNAS',right-86,y+16,81,32);
+  else d.text('Ada refund - cek riwayat',right-100,y+21,6.6,fonts.bold,muted);
   y+=57;
   d.section('Catatan Penting',x,y,usable,17);d.box(x,y+17,usable,30);
   d.text('Bukti ini hanya mencakup pembayaran biaya tambahan di atas,',x+6,y+21,8,fonts.italic);

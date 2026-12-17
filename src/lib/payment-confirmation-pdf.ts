@@ -19,14 +19,17 @@ export const CONFIRMATION_RESERVATION_WHATSAPP = '+62811669805';
 export const CONFIRMATION_WHATSAPP_LABEL = 'Reservasi & Informasi';
 export const CONFIRMATION_FEEDBACK_LABEL = 'Kritik & Saran';
 
-export type ConfirmationFontBytes = { serif: Uint8Array; regular: Uint8Array; medium: Uint8Array; bold: Uint8Array; italic: Uint8Array; script: Uint8Array };
-export const CONFIRMATION_FONTS: Record<keyof ConfirmationFontBytes, string> = {
+export type ConfirmationFontBytes = { serif: Uint8Array; regular: Uint8Array; medium: Uint8Array; bold: Uint8Array; italic: Uint8Array; script: Uint8Array; termsItalic?: Uint8Array; termsBoldItalic?: Uint8Array };
+export type ConfirmationFontUrls = Record<Exclude<keyof ConfirmationFontBytes,'termsItalic'|'termsBoldItalic'>,string> & Partial<Record<'termsItalic'|'termsBoldItalic',string>>;
+export const CONFIRMATION_FONTS: ConfirmationFontUrls = {
   serif: '/fonts/pdf/merriweather-latin-900-normal.ttf',
   regular: '/fonts/pdf/roboto-latin-400-normal.ttf',
   medium: '/fonts/pdf/roboto-latin-500-normal.ttf',
   bold: '/fonts/pdf/roboto-latin-700-normal.ttf',
   italic: '/fonts/pdf/roboto-latin-400-italic.ttf',
   script: '/fonts/pdf/great-vibes-latin-400-normal.ttf',
+  termsItalic: '/fonts/pdf/Lato-Italic.ttf',
+  termsBoldItalic: '/fonts/pdf/Lato-BoldItalic.ttf',
 };
 
 

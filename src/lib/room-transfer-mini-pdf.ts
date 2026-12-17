@@ -15,10 +15,6 @@ export type RoomTransferMiniPdfInput = {
   chargeTotal: number;
 };
 
-const A5_WIDTH = 148 * 72 / 25.4;
-const A5_HEIGHT = 210 * 72 / 25.4;
-const sy = 210/148;
-const fontScale = 1.35;
 const formatRupiah = (amount: number) => new Intl.NumberFormat('id-ID', {
   style: 'currency', currency: 'IDR', maximumFractionDigits: 0,
 }).format(amount);
@@ -35,15 +31,19 @@ export async function downloadRoomTransferMiniPdf(input: RoomTransferMiniPdfInpu
     Number(e.administration_fee)+Number(e.price_difference)!==input.chargeTotal||
     JSON.stringify([...extraGuestPaymentIds(e.payment_ids)].sort())!==JSON.stringify([...input.paymentIds].sort()))
       throw Error('Riwayat Pindah Kamar tidak cocok dengan pembayaran resmi.');
-  const rooms=await supabase.from('rooms').select('id,room_number').in('id',[e.source_room_id,e.target_room_id]);
+  const rooms=await supabase.from('rooms').select('id,room_number,room_type_id').in('id',[e.source_room_id,e.target_room_id]);
   const source=rooms.data?.find(r=>r.id===e.source_room_id),target=rooms.data?.find(r=>r.id===e.target_room_id);
   if(rooms.error||!source||!target)throw Error('Kamar asal dan tujuan belum dapat diverifikasi.');
+  const types=await supabase.from('room_types').select('id,name,pricing_group').in('id',[source.room_type_id,target.room_type_id]);
+  const sourceType=types.data?.find(t=>t.id===source.room_type_id&&t.pricing_group===e.source_group);
+  const targetType=types.data?.find(t=>t.id===target.room_type_id&&t.pricing_group===e.target_group);
+  if(types.error||!sourceType||!targetType)throw Error('Tipe kamar asal dan tujuan belum dapat diverifikasi.');
   const {logoPng,fontBytes}=await loadConfirmationPdfAssets();
   const times=confirmationStayDisplayTimes(document.times);
   const bytes=await generateMasterSupplementPdf(document,{
     code:'PK',title:'BUKTI PEMBAYARAN PINDAH KAMAR',section:'Informasi Pindah Kamar',
-    details:[['Kamar asal',source.room_number+' / '+e.source_group],['Kamar tujuan',target.room_number+' / '+e.target_group],['Status saat pindah',e.transfer_status],['Season',document.season??'-']],
-    room:{number:target.room_number,type:e.target_group},
+    details:[['Kamar asal',source.room_number+' / '+sourceType.name],['Kamar tujuan',target.room_number+' / '+targetType.name],['Status saat pindah',e.transfer_status==='booking'?'Booking':'Check-in'],['Season',document.season??'-']],
+    room:{number:target.room_number,type:targetType.name},
     times:[['Check-in',times.checkIn],[times.actualCheckOut?'Check-out Aktual':'Batas Check-out',times.checkOut]],
     costs:[['Biaya administrasi',Number(e.administration_fee)],['Selisih tarif kamar',Number(e.price_difference)]],history,chargeTotal:input.chargeTotal
   },logoPng,fontBytes);
