@@ -115,7 +115,8 @@ public static class Pos58GdiDemo
         using(var regular=new Font("Arial",7.6f))
         using(var bold=new Font("Arial",7.6f,FontStyle.Bold))
         using(var headline=new Font("Arial",9.5f,FontStyle.Bold))
-        using(var codeFont=new Font("Courier New",7.6f,FontStyle.Bold))
+        using(var codeFont=new Font("Courier New",8.2f,FontStyle.Bold))
+        using(var issuedFont=new Font("Arial",7.0f))
         using(var amount=new Font("Arial",16f,FontStyle.Bold))
         using(var small=new Font("Arial",7.4f))
         using(var dateCompact=new Font("Arial",6.4f))
@@ -204,15 +205,16 @@ public static class Pos58GdiDemo
                 switch(kind){
                     case "R":if(fields.Length!=3)throw new InvalidOperationException("Master row invalid.");row(value,fields[2]);break;
                     case "S":
-                        if(i==4 || (i==5 && details[4].StartsWith("H\t",StringComparison.Ordinal))){
-                            // Two whole black dots, aligned to the native 203dpi raster.
+                        if(i==4 || (i==5 && details[4].StartsWith("H\t",StringComparison.Ordinal)) ||
+                           (i+1<details.Length && details[i+1].StartsWith("F\t",StringComparison.Ordinal))){
+                            // Header and footer: two whole black dots on the native 203dpi raster.
                             int sy=(int)Math.Ceiling(y)+1;
                             paint.Add(g=>g.FillRectangle(Brushes.Black,6,sy,width-12,2));
                             y+=5;
                         }else separator();
                         break;
                     case "C":line(value,i==3?codeFont:i<=2?headline:bold,centered);break;
-                    case "H":line(value,small,centered);break;
+                    case "H":line(value,issuedFont,centered);break;
                     case "T":line(value,bold,centered);break;
                     case "D":if(fields.Length!=5)throw new InvalidOperationException("Master time row invalid.");timePair(value,fields[2],fields[3],fields[4]);break;
                     case "A":line(value,amount,centered);break;
