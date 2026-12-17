@@ -376,3 +376,32 @@ test('RSA key transport supports canonical, flattened, escaped PEM and tagged PK
     assert.throws(()=>signature.readPos58PrivateKey(bad),/Kunci keamanan POS58 tidak valid/);
   }
 });
+
+test('signed receipt carries only validated frozen presentation data; old snapshots remain compatible',()=>{
+  const s={...fixture.receipt_snapshot,guest:{name:'Fixture Guest',phone:'081234567890',address:'Not for thermal'},served_by:{name:'Fixture Staff',user_id:randomUUID()},guest_count:2,day_mode:'weekday'};
+  const packet=unpack(signature.signPos58OfficialPhysical({...fixture,receipt_snapshot:s},terminal,printPem,0));
+  assert.deepEqual(packet.payload.display_details,{guest_name:'Fixture Guest',guest_phone:'081234567890',served_by_name:'Fixture Staff',guest_count:2,day_mode:'weekday'});
+  assert(verify('RSA-SHA256',packet.raw,printKeys.publicKey,packet.signatureBytes));
+  assert.equal(unpack(signature.signPos58OfficialPhysical(fixture,terminal,printPem,0)).payload.display_details,undefined);
+  const invalid=unpack(signature.signPos58OfficialPhysical({...fixture,receipt_snapshot:{...s,guest:{name:'Bad\nName',phone:'<bad>'},guest_count:-1,day_mode:'other'}},terminal,printPem,0));
+  assert.deepEqual(invalid.payload.display_details,{served_by_name:'Fixture Staff'});
+});
+test('season lookup only enriches authorized payment with matching stored arrival and transaction number',async()=>{
+  const chain={middleware(){return this},validator(){return this},handler(fn){return fn}};
+  const {withVerifiedPos58Season}=load('src/lib/pos58-official.functions.ts',{
+    '@tanstack/react-start':{createServerFn:()=>chain},
+    '@tanstack/react-start/server':{getRequest:()=>({})},
+    '@/integrations/supabase/auth-middleware':{requireSupabaseAuth:{}},
+  });
+  const tx={transaction_number:fixture.transaction_number,day_mode:'weekend',scheduled_check_in:null,started_at:fixture.receipt_snapshot.actual_check_in};
+  const seen=[];
+  const client={from(table){return {select(fields){seen.push([table,fields]);return this},eq(field,id){seen.push([field,id]);return this},async maybeSingle(){return {data:table==='payments'?{transaction_id:'fixture-tx'}:tx,error:null}}}}};
+  const enriched=await withVerifiedPos58Season(fixture,client);
+  assert.equal(enriched.receipt_snapshot.day_mode,'weekend');
+  assert.equal(fixture.receipt_snapshot.day_mode,undefined);
+  assert(seen.some(x=>x[0]==='id'&&x[1]===fixture.payment_id));
+  tx.started_at='2026-12-05T14:01:00+07:00';
+  assert.equal((await withVerifiedPos58Season(fixture,client)).receipt_snapshot.day_mode,undefined);
+  tx.started_at=fixture.receipt_snapshot.actual_check_in;tx.transaction_number='OTHER';
+  assert.equal((await withVerifiedPos58Season(fixture,client)).receipt_snapshot.day_mode,undefined);
+});

@@ -17,6 +17,11 @@ function cleanPayment(raw: z.infer<typeof payment>) {
   return charge_kind ? { ...rest, charge_kind } : rest;
 }
 const snapshot = z.object({
+  // Optional frozen presentation data: never read guest identity from browser input.
+  guest: z.object({name: z.unknown().optional(), phone: z.unknown().optional()}).nullish(),
+  served_by: z.object({name: z.unknown().optional()}).nullish(),
+  guest_count: z.unknown().optional(),
+  day_mode: z.unknown().optional(),
   registration_number: text,
   payment_reference: text,
   transaction_type: z.enum(['BOOKING', 'WALK_IN']),
@@ -115,6 +120,17 @@ function signPos58Official(input: unknown, terminalId: string, privateKeyPem: st
   const checkIn = booking ? receipt.scheduled_check_in : receipt.actual_check_in;
   const checkOut = receipt.actual_check_out ?? (booking ? receipt.scheduled_check_out : receipt.estimated_check_out);
   if (!checkIn) throw new Error('Waktu check-in snapshot tidak tersedia.');
+  const displayDetails: Record<string,string|number> = {};
+  for (const [field,value] of Object.entries({
+    guest_name: receipt.guest?.name, guest_phone: receipt.guest?.phone,
+    served_by_name: receipt.served_by?.name,
+  })) {
+    const valid = text.safeParse(value);
+    if (valid.success) displayDetails[field] = valid.data;
+  }
+  const count = z.number().int().min(1).max(1000).safeParse(receipt.guest_count);
+  if(count.success) displayDetails['guest_count']=count.data;
+  if(receipt.day_mode==='weekday'||receipt.day_mode==='weekend') displayDetails['day_mode']=receipt.day_mode;
   const payload = {
     schema: mode === 'preview' ? 'pos58-official-preview-v1' : 'pos58-official-print-v1',
     ...(layout === 'compact_charge' ? { layout } : {}),
@@ -131,6 +147,7 @@ function signPos58Official(input: unknown, terminalId: string, privateKeyPem: st
     room: receipt.room.number,
     room_type: receipt.room.type,
     package_name: receipt.package,
+    ...(Object.keys(displayDetails).length ? { display_details: displayDetails } : {}),
     check_in: checkIn,
     check_out: checkOut ?? null,
     current_payment: cleanPayment(receipt.current_payment),

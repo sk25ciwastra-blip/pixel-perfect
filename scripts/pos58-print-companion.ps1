@@ -173,6 +173,23 @@ function Assert-OfficialPreview($data, [switch]$Physical) {
         'transaction_number','registration_number','payment_reference','transaction_type','room','room_type',
         'package_name','check_in','check_out','current_payment','payment_history','total_bill','total_paid',
         'outstanding_balance','extra_guest_charge','payment_status','expires_at_ms')
+    $hasDisplay = 'display_details' -cin @($data.PSObject.Properties.Name)
+    if ($hasDisplay) {
+        $fields += 'display_details'
+        $details = $data.display_details
+        if ($details -isnot [pscustomobject]) { throw 'Informasi struk tidak valid.' }
+        $names = @($details.PSObject.Properties.Name)
+        if ($names.Count -eq 0) { throw 'Informasi struk kosong.' }
+        foreach ($name in $names) {
+            if ($name -cin @('guest_name','guest_phone','served_by_name')) {
+                if (-not (Test-OfficialText $details.$name)) { throw 'Informasi teks struk tidak valid.' }
+            } elseif ($name -ceq 'guest_count') {
+                if (($details.guest_count -isnot [int] -and $details.guest_count -isnot [long]) -or $details.guest_count -lt 1 -or $details.guest_count -gt 1000) { throw 'Jumlah tamu struk tidak valid.' }
+            } elseif ($name -ceq 'day_mode') {
+                if ($details.day_mode -isnot [string] -or $details.day_mode -cnotin @('weekday','weekend')) { throw 'Season struk tidak valid.' }
+            } else { throw 'Kolom informasi struk tidak dikenal.' }
+        }
+    }
     $hasLayout = 'layout' -cin @($data.PSObject.Properties.Name)
     if ($hasLayout) { $fields += 'layout' }
     $optionalCharges = @('room_transfer_charge','extend_charge','overtime_charge')
@@ -298,14 +315,19 @@ function Open-PrintReservation($directory, $data) {
 
 
 # All master tokens below are generated locally AFTER the signed package is verified.
-# The wire format, authorization, keys, replay journal and driver are unchanged.
+# Optional signed display_details extends v1; authorization, keys, replay journal and driver are unchanged.
 function Master-Token($kind,$value) { return (@($kind,$value) -join [char]9) }
 function Master-Row($label,$value) { return (@('R',$label,$value) -join [char]9) }
 function Master-Money($value) { return ('Rp' + ([long]$value).ToString('N0',$culture)) }
+function Master-Display($value) {
+    if ($null -eq $value -or [string]::IsNullOrWhiteSpace([string]$value)) { return '-' }
+    return [string]$value
+}
+function Master-Package($value) { return (Master-Display $value) -replace '^Paket\s+','' }
 function Master-Time($value) {
     if (-not $value) { return '-' }
     $t = [DateTimeOffset]::Parse($value,[Globalization.CultureInfo]::InvariantCulture).ToOffset([TimeSpan]::FromHours(7))
-    return ($t.ToString('dddd, dd MMM yyyy',$culture) + ' ' + $t.ToString('HH.mm') + ' WIB')
+    return ($t.ToString("dddd, dd'/'MM'/'yyyy",$culture) + ' ' + $t.ToString('HH.mm') + ' WIB')
 }
 function Get-MasterReceiptLines($data) {
     $payment=$data.current_payment
@@ -319,20 +341,21 @@ function Get-MasterReceiptLines($data) {
     $titles=@{extra_guest='TAMBAH TAMU';room_transfer='PINDAH KAMAR';extend='EXTEND';overtime='OVERTIME'}
     if($charge){$title=$titles[$charge]}
     $lines=@('@MASTER1',(Master-Token C 'BUKTI PEMBAYARAN'),(Master-Token C $title),(Master-Token C $data.transaction_number),(Master-Token H (Master-Time $payment.created_at)),'S')
-    $lines+=Master-Row 'Nama Tamu' '-'
-    if(-not $charge){$lines+=Master-Row 'No. WhatsApp' '-'}
+    $display=$data.display_details
+    $lines+=Master-Row 'Nama Tamu' (Master-Display $display.guest_name)
+    if(-not $charge){$lines+=Master-Row 'No. WhatsApp' (Master-Display $display.guest_phone)}
     $lines+=Master-Row 'Tipe Kamar' $data.room_type
     $lines+=Master-Row 'No. Kamar' $data.room
     if(-not $charge){
-        $lines+=Master-Row 'Paket' $data.package_name
-        $lines+=Master-Row 'Season' '-'
-        $lines+=Master-Row 'Jumlah Tamu' '-'
+        $lines+=Master-Row 'Paket' (Master-Package $data.package_name)
+        $lines+=Master-Row 'Season' $(if($display.day_mode -ceq 'weekday'){'Weekday'}elseif($display.day_mode -ceq 'weekend'){'Weekend'}else{'-'})
+        $lines+=Master-Row 'Jumlah Tamu' $(if($display.guest_count -gt 0){([string]$display.guest_count+' Orang')}else{'-'})
     }elseif($charge -ceq 'extra_guest'){
         $lines+=Master-Row 'Tamu sebelumnya' '-'
         $lines+=Master-Row 'Tamu tambahan' '-'
         $lines+=Master-Row 'Jumlah tamu sekarang' '-'
     }elseif($charge -ceq 'extend'){
-        $lines+=Master-Row 'Paket sebelumnya' $data.package_name
+        $lines+=Master-Row 'Paket sebelumnya' (Master-Package $data.package_name)
         $lines+=Master-Row 'Paket tambahan' '-'
      }elseif($charge -ceq 'overtime'){
         $late='-'
@@ -376,10 +399,10 @@ function Get-MasterReceiptLines($data) {
     $lines+=Master-Token C $(if(-not $charge -and @($data.payment_history).Count -gt 0){'DIBAYAR SAAT INI'}else{'TOTAL DIBAYAR'})
     $lines+=Master-Token A (Master-Money $payment.amount)
     $lines+='S'
-    $lines+=Master-Row 'Metode Pembayaran' $payment.method.ToUpperInvariant()
+    $lines+=Master-Row 'Metode Bayar' $payment.method.ToUpperInvariant()
     $status=if($charge){'PAYMENT RECEIVED'}elseif($paid){'PAID IN FULL'}elseif($dp -and -not $data.refund_total){'DOWN PAYMENT'}else{$data.payment_status}
     $lines+=Master-Row 'Payment Status' $status
-    $lines+=Master-Row 'Served by' '-'
+    $lines+=Master-Row 'Served by' (Master-Display $display.served_by_name)
     $lines+=Master-Token M ('Print #'+$data.print_no)
     $lines+='S'
     $lines+=Master-Token F $(if($booking){'Thank you for your booking'}else{'Thank you for your visit'})

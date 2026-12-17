@@ -311,7 +311,7 @@ const masterMoney=(v:number)=>'Rp'+new Intl.NumberFormat('id-ID').format(v);
 function masterTime(raw:unknown){
   if(typeof raw!=='string'||!Number.isFinite(Date.parse(raw)))return {date:'-',time:'-'};
   const d=new Date(raw);
-  return {date:new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'2-digit',month:'short',year:'numeric'}).format(d),
+  return {date:new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',weekday:'long'}).format(d)+', '+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',day:'2-digit',month:'2-digit',year:'numeric'}).format(d),
     time:new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d).replace(':','.')+' WIB'};
 }
 export function masterReceiptHtml(data:ReceiptPrintData,compact?:CompactExtraGuestPrint|CompactStayTimePrint){
@@ -343,7 +343,7 @@ export function masterReceiptHtml(data:ReceiptPrintData,compact?:CompactExtraGue
   if(!charge){
     const eg=Number(s.extra_guest_charge??0),rt=Number(s.room_transfer_charge??0),et=Number(s.extend_charge??0),ot=Number(s.overtime_charge??0);
     const season=String(s.day_mode??s.season??'').toLowerCase();
-    info+=pair('Paket',s.package)+pair('Season',season==='weekday'?'Weekday':season==='weekend'?'Weekend':'-')+pair('Jumlah Tamu',Number.isSafeInteger(s.guest_count)&&s.guest_count>0?s.guest_count+' Orang':'-');
+    info+=pair('Paket',display(s.package).replace(/^Paket\s+/i,''))+pair('Season',season==='weekday'?'Weekday':season==='weekend'?'Weekend':'-')+pair('Jumlah Tamu',Number.isSafeInteger(s.guest_count)&&s.guest_count>0?s.guest_count+' Orang':'-');
     details=cost('Harga Kamar',bill-eg-rt-et-ot)+cost('Tamu Tambahan',eg,true);
     for(const [k,v] of [['Pindah Kamar',rt],['Extend',et],['Overtime',ot]] as const)if(v)details+=cost(k,v);
     details+=cost('Total Tagihan',bill);
@@ -362,7 +362,7 @@ export function masterReceiptHtml(data:ReceiptPrintData,compact?:CompactExtraGue
     }
     if(charge==='extend'){
       const x=compact&&'kind' in compact?compact:undefined;
-      info+=pair('Paket sebelumnya',s.package)+pair('Paket tambahan',x?.extendPackage);
+      info+=pair('Paket sebelumnya',display(s.package).replace(/^Paket\s+/i,''))+pair('Paket tambahan',display(x?.extendPackage).replace(/^Paket\s+/i,''));
       const m=x?.previousDeadline?Math.floor((Date.parse(x.newDeadline)-Date.parse(x.previousDeadline))/60000):0;
       info+=pair('Durasi tambahan',Number.isFinite(m)&&m>0?Math.floor(m/60)+' Jam '+m%60+' Menit':'-');
       times=time('Check-out Lama',x?.previousDeadline)+time('Check-out Baru',x?.newDeadline??co);
@@ -388,7 +388,7 @@ export function masterReceiptHtml(data:ReceiptPrintData,compact?:CompactExtraGue
     '<hr><h1>BUKTI PEMBAYARAN<br>'+esc(title)+'</h1><div class="master-trx">'+esc(s.registration_number)+'</div><div class="master-issued">'+esc(issued.date+' '+issued.time)+'</div><hr class="master-id-divider">'+info+
     '<div class="master-times">'+times+'</div><h2 class="master-bar">DETAIL PEMBAYARAN</h2>'+details+
     '<div class="master-total"><b>'+(history.length&&!charge?'DIBAYAR SAAT INI':'TOTAL DIBAYAR')+'</b><strong>'+esc(masterMoney(amount))+'</strong></div>'+
-    pair('Metode Pembayaran',String(c.method??'-').toUpperCase())+pair('Payment Status',status)+pair('Served by',s.served_by?.name)+
+    pair('Metode Bayar',String(c.method??'-').toUpperCase())+pair('Payment Status',status)+pair('Served by',s.served_by?.name)+
     '<div class="master-meta">Print #'+esc(data.print_no)+'</div>'+
     (scope?'<p class="master-scope">'+esc(scope)+'</p>':'')+
     '<footer><strong>'+(booking?'Thank you for your booking':'Thank you for your visit')+'</strong><br><em>Kritik &amp; Saran:</em><br><em>hello@baturaden25.com</em></footer></div></article>';
@@ -492,7 +492,7 @@ export async function openReceiptPrintPreview(
     .master-issued{text-align:center;font-size:9px;line-height:1.17;margin-top:.35mm}
     .master-ticket .row{grid-template-columns:minmax(0,1fr) minmax(0,1.14fr);gap:1mm;margin:.35mm 0}
     .master-times{display:grid;grid-template-columns:1fr 1fr;gap:1mm;text-align:center;border-top:1px solid #000;border-bottom:1px solid #000;padding:1mm 0;margin:1mm 0}
-    .master-time b,.master-time small,.master-time strong{display:block}.master-time small{font-size:8px}.master-time strong{font-size:13px;line-height:1.25}
+    .master-time b,.master-time small,.master-time strong{display:block}.master-time small{font-size:8px;white-space:nowrap}.master-time strong{font-size:13px;line-height:1.25}
     .master-bar{background:#000;color:#fff;text-align:center;padding:.7mm 0;margin:1mm 0 .6mm;font-size:10px;letter-spacing:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}
     .master-total{border-top:1px dashed #000;border-bottom:1px solid #000;text-align:center;padding:1mm 0;margin:1mm 0;break-inside:avoid}
     .master-total b,.master-total strong{display:block}.master-total strong{font-size:21px;line-height:1.1}

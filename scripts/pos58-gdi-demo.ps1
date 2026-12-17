@@ -118,6 +118,8 @@ public static class Pos58GdiDemo
         using(var codeFont=new Font("Courier New",7.6f,FontStyle.Bold))
         using(var amount=new Font("Arial",16f,FontStyle.Bold))
         using(var small=new Font("Arial",7.4f))
+        using(var dateCompact=new Font("Arial",6.4f))
+        using(var dateTight=new Font("Arial",5.8f))
         using(var italic=new Font("Arial",7.5f,FontStyle.Italic))
         using(var emph=new Font("Arial",7.2f,FontStyle.Italic|FontStyle.Bold))
         using(var mb=CreateReceiptBitmap(1,1))
@@ -141,8 +143,9 @@ public static class Pos58GdiDemo
                 paint.Add(g=>g.FillRectangle(Brushes.Black,6,sy,width-12,1));y+=5;
             };
             Action<string,string> row=(label,value)=>{
-                // Use a wider label column only for these three short payment rows.
-                float leftWidth=(label=="Metode Pembayaran"||label=="Tamu Tambahan"||label=="Payment Status")?196:158,rightWidth=width-18-leftWidth;
+                // Shortened payment label leaves space for the complete payment status.
+                // Long guest names and supplemental labels may wrap safely.
+                float leftWidth=158,rightWidth=width-18-leftWidth;
                 float h=(float)Math.Ceiling(Math.Max(measure.MeasureString(label,regular,(int)leftWidth).Height,
                     measure.MeasureString(value,bold,(int)rightWidth,right).Height))+1;
                 var l=new RectangleF(6,y,leftWidth,h);var r=new RectangleF(12+leftWidth,y,rightWidth,h);
@@ -154,7 +157,8 @@ public static class Pos58GdiDemo
                 string[] v2=value2.EndsWith(" WIB")?new[]{value2.Substring(0,value2.Length-10),value2.Substring(value2.Length-9)}:new[]{value2,"-"};
                 string[] left={label1,v1[0],v1[1]},rightText={label2,v2[0],v2[1]};
                 for(int r=0;r<3;r++){
-                    Font f=r==0?bold:r==1?small:headline;
+                    Font f=r==0?bold:r==1?dateCompact:headline;
+                    if(r==1 && (measure.MeasureString(left[r],f).Width>cellWidth || measure.MeasureString(rightText[r],f).Width>cellWidth)) f=dateTight;
                     float h=(float)Math.Ceiling(Math.Max(measure.MeasureString(left[r],f,(int)cellWidth,centered).Height,
                         measure.MeasureString(rightText[r],f,(int)cellWidth,centered).Height))+1;
                     var rect1=new RectangleF(x1,y,cellWidth,h);var rect2=new RectangleF(x2,y,cellWidth,h);

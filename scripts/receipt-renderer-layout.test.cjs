@@ -235,7 +235,7 @@ for(const [variant,type,kind] of [['WALK-IN paid','WALK_IN','FINAL_PAYMENT'],['B
     assert.match(html,/<header>.*<div class="master-address">Jl\. Baturaden Raya No\. 25<\/div>.*<\/header>/);
     assert.match(html,/\.master-trx\{[^}]*font-family:\x27Courier New\x27,monospace/);
     assert.match(html,/<footer>.*<br><em>Kritik &amp; Saran:<\/em><br><em>hello@baturaden25\.com<\/em>/);
-    assert.match(html,/<div class="master-trx">[^<]+<\/div><div class="master-issued">Kamis, 12 Nov 2026 10\.00 WIB<\/div><hr class="master-id-divider">/);
+    assert.match(html,/<div class="master-trx">[^<]+<\/div><div class="master-issued">Kamis, 12\/11\/2026 10\.00 WIB<\/div><hr class="master-id-divider">/);
     assert.match(html,/\.master-id-divider\{border:0;border-top:2px solid #000\}/);
     assert.doesNotMatch(html,/Ref: |WhatsApp \+62811669805/);
     assert.match(html,/<div class="master-meta">Print #\d+<\/div>/);
