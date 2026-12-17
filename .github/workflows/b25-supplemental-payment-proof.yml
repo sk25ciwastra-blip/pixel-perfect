@@ -1,0 +1,25 @@
+name: B25 Additional payment proof
+on:
+  pull_request:
+    paths:
+      - 'src/lib/supplemental-payment-proof.ts'
+      - 'src/lib/room-transfer-mini-pdf.ts'
+      - 'src/components/supplemental-proof-whatsapp.tsx'
+      - 'scripts/supplemental-payment-proof.test.ts'
+      - '.github/workflows/b25-supplemental-payment-proof.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun test scripts/supplemental-payment-proof.test.ts
+      - run: bunx tsc --noEmit
+      - run: bun run build

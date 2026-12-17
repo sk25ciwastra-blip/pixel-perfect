@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import type { ConfirmationDocument } from '@/lib/payment-confirmation-actions';
+import { SupplementalProofWhatsApp } from './supplemental-proof-whatsapp';
 import { FileText, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { StayTimeActionResult } from '@/components/checkout-time-resolution';
@@ -20,16 +22,17 @@ type Props = {
 export function StayTimeProofActions({ transactionId, transactionNumber, result, doneText, onDone }: Props) {
   const [actionBusy, setActionBusy] = useState<'' | 'pdf' | 'print'>('');
   const [message, setMessage] = useState('');
+  const [saved,setSaved]=useState<ConfirmationDocument|null>(null);
   const printKeys = useRef(new Map<string, string>());
   const ids = stayTimePaymentIds(result.paymentIds);
   const proofAvailable = result.charge > 0 && ids.length === result.paymentIds.length
     && ids.length >= 1 && ids.length <= 2;
   async function downloadPdf() {
     if (!proofAvailable || actionBusy) return;
-    setActionBusy('pdf'); setMessage('');
+    setActionBusy('pdf'); setMessage(''); setSaved(null);
     try {
       const { downloadStayTimeMiniPdf } = await import('@/lib/stay-time-mini-pdf');
-      await downloadStayTimeMiniPdf({
+      const doc=await downloadStayTimeMiniPdf({
         transactionId, transactionNumber,
         paymentIds: ids,
         kind: result.kind,
@@ -39,6 +42,7 @@ export function StayTimeProofActions({ transactionId, transactionNumber, result,
         extendPackage: result.extendPackage,
         chargeTotal: result.charge,
       });
+      setSaved(doc);
       setMessage('PDF A5 sudah disiapkan. Periksa folder unduhan.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'PDF A5 belum berhasil diunduh.');
@@ -74,6 +78,7 @@ export function StayTimeProofActions({ transactionId, transactionNumber, result,
         <Printer className="size-5"/>{actionBusy === 'print' ? 'Menyiapkan…' : 'Cetak Struk 58 mm'}
       </Button>
     </div> : <p className="co-proof-info">Tidak ada pembayaran tambahan baru sehingga struk baru tidak diterbitkan.</p>}
+    {proofAvailable&&<SupplementalProofWhatsApp proof={{transactionId,transactionNumber,paymentIds:ids,kind:result.kind,chargeTotal:result.charge}} saved={saved} disabled={Boolean(actionBusy)}/>}
     {message && <p className="co-proof-info" role="status">{message}</p>}
     <div className="cib-actions cib-actions-single">
       <Button type="button" className="cib-digital" disabled={Boolean(actionBusy)} onClick={onDone}>{doneText}</Button>

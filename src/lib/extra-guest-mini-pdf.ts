@@ -6,6 +6,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { loadPaymentConfirmation, revalidatePaymentConfirmation } from './payment-confirmation-data';
 import { loadConfirmationPdfAssets } from './payment-confirmation-assets';
 import { extraGuestPaymentIds } from './extra-guest-receipt';
+import { selectSupplementalPayments } from './supplemental-payment-proof';
 
 export type ExtraGuestMiniPdfInput = {
   transactionId: string;
@@ -30,7 +31,7 @@ const formatRupiah = (amount: number) => new Intl.NumberFormat('id-ID', {
  * revalidation but downloads a separate compact document. It performs no
  * receipt issuance, printing, storage writes or financial mutations.
  */
-export async function downloadExtraGuestMiniPdf(input: ExtraGuestMiniPdfInput): Promise<void> {
+export async function downloadExtraGuestMiniPdf(input: ExtraGuestMiniPdfInput) {
   if (!input.transactionId || !input.transactionNumber ||
       extraGuestPaymentIds(input.paymentIds).length !== input.paymentIds.length ||
       !input.paymentIds.length || !Number.isSafeInteger(input.chargeTotal) || input.chargeTotal <= 0 ||
@@ -45,6 +46,7 @@ export async function downloadExtraGuestMiniPdf(input: ExtraGuestMiniPdfInput): 
       document.guests.total < input.currentGuestCount) {
     throw new Error('Transaksi atau jumlah tamu telah berubah; periksa Detail Transaksi.');
   }
+  selectSupplementalPayments(document, {...input,kind:'extra_guest'});
   const history = input.paymentIds.map(id => {
     const entry = document.history.find(item => item.id === id && item.type === 'payment');
     if (!entry || entry.chargeKind !== 'extra_guest' || !entry.chargeEventId || !Number.isSafeInteger(entry.amount) || entry.amount <= 0) {
@@ -176,4 +178,5 @@ export async function downloadExtraGuestMiniPdf(input: ExtraGuestMiniPdfInput): 
     anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
+  return document;
 }

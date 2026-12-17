@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import type { ConfirmationDocument } from '@/lib/payment-confirmation-actions';
+import { SupplementalProofWhatsApp } from './supplemental-proof-whatsapp';
 import { createPortal } from 'react-dom';
 import '@/components/tambah-tamu-reference.css';
 import { CheckCircle2, CreditCard, FileText, Printer, UserRoundPlus } from 'lucide-react';
@@ -57,6 +59,7 @@ export function TambahTamuAction({
   const [receiptError, setReceiptError] = useState('');
   const [actionBusy, setActionBusy] = useState<'' | 'pdf' | 'print'>('');
   const [actionMessage, setActionMessage] = useState('');
+  const [saved,setSaved]=useState<ConfirmationDocument|null>(null);
 
   const gate = typeof window !== 'undefined' && extraGuestAktif(window.location.hostname);
   const permitted = ['owner', 'receptionist', 'supervisor'].includes(posisiKode ?? '')
@@ -170,14 +173,15 @@ export function TambahTamuAction({
   async function downloadPdf() {
     if (!success || actionBusy || !digitalProof.pdfAvailable) return;
     setActionBusy('pdf');
-    setActionMessage('');
+    setActionMessage(''); setSaved(null);
     try {
       const { downloadExtraGuestMiniPdf } = await import('@/lib/extra-guest-mini-pdf');
-      await downloadExtraGuestMiniPdf({
+      const doc=await downloadExtraGuestMiniPdf({
         transactionId, transactionNumber, paymentIds: newPaymentIds,
         addedCount: paidGuestCount, currentGuestCount: finalGuestCount,
         chargeTotal: confirmedCharge,
       });
+      setSaved(doc);
       setActionMessage('PDF ringkas ukuran A5 berhasil disiapkan. Periksa folder unduhan.');
     } catch (failure) {
       setActionMessage(failure instanceof Error ? failure.message : 'Bukti Digital PDF gagal diunduh.');
@@ -212,7 +216,7 @@ export function TambahTamuAction({
   function showAddGuest() {
     setAdded('1'); setMethod('Cash'); setSecondMethod(''); setSplitAmount('');
     resetRequest(); printKeys.current.clear(); setSuccess(''); setReceiptStatus('idle');
-    setReceiptError(''); setActionMessage(''); setNewPaymentIds([]); setOpen(true);
+    setReceiptError(''); setActionMessage(''); setNewPaymentIds([]); setSaved(null); setOpen(true);
   }
 
   return <>
@@ -267,6 +271,7 @@ export function TambahTamuAction({
                   <Printer className="size-5"/>{actionBusy === 'print' ? 'Menyiapkan…' : 'Cetak Struk Ringkas'}
                 </Button>
               </div>
+              {confirmedCharge>0&&newPaymentIds.length>0&&<SupplementalProofWhatsApp proof={{transactionId,transactionNumber,paymentIds:newPaymentIds,kind:'extra_guest',chargeTotal:confirmedCharge}} saved={saved} disabled={Boolean(actionBusy)||busy}/>}
               {!digitalProof.pdfAvailable && <p className="extra-guest-success-note">Bukti Digital PDF hanya tersedia bagi operator yang memiliki akses dan bukan Training.</p>}
               {actionMessage && <p role="status" className="extra-guest-success-note">{actionMessage}</p>}
               <Button type="button" className="extra-guest-primary w-full" disabled={busy || Boolean(actionBusy)} onClick={close}>Selesai</Button>

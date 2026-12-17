@@ -6,6 +6,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { loadPaymentConfirmation, revalidatePaymentConfirmation } from './payment-confirmation-data';
 import { loadConfirmationPdfAssets } from './payment-confirmation-assets';
 import { stayTimePaymentIds } from './stay-time-receipt';
+import { selectSupplementalPayments } from './supplemental-payment-proof';
 
 export type StayTimeMiniPdfInput = {
   transactionId: string;
@@ -30,7 +31,7 @@ const formatRupiah = (amount: number) => new Intl.NumberFormat('id-ID', {
 /** One-page A5 receipt for the NEW Overtime/Extend settlement only.
  * Uses existing authenticated Frontdesk/Owner and full-ledger digest checks.
  * This read-only renderer never recharges, issues or stores a receipt. */
-export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput): Promise<void> {
+export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput) {
   if (!input.transactionId || !input.transactionNumber ||
       stayTimePaymentIds(input.paymentIds).length !== input.paymentIds.length ||
       !input.paymentIds.length || input.paymentIds.length > 2 ||
@@ -45,6 +46,7 @@ export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput): Prom
   if (document.transactionNumber !== input.transactionNumber) {
     throw new Error('ID transaksi berubah; periksa Detail Transaksi.');
   }
+  selectSupplementalPayments(document,input);
   const history = input.paymentIds.map(id => {
     const entry = document.history.find(item => item.id === id && item.type === 'payment');
     if (!entry || entry.chargeKind !== input.kind || !entry.chargeEventId || !Number.isSafeInteger(entry.amount) || entry.amount <= 0) {
@@ -196,4 +198,5 @@ export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput): Prom
     anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
+  return document;
 }
