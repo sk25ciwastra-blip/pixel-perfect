@@ -9,6 +9,11 @@ on:
       - 'src/components/receipt-actions.tsx'
       - 'scripts/pos58-physical-contract.test.cjs'
       - 'scripts/Siapkan-Pendamping-POS58*'
+      - 'scripts/pos58-print-companion.ps1'
+      - 'scripts/Pendamping-POS58-Cetak-Resmi.cmd'
+      - 'scripts/pos58-download-watcher.test.ps1'
+      - 'scripts/UPDATE-POS58-Part30.cmd'
+      - 'src/components/stay-time-proof-actions.tsx'
       - '.github/workflows/b25-pos58-activation.yml'
   workflow_dispatch:
 permissions:
@@ -42,6 +47,9 @@ jobs:
             $null=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $p).Path,[ref]$tokens,[ref]$errors)
             if($errors.Count -gt 0){throw ($errors | Out-String)}
           }
+      - name: Test dual-folder watcher without printing
+        shell: powershell
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/pos58-download-watcher.test.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: B25-POS58-Pendamping-Lengkap
@@ -53,3 +61,11 @@ jobs:
             scripts/pos58-gdi-demo.ps1
             src/assets/receipt-thermal-logo-monochrome.png
             DOKUMEN_PROYEK/MASTER_STRUK_58MM_20261218.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: B25-POS58-Part30-Permanent-Update
+          path: |
+            scripts/UPDATE-POS58-Part30.cmd
+            scripts/Pendamping-POS58-Cetak-Resmi.cmd
+            scripts/pos58-print-companion.ps1
+            scripts/pos58-gdi-demo.ps1

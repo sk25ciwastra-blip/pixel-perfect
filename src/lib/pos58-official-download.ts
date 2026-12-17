@@ -138,7 +138,9 @@ export async function openPos58OfficialPreview(paymentIds: readonly string[], fo
 
 
 // Physical permission is a separate signed server contract, never a preview file.
-// Retain the same key after uncertain delivery; do not allocate a new request.
+// Retain the same key after uncertain delivery or an expired signed package.
+// A deliberate retry in the same tab may renew the signature/expiry for the
+// same request. Windows still rejects duplicate or out-of-order submissions.
 export function pos58PhysicalRequestKey(paymentId: string, storage: Pick<Storage, 'getItem' | 'setItem'> = sessionStorage) {
   const id = `b25.pos58.physical.${paymentId.toLowerCase()}`;
   const existing = storage.getItem(id);

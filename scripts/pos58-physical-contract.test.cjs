@@ -91,6 +91,7 @@ test('physical server adapter fails closed until all Owner, origin and terminal 
   const context = { userId: fixture.actor_id, supabase: { async rpc(name, args) {
     assert.equal(name, 'prepare_receipt_gdi');
     assert.equal(args._terminal_id, terminal);
+    assert.equal(args._idempotency_key, data.requestKey);
     count++;
     return { data: fixture, error: null };
   } } };
@@ -114,6 +115,12 @@ test('physical server adapter fails closed until all Owner, origin and terminal 
   assert.equal(signed.prefix, 'B25POS58P1');
   assert.equal(signed.payload.print_request_id, fixture.print_request_id);
   assert.equal(count, 1);
+  const renewed = unpack((await physical({ data, context })).contents);
+  assert.equal(renewed.payload.print_request_id, signed.payload.print_request_id);
+  assert.equal(renewed.payload.print_no, signed.payload.print_no);
+  assert.equal(renewed.payload.payment_id, signed.payload.payment_id);
+  assert.ok(renewed.payload.expires_at_ms >= signed.payload.expires_at_ms);
+  assert.equal(count, 2);
 });
 
 test('browser physical handoff writes separate packages and reuses idempotency after an uncertain delivery', async () => {

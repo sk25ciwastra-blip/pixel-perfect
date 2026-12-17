@@ -63,7 +63,7 @@ export function StayTimeProofActions({ transactionId, transactionNumber, result,
         previousDeadline: result.previousDeadline,
         extendPackage: result.extendPackage,
       });
-      setMessage(route === 'physical' ? 'Paket resmi diserahkan ke Pendamping POS58. Periksa hasil fisik printer.' : route === 'preview' ? 'Paket pratinjau diserahkan. Tidak ada cetak fisik.' : 'Dialog cetak struk 58 mm sudah dibuka. Periksa hasil fisik printer.');
+      setMessage(route === 'physical' ? 'Unduhan paket resmi dimulai. Pastikan Pendamping POS58 aktif; periksa hasil fisik printer. Jangan klik ulang jika hasil belum pasti.' : route === 'preview' ? 'Paket pratinjau diserahkan. Tidak ada cetak fisik.' : 'Dialog cetak struk 58 mm sudah dibuka. Periksa hasil fisik printer.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Struk resmi belum siap dicetak.');
     } finally {
