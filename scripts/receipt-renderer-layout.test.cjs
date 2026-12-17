@@ -231,10 +231,11 @@ for(const [variant,type,kind] of [['WALK-IN paid','WALK_IN','FINAL_PAYMENT'],['B
     assert.equal(JSON.stringify(data),before);
     assert.match(html,/<div class="master-ticket">/);
     assert.match(html,/<h2 class="master-bar">DETAIL PEMBAYARAN<\/h2>/);
-    assert.match(html,/CATATAN &amp; KETENTUAN/);
-    assert.match(html,/<strong>tidak dapat dibatalkan atau dikembalikan\.<\/strong>/);
-    assert.match(html,/<strong>biaya overtime atau extend\.<\/strong>/);
-    assert.match(html,/\+62811669805/);
+    assert.doesNotMatch(html,/CATATAN &amp; KETENTUAN|Ciwastra - Kota Bandung/);
+    assert.match(html,/<header>.*<div class="master-address">Jl\. Baturaden Raya No\. 25<\/div>.*<\/header>/);
+    assert.match(html,/\.master-trx\{[^}]*font-family:\x27Courier New\x27,monospace/);
+    assert.match(html,/<footer>.*WhatsApp \+62811669805/);
+    assert.match(html,/Ref: /);
     assert.match(html,/hello@baturaden25\.com/);
     assert.doesNotMatch(html,/0811669505|Permintaan Tamu|Batas Check-out/);
     assert.match(html,/Check-in/);assert.match(html,/Check-out/);
@@ -247,7 +248,10 @@ test('all charge types display only selected payment, never whole room bill',()=
    const d=fixture();d.receipt_snapshot.current_payment.charge_kind=kind;d.receipt_snapshot.current_payment.amount=50000;
    const html=masterReceiptHtml(d);
    assert.match(html,/Rp50\.000/);assert.doesNotMatch(html,/Rp130\.000/);
-   assert.match(html,/PAYMENT RECEIVED/);assert.match(html,/bukan pelunasan seluruh tagihan/);
+   assert.match(html,/PAYMENT RECEIVED/);assert.doesNotMatch(html,/bukan pelunasan seluruh tagihan|Status pembayaran hanya untuk biaya tambahan|CATATAN &amp; KETENTUAN/);
+   assert.match(html,/<header>.*Jl\. Baturaden Raya No\. 25.*<\/header>/);
+   assert.match(html,/<footer>.*WhatsApp \+62811669805/);
+   assert.match(html,/Ref: /);
  }
 });
 test('refunds stay reconciled, no false paid mark',()=>{

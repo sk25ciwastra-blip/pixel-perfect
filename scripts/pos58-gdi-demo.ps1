@@ -76,6 +76,7 @@ public static class Pos58GdiDemo
         using(var regular=new Font("Arial",7.6f))
         using(var bold=new Font("Arial",7.6f,FontStyle.Bold))
         using(var headline=new Font("Arial",9.5f,FontStyle.Bold))
+        using(var codeFont=new Font("Courier New",7.6f,FontStyle.Bold))
         using(var amount=new Font("Arial",16f,FontStyle.Bold))
         using(var small=new Font("Arial",7.0f))
         using(var italic=new Font("Arial",7.2f,FontStyle.Italic))
@@ -134,6 +135,7 @@ public static class Pos58GdiDemo
                 }
                 y+=lineHeight;
             };
+            line("Jl. Baturaden Raya No. 25",small,centered);
             if(!physicalPrint)line("PRATINJAU - BELUM DICETAK",small,centered);
             if(!String.IsNullOrEmpty(copyLabel))line(copyLabel,bold,centered);
             separator();
@@ -143,7 +145,7 @@ public static class Pos58GdiDemo
                 switch(kind){
                     case "R":if(fields.Length!=3)throw new InvalidOperationException("Master row invalid.");row(value,fields[2]);break;
                     case "S":separator();break;
-                    case "C":line(value,i<=3?headline:bold,centered);break;
+                    case "C":line(value,i==3?codeFont:i<=2?headline:bold,centered);break;
                     case "T":line(value,bold,centered);break;
                     case "D":if(fields.Length!=5)throw new InvalidOperationException("Master time row invalid.");timePair(value,fields[2],fields[3],fields[4]);break;
                     case "A":line(value,amount,centered);break;
@@ -154,13 +156,10 @@ public static class Pos58GdiDemo
                         paint.Add(g=>{g.FillRectangle(Brushes.Black,bar);g.DrawString(value,bold,Brushes.White,txt,centered);});
                         y+=bh+3;break;
                     case "N":
-                        separator();line("CATATAN & KETENTUAN",bold,StringFormat.GenericDefault);
-                        term("\u2022 Pembayaran yang telah diterima","tidak dapat dibatalkan atau dikembalikan.");
-                        term("\u2022 Keterlambatan Check-out dapat dikenakan","biaya overtime atau extend.");
+                        // Older companion may still emit N; render only a divider.
                         separator();break;
                     case "F":
-                        line(value,bold,centered);line("Jl. Baturaden Raya No. 25",small,centered);
-                        line("Ciwastra - Kota Bandung",small,centered);line("+62811669805",bold,centered);
+                        line(value,bold,centered);line("WhatsApp +62811669805",bold,centered);
                         line("hello@baturaden25.com",small,centered);break;
                     default:throw new InvalidOperationException("Master layout token invalid.");
                 }
