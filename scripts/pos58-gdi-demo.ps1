@@ -100,7 +100,8 @@ public static class Pos58GdiDemo
                 float sy=y+2;paint.Add(g=>g.DrawLine(Pens.Black,6,sy,width-6,sy));y+=5;
             };
             Action<string,string> row=(label,value)=>{
-                float leftWidth=158,rightWidth=width-18-leftWidth;
+                // Use a wider label column only for these three short payment rows.
+                float leftWidth=(label=="Metode Pembayaran"||label=="Tamu Tambahan"||label=="Payment Status")?196:158,rightWidth=width-18-leftWidth;
                 float h=(float)Math.Ceiling(Math.Max(measure.MeasureString(label,regular,(int)leftWidth).Height,
                     measure.MeasureString(value,bold,(int)rightWidth,right).Height))+1;
                 var l=new RectangleF(6,y,leftWidth,h);var r=new RectangleF(12+leftWidth,y,rightWidth,h);
@@ -145,7 +146,7 @@ public static class Pos58GdiDemo
                 switch(kind){
                     case "R":if(fields.Length!=3)throw new InvalidOperationException("Master row invalid.");row(value,fields[2]);break;
                     case "S":
-                        if(i==4){
+                        if(i==4 || (i==5 && details[4].StartsWith("H\t",StringComparison.Ordinal))){
                             // Two whole black dots, aligned to the native 203dpi raster.
                             int sy=(int)Math.Ceiling(y)+1;
                             paint.Add(g=>g.FillRectangle(Brushes.Black,6,sy,width-12,2));
@@ -153,6 +154,7 @@ public static class Pos58GdiDemo
                         }else separator();
                         break;
                     case "C":line(value,i==3?codeFont:i<=2?headline:bold,centered);break;
+                    case "H":line(value,small,centered);break;
                     case "T":line(value,bold,centered);break;
                     case "D":if(fields.Length!=5)throw new InvalidOperationException("Master time row invalid.");timePair(value,fields[2],fields[3],fields[4]);break;
                     case "A":line(value,amount,centered);break;
@@ -166,8 +168,8 @@ public static class Pos58GdiDemo
                         // Older companion may still emit N; render only a divider.
                         separator();break;
                     case "F":
-                        line(value,bold,centered);line("WhatsApp +62811669805",small,centered);
-                        line("hello@baturaden25.com",small,centered);break;
+                        line(value,bold,centered);line("Kritik & Saran:",italic,centered);
+                        line("hello@baturaden25.com",italic,centered);break;
                     default:throw new InvalidOperationException("Master layout token invalid.");
                 }
             }

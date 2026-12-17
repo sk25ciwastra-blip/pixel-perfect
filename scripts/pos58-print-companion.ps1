@@ -318,7 +318,7 @@ function Get-MasterReceiptLines($data) {
     $title=if(-not $booking){'CHECK-IN'}elseif($paid -and @($data.payment_history).Count -eq 0){'BOOKING LUNAS'}elseif($dp){'BOOKING DP'}elseif($paid -and $priorDp -gt 0){'PELUNASAN BOOKING'}else{'BOOKING'}
     $titles=@{extra_guest='TAMBAH TAMU';room_transfer='PINDAH KAMAR';extend='EXTEND';overtime='OVERTIME'}
     if($charge){$title=$titles[$charge]}
-    $lines=@('@MASTER1',(Master-Token C 'BUKTI PEMBAYARAN'),(Master-Token C $title),(Master-Token C $data.transaction_number),'S')
+    $lines=@('@MASTER1',(Master-Token C 'BUKTI PEMBAYARAN'),(Master-Token C $title),(Master-Token C $data.transaction_number),(Master-Token H (Master-Time $payment.created_at)),'S')
     $lines+=Master-Row 'Nama Tamu' '-'
     if(-not $charge){$lines+=Master-Row 'No. WhatsApp' '-'}
     $lines+=Master-Row 'Tipe Kamar' $data.room_type
@@ -380,8 +380,6 @@ function Get-MasterReceiptLines($data) {
     $status=if($charge){'PAYMENT RECEIVED'}elseif($paid){'PAID IN FULL'}elseif($dp -and -not $data.refund_total){'DOWN PAYMENT'}else{$data.payment_status}
     $lines+=Master-Row 'Payment Status' $status
     $lines+=Master-Row 'Served by' '-'
-    $lines+=Master-Token M (Master-Time $payment.created_at)
-    $lines+=Master-Token M ('Ref: '+$data.payment_reference)
     $lines+=Master-Token M ('Print #'+$data.print_no)
     $lines+='S'
     $lines+=Master-Token F $(if($booking){'Thank you for your booking'}else{'Thank you for your visit'})

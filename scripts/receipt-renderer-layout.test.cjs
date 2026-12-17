@@ -234,10 +234,11 @@ for(const [variant,type,kind] of [['WALK-IN paid','WALK_IN','FINAL_PAYMENT'],['B
     assert.doesNotMatch(html,/CATATAN &amp; KETENTUAN|Ciwastra - Kota Bandung/);
     assert.match(html,/<header>.*<div class="master-address">Jl\. Baturaden Raya No\. 25<\/div>.*<\/header>/);
     assert.match(html,/\.master-trx\{[^}]*font-family:\x27Courier New\x27,monospace/);
-    assert.match(html,/<footer>.*<br>WhatsApp \+62811669805<br>hello@baturaden25\.com/);
-    assert.match(html,/<div class="master-trx">[^<]+<\/div><hr class="master-id-divider">/);
+    assert.match(html,/<footer>.*<br><em>Kritik &amp; Saran:<\/em><br><em>hello@baturaden25\.com<\/em>/);
+    assert.match(html,/<div class="master-trx">[^<]+<\/div><div class="master-issued">Kamis, 12 Nov 2026 10\.00 WIB<\/div><hr class="master-id-divider">/);
     assert.match(html,/\.master-id-divider\{border:0;border-top:2px solid #000\}/);
-    assert.match(html,/Ref: /);
+    assert.doesNotMatch(html,/Ref: |WhatsApp \+62811669805/);
+    assert.match(html,/<div class="master-meta">Print #\d+<\/div>/);
     assert.match(html,/hello@baturaden25\.com/);
     assert.doesNotMatch(html,/0811669505|Permintaan Tamu|Batas Check-out/);
     assert.match(html,/Check-in/);assert.match(html,/Check-out/);
@@ -252,8 +253,10 @@ test('all charge types display only selected payment, never whole room bill',()=
    assert.match(html,/Rp50\.000/);assert.doesNotMatch(html,/Rp130\.000/);
    assert.match(html,/PAYMENT RECEIVED/);assert.doesNotMatch(html,/bukan pelunasan seluruh tagihan|Status pembayaran hanya untuk biaya tambahan|CATATAN &amp; KETENTUAN/);
    assert.match(html,/<header>.*Jl\. Baturaden Raya No\. 25.*<\/header>/);
-   assert.match(html,/<footer>.*WhatsApp \+62811669805/);
-   assert.match(html,/Ref: /);
+   assert.match(html,/<footer>.*<em>Kritik &amp; Saran:<\/em><br><em>hello@baturaden25\.com<\/em>/);
+   assert.doesNotMatch(html,/Ref: |WhatsApp \+62811669805/);
+   assert.match(html,/<div class="master-issued">[^<]+<\/div><hr class="master-id-divider">/);
+   assert.match(html,/<div class="master-meta">Print #\d+<\/div>/);
  }
 });
 test('refunds stay reconciled, no false paid mark',()=>{
