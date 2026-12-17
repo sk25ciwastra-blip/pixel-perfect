@@ -44,12 +44,60 @@ type InboxHandle = {
     createWritable(): Promise<{ write(value: string): Promise<void>; close(): Promise<void>; abort(): Promise<void> }>;
   }>;
 };
+// A normal browser download does not require directory access. Preserve the
+// same package name, signing contract and request key used by the GDI watcher.
+// No local executable, network listener, or browser print fallback.
+function physicalDownloadInbox(): InboxHandle {
+  return {
+    async getFileHandle(name) {
+      if (!/^baturaden-struk-resmi-[0-9a-f-]{36}\.pos58$/i.test(name)) {
+        throw new Error('Nama paket cetak resmi tidak valid.');
+      }
+      return {
+        async createWritable() {
+          let payload: string | undefined;
+          let closed = false;
+          return {
+            async write(value) {
+              if (closed || typeof value !== 'string' || !value.startsWith('B25POS58P1.') || value.length > 16000) {
+                throw new Error('Paket cetak resmi tidak valid.');
+              }
+              payload = value;
+            },
+            async close() {
+              if (closed || !payload) throw new Error('Paket cetak belum lengkap.');
+              closed = true;
+              const url = URL.createObjectURL(new Blob([payload], {type: 'application/octet-stream'}));
+              const link = document.createElement('a');
+              try {
+                link.href = url;
+                link.download = name;
+                link.style.display = 'none';
+                document.body.appendChild(link);
+                link.click();
+              } finally {
+                link.remove();
+                // Chromium consumes the Blob asynchronously. Do not revoke
+                // immediately or claim that the file reached the printer.
+                window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+                payload = undefined;
+              }
+            },
+            async abort() { closed = true; payload = undefined; },
+          };
+        },
+      };
+    },
+  };
+}
+
 let inbox: InboxHandle | undefined;
 let selecting: Promise<InboxHandle> | undefined;
 
 // Invoke before the first await in the user gesture. No local network port,
 // browser-to-shell handler, or automatic fallback to the browser spooler.
 export function selectPos58Inbox() {
+  if (pos58GdiRoute() === 'physical') return Promise.resolve(physicalDownloadInbox());
   if (inbox) return Promise.resolve(inbox);
   if (selecting) return selecting;
   const picker = (window as Window & {
