@@ -69,17 +69,56 @@ public static class Pos58GdiDemo
     }
 
 
+    // Keep the supplied official artwork and its proportions. Rasterize once at the
+    // actual printer resolution, then strengthen only the fine tagline area.
+    private static Bitmap RenderThermalLogo(Image logo, int width)
+    {
+        int height=Math.Max(1,(int)Math.Round(width*(double)logo.Height/logo.Width));
+        var result=CreateReceiptBitmap(width,height);
+        using(var g=Graphics.FromImage(result)){
+            g.Clear(Color.White);
+            g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+            g.DrawImage(logo,new Rectangle(0,0,width,height),0,0,logo.Width,logo.Height,GraphicsUnit.Pixel);
+        }
+        var ink=new bool[width,height];
+        int taglineStart=(int)Math.Floor(height*0.84);
+        for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+            Color c=result.GetPixel(x,y);
+            int gray=(299*c.R+587*c.G+114*c.B)/1000;
+            ink[x,y]=gray<=(y>=taglineStart?200:155);
+        }
+        for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+            bool black=ink[x,y];
+            // At most one additional native dot to the right/below existing
+            // tagline ink; no synthetic text, rebranding, or changed logo asset.
+            if(y>=taglineStart){
+                black=black||(x>0&&ink[x-1,y])||(y>taglineStart&&ink[x,y-1]);
+            }
+            result.SetPixel(x,y,black?Color.Black:Color.White);
+        }
+        return result;
+    }
+
+    // Image-only test entry point: never creates a PrintDocument.
+    public static void RenderThermalLogoPreview(string logoPath,string output){
+        using(var source=Image.FromFile(logoPath))
+        using(var bitmap=RenderThermalLogo(source,264))
+            bitmap.Save(output,System.Drawing.Imaging.ImageFormat.Png);
+    }
+
     private static Bitmap RenderMasterReceipt(string logoPath,string[] details,string copyLabel,bool physicalPrint)
     {
         const int width=352;
         using(var logo=Image.FromFile(logoPath))
+        using(var thermalLogo=RenderThermalLogo(logo,264))
         using(var regular=new Font("Arial",7.6f))
         using(var bold=new Font("Arial",7.6f,FontStyle.Bold))
         using(var headline=new Font("Arial",9.5f,FontStyle.Bold))
         using(var codeFont=new Font("Courier New",7.6f,FontStyle.Bold))
         using(var amount=new Font("Arial",16f,FontStyle.Bold))
-        using(var small=new Font("Arial",7.0f))
-        using(var italic=new Font("Arial",7.2f,FontStyle.Italic))
+        using(var small=new Font("Arial",7.4f))
+        using(var italic=new Font("Arial",7.5f,FontStyle.Italic))
         using(var emph=new Font("Arial",7.2f,FontStyle.Italic|FontStyle.Bold))
         using(var mb=CreateReceiptBitmap(1,1))
         using(var measure=Graphics.FromImage(mb))
@@ -89,15 +128,17 @@ public static class Pos58GdiDemo
         {
             words.FormatFlags|=StringFormatFlags.MeasureTrailingSpaces;
             var paint=new List<Action<Graphics>>();
-            float y=6, lw=264, lh=lw*logo.Height/logo.Width, logoTop=y;
-            paint.Add(g=>g.DrawImage(logo,(width-lw)/2,logoTop,lw,lh));y+=lh+3;
+            float y=6;
+            paint.Add(g=>g.DrawImageUnscaled(thermalLogo,(width-thermalLogo.Width)/2,6));
+            y+=thermalLogo.Height+3;
             Action<string,Font,StringFormat> line=(value,font,format)=>{
                 float h=(float)Math.Ceiling(measure.MeasureString(value,font,width-12,format).Height)+1;
                 var area=new RectangleF(6,y,width-12,h);
                 paint.Add(g=>g.DrawString(value,font,Brushes.Black,area,format));y+=h;
             };
             Action separator=()=>{
-                float sy=y+2;paint.Add(g=>g.DrawLine(Pens.Black,6,sy,width-6,sy));y+=5;
+                int sy=(int)Math.Ceiling(y)+1;
+                paint.Add(g=>g.FillRectangle(Brushes.Black,6,sy,width-12,1));y+=5;
             };
             Action<string,string> row=(label,value)=>{
                 // Use a wider label column only for these three short payment rows.
@@ -179,8 +220,10 @@ public static class Pos58GdiDemo
                     graphics.TextRenderingHint=System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
                     foreach(var draw in paint)draw(graphics);
                 }
-                // Master only: 24 fewer dots = approximately 3.0 mm at 203dpi.
-                // Keep 24 dots of footer safety; physical tear-off remains a UAT gate.
+                // Preserve the calibrated trial: 2 top / 24 bottom native dots.
+                // Physical feed/tear-off adds space outside the bitmap. Owner's
+                // measured 15mm bottom with 48 dots predicts ~12mm with 24.
+                // Do not subtract more until both physical margins are measured.
                 return TrimVerticalWhitespace(rendered,24);
             }
         }
