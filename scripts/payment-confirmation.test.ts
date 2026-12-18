@@ -640,3 +640,20 @@ test('P12 delayed Booking displays stored agreed deadline; valid later Extend re
   input.transaction.ends_at='2026-12-18T08:30:00+07:00';
   expect(buildPaymentConfirmation(input).times.checkoutDeadline).toBe('18 Dec 2026, 08:30 WIB');
 });
+
+test('one historical proof shows both same-event methods and one total on A5',async()=>{
+  const {generateHistoricalPaymentPdf,selectHistoricalPaymentGroup}=await import('../src/lib/payment-history-proof');
+  const input=fixture();
+  const at='2026-11-12T07:12:00+07:00';
+  input.payments=[
+    {id:'q',transaction_id:'tx',amount:50000,created_at:at,kind:'payment',method:'QRIS',servedBy:'Fixture Staff'},
+    {id:'c',transaction_id:'tx',amount:30000,created_at:at,kind:'payment',method:'Cash',servedBy:'Fixture Staff'},
+  ];
+  const doc=buildPaymentConfirmation(input);
+  expect(selectHistoricalPaymentGroup(doc,['q','c']).total).toBe(80000);
+  const pdf=await PDFDocument.load(await generateHistoricalPaymentPdf(doc,['q','c'],{logoPng:logo}));
+  expect(pdf.getPageCount()).toBe(1);
+  const rendered=await pdfText(pdf);
+  for(const value of ['QRIS','CASH','50.000','30.000','80.000'])expect(rendered).toContain(value);
+  expect(()=>selectHistoricalPaymentGroup(buildPaymentConfirmation(fixture()),['p1','p2'])).toThrow('tidak cocok');
+});

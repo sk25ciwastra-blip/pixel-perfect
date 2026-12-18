@@ -194,6 +194,8 @@ function Assert-OfficialPreview($data, [switch]$Physical) {
     }
     $hasChargeDetails = 'charge_details' -cin @($data.PSObject.Properties.Name)
     if ($hasChargeDetails) { $fields += 'charge_details' }
+    $hasComponents = 'payment_components' -cin @($data.PSObject.Properties.Name)
+    if ($hasComponents) { $fields += 'payment_components' }
     $hasLayout = 'layout' -cin @($data.PSObject.Properties.Name)
     if ($hasLayout) { $fields += 'layout' }
     $optionalCharges = @('room_transfer_charge','extend_charge','overtime_charge')
@@ -284,6 +286,27 @@ function Assert-OfficialPreview($data, [switch]$Physical) {
             default {throw 'Jenis rincian aksi tidak dikenal.'}
         }
         if(@(Compare-Object $eventFields @($event.PSObject.Properties.Name) -CaseSensitive).Count -ne 0){throw 'Skema rincian aksi tidak valid.'}
+    }
+    if ($hasComponents) {
+        $parts=@($data.payment_components)
+        if ($data.payment_components -isnot [array] -or $parts.Count -ne 2) { throw 'Jumlah komponen pembayaran gabungan tidak valid.' }
+        $groupTotal=[long]0
+        foreach($part in $parts) {
+            $componentId=[guid]::Empty
+            if($part -isnot [pscustomobject] -or @(Compare-Object @('payment_id','method','amount','created_at') @($part.PSObject.Properties.Name) -CaseSensitive).Count -ne 0 -or
+                $part.payment_id -isnot [string] -or -not [guid]::TryParseExact($part.payment_id,'D',[ref]$componentId) -or $componentId -eq [guid]::Empty -or
+                $part.method -cnotin @('Cash','QRIS','Transfer') -or -not (Test-OfficialMoney $part.amount) -or $part.amount -le 0 -or
+                -not (Test-OfficialTime $part.created_at)) { throw 'Komponen pembayaran gabungan tidak valid.' }
+            $groupTotal+=[long]$part.amount
+        }
+        $last=$parts[1]
+        if($parts[0].payment_id -ceq $last.payment_id -or $parts[0].method -ceq $last.method -or
+            $last.payment_id -cne $data.payment_id -or $last.method -cne $data.current_payment.method -or $last.amount -ne $data.current_payment.amount -or
+            [DateTimeOffset]::Parse($last.created_at) -ne [DateTimeOffset]::Parse($data.current_payment.created_at) -or
+            $groupTotal -gt $data.total_bill -or $groupTotal -gt ([long]$data.total_paid+[long]$data.refund_total) -or
+            ($data.current_payment.charge_kind -and (-not $hasChargeDetails -or $groupTotal -ne $data.charge_details.event_amount))) {
+            throw 'Total atau identitas kelompok pembayaran gabungan tidak cocok.'
+        }
     }
     if ($data.payment_history -isnot [array] -or $data.payment_history.Count -gt 20) { throw 'Riwayat pratinjau tidak valid.' }
     foreach ($payment in @($data.current_payment) + $data.payment_history) {
@@ -450,6 +473,9 @@ function Master-Time($value) {
 }
 function Get-MasterReceiptLines($data) {
     $payment=$data.current_payment
+    $paymentAmount=[long]$payment.amount
+    $parts=@($data.payment_components)
+    if($data.payment_components){$paymentAmount=[long]($parts|Measure-Object -Property amount -Sum).Sum}
     $charge=[string]$payment.charge_kind
     $booking=$data.transaction_type -ceq 'BOOKING'
     $paid=$data.outstanding_balance -eq 0 -and $data.payment_status -cin @('PAID','PAID IN FULL')
@@ -507,7 +533,7 @@ function Get-MasterReceiptLines($data) {
     $lines+=Master-Token B 'DETAIL PEMBAYARAN'
     if($charge){
         $label=@{extra_guest='Tamu Tambahan';room_transfer='Biaya Pindah Kamar';extend='Biaya Extend';overtime='Biaya Overtime'}[$charge]
-        $lines+=Master-Row $label (Master-Money $payment.amount)
+        $lines+=Master-Row $label (Master-Money $paymentAmount)
     }else{
         $base=$data.total_bill-$data.extra_guest_charge-[long]$data.room_transfer_charge-[long]$data.extend_charge-[long]$data.overtime_charge
         if($base -lt 0){throw 'Rincian tagihan snapshot tidak cocok.'}
@@ -517,17 +543,19 @@ function Get-MasterReceiptLines($data) {
             if($data.($spec.Key) -gt 0){$lines+=Master-Row $spec.Label (Master-Money $data.($spec.Key))}
         }
         $lines+=Master-Row 'Total Tagihan' (Master-Money $data.total_bill)
-        if($booking -and ($dp -or $priorDp -gt 0)){$lines+=Master-Row 'DP Diterima' (Master-Money ($priorDp+$(if($dp){$payment.amount}else{0})))}
-        if($booking -and -not $dp -and $priorDp -gt 0){$lines+=Master-Row 'Pelunasan' (Master-Money $payment.amount)}
-        if(@($data.payment_history).Count -gt 0 -or $data.total_paid -ne $payment.amount -or $data.refund_total -gt 0){$lines+=Master-Row 'Total Dibayar' (Master-Money $data.total_paid)}
+        if($booking -and ($dp -or $priorDp -gt 0)){$lines+=Master-Row 'DP Diterima' (Master-Money ($priorDp+$(if($dp){$paymentAmount}else{0})))}
+        if($booking -and -not $dp -and $priorDp -gt 0){$lines+=Master-Row 'Pelunasan' (Master-Money $paymentAmount)}
+        if(@($data.payment_history).Count -gt 0 -or $data.total_paid -ne $paymentAmount -or $data.refund_total -gt 0){$lines+=Master-Row 'Total Dibayar' (Master-Money $data.total_paid)}
         if($data.refund_total -gt 0){$lines+=Master-Row 'Refund' (Master-Money $data.refund_total)}
         $lines+=Master-Row 'Sisa Tagihan' (Master-Money $data.outstanding_balance)
     }
     $lines+='S'
     $lines+=Master-Token C $(if(-not $charge -and @($data.payment_history).Count -gt 0){'DIBAYAR SAAT INI'}else{'TOTAL DIBAYAR'})
-    $lines+=Master-Token A (Master-Money $payment.amount)
+    $lines+=Master-Token A (Master-Money $paymentAmount)
     $lines+='S'
-    $lines+=Master-Row 'Metode Bayar' $payment.method.ToUpperInvariant()
+    if($data.payment_components){
+        foreach($component in $parts){$lines+=Master-Row $component.method.ToUpperInvariant() (Master-Money $component.amount)}
+    }else{$lines+=Master-Row 'Metode Bayar' $payment.method.ToUpperInvariant()}
     $status=if($charge){'RECEIVED'}elseif($paid){'PAID IN FULL'}elseif($dp -and -not $data.refund_total){'DOWN PAYMENT'}else{$data.payment_status}
     $lines+=Master-Row 'Payment Status' $status
     $lines+=Master-Row 'Served by' (Master-Display $display.served_by_name)

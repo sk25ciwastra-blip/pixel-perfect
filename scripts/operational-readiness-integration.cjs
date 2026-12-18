@@ -226,7 +226,13 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
         { id: 'unrelated-pay', transaction_id: 'other', amount: 999999, kind: 'payment', method: 'QRIS', created_at: '2026-12-05T06:21:18.000Z' }],
       guests: [], rooms: [], room_types: [], packages: [], employees: [], finance_cash_sessions: [{ id: 's', status: 'OPEN', operational_date: '2026-11-12' }], housekeeping_history: [] };
     const queries = [];
+    let receiptGroups;
     const modules = {
+      '@tanstack/react-query': { useQuery: ({queryKey}) => ({
+        data: receiptGroups ?? (queryKey[2] ? queryKey[2].split(',').map(id => ({anchor:id,paymentIds:[id]})) : []),
+        isError: false, refetch: async () => {},
+      }) },
+      '@/lib/receipt-payment-groups.functions': {listReceiptPaymentGroups: async () => []},
       'react/jsx-runtime': { jsx, jsxs: jsx }, 'lucide-react': new Proxy({}, { get: (_, key) => key }),
       react: { useState: value => [value, () => {}], useEffect: () => {} },
       '@/components/tambah-tamu-action': {TambahTamuAction: () => null},
@@ -263,6 +269,17 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
     assert.match(rendered, /Total Dibayar\s+130000/);
     assert.match(rendered, /Sisa Tagihan\s+0/);
     assert.doesNotMatch(rendered, /999999/);
+    // The same split amounts can be one receipt only when the verified group says so.
+    receiptGroups = [{anchor:'split-pay',paymentIds:['pay','split-pay']}];
+    const grouped = text(api.DetailTransaksi({ transactionId: 'tx', onClose() {} }));
+    assert.match(grouped, /1\s+pembayaran\s*·\s*2 metode/);
+    assert.match(grouped, /Pembayaran Gabungan\s+130000/);
+    assert.match(grouped, /CASH\s+70000/);
+    assert.match(grouped, /QRIS\s+60000/);
+    assert.match(grouped, /Total Dibayar\s+130000/);
+    assert.match(grouped, /Sisa Tagihan\s+0/);
+    assert.doesNotMatch(grouped, /PEMBAYARAN 2/);
+    assert.doesNotMatch(grouped, /999999/);
   });
   await check('Receipt control integration: popup precedes lookup and batch; OFF renders nothing', async () => {
     const events = [];

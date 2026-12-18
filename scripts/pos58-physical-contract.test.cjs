@@ -15,6 +15,8 @@ function load(file, mocks = {}, globals = {}) {
   }).outputText;
   const context = { exports: {}, Buffer, require(name) {
     if (Object.hasOwn(mocks, name)) return mocks[name];
+    if(name==='./receipt-payment-groups.functions')return {listReceiptPaymentGroups:async({data})=>data.paymentIds.map(id=>({anchor:id,paymentIds:[id]}))};
+    if(name==='./receipt-payment-groups.server')return {resolvePaymentReceiptGroups:async(_client,ids)=>({groups:ids.map(id=>({anchor:id,paymentIds:[id]})),rows:[]})};
     return require(name);
   }, ...globals };
   vm.runInNewContext(compiled, context);
@@ -245,6 +247,16 @@ test('Windows accepts a physical package only with its distinct pinned key, with
     assert.throws(() => run('-PackagePath', file, '-VerifyPackageOnly'), /Kunci paket belum dipasang/);
     keyFile('pos58-official-print-public-key.json', printKeys.publicKey);
     assert.match(run('-PackagePath', file, '-VerifyPackageOnly'), /PASS: paket bertanda tangan valid/);
+    // Group authorization uses the same pinned physical key and terminal.
+    const firstId=randomUUID(), at=fixture.receipt_snapshot.current_payment.created_at;
+    const parts=[{payment_id:firstId,method:'QRIS',amount:50000,created_at:at},{payment_id:fixture.payment_id,method:'Cash',amount:30000,created_at:at}];
+    const group={...fixture,receipt_snapshot:{...fixture.receipt_snapshot,
+      current_payment:{...fixture.receipt_snapshot.current_payment,amount:30000},
+      payment_history:[{...parts[0],kind:'payment'}],verified_payment_components:parts}};
+    fs.writeFileSync(file,signature.signPos58OfficialPhysical(group,id,printPem));
+    assert.match(run('-PackagePath',file,'-VerifyPackageOnly'),/PASS: paket bertanda tangan valid/);
+    fs.writeFileSync(file,physical);
+
     assert.throws(() => run('-PackagePath', file, '-VerifyPackageOnly', '-PrintOnce',
       '-EnableOfficialPhysicalPrint'), /tidak boleh digabung/);
     fs.writeFileSync(file, preview);
@@ -594,4 +606,55 @@ test('Windows native GDI height negotiation handles exact, rounded, and fraction
     const actual = execFileSync('powershell.exe', ['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',ps], { encoding:'utf8' }).trim().split(/\s+/).map(Number);
     assert.deepEqual(actual, [0,1,2,1,16]);
   } finally { fs.rmSync(folder,{recursive:true,force:true}); }
+});
+
+test('verified batches group one payment event only; charge events remain distinct',()=>{
+  const {groupReceiptPayments}=load('src/lib/receipt-payment-groups.server.ts');
+  const tx=randomUUID(), actor=randomUUID(), at='2026-12-18T14:23:30.487172Z', event=randomUUID();
+  const mk=(method,amount,charge=null,kind='payment')=>({id:randomUUID(),transaction_id:tx,method,amount,kind,created_at:at,recorded_by:actor,charge_event_id:charge});
+  const q=mk('QRIS',50000),cash=mk('Cash',30000),other=mk('Cash',35000,event),unrelated=mk('Transfer',10000);
+  const rows=[q,cash,other,unrelated];
+  const batches=[{transaction_id:tx,payment_ids:[cash.id,q.id]}];
+  const charges=[{id:event,transaction_id:tx,amount:35000}];
+  const result=groupReceiptPayments(rows,batches,charges);
+  assert.deepEqual(JSON.parse(JSON.stringify(result)),[
+    {anchor:cash.id,paymentIds:[q.id,cash.id]},
+    {anchor:other.id,paymentIds:[other.id]},
+    {anchor:unrelated.id,paymentIds:[unrelated.id]},
+  ]);
+  assert.throws(()=>groupReceiptPayments(rows,[{transaction_id:tx,payment_ids:[q.id,randomUUID()]}],charges),/tidak cocok/);
+  assert.throws(()=>groupReceiptPayments(rows,batches,[{...charges[0],amount:34000}]),/tidak dapat diverifikasi/);
+  assert.equal(groupReceiptPayments([q,cash],[],[]).length,2); // Same timestamp is never proof.
+});
+
+test('one signed receipt carries both verified components and excludes same-batch payment from prior history',()=>{
+  const first=randomUUID(),at='2026-12-05T14:00:00+07:00';
+  const components=[{payment_id:first,method:'QRIS',amount:50000,created_at:at},{payment_id:fixture.payment_id,method:'Cash',amount:30000,created_at:at}];
+  const request={...fixture,receipt_snapshot:{...fixture.receipt_snapshot,
+    current_payment:{...fixture.receipt_snapshot.current_payment,amount:30000},
+    payment_history:[{...components[0],kind:'payment'}],verified_payment_components:components}};
+  const body=unpack(signature.signPos58OfficialPhysical(request,terminal,printPem,0)).payload;
+  assert.deepEqual(body.payment_components,components);
+  assert.deepEqual(body.payment_history,[]);
+  assert.equal(body.total_paid,80000);
+  assert.equal(body.current_payment.amount,30000); // Anchor still bound to actual ledger payment.
+  assert.throws(()=>signature.signPos58OfficialPhysical({...request,receipt_snapshot:{...request.receipt_snapshot,payment_history:[]}},terminal,printPem,0),/tidak cocok/);
+  assert.throws(()=>signature.signPos58OfficialPhysical({...request,receipt_snapshot:{...request.receipt_snapshot,verified_payment_components:[{...components[0],amount:51000},components[1]]}},terminal,printPem,0),/tidak cocok/);
+});
+
+test('browser requests one physical package for a verified two-method batch and retries its anchor key',async()=>{
+  const ids=[randomUUID(),randomUUID()], writes=[],calls=[],map=new Map();
+  const store={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)};
+  const folder={async getFileHandle(name){return{async createWritable(){return{async write(contents){writes.push({name,contents})},async close(){},async abort(){}}}}}};
+  const route=load('src/lib/pos58-official-download.ts',{
+    './receipt-payment-groups.functions':{listReceiptPaymentGroups:async()=>[{anchor:ids[1],paymentIds:ids}]},
+    './pos58-official.functions':{downloadPos58OfficialPhysical:async({data})=>{calls.push(data);return{contents:'signed-group'}}}
+  },{sessionStorage:store,crypto:{randomUUID}});
+  await route.openPos58OfficialPrint(ids,folder);
+  await route.openPos58OfficialPrint([ids[1]],folder);
+  assert.equal(writes.length,2); // Exactly one file per click.
+  assert.equal(calls[0].paymentId,ids[1]);
+  assert.deepEqual(calls[0].groupPaymentIds,ids);
+  assert.equal(calls[0].requestKey,calls[1].requestKey);
+  assert.equal(writes[0].name,writes[1].name);
 });

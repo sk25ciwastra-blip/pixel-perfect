@@ -57,7 +57,7 @@ function ReceiptAction({ paymentIds, transactionNumber, label, allowCopy = false
         const ids = transactionNumber ? await receiptPaymentIds(transactionNumber) : paymentIds ?? [];
         if (copy) await openPos58OfficialCopy(ids[0]!, folder, true);
         else await openPos58OfficialPrint(ids, folder);
-        setNotice(`${ids.length} paket struk dikirim ke unduhan. Periksa ikon Pendamping POS58 dan hasil fisik. ${canCopy ? 'Jika belum keluar, klik Cetak Struk lalu pilih Ulangi Permintaan.' : 'Jika belum keluar, periksa antrean dan log Pendamping; jangan cetak salinan.'}`);
+        setNotice(`Paket struk resmi dikirim ke unduhan. Periksa ikon Pendamping POS58 dan hasil fisik. ${canCopy ? 'Jika belum keluar, klik Cetak Struk lalu pilih Ulangi Permintaan.' : 'Jika belum keluar, periksa antrean dan log Pendamping; jangan cetak salinan.'}`);
         return;
       }
       if (import.meta.env['VITE_POS58_OFFICIAL_PREVIEW_ENABLED'] === 'true') {
