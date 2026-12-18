@@ -269,6 +269,7 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
     function component(enabled) { return load(read('src/components/receipt-actions.tsx'), {
       'react/jsx-runtime': { jsx, jsxs: jsx }, react: { useRef: (value) => ({ current: value }), useState: (value) => [value, () => {}] },
       'lucide-react': { Printer: 'printer' }, '@/components/ui/button': { Button: 'button' },
+      '@/components/premium-confirmation': { usePremiumConfirmation: () => async () => { throw Error('Ordinary print must not request copy confirmation'); } },
       '@/lib/feature-flags': { featureFlags: { receipt58mm: enabled } },
       '@/lib/receipt-print': { openReceiptPrintWindow: () => { events.push('popup'); return { closed: false, close() {} }; },
         receiptPaymentIds: async () => { events.push('lookup'); return ['p']; }, printReceiptBatch: async () => { events.push('batch'); } },

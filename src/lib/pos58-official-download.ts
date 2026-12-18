@@ -150,6 +150,18 @@ export function pos58PhysicalRequestKey(paymentId: string, storage: Pick<Storage
   return key;
 }
 
+// Explicit copies are separate from retries. The Windows journal still
+// enforces the signed receipt ordinal and prevents duplicate submissions.
+export async function openPos58OfficialCopy(paymentId: string, folder: InboxHandle, confirmed: boolean) {
+  if (!confirmed) throw new Error('Konfirmasi hasil fisik dan antrean sebelum mencetak salinan.');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(paymentId)) {
+    throw new Error('ID pembayaran tidak valid.');
+  }
+  sessionStorage.setItem(`b25.pos58.physical.${paymentId.toLowerCase()}`, crypto.randomUUID());
+  // If download fails, ordinary Cetak Struk retries this same new key.
+  await openPos58OfficialPrint([paymentId], folder);
+}
+
 export async function openPos58OfficialPrint(paymentIds: readonly string[], folder: InboxHandle, expected?: Pos58ExpectedCharge) {
   if (paymentIds.length < 1 || paymentIds.length > 2 || new Set(paymentIds).size !== paymentIds.length) {
     throw new Error('Pilih satu atau dua pembayaran berbeda untuk cetak resmi.');
