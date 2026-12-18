@@ -42,6 +42,10 @@ export function usePaymentConfirmation() {
       return () => downloadConfirmationBytes(bytes, data, forceSummary);
     },
     downloadPayment: async (data,paymentId) => {
+      const {receiptGroupsForPayments}=await import('./pos58-official-download');
+      const selected=typeof paymentId==='string'?[paymentId]:paymentId;
+      const groups=await receiptGroupsForPayments(selected);
+      if(groups.length!==1 || selected.length!==groups[0]!.paymentIds.length || selected.some(id=>!groups[0]!.paymentIds.includes(id)))throw Error('Kelompok pembayaran berubah. Muat ulang Detail Transaksi.');
       const [{generateHistoricalPaymentPdf,saveHistoricalPaymentPdf},{loadConfirmationPdfAssets}]=await Promise.all([
         import('./payment-history-proof'),import('./payment-confirmation-assets'),
       ]);
