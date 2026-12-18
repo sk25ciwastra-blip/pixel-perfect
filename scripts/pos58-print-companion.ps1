@@ -190,6 +190,8 @@ function Assert-OfficialPreview($data, [switch]$Physical) {
             } else { throw 'Kolom informasi struk tidak dikenal.' }
         }
     }
+    $hasChargeDetails = 'charge_details' -cin @($data.PSObject.Properties.Name)
+    if ($hasChargeDetails) { $fields += 'charge_details' }
     $hasLayout = 'layout' -cin @($data.PSObject.Properties.Name)
     if ($hasLayout) { $fields += 'layout' }
     $optionalCharges = @('room_transfer_charge','extend_charge','overtime_charge')
@@ -240,6 +242,46 @@ function Assert-OfficialPreview($data, [switch]$Physical) {
         $data.current_payment.charge_kind -cnotin @('extra_guest','extend','overtime') -or
         -not (Test-OfficialMoney $data.current_payment.amount) -or $data.current_payment.amount -le 0)) {
         throw 'Layout pembayaran tambahan tidak sah.'
+    }
+    if ($hasChargeDetails) {
+        $event=$data.charge_details
+        if ($event -isnot [pscustomobject] -or $event.kind -cne $data.current_payment.charge_kind -or
+            -not (Test-OfficialMoney $event.event_amount) -or $event.event_amount -lt $data.current_payment.amount) {
+            throw 'Rincian aksi pembayaran tidak valid.'
+        }
+        $eventFields=@('kind','event_amount')
+        switch -CaseSensitive ($event.kind) {
+            'room_transfer' {
+                $eventFields+=@('source_room','target_room','source_type','target_type')
+                foreach($f in @('source_room','target_room','source_type','target_type')) {
+                    if(-not (Test-OfficialText $event.$f)){throw 'Rincian pindah kamar tidak valid.'}
+                }
+            }
+            'extra_guest' {
+                $eventFields+=@('previous_guest_count','added_count','current_guest_count')
+                foreach($f in @('previous_guest_count','added_count','current_guest_count')){
+                    if(($event.$f -isnot [int] -and $event.$f -isnot [long]) -or $event.$f -lt 1 -or $event.$f -gt 1000){throw 'Rincian tambah tamu tidak valid.'}
+                }
+                if($event.previous_guest_count+$event.added_count -ne $event.current_guest_count){throw 'Jumlah tamu tidak cocok.'}
+            }
+            'extend' {
+                $eventFields+=@('extend_package','deadline_before','deadline_after')
+                if(-not (Test-OfficialText $event.extend_package) -or -not (Test-OfficialTime $event.deadline_before) -or
+                   -not (Test-OfficialTime $event.deadline_after) -or [DateTimeOffset]::Parse($event.deadline_after) -le [DateTimeOffset]::Parse($event.deadline_before)){
+                    throw 'Rincian extend tidak valid.'
+                }
+            }
+            'overtime' {
+                $eventFields+=@('deadline_before','hours_billed','hourly_rate')
+                if(-not (Test-OfficialTime $event.deadline_before) -or ($event.hours_billed -isnot [int] -and $event.hours_billed -isnot [long]) -or
+                   $event.hours_billed -lt 1 -or $event.hours_billed -gt 1000 -or -not (Test-OfficialMoney $event.hourly_rate) -or
+                   $event.hourly_rate -le 0 -or ([long]$event.hours_billed*$event.hourly_rate) -ne $event.event_amount){
+                    throw 'Rincian overtime tidak valid.'
+                }
+            }
+            default {throw 'Jenis rincian aksi tidak dikenal.'}
+        }
+        if(@(Compare-Object $eventFields @($event.PSObject.Properties.Name) -CaseSensitive).Count -ne 0){throw 'Skema rincian aksi tidak valid.'}
     }
     if ($data.payment_history -isnot [array] -or $data.payment_history.Count -gt 20) { throw 'Riwayat pratinjau tidak valid.' }
     foreach ($payment in @($data.current_payment) + $data.payment_history) {
@@ -395,12 +437,12 @@ function Master-Token($kind,$value) { return (@($kind,$value) -join [char]9) }
 function Master-Row($label,$value) { return (@('R',$label,$value) -join [char]9) }
 function Master-Money($value) { return ('Rp' + ([long]$value).ToString('N0',$culture)) }
 function Master-Display($value) {
-    if ($null -eq $value -or [string]::IsNullOrWhiteSpace([string]$value)) { return '-' }
+    if ($null -eq $value -or [string]::IsNullOrWhiteSpace([string]$value) -or ([string]$value).Trim() -eq '-') { return 'Tidak tercatat' }
     return [string]$value
 }
 function Master-Package($value) { return (Master-Display $value) -replace '^Paket\s+','' }
 function Master-Time($value) {
-    if (-not $value) { return '-' }
+    if (-not $value) { return 'Tidak tercatat' }
     $t = [DateTimeOffset]::Parse($value,[Globalization.CultureInfo]::InvariantCulture).ToOffset([TimeSpan]::FromHours(7))
     return ($t.ToString("dddd, dd'/'MM'/'yyyy",$culture) + ' ' + $t.ToString('HH.mm') + ' WIB')
 }
@@ -417,44 +459,48 @@ function Get-MasterReceiptLines($data) {
     if($charge){$title=$titles[$charge]}
     $lines=@('@MASTER1',(Master-Token C 'BUKTI PEMBAYARAN'),(Master-Token C $title),(Master-Token C $data.transaction_number),(Master-Token H (Master-Time $payment.created_at)),'S')
     $display=$data.display_details
+    $event=$data.charge_details
     $lines+=Master-Row 'Nama Tamu' (Master-Display $display.guest_name)
     if(-not $charge){$lines+=Master-Row 'No. WhatsApp' (Master-Display $display.guest_phone)}
-    $lines+=Master-Row 'Tipe Kamar' $data.room_type
-    $lines+=Master-Row 'No. Kamar' $data.room
+    $lines+=Master-Row 'Tipe Kamar' $(if($charge -ceq 'room_transfer' -and $event){$event.target_type}else{$data.room_type})
+    $lines+=Master-Row 'No. Kamar' $(if($charge -ceq 'room_transfer' -and $event){$event.target_room}else{$data.room})
     if(-not $charge){
         $lines+=Master-Row 'Paket' (Master-Package $data.package_name)
-        $lines+=Master-Row 'Season' $(if($display.day_mode -ceq 'weekday'){'Weekday'}elseif($display.day_mode -ceq 'weekend'){'Weekend'}else{'-'})
-        $lines+=Master-Row 'Jumlah Tamu' $(if($display.guest_count -gt 0){([string]$display.guest_count+' Orang')}else{'-'})
+        $lines+=Master-Row 'Season' $(if($display.day_mode -ceq 'weekday'){'Weekday'}elseif($display.day_mode -ceq 'weekend'){'Weekend'}else{'Tidak tercatat'})
+        $lines+=Master-Row 'Jumlah Tamu' $(if($display.guest_count -gt 0){([string]$display.guest_count+' Orang')}else{'Tidak tercatat'})
     }elseif($charge -ceq 'extra_guest'){
-        $lines+=Master-Row 'Tamu sebelumnya' '-'
-        $lines+=Master-Row 'Tamu tambahan' '-'
-        $lines+=Master-Row 'Jumlah tamu sekarang' $(if($display.guest_count -gt 0){([string]$display.guest_count+' Orang')}else{'-'})
+        $lines+=Master-Row 'Tamu sebelumnya' $(if($event){([string]$event.previous_guest_count+' Orang')}else{'Tidak tercatat'})
+        $lines+=Master-Row 'Tamu tambahan' $(if($event){([string]$event.added_count+' Orang')}else{'Tidak tercatat'})
+        $lines+=Master-Row 'Jumlah tamu sekarang' $(if($event){([string]$event.current_guest_count+' Orang')}elseif($display.guest_count -gt 0){([string]$display.guest_count+' Orang')}else{'Tidak tercatat'})
     }elseif($charge -ceq 'extend'){
-        # The frozen package is not proof of the pre-extend package or event duration.
         $lines+=Master-Row 'Paket' (Master-Package $data.package_name)
-        $lines+=Master-Row 'Paket tambahan' '-'
-        $lines+=Master-Row 'Durasi tambahan' '-'
+        $lines+=Master-Row 'Paket tambahan' $(if($event){Master-Package $event.extend_package}else{'Tidak tercatat'})
+        $duration='Tidak tercatat'
+        if($event){
+            $mins=[long][Math]::Floor(([DateTimeOffset]::Parse($event.deadline_after)-[DateTimeOffset]::Parse($event.deadline_before)).TotalMinutes)
+            $duration=([string][Math]::Floor($mins/60)+' Jam '+[string]($mins%60)+' Menit')
+        }
+        $lines+=Master-Row 'Durasi tambahan' $duration
      }elseif($charge -ceq 'overtime'){
-        $late='-'
-        if($data.check_out){
-            $minutes=[Math]::Floor(([DateTimeOffset]::Parse($payment.created_at)-[DateTimeOffset]::Parse($data.check_out)).TotalMinutes)
+        $late='Tidak tercatat'
+        $deadline=if($event){$event.deadline_before}else{$data.check_out}
+        if($deadline){
+            $minutes=[Math]::Floor(([DateTimeOffset]::Parse($payment.created_at)-[DateTimeOffset]::Parse($deadline)).TotalMinutes)
             if($minutes -ge 0){$late=([string]$minutes+' Menit')}
         }
         $lines+=Master-Row 'Keterlambatan tercatat' $late
         $lines+=Master-Row 'Toleransi' '15 Menit'
-        $lines+=Master-Row 'Tarif per jam' (Master-Money 50000)
+        $lines+=Master-Row 'Tarif per jam' $(if($event){Master-Money $event.hourly_rate}else{Master-Money 50000})
     }elseif($charge -ceq 'room_transfer'){
         $lines+=Master-Row 'Paket' (Master-Package $data.package_name)
-        $lines+=Master-Row 'Kamar asal' '-'
-        $lines+=Master-Row 'Kamar tujuan' '-'
+        $lines+=Master-Row 'Kamar asal' $(if($event){([string]$event.source_room+' / '+[string]$event.source_type)}else{'Tidak tercatat'})
+        $lines+=Master-Row 'Kamar tujuan' $(if($event){([string]$event.target_room+' / '+[string]$event.target_type)}else{'Tidak tercatat'})
     }
     $lines+='S'
-    # Historical v1 snapshots carry a recorded check-out and payment timestamp,
-    # not a verified pair of old/new extend deadlines. Do not label it as one.
-    $firstLabel=if($charge -cin @('extend','overtime')){'Check-out'}else{'Check-in'}
-    $secondLabel=if($charge -ceq 'extend'){'Extend'}elseif($charge -ceq 'overtime'){'Overtime'}else{'Check-out'}
-    $firstValue=if($charge -cin @('extend','overtime')){Master-Time $data.check_out}else{Master-Time $data.check_in}
-    $secondValue=if($charge -cin @('extend','overtime')){Master-Time $payment.created_at}else{Master-Time $data.check_out}
+    $firstLabel=if($charge -ceq 'extend' -and $event){'CO Lama'}elseif($charge -cin @('extend','overtime')){'Check-out'}else{'Check-in'}
+    $secondLabel=if($charge -ceq 'extend' -and $event){'CO Baru'}elseif($charge -ceq 'extend'){'Extend'}elseif($charge -ceq 'overtime'){'Overtime'}else{'Check-out'}
+    $firstValue=if($charge -cin @('extend','overtime') -and $event){Master-Time $event.deadline_before}elseif($charge -cin @('extend','overtime')){Master-Time $data.check_out}else{Master-Time $data.check_in}
+    $secondValue=if($charge -ceq 'extend' -and $event){Master-Time $event.deadline_after}elseif($charge -cin @('extend','overtime')){Master-Time $payment.created_at}else{Master-Time $data.check_out}
     $lines+=(@('D',$firstLabel,$firstValue,$secondLabel,$secondValue) -join [char]9)
     $lines+=Master-Token B 'DETAIL PEMBAYARAN'
     if($charge){
@@ -464,7 +510,7 @@ function Get-MasterReceiptLines($data) {
         $base=$data.total_bill-$data.extra_guest_charge-[long]$data.room_transfer_charge-[long]$data.extend_charge-[long]$data.overtime_charge
         if($base -lt 0){throw 'Rincian tagihan snapshot tidak cocok.'}
         $lines+=Master-Row 'Harga Kamar' (Master-Money $base)
-        $lines+=Master-Row 'Tamu Tambahan' $(if($data.extra_guest_charge -gt 0){Master-Money $data.extra_guest_charge}else{'-'})
+        $lines+=Master-Row 'Tamu Tambahan' (Master-Money $data.extra_guest_charge)
         foreach($spec in @(@{Key='room_transfer_charge';Label='Pindah Kamar'},@{Key='extend_charge';Label='Extend'},@{Key='overtime_charge';Label='Overtime'})){
             if($data.($spec.Key) -gt 0){$lines+=Master-Row $spec.Label (Master-Money $data.($spec.Key))}
         }

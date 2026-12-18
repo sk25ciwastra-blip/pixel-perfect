@@ -473,3 +473,69 @@ test('season lookup only enriches authorized payment with matching stored arriva
   tx.started_at=fixture.receipt_snapshot.actual_check_in;tx.transaction_number='OTHER';
   assert.equal((await withVerifiedPos58Season(fixture,client)).receipt_snapshot.day_mode,undefined);
 });
+
+test('all operational charge receipts use exact payment-bound event data, not latest room or guessed counts', async()=>{
+  const {withVerifiedPos58ChargeDetails}=load('src/lib/pos58-charge-details.server.ts');
+  const tx=randomUUID(),eventId=randomUUID(),sourceId=randomUUID(),targetId=randomUUID(),sourceType=randomUUID(),targetType=randomUUID(),packageId=randomUUID();
+  const paymentId=fixture.payment_id, at='2026-12-17T15:44:00+07:00', before='2026-12-17T15:20:00+07:00',after='2026-12-17T17:20:00+07:00';
+  const base={transaction_id:tx,transaction_number:fixture.transaction_number,charge_event_id:eventId,charge_amount:50000,payment_ids:[paymentId]};
+  const rows={
+    payments:[{id:paymentId,transaction_id:tx,charge_event_id:eventId,amount:50000,method:'Cash',created_at:at}],
+    finance_charge_events:[{id:eventId,transaction_id:tx,kind:'room_transfer',amount:50000}],
+    room_transfer_events:[{...base,source_room_id:sourceId,target_room_id:targetId,source_group:'standard',target_group:'deluxe'}],
+    rooms:[{id:sourceId,room_number:'08',room_type_id:sourceType},{id:targetId,room_number:'05',room_type_id:targetType}],
+    room_types:[{id:sourceType,name:'Standard',pricing_group:'standard'},{id:targetType,name:'Deluxe',pricing_group:'deluxe'}],
+    transaction_extra_guest_events:[{...base,previous_guest_count:2,added_count:1,current_guest_count:3}],
+    stay_time_actions:[{...base,kind:'extend',deadline_before:before,deadline_after:after,hours_billed:0,package_id:packageId}],
+    packages:[{id:packageId,name:'Paket 2 Jam'}],
+  };
+  const read=[];
+  const client={from(table){const filters=[];return {select(){return this},eq(k,v){filters.push([k,v]);return this},async maybeSingle(){
+    read.push([table,filters]);const matches=rows[table].filter(r=>filters.every(([k,v])=>r[k]===v));return matches.length===1?{data:matches[0],error:null}:{data:null,error:'not unique'};
+  }}}};
+  function bound(kind){return {...fixture,receipt_snapshot:{...fixture.receipt_snapshot,room:{number:'99',type:'Other'},current_payment:{...fixture.receipt_snapshot.current_payment,charge_kind:kind,method:'Cash',amount:50000,created_at:at}}};}
+  const expected={
+    room_transfer:{kind:'room_transfer',event_amount:50000,source_room:'08',source_type:'Standard',target_room:'05',target_type:'Deluxe'},
+    extra_guest:{kind:'extra_guest',event_amount:50000,previous_guest_count:2,added_count:1,current_guest_count:3},
+    extend:{kind:'extend',event_amount:50000,extend_package:'Paket 2 Jam',deadline_before:new Date(before).toISOString(),deadline_after:new Date(after).toISOString()},
+    overtime:{kind:'overtime',event_amount:50000,deadline_before:new Date(before).toISOString(),hours_billed:1,hourly_rate:50000},
+  };
+  for(const kind of Object.keys(expected)){
+    rows.finance_charge_events[0].kind=kind;
+    if(kind==='overtime') Object.assign(rows.stay_time_actions[0],{kind,deadline_after:before,hours_billed:1,package_id:null});
+    const original=bound(kind), completed=await withVerifiedPos58ChargeDetails(original,client);
+    const payload=unpack(signature.signPos58OfficialPhysical(completed,terminal,printPem)).payload;
+    assert.deepEqual(payload.charge_details,expected[kind]);
+    assert.equal(original.receipt_snapshot.verified_charge_details,undefined);
+    assert.equal(payload.room,'99'); // frozen room unchanged; event-specific display is separate
+  }
+  assert(read.some(([table,filters])=>table==='stay_time_actions'&&filters.some(([k,v])=>k==='charge_event_id'&&v===eventId)&&filters.some(([k,v])=>k==='transaction_id'&&v===tx)));
+  rows.stay_time_actions[0].payment_ids=[randomUUID()];
+  await assert.rejects(withVerifiedPos58ChargeDetails(bound('overtime'),client),/belum dapat diverifikasi/);
+  rows.stay_time_actions[0].payment_ids=[paymentId];rows.stay_time_actions[0].transaction_number='OTHER';
+  await assert.rejects(withVerifiedPos58ChargeDetails(bound('overtime'),client),/belum dapat diverifikasi/);
+  rows.stay_time_actions[0].transaction_number=fixture.transaction_number;
+  rows.finance_charge_events[0].amount=10000;
+  await assert.rejects(withVerifiedPos58ChargeDetails(bound('overtime'),client),/belum dapat diverifikasi/);
+  const mismatch=bound('room_transfer');mismatch.receipt_snapshot.verified_charge_details=expected.extra_guest;
+  assert.throws(()=>signature.signPos58OfficialPhysical(mismatch,terminal,printPem),/Rincian aksi/);
+});
+
+test('late-issued original room is corrected from first later transfer, without changing frozen receipt',async()=>{
+  const {withVerifiedPos58OriginalRoom}=load('src/lib/pos58-charge-details.server.ts');
+  const tx=randomUUID(),src=randomUUID(),type=randomUUID(),at=fixture.receipt_snapshot.current_payment.created_at;
+  const rows={
+    payments:[{id:fixture.payment_id,transaction_id:tx,charge_event_id:null,amount:80000,method:'Cash',created_at:at}],
+    room_transfer_events:[{transaction_id:tx,transaction_number:fixture.transaction_number,created_at:'2026-12-05T15:00:00+07:00',source_room_id:src,source_group:'standard'}],
+    rooms:[{id:src,room_number:'08',room_type_id:type}],room_types:[{id:type,name:'Standard',pricing_group:'standard'}],
+  };
+  const client={from(table){const filters=[];return {select(){return this},eq(k,v){filters.push(r=>r[k]===v);return this},gt(k,v){filters.push(r=>Date.parse(r[k])>Date.parse(v));return this},order(){return this},async limit(){return {data:rows[table].filter(r=>filters.every(f=>f(r))),error:null}},async maybeSingle(){return{data:rows[table].find(r=>filters.every(f=>f(r))),error:null}}}}};
+  const original={...fixture,receipt_snapshot:{...fixture.receipt_snapshot,room:{number:'05',type:'Deluxe'},room_transfer_charge:35000}};
+  const fixed=await withVerifiedPos58OriginalRoom(original,client);
+  const body=unpack(signature.signPos58OfficialPhysical(fixed,terminal,printPem)).payload;
+  assert.equal(body.room,'08');assert.equal(body.room_type,'Standard');
+  assert.equal(body.current_payment.amount,80000);assert.equal(body.total_bill,80000);
+  assert.equal(original.receipt_snapshot.room.number,'05');
+  rows.room_transfer_events[0].transaction_number='WRONG';
+  await assert.rejects(withVerifiedPos58OriginalRoom(original,client),/belum dapat diverifikasi/);
+});
