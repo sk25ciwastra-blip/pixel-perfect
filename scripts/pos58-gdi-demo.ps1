@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$PrintOnce, [switch]$PreviewOnly, [switch]$FullReceipt, [switch]$OfficialPreview, [switch]$OfficialPrint, [string]$PreviewPath,
+param([switch]$PrintOnce, [switch]$PreviewOnly, [switch]$FullReceipt, [switch]$OfficialPreview, [switch]$OfficialPrint, [switch]$OfficialPrintPreflight, [string]$PreviewPath,
     [string[]]$ReceiptLines, [string]$CopyLabel, [guid]$RequestId = [guid]::Empty)
 
 $ErrorActionPreference = 'Stop'
@@ -54,7 +54,9 @@ public static class Pos58GdiDemo
                 printableWidth, printableHeight, left, top, width - printableWidth - left, height - printableHeight - top);
             if (dpiX != 203 || dpiY != 203 || GetDeviceCaps(dc, 8) < receipt.Width ||
                 GetDeviceCaps(dc, 10) < receipt.Height)
-                throw new InvalidOperationException("Receipt does not fit the driver printable area.");
+                throw new InvalidOperationException(String.Format(
+                    "Receipt does not fit the driver printable area. Bitmap {0}x{1} dots, printable {2}x{3} dots, DPI {4}x{5}, requested {6:F2} mm.",
+                    receipt.Width, receipt.Height, GetDeviceCaps(dc, 8), GetDeviceCaps(dc, 10), dpiX, dpiY, targetHeight));
         }
     }
 
@@ -64,10 +66,45 @@ public static class Pos58GdiDemo
         RectangleF clip = graphics.VisibleClipBounds;
         Console.WriteLine("{0}: target {1}; visible GDI+ clip {2}", stage, target, clip);
         if (!clip.Contains(target))
-            throw new InvalidOperationException("Receipt extends beyond the visible GDI+ clipping bounds.");
+            throw new InvalidOperationException(String.Format("Receipt extends beyond the visible GDI+ clipping bounds. Target {0}; clip {1}.", target, clip));
         return target;
     }
 
+
+    // GDI custom page height is specified in hundredths of an inch, but
+    // drivers may round down to whole printer dots. Preserve the bitmap and
+    // negotiate the smallest supported taller page, never crop or rescale.
+    public static int AdditionalPageHeightUnits(int bitmapHeight, int printableHeight, float clipBottom)
+    {
+        if (bitmapHeight <= 0 || printableHeight <= 0 || Single.IsNaN(clipBottom) ||
+            Single.IsInfinity(clipBottom) || clipBottom <= 0)
+            throw new InvalidOperationException("Invalid printable vertical area.");
+        int usable = (int)Math.Min(printableHeight, Math.Floor(clipBottom));
+        if (usable >= bitmapHeight) return 0;
+        return Math.Max(1, (int)Math.Ceiling((bitmapHeight - usable + 1) * 100.0 / 203));
+    }
+
+    private static int MeasureOfficialHeightAdjustment(IntPtr dc, Bitmap receipt, double targetHeight)
+    {
+        int dpiX = GetDeviceCaps(dc, 88), dpiY = GetDeviceCaps(dc, 90);
+        int printableWidth = GetDeviceCaps(dc, 8), printableHeight = GetDeviceCaps(dc, 10);
+        using (var graphics = Graphics.FromHdc(dc))
+        {
+            graphics.PageUnit = GraphicsUnit.Pixel;
+            RectangleF clip = graphics.VisibleClipBounds;
+            var target = new Rectangle((printableWidth - receipt.Width) / 2, 0, receipt.Width, receipt.Height);
+            string dimensions = String.Format("Bitmap {0}x{1} dots; printable {2}x{3} dots; DPI {4}x{5}; clip {6}; requested {7:F2} mm.",
+                receipt.Width, receipt.Height, printableWidth, printableHeight, dpiX, dpiY, clip, targetHeight);
+            Console.WriteLine("Official preflight: " + dimensions);
+            if (dpiX != 203 || dpiY != 203 || printableWidth < receipt.Width ||
+                clip.Left > target.Left || clip.Top > target.Top || clip.Right < target.Right)
+                throw new InvalidOperationException("Receipt cannot fit native-width 203 DPI printable area. " + dimensions);
+            int additional = AdditionalPageHeightUnits(receipt.Height, printableHeight, clip.Bottom);
+            if (additional > 0)
+                Console.WriteLine("Requesting additional page height: {0:F2} mm.", additional * 0.254);
+            return additional;
+        }
+    }
 
     // Keep the supplied official artwork and its proportions. Rasterize once at the
     // actual printer resolution, then strengthen only the fine tagline area.
@@ -393,6 +430,11 @@ public static class Pos58GdiDemo
         RunCore(false, true, logoPath, previewPath, details, copyLabel, Guid.Empty, true);
     }
 
+    public static void RunOfficialPrintPreflight(string logoPath, string[] details, string copyLabel)
+    {
+        RunCore(false, true, logoPath, null, details, copyLabel, Guid.Empty, true, true);
+    }
+
     public static void RunOfficialPrint(string logoPath, string[] details, string copyLabel, Guid requestId)
     {
         if (requestId == Guid.Empty) throw new InvalidOperationException("Print request ID is required.");
@@ -400,14 +442,14 @@ public static class Pos58GdiDemo
     }
 
     private static void RunCore(bool printOnce, bool previewOnly, string logoPath, string previewPath,
-        string[] details, string copyLabel, Guid requestId, bool officialPreview)
+        string[] details, string copyLabel, Guid requestId, bool officialPreview, bool physicalLayout = false)
     {
         if (previewOnly && printOnce)
             throw new InvalidOperationException("Preview Only: physical GDI submission is disabled.");
         if (officialPreview && String.IsNullOrEmpty(logoPath))
             throw new InvalidOperationException("Official POS58 requires the full receipt logo asset.");
 
-        using (Bitmap receipt = String.IsNullOrEmpty(logoPath) ? null : RenderReceipt(logoPath, details, copyLabel, officialPreview, officialPreview && printOnce))
+        using (Bitmap receipt = String.IsNullOrEmpty(logoPath) ? null : RenderReceipt(logoPath, details, copyLabel, officialPreview, officialPreview && (printOnce || physicalLayout)))
         using (var document = new PrintDocument())
         {
             int height = receipt == null ? 138 : (int)Math.Ceiling(receipt.Height * 100.0 / 203);
@@ -427,34 +469,57 @@ public static class Pos58GdiDemo
                 throw new InvalidOperationException("Printer queue is unavailable.");
             document.PrinterSettings.Copies = 1;
             document.DefaultPageSettings.Landscape = false;
-            document.DefaultPageSettings.PaperSize = new PaperSize("DEMO 58 mm", 228, height);
             document.DefaultPageSettings.Margins = new Margins(0, 0, 0, 0);
 
-            IntPtr mode = document.PrinterSettings.GetHdevmode(document.DefaultPageSettings);
-            try
+            // Only official receipt layouts negotiate height; the proven demo
+            // baseline is unchanged. Limit extra feed to about 3 mm.
+            const int maxExtraHeight = 12;
+            int initialHeight = height;
+            for (;;)
             {
-                IntPtr pointer = GlobalLock(mode);
-                if (pointer == IntPtr.Zero) throw new Win32Exception();
+                document.DefaultPageSettings.PaperSize = new PaperSize("DEMO 58 mm", 228, height);
+                targetHeight = height * 0.254;
+                int extra = 0;
+                IntPtr mode = document.PrinterSettings.GetHdevmode(document.DefaultPageSettings);
                 try
                 {
-                    IntPtr dc = CreateDC("WINSPOOL", Queue, null, pointer);
-                    if (dc == IntPtr.Zero) throw new Win32Exception();
+                    IntPtr pointer = GlobalLock(mode);
+                    if (pointer == IntPtr.Zero) throw new Win32Exception();
                     try
                     {
-                        VerifyMedia(dc, "Preflight", targetHeight, receipt);
-                        if (receipt != null)
+                        IntPtr dc = CreateDC("WINSPOOL", Queue, null, pointer);
+                        if (dc == IntPtr.Zero) throw new Win32Exception();
+                        try
                         {
-                            var target = new Rectangle((GetDeviceCaps(dc, 8) - receipt.Width) / 2, 0,
-                                receipt.Width, receipt.Height);
-                            using (var graphics = Graphics.FromHdc(dc))
-                                VerifyDrawBounds(graphics, target, "Preflight");
+                            if (officialPreview && receipt != null)
+                            {
+                                VerifyMedia(dc, "Preflight", targetHeight, null);
+                                extra = MeasureOfficialHeightAdjustment(dc, receipt, targetHeight);
+                            }
+                            if (extra == 0)
+                            {
+                                VerifyMedia(dc, "Preflight", targetHeight, receipt);
+                                if (receipt != null)
+                                {
+                                    var target = new Rectangle((GetDeviceCaps(dc, 8) - receipt.Width) / 2, 0,
+                                        receipt.Width, receipt.Height);
+                                    using (var graphics = Graphics.FromHdc(dc))
+                                        VerifyDrawBounds(graphics, target, "Preflight");
+                                }
+                            }
+                            else if (extra > maxExtraHeight - (height - initialHeight))
+                                throw new InvalidOperationException(String.Format(
+                                    "Driver cannot fit receipt within bounded extra page height. Bitmap {0}x{1} dots; printable {2}x{3} dots; requested {4:F2} mm; further adjustment {5:F2} mm.",
+                                    receipt.Width, receipt.Height, GetDeviceCaps(dc, 8), GetDeviceCaps(dc, 10), targetHeight, extra * 0.254));
                         }
+                        finally { DeleteDC(dc); }
                     }
-                    finally { DeleteDC(dc); }
+                    finally { GlobalUnlock(mode); }
                 }
-                finally { GlobalUnlock(mode); }
+                finally { GlobalFree(mode); }
+                if (extra == 0) break;
+                height += extra;
             }
-            finally { GlobalFree(mode); }
 
             if (!printOnce) return;
 
@@ -494,10 +559,19 @@ public static class Pos58GdiDemo
 '@
 }
 
+if ($OfficialPrintPreflight -and ($OfficialPreview -or $OfficialPrint -or $PrintOnce -or $FullReceipt -or $PreviewPath)) {
+    throw 'Official physical preflight cannot be combined with other render modes.'
+}
 if ($OfficialPreview -and $OfficialPrint) { throw 'Mode pratinjau dan mode cetak resmi saling eksklusif.' }
 if ($OfficialPreview -and $PrintOnce) { throw 'Preview Only: physical GDI submission is disabled.' }
 if ($OfficialPrint -and (-not $PrintOnce -or $PreviewOnly)) {
     throw 'Cetak resmi memerlukan otorisasi paket terpisah dan mode PrintOnce.'
+}
+if ($OfficialPrintPreflight) {
+    $printer = Get-Printer -Name 'POS-58 (1)' -ErrorAction Stop
+    if ($printer.DriverName -ne 'POS-58 11.3.0.1' -or $printer.PortName -ne 'USB002' -or $printer.PrinterStatus -ne 'Normal') {
+        throw ('Printer tidak sesuai: driver=' + $printer.DriverName + '; port=' + $printer.PortName + '; status=' + $printer.PrinterStatus)
+    }
 }
 if ($PrintOnce) {
     if ($PreviewOnly) { throw 'Preview Only: physical GDI submission is disabled.' }
@@ -507,9 +581,14 @@ if ($PrintOnce) {
         throw 'Printer atau antrean tidak sesuai untuk satu uji fisik.'
     }
 }
-$logoPath = if ($FullReceipt -or $OfficialPreview -or $OfficialPrint) {
+$logoPath = if ($FullReceipt -or $OfficialPreview -or $OfficialPrint -or $OfficialPrintPreflight) {
     Join-Path (Split-Path -Parent $PSScriptRoot) 'src/assets/receipt-thermal-logo-monochrome.png'
 } else { '' }
+if ($OfficialPrintPreflight) {
+    if (-not $ReceiptLines -or $ReceiptLines.Count -gt 48) { throw 'Jumlah baris preflight tidak valid.' }
+    [Pos58GdiDemo]::RunOfficialPrintPreflight($logoPath, $ReceiptLines, $CopyLabel)
+    return
+}
 if ($OfficialPreview) {
     if (-not $ReceiptLines -or $ReceiptLines.Count -gt 48) { throw 'Jumlah baris pratinjau tidak valid.' }
     [Pos58GdiDemo]::RunOfficialPreview($logoPath, $PreviewPath, $ReceiptLines, $CopyLabel)
