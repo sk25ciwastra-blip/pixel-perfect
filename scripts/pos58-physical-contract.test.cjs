@@ -268,7 +268,7 @@ test('physical GDI document and spool observer use identical request-bound names
   assert.match(renderer, /document\.DocumentName \+= " " \+ requestId\.ToString\("D"\)/);
   assert.ok(observer.includes("$name = 'B25 STRUK RESMI GDI ' + $RequestId.ToString('D')"));
   assert.ok(observer.includes('Where-Object DocumentName -ceq $name'));
-  assert.ok(renderer.includes('RenderReceipt(logoPath, details, copyLabel, officialPreview, officialPreview && printOnce)'));
+  assert.ok(renderer.includes('RenderReceipt(logoPath, details, copyLabel, officialPreview, officialPreview && (printOnce || physicalLayout))'));
   assert.ok(renderer.includes('physicalPrint ? "BUKTI PEMBAYARAN" : officialPreview ? "PRATINJAU - BELUM DICETAK" : "DEMO - STRUK UJI"'));
   assert.ok(renderer.includes('physicalPrint ? "AKHIR STRUK" : officialPreview ? "AKHIR PRATINJAU" : "AKHIR DEMO"'));
   assert.match(renderer,/if \(officialPreview\)\s*\{\s*\/\/ Contact identity only;[\s\S]*?line\("hello@baturaden25\.com", regular, centered\);/);
@@ -283,7 +283,7 @@ test('physical GDI document and spool observer use identical request-bound names
 
 test('official physical rendering includes full logo and never falls back to short demo', () => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'scripts/pos58-gdi-demo.ps1'), 'utf8');
-  assert.ok(source.includes('$logoPath = if ($FullReceipt -or $OfficialPreview -or $OfficialPrint)'));
+  assert.ok(source.includes('$logoPath = if ($FullReceipt -or $OfficialPreview -or $OfficialPrint -or $OfficialPrintPreflight)'));
   assert.ok(source.includes('if (officialPreview && String.IsNullOrEmpty(logoPath))'));
   assert.ok(source.includes('RunCore(true, false, logoPath, null, details, copyLabel, requestId, true)'));
   assert.ok(source.includes('receipt = String.IsNullOrEmpty(logoPath) ? null : RenderReceipt'));
@@ -558,4 +558,40 @@ test('official tray autostart preserves terminal and replay checks and uses per-
   assert.match(companion,/Dikirim; periksa hasil fisik/);
   assert.match(companion,/if\(-not \$Tray\)\{\[void\]\[Windows\.Forms\.MessageBox\]::Show\(\$message/);
   assert.match(companion,/Start-Transcript -LiteralPath \$logPath/);
+});
+
+test('official preflight negotiates bounded height before reserving; never scales or sends preview', () => {
+  const renderer = fs.readFileSync(path.join(__dirname, 'pos58-gdi-demo.ps1'), 'utf8');
+  const companion = fs.readFileSync(path.join(__dirname, 'pos58-print-companion.ps1'), 'utf8');
+  assert.ok(renderer.includes('const int maxExtraHeight = 12;'));
+  assert.ok(renderer.includes('height += extra;'));
+  assert.ok(renderer.includes('RunCore(false, true, logoPath, null, details, copyLabel, Guid.Empty, true, true);'));
+  assert.ok(renderer.includes('dpiX != 203 || dpiY != 203 || printableWidth < receipt.Width'));
+  assert.ok(renderer.includes('VerifyMedia(dc, "PrintPage", targetHeight, receipt)'));
+  assert.ok(renderer.includes('0, 0, receipt.Width, receipt.Height, GraphicsUnit.Pixel'));
+  const receive = companion.slice(companion.indexOf('function Receive-Pos58Inbox'));
+  assert.ok(receive.indexOf('Invoke-DemoRender $package -PreflightPhysical') < receive.indexOf('$reservation = Open-PrintReservation'));
+  assert.match(receive, /Assert-EmptyPos58Queue\s+Assert-DemoExpiry \$package\s+\$reservation = Open-PrintReservation/);
+});
+
+test('Windows native GDI height negotiation handles exact, rounded, and fractional clip bounds without printing', {
+  skip: process.platform !== 'win32',
+}, () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'b25-gdi-height-'));
+  try {
+    const renderer = fs.readFileSync(path.join(__dirname, 'pos58-gdi-demo.ps1'), 'utf8');
+    const start = renderer.indexOf(" -TypeDefinition @'\n") + " -TypeDefinition @'\n".length;
+    const end = renderer.indexOf("\n'@", start);
+    assert.ok(start > 20 && end > start);
+    const code = renderer.slice(start, end);
+    const ps = path.join(folder, 'test.ps1');
+    fs.writeFileSync(ps, "$ErrorActionPreference='Stop'\nAdd-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'\n" + code + "\n'@\n" +
+      "[Pos58GdiDemo]::AdditionalPageHeightUnits(972,972,972)\n" +
+      "[Pos58GdiDemo]::AdditionalPageHeightUnits(972,971,972)\n" +
+      "[Pos58GdiDemo]::AdditionalPageHeightUnits(972,970,972)\n" +
+      "[Pos58GdiDemo]::AdditionalPageHeightUnits(972,972,971.75)\n" +
+      "[Pos58GdiDemo]::AdditionalPageHeightUnits(1000,970,970)\n");
+    const actual = execFileSync('powershell.exe', ['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',ps], { encoding:'utf8' }).trim().split(/\s+/).map(Number);
+    assert.deepEqual(actual, [0,1,2,1,16]);
+  } finally { fs.rmSync(folder,{recursive:true,force:true}); }
 });
