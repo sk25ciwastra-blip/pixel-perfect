@@ -6,7 +6,7 @@ const {Client}=require('/tmp/b25-walkin-pg/node_modules/pg');
 // No external URL, app credentials, or configurable production host.
 const connection={host:'127.0.0.1',port:55437,user:'postgres',password:'local-fixture-only',database:'walkin_ci'};
 const uid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
-const sql=fs.readFileSync('supabase/pending/walkin_limited_duration_REVIEW_ONLY.sql','utf8');
+const sql=fs.readFileSync('drizzle/migrations/0030_limited_walkin.sql','utf8');
 const liveCalculator=fs.readFileSync('scripts/fixtures/walkin-live-package-calculator.sql','utf8');
 const liveFinance=fs.readFileSync('scripts/fixtures/walkin-live-finance-triggers.sql','utf8');
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
@@ -78,7 +78,13 @@ test('PostgreSQL 17 concurrency, exact LIVE payment triggers, rollback and 7 per
   assert.equal(await actual('public.finance_prepare_payment()'),'85ac60f724bdc70aeade63c2cff59094');
   assert.equal(await actual('public.guard_payment_transaction_state()'),'26a29ce63a506beb9864512cab599832');
   const patch=sql.replace('479b331aa696f35f025ef0ab2ccb9ed0',await actual('public.create_reservation_combined(text,uuid,uuid,text,text,text,jsonb,text,timestamptz,uuid,text,uuid,integer)')).replace('d9a3a860e7e3671263f684827e95d023',await actual('public.create_reservation(text,uuid,uuid,text,text,text,numeric,text,text,timestamptz,uuid,uuid,integer)'));
-  await admin.query(patch);
+  // Exercise the exact tracked native migration in the same transaction sequence as Drizzle.
+  await admin.query('begin');
+  try {
+    for(const statement of patch.split('--> statement-breakpoint')) if(statement.trim()) await admin.query(statement);
+    await admin.query('commit');
+  } catch(error){await admin.query('rollback');throw error;}
+  assert.equal((await admin.query('select enabled from b25_limited_walkin.config where id')).rows[0].enabled,false);
   await admin.query('update b25_limited_walkin.config set enabled=true');
   // Additional synthetic rooms share identical package and future booking.
   for(const room of [6,7,8,9]){

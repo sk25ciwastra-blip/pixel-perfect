@@ -5,7 +5,7 @@ const path=require('node:path');
 const os=require('node:os');
 const {PGlite}=require(path.join(os.tmpdir(),'b25-walkin-db-test/node_modules/@electric-sql/pglite'));
 const uid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
-const sql=fs.readFileSync('supabase/pending/walkin_limited_duration_REVIEW_ONLY.sql','utf8');
+const sql=fs.readFileSync('drizzle/migrations/0030_limited_walkin.sql','utf8');
 const rollback=fs.readFileSync('supabase/rollback/walkin_limited_duration_REVIEW_ONLY_rollback.sql','utf8');
 const liveCalculator=fs.readFileSync('scripts/fixtures/walkin-live-package-calculator.sql','utf8');
 test('isolated quote, consent, payment, audit, retry, role and schedule guards',async()=>{
@@ -51,8 +51,15 @@ test('isolated quote, consent, payment, audit, retry, role and schedule guards',
  assert.equal(new Date(await calculate(33,'2026-12-13T13:00:00+07:00')).toISOString(),'2026-12-14T05:00:00.000Z');
  await assert.rejects(calculate(31,'2026-12-13T05:59:59+07:00'),/di luar jam/);
  assert.equal(await actual('public.calculate_package_stay_times(uuid,timestamptz)'),'5efe0ad2040594109bd01077983768c2');
- await db.exec(patch);
- await db.exec(rollback); await db.exec(patch);
+ const install=async()=>{
+   await db.exec('begin');
+   try {
+     for(const statement of patch.split('--> statement-breakpoint')) if(statement.trim()) await db.exec(statement);
+     await db.exec('commit');
+   } catch(error){await db.exec('rollback');throw error;}
+ };
+ await install();
+ await db.exec(rollback); await install();
  const actor=async n=>db.query("select set_config('test.actor',$1,false)",[uid(n)]);
  const quote=async()=>(await db.query('select public.quote_limited_walkin($1,$2,$3,2) as q',[uid(5),uid(30),uid(40)])).rows[0].q;
  const reconcile=async(q,key=60)=>(await db.query('select public.reconcile_limited_walkin($1,$2) as r',[q.quote_id,uid(key)])).rows[0].r;

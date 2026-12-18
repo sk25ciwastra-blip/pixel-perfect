@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'supabase/pending/walkin_limited_duration_REVIEW_ONLY.sql'
+      - 'drizzle/migrations/0030_limited_walkin.sql'
+      - 'drizzle/migrations/meta/_journal.json'
+      - 'scripts/walkin-native-migration.test.cjs'
       - 'supabase/rollback/walkin_limited_duration_REVIEW_ONLY_rollback.sql'
       - 'scripts/walkin-limited-duration-runtime.test.cjs'
       - 'scripts/fixtures/walkin-live-package-calculator.sql'
@@ -22,7 +25,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --prefix /tmp/b25-walkin-db-test --no-save --package-lock=false --ignore-scripts @electric-sql/pglite@0.3.14
-      - run: node --test scripts/walkin-limited-duration-runtime.test.cjs
+      - run: node --test scripts/walkin-native-migration.test.cjs scripts/walkin-limited-duration-runtime.test.cjs
   postgres-concurrency:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
