@@ -189,6 +189,7 @@ test('individual physical payment copy action requires explicit confirmation; no
     'react/jsx-runtime':{jsx,jsxs:jsx},
     'lucide-react':{Printer:()=>{}},
     '@/components/ui/button':{Button},
+    '@/components/premium-confirmation':{usePremiumConfirmation:()=>async()=>confirmed?'':null},
     '@/lib/feature-flags':{featureFlags:{receipt58mm:true}},
     '@/lib/receipt-print':{},
     '@/lib/pos58-official-download':{
@@ -196,7 +197,7 @@ test('individual physical payment copy action requires explicit confirmation; no
       openPos58OfficialPrint:async ids=>calls.push(['retry',ids[0]]),
       openPos58OfficialCopy:async(id,folder,ok)=>calls.push(['copy',id,ok]),
     },
-  }, {__env:{VITE_POS58_OFFICIAL_PHYSICAL_ENABLED:'true'},window:{confirm:()=>confirmed}});
+  }, {__env:{VITE_POS58_OFFICIAL_PHYSICAL_ENABLED:'true'}});
   const element = components.ReceiptPrintButton({paymentId});
   const view = element.type(element.props);
   const buttons = view.props.children.filter(c=>c?.type===Button);

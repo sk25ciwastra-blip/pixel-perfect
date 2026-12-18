@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { usePremiumConfirmation } from '@/components/premium-confirmation';
 import { featureFlags } from '@/lib/feature-flags';
 import { openReceiptPrintWindow, printReceiptBatch, receiptPaymentIds, printReceiptSelfTest } from '@/lib/receipt-print';
 import { openPos58OfficialPreview, openPos58OfficialPrint, openPos58OfficialCopy, selectPos58Inbox } from '@/lib/pos58-official-download';
@@ -11,6 +12,7 @@ function ReceiptAction({ paymentIds, transactionNumber, label, allowCopy = false
   label: string;
   allowCopy?: boolean;
 }) {
+  const askConfirmation = usePremiumConfirmation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -23,13 +25,22 @@ function ReceiptAction({ paymentIds, transactionNumber, label, allowCopy = false
 
   async function print(copy = false) {
     if (inFlight.current) return;
-    if (copy && (!canCopy || !window.confirm('Cetak SALINAN untuk pembayaran ini? Lanjut hanya jika cetakan terakhir benar-benar sudah keluar dan antrean printer kosong. Jangan pilih salinan jika hasil sebelumnya belum pasti.'))) return;
+    if (copy && !canCopy) return;
     inFlight.current = true;
-    setBusy(true);
-    setError('');
-    setNotice('');
     let popup: Window | null = null;
     try {
+      if (copy) {
+        const answer = await askConfirmation({
+          title: 'Cetak Salinan Struk?',
+          description: 'Lanjut hanya jika cetakan terakhir untuk pembayaran ini benar-benar sudah keluar dan antrean printer kosong. Jangan pilih salinan jika hasil sebelumnya belum pasti.',
+          confirmLabel: 'Cetak Salinan',
+          cancelLabel: 'Batal',
+        });
+        if (answer === null) return;
+      }
+      setBusy(true);
+      setError('');
+      setNotice('');
       if (import.meta.env['VITE_POS58_OFFICIAL_PHYSICAL_ENABLED'] === 'true') {
         const folder = await selectPos58Inbox();
         const ids = transactionNumber ? await receiptPaymentIds(transactionNumber) : paymentIds ?? [];
