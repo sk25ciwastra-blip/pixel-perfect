@@ -286,14 +286,89 @@ function Write-PrintEvent($file, $data, $status, $detail) {
     $file.Flush($true)
 }
 
+# Recovery only for a freshly verified official request, after explicit local
+# operator confirmation. Missing ordinals are permanently retired, never
+# represented as submitted. Existing uncertain or later records are not repaired.
+function Test-RecoveredPrintGap($record, $data, $ordinal) {
+    return $data.schema -ceq 'pos58-official-print-v1' -and $record.status -ceq 'OPERATOR_CONFIRMED_NOT_PRINTED' -and
+        $record.payment_id -ceq $data.payment_id -and $record.terminal_id -ceq $terminalId -and
+        $record.print_no -eq $ordinal -and $record.recovery_request_id -ceq $data.print_request_id
+}
+
+function Get-MissingPrintHistory($directory, $data) {
+    if ($data.schema -cne 'pos58-official-print-v1' -or $data.print_no -le 1) { throw 'Pemulihan hanya untuk paket resmi dengan nomor sebelumnya.' }
+    [void][IO.Directory]::CreateDirectory($directory)
+    if ([IO.File]::Exists((Join-Path $directory ($data.print_request_id + '.request')))) { throw 'Permintaan ini sudah dicadangkan.' }
+    foreach ($item in Get-ChildItem -LiteralPath $directory -File -Filter ($data.payment_id + '-*.jsonl')) {
+        if ($item.BaseName -match ('^' + [regex]::Escape($data.payment_id) + '-([0-9]+)$') -and [long]$Matches[1] -ge $data.print_no) {
+            throw 'Nomor ini atau nomor yang lebih baru sudah tercatat. Jangan cetak ulang.'
+        }
+    }
+    for ($i=1; $i -lt $data.print_no; $i++) {
+        $path = Join-Path $directory ('{0}-{1}.jsonl' -f $data.payment_id, $i)
+        if (-not [IO.File]::Exists($path)) { $i; continue }
+        $last = Get-Content -LiteralPath $path -Tail 1 | ConvertFrom-Json
+        if (Test-RecoveredPrintGap $last $data $i) { continue }
+        if ($last.status -cne 'SUBMITTED_PHYSICAL_UNVERIFIED' -or $last.payment_id -cne $data.payment_id -or
+            $last.terminal_id -cne $terminalId -or $last.print_no -ne $i) {
+            throw 'Ada jurnal sebelumnya yang belum pasti. Pemulihan otomatis ditolak.'
+        }
+    }
+}
+
+function Write-RecoveredPrintHistory($directory, $data, [int[]]$missing) {
+    foreach ($i in $missing) {
+        $path = Join-Path $directory ('{0}-{1}.jsonl' -f $data.payment_id, $i)
+        # CreateNew permanently prevents a delayed older package from printing.
+        $file = [IO.File]::Open($path, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::Read)
+        try {
+            $record = [ordered]@{
+                utc = [datetime]::UtcNow.ToString('o'); terminal_id = $terminalId; printer = 'POS-58 (1)'
+                payment_id = $data.payment_id; print_no = $i; status = 'OPERATOR_CONFIRMED_NOT_PRINTED'
+                recovery_request_id = $data.print_request_id
+                detail = 'Operator confirmed missing ordinal never printed and printer queue empty; retired without submission.'
+            }
+            $bytes = [Text.Encoding]::UTF8.GetBytes(($record | ConvertTo-Json -Compress) + [Environment]::NewLine)
+            $file.Write($bytes, 0, $bytes.Length)
+            $file.Flush($true)
+        } finally { $file.Dispose() }
+    }
+}
+
+function Assert-EmptyPos58Queue {
+    $printer = Get-Printer -Name 'POS-58 (1)' -ErrorAction Stop
+    if (-not $printer -or @(Get-PrintJob -PrinterName 'POS-58 (1)' -ErrorAction Stop).Count -ne 0) {
+        throw 'Antrean POS58 tidak kosong atau tidak dapat diperiksa.'
+    }
+}
+
+function Confirm-MissingPrintHistory($directory, $data) {
+    $missing = @(Get-MissingPrintHistory $directory $data)
+    if ($missing.Count -eq 0) { return }
+    if ($missing.Count -gt 99) { throw 'Terlalu banyak nomor yang hilang. Perlu pemeriksaan manual.' }
+    Assert-EmptyPos58Queue
+    $message = "Transaksi: $($data.transaction_number)`nNomor cetak sekarang: $($data.print_no)`nNomor tanpa jurnal: $($missing -join ', ')`n`nPilih Yes hanya jika Anda telah memastikan semua nomor yang tidak tercatat BELUM PERNAH keluar pada printer mana pun dan antrean kosong.`nNomor lama akan ditutup tanpa dicetak. Paket resmi yang sekarang tetap menggunakan nomor yang sama.`nJika ragu pilih No."
+    $answer = [Windows.Forms.MessageBox]::Show($message,'Pemulihan Cetak Struk POS58',
+        [Windows.Forms.MessageBoxButtons]::YesNo, [Windows.Forms.MessageBoxIcon]::Warning,
+        [Windows.Forms.MessageBoxDefaultButton]::Button2)
+    if ($answer -ne [Windows.Forms.DialogResult]::Yes) { throw 'Pemulihan dibatalkan oleh operator.' }
+    Assert-DemoExpiry $data
+    Assert-EmptyPos58Queue
+    $again = @(Get-MissingPrintHistory $directory $data)
+    if (($again -join ',') -cne ($missing -join ',')) { throw 'Jurnal berubah selama konfirmasi. Ulangi pemeriksaan.' }
+    Write-RecoveredPrintHistory $directory $data $missing
+    Write-Host "Pemulihan tercatat untuk $($data.print_request_id); tidak ada paket lama yang dicetak." -ForegroundColor Green
+}
+
 function Open-PrintReservation($directory, $data) {
     [void][IO.Directory]::CreateDirectory($directory)
     if ($data.print_no -gt 1) {
         $previous = Join-Path $directory ('{0}-{1}.jsonl' -f $data.payment_id, ($data.print_no - 1))
         if (-not [IO.File]::Exists($previous)) { throw 'Cetak sebelumnya belum tercatat.' }
         $last = Get-Content -LiteralPath $previous -Tail 1 | ConvertFrom-Json
-        if ($last.status -cne 'SUBMITTED_PHYSICAL_UNVERIFIED' -or $last.payment_id -cne $data.payment_id -or
-            $last.terminal_id -cne $terminalId -or $last.print_no -ne ($data.print_no - 1)) {
+        if (-not (Test-RecoveredPrintGap $last $data ($data.print_no - 1)) -and
+            ($last.status -cne 'SUBMITTED_PHYSICAL_UNVERIFIED' -or $last.payment_id -cne $data.payment_id -or
+            $last.terminal_id -cne $terminalId -or $last.print_no -ne ($data.print_no - 1))) {
             throw 'Status cetak sebelumnya belum pasti. Periksa antrean dan hasil fisik.'
         }
     }
@@ -519,6 +594,12 @@ function Receive-Pos58Inbox($folder,$state,$downloads,$seen,[switch]$Once) {
                 }
                 $reservation = $null
                 try {
+                    if (-not $Once -and $package.print_no -gt 1) {
+                        $previous = Join-Path $ledger ('{0}-{1}.jsonl' -f $package.payment_id, ($package.print_no - 1))
+                        if (-not [IO.File]::Exists($previous)) {
+                            Confirm-MissingPrintHistory $ledger $package
+                        }
+                    }
                     $reservation = Open-PrintReservation $ledger $package
                     try {
                         Invoke-DemoRender $package -Submit
@@ -646,6 +727,33 @@ if ($SelfTest) {
     $file = Open-PrintReservation $journal $copy
     $file.Dispose()
     Invoke-DemoRender $copy
+    # Simulate recovery from missing ordinals only, without showing a dialog or
+    # sending to any printer. Retired numbers and a different request cannot print.
+    $gapJournal = Join-Path $scratch 'gap'
+    $gap = $copy.PSObject.Copy()
+    $gap.schema = 'pos58-official-print-v1'
+    $gap.print_no = 3
+    $gap.print_request_id = [guid]::NewGuid().ToString('D')
+    $missing = @(Get-MissingPrintHistory $gapJournal $gap)
+    if (($missing -join ',') -cne '1,2') { throw 'Missing history was not correctly detected.' }
+    Write-RecoveredPrintHistory $gapJournal $gap $missing
+    $different = $gap.PSObject.Copy()
+    $different.print_request_id = [guid]::NewGuid().ToString('D')
+    foreach ($attempt in @($first, $copy, $different)) {
+        try { $unexpected = Open-PrintReservation $gapJournal $attempt } catch { $unexpected = $null }
+        if ($unexpected) { $unexpected.Dispose(); throw 'Retired ordinal or other request accepted.' }
+    }
+    $file = Open-PrintReservation $gapJournal $gap
+    try { Write-PrintEvent $file $gap 'SUBMITTED_PHYSICAL_UNVERIFIED' 'SIMULATION ONLY' } finally { $file.Dispose() }
+    try { $unexpected = Open-PrintReservation $gapJournal $gap } catch { $unexpected = $null }
+    if ($unexpected) { $unexpected.Dispose(); throw 'Recovery request replay accepted.' }
+    $uncertainGap = Join-Path $scratch 'uncertain-gap'
+    $file = Open-PrintReservation $uncertainGap $first
+    try { Write-PrintEvent $file $first 'ERROR_SUBMISSION_UNCERTAIN' 'SIMULATION ONLY' } finally { $file.Dispose() }
+    $blocked = $false
+    try { $null = @(Get-MissingPrintHistory $uncertainGap $gap) } catch { $blocked = $true }
+    if (-not $blocked) { throw 'Uncertain prior journal was accepted for recovery.' }
+    'PASS: confirmed missing history retires old ordinals; replays and uncertain journals remain blocked.'
     $uncertainJournal = Join-Path $scratch 'restart'
     $file = Open-PrintReservation $uncertainJournal $first
     try { Write-PrintEvent $file $first 'ERROR_SUBMISSION_UNCERTAIN' 'SIMULATION ONLY' }

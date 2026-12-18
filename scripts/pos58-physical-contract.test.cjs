@@ -179,9 +179,9 @@ test('a deliberate confirmed copy uses one fresh key; ordinary retry keeps it ev
   assert.equal(requested[1].requestKey, copyKey);
   assert(requested.every(r => r.paymentId === paymentId));
 });
-test('individual physical payment copy action requires explicit confirmation; normal action never rotates key', async () => {
-  const paymentId = randomUUID(), calls = [];
-  let confirmed = false;
+test('single payment print button retries same request or explicitly confirms a new copy', async () => {
+  const paymentId = randomUUID(), calls = [], answers = [];
+  let existing = false;
   const jsx = (type, props) => ({type, props});
   const Button = ()=>{};
   const components = load('src/components/receipt-actions.tsx', {
@@ -189,29 +189,31 @@ test('individual physical payment copy action requires explicit confirmation; no
     'react/jsx-runtime':{jsx,jsxs:jsx},
     'lucide-react':{Printer:()=>{}},
     '@/components/ui/button':{Button},
-    '@/components/premium-confirmation':{usePremiumConfirmation:()=>async()=>confirmed?'':null},
+    '@/components/premium-confirmation':{usePremiumConfirmation:()=>async()=>answers.shift() ?? null},
     '@/lib/feature-flags':{featureFlags:{receipt58mm:true}},
     '@/lib/receipt-print':{},
     '@/lib/pos58-official-download':{
+      hasPos58PhysicalRequest:()=>existing,
       selectPos58Inbox:async()=>({}),
-      openPos58OfficialPrint:async ids=>calls.push(['retry',ids[0]]),
+      openPos58OfficialPrint:async ids=>{existing=true; calls.push(['retry',ids[0]]);},
       openPos58OfficialCopy:async(id,folder,ok)=>calls.push(['copy',id,ok]),
     },
   }, {__env:{VITE_POS58_OFFICIAL_PHYSICAL_ENABLED:'true'}});
   const element = components.ReceiptPrintButton({paymentId});
   const view = element.type(element.props);
   const buttons = view.props.children.filter(c=>c?.type===Button);
-  assert.equal(buttons.length,2);
-  buttons[1].props.onClick();
-  await new Promise(setImmediate);
-  assert.equal(calls.length,0);
-  confirmed=true;
-  buttons[1].props.onClick();
-  await new Promise(setImmediate);
-  assert.deepEqual(calls,[['copy',paymentId,true]]);
-  buttons[0].props.onClick();
-  await new Promise(setImmediate);
-  assert.deepEqual(calls,[['copy',paymentId,true],['retry',paymentId]]);
+  assert.equal(buttons.length,1);
+  const click=async()=>{buttons[0].props.onClick(); await new Promise(setImmediate);};
+  await click();
+  assert.deepEqual(calls,[['retry',paymentId]]);
+  answers.push(null); await click(); // cancelled choice
+  assert.equal(calls.length,1);
+  answers.push(''); await click(); // same request
+  assert.deepEqual(calls,[['retry',paymentId],['retry',paymentId]]);
+  answers.push('alternative',null); await click(); // cancelled copy confirmation
+  assert.equal(calls.length,2);
+  answers.push('alternative',''); await click();
+  assert.deepEqual(calls,[['retry',paymentId],['retry',paymentId],['copy',paymentId,true]]);
   const batch=components.ReceiptTransactionButton({transactionNumber:'FIXTURE'});
   assert.equal(batch.type(batch.props).props.children.filter(c=>c?.type===Button).length,1);
 });
