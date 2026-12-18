@@ -12,7 +12,9 @@ const chargeDetails = z.discriminatedUnion('kind', [
   z.object({kind:z.literal('extend'),event_amount:money,extend_package:text,deadline_before:time,deadline_after:time}).strict(),
   z.object({kind:z.literal('overtime'),event_amount:money,deadline_before:time,hours_billed:count,hourly_rate:money}).strict(),
 ]);
+const paymentComponent=z.object({payment_id:id,method:z.enum(['Cash','QRIS','Transfer']),amount:money.positive(),created_at:time}).strict();
 const payment = z.object({
+  payment_id:id.optional(),
   method: z.enum(['Cash', 'QRIS', 'Transfer']),
   amount: money,
   kind: text,
@@ -20,7 +22,7 @@ const payment = z.object({
   created_at: time,
 });
 function cleanPayment(raw: z.infer<typeof payment>) {
-  const { charge_kind, ...rest } = raw;
+  const { charge_kind, payment_id: _paymentId, ...rest } = raw;
   return charge_kind ? { ...rest, charge_kind } : rest;
 }
 const snapshot = z.object({
@@ -29,6 +31,7 @@ const snapshot = z.object({
   served_by: z.object({name: z.unknown().optional()}).nullish(),
   guest_count: z.unknown().optional(),
   verified_charge_details: chargeDetails.optional(),
+  verified_payment_components:z.array(paymentComponent).length(2).optional(),
   verified_room_at_payment: z.object({number:text,type:text}).strict().optional(),
   day_mode: z.unknown().optional(),
   registration_number: text,
@@ -117,8 +120,24 @@ function signPos58Official(input: unknown, terminalId: string, privateKeyPem: st
   if (layout === 'compact_charge' && (!['extra_guest', 'extend', 'overtime'].includes(receipt.current_payment.charge_kind ?? '') || receipt.current_payment.amount <= 0)) {
     throw new Error('Snapshot bukan pembayaran biaya tambahan yang sah.');
   }
+  const components=receipt.verified_payment_components;
+  let history=receipt.payment_history;
+  let groupedAmount=receipt.current_payment.amount;
+  if(components){
+    const [first,last]=components;
+    const current=receipt.current_payment;
+    const earlier=history.filter(p=>p.payment_id===first!.payment_id);
+    if(new Set(components.map(p=>p.payment_id)).size!==2 || new Set(components.map(p=>p.method)).size!==2 ||
+      last!.payment_id!==request.payment_id || last!.method!==current.method || last!.amount!==current.amount ||
+      Date.parse(last!.created_at)!==Date.parse(current.created_at) || earlier.length!==1 ||
+      earlier[0]!.method!==first!.method || earlier[0]!.amount!==first!.amount ||
+      Date.parse(earlier[0]!.created_at)!==Date.parse(first!.created_at) ||
+      (earlier[0]!.charge_kind??null)!==(current.charge_kind??null))throw Error('Komponen pembayaran gabungan tidak cocok dengan snapshot.');
+    groupedAmount=components.reduce((sum,p)=>sum+p.amount,0);
+    history=history.filter(p=>p.payment_id!==first!.payment_id);
+  }
   const event = receipt.verified_charge_details;
-  if (event && (event.kind !== receipt.current_payment.charge_kind || event.event_amount < receipt.current_payment.amount ||
+  if (event && (event.kind !== receipt.current_payment.charge_kind || event.event_amount < groupedAmount || (components && event.event_amount!==groupedAmount) ||
       (event.kind === 'extra_guest' && event.previous_guest_count + event.added_count !== event.current_guest_count) ||
       (event.kind === 'extend' && Date.parse(event.deadline_after) <= Date.parse(event.deadline_before)) ||
       (event.kind === 'overtime' && (event.hourly_rate <= 0 || event.hours_billed * event.hourly_rate !== event.event_amount)))) {
@@ -132,6 +151,7 @@ function signPos58Official(input: unknown, terminalId: string, privateKeyPem: st
       netPaid > receipt.total_bill || receipt.outstanding_balance !== receipt.total_bill - netPaid) {
     throw new Error('Total pembayaran dan refund snapshot tidak cocok.');
   }
+  if(components && (grossPaid<groupedAmount || groupedAmount>receipt.total_bill || (receipt.current_payment.charge_kind && !event)))throw Error('Total kelompok pembayaran tidak cocok.');
   const booking = receipt.transaction_type === 'BOOKING';
   const checkIn = booking ? receipt.scheduled_check_in : receipt.actual_check_in;
   const checkOut = receipt.actual_check_out ?? (booking ? receipt.scheduled_check_out : receipt.estimated_check_out);
@@ -168,7 +188,8 @@ function signPos58Official(input: unknown, terminalId: string, privateKeyPem: st
     check_in: checkIn,
     check_out: checkOut ?? null,
     current_payment: cleanPayment(receipt.current_payment),
-    payment_history: receipt.payment_history.map(cleanPayment),
+    payment_history: history.map(cleanPayment),
+    ...(components ? {payment_components:components} : {}),
     total_bill: receipt.total_bill,
     total_paid: netPaid,
     outstanding_balance: receipt.outstanding_balance,
