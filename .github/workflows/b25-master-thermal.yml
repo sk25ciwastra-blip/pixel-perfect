@@ -60,6 +60,8 @@ jobs:
           if($i -lt 0 -or $j -le $i){throw 'Master mapper missing'}
           # Extract and run ONLY the pure renderer mapping, not the watcher/terminal/print code.
           . ([scriptblock]::Create($companion.Substring($i,$j-$i)))
+          $physicalHeights=@()
+          $copyHeights=@()
           foreach($title in 'CHECK-IN','BOOKING DP','BOOKING LUNAS','PELUNASAN BOOKING','EXTEND','OVERTIME','PINDAH KAMAR','TAMBAH TAMU') {
             $d=[pscustomobject]@{
               transaction_type='WALK_IN';transaction_number='SIM-TRX-001';payment_reference='SIM-PAY-001'
@@ -77,6 +79,7 @@ jobs:
               $d.current_payment.amount=50000
               $d.total_paid=150000;$d.total_bill=150000
             }
+            if($title -eq 'TAMBAH TAMU'){$d.display_details.guest_count=3}
             if($title -eq 'OVERTIME'){
               $d.check_in='2026-12-17T08:00:00+07:00'
               $d.check_out='2026-12-17T11:40:00+07:00'
@@ -95,6 +98,40 @@ jobs:
                   if($measure.MeasureString($label,$font).Width -gt 166){throw ('Time label wraps: '+$label)}
                 }
               } finally {$font.Dispose();$measure.Dispose();$probe.Dispose()}
+            }
+            if($d.current_payment.charge_kind){
+              $expectedLabels=@{'EXTEND'=@('Paket','Paket tambahan','Durasi tambahan');'OVERTIME'=@('Keterlambatan tercatat','Toleransi','Tarif per jam');'PINDAH KAMAR'=@('Paket','Kamar asal','Kamar tujuan');'TAMBAH TAMU'=@('Tamu sebelumnya','Tamu tambahan','Jumlah tamu sekarang')}[$title]
+              for($idx=0;$idx -lt 3;$idx++){
+                if($lines[9+$idx].Split([char]9)[1] -cne $expectedLabels[$idx]){throw ('Wrong supplement row '+$title)}
+              }
+              if($lines -notcontains (Master-Row 'Payment Status' 'RECEIVED')){throw 'Compact payment status missing'}
+              if($title -eq 'TAMBAH TAMU' -and $lines -notcontains (Master-Row 'Jumlah tamu sekarang' '3 Orang')){throw 'Frozen guest count missing'}
+              if($title -eq 'EXTEND'){
+                $expectedExtend=(@('D','Check-out','Kamis, 17/12/2026 16.04 WIB','Extend','Kamis, 17/12/2026 12.04 WIB') -join [char]9)
+                if($lines -cnotcontains $expectedExtend){throw 'Historical extend incorrectly labelled old/new deadline'}
+              }
+              # Render the true physical geometry without calling the spooler.
+              foreach($n in 1,2){
+                $d.print_no=$n
+                $physicalLines=@(Get-MasterReceiptLines $d)
+                $copyLabel=if($n -eq 2){'SALINAN 1'}else{''}
+                $imagePath=Join-Path (Resolve-Path artifacts).Path ('PHYSICAL-'+$title.Replace(' ','-')+'-'+$n+'.png')
+                [Pos58GdiDemo]::RenderMasterPhysicalLayoutImage($logo,$imagePath,$physicalLines,$copyLabel)
+                $actual=[Drawing.Bitmap]::new($imagePath)
+                try {
+                  if($actual.Width -ne 352){throw 'Physical width changed'}
+                  if($n -eq 1){$physicalHeights+=$actual.Height}else{$copyHeights+=$actual.Height}
+                  $ink=$false
+                  for($xx=0;$xx -lt $actual.Width;$xx++){
+                    if($actual.GetPixel($xx,$actual.Height-25).ToArgb() -ne [Drawing.Color]::White.ToArgb()){$ink=$true}
+                    for($yy=$actual.Height-24;$yy -lt $actual.Height;$yy++){
+                      if($actual.GetPixel($xx,$yy).ToArgb() -ne [Drawing.Color]::White.ToArgb()){throw 'Physical footer safety violated'}
+                    }
+                  }
+                  if(-not $ink){throw 'Physical footer ink missing'}
+                }finally{$actual.Dispose()}
+              }
+              $d.print_no=1
             }
             if($lines[2].Split([char]9)[1] -cne $title){throw ('Wrong title '+$title)}
             if($lines -notcontains (Master-Row 'Nama Tamu' 'Fixture Guest') -or $lines -notcontains (Master-Row 'Served by' 'Fixture Staff')){throw 'Frozen guest/staff missing'}
@@ -154,6 +191,9 @@ jobs:
               if($source -notmatch 'codeFont=new Font\("Courier New",8\.2f,FontStyle\.Bold\)' -or $source -notmatch 'issuedFont=new Font\("Arial",7\.0f\)' -or $source -notmatch 'case "H":line\(value,issuedFont,centered\)'){throw 'Header typography regression'}
             }finally{$img.Dispose()}
           }
+          if($physicalHeights.Count -ne 4 -or @($physicalHeights|Select-Object -Unique).Count -ne 1){throw ('Standard physical originals differ: '+($physicalHeights -join ','))}
+          if($copyHeights.Count -ne 4 -or @($copyHeights|Select-Object -Unique).Count -ne 1){throw ('Standard physical copies differ: '+($copyHeights -join ','))}
+          Write-Host ('Uniform four physical originals: '+$physicalHeights[0]+' native dots; copies: '+$copyHeights[0]+' native dots; safety padding 2/24')
       - uses: actions/upload-artifact@v4
         with:
           name: B25-master-thermal-image-only
@@ -167,7 +207,7 @@ jobs:
             DOKUMEN_PROYEK/MASTER_STRUK_58MM_20261218.md
       - uses: actions/upload-artifact@v4
         with:
-          name: B25-POS58-Part30-Overtime-Alignment
+          name: B25-POS58-Part30-Supplement-Uniform
           path: |
             scripts/UPDATE-POS58-Part30.cmd
             scripts/Pendamping-POS58-Cetak-Resmi.cmd

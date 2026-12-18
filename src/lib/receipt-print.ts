@@ -355,31 +355,39 @@ export function masterReceiptHtml(data:ReceiptPrintData,compact?:CompactExtraGue
     const other=history.filter(h=>!booking||!['dp','DEPOSIT'].includes(h.kind));
     if(other.length)details+='<div class="master-history"><b>Riwayat pembayaran saat terbit</b>'+other.map(h=>cost(String(h.method??'Pembayaran'),Number(h.amount))).join('')+'</div>';
   }else{
-    if(charge==='extra_guest'&&compact&&!('kind' in compact)){
-      info+=pair('Tamu sebelumnya',(compact.currentGuestCount-compact.addedCount)+' Orang')+pair('Tamu tambahan',compact.addedCount+' Orang')+pair('Jumlah tamu sekarang',compact.currentGuestCount+' Orang');
-      const n=Math.max(compact.currentGuestCount-2,0)-Math.max(compact.currentGuestCount-compact.addedCount-2,0);
-      info+=pair('Tarif per orang',n>0&&Number.isSafeInteger(compact.chargeTotal/n)?masterMoney(compact.chargeTotal/n):'-');
+    if(charge==='extra_guest'){
+      const x=compact&&!('kind' in compact)?compact:undefined;
+      info+=pair('Tamu sebelumnya',x?(x.currentGuestCount-x.addedCount)+' Orang':'-')+pair('Tamu tambahan',x?x.addedCount+' Orang':'-')+
+        pair('Jumlah tamu sekarang',x?x.currentGuestCount+' Orang':Number.isSafeInteger(s.guest_count)&&s.guest_count>0?s.guest_count+' Orang':'-');
+      if(x){
+        const n=Math.max(x.currentGuestCount-2,0)-Math.max(x.currentGuestCount-x.addedCount-2,0);
+        if(n>0&&Number.isSafeInteger(x.chargeTotal/n))info+=pair('Tarif per orang',masterMoney(x.chargeTotal/n));
+      }
     }
     if(charge==='extend'){
       const x=compact&&'kind' in compact?compact:undefined;
-      info+=pair('Paket sebelumnya',display(s.package).replace(/^Paket\s+/i,''))+pair('Paket tambahan',display(x?.extendPackage).replace(/^Paket\s+/i,''));
+      info+=pair('Paket',display(s.package).replace(/^Paket\s+/i,''))+pair('Paket tambahan',display(x?.extendPackage).replace(/^Paket\s+/i,''));
       const m=x?.previousDeadline?Math.floor((Date.parse(x.newDeadline)-Date.parse(x.previousDeadline))/60000):0;
       info+=pair('Durasi tambahan',Number.isFinite(m)&&m>0?Math.floor(m/60)+' Jam '+m%60+' Menit':'-');
-      times=time('Check-out Lama',x?.previousDeadline)+time('Check-out Baru',x?.newDeadline??co);
+      times=x?.previousDeadline&&Number.isFinite(m)&&m>0
+        ?time('CO Lama',x.previousDeadline)+time('CO Baru',x.newDeadline)
+        :time('Check-out',co)+time('Extend',c.created_at);
     }
     if(charge==='overtime'){
       const x=compact&&'kind' in compact?compact:undefined;
       const deadline=x?.newDeadline??co;
       const m=typeof deadline==='string'?Math.floor((Date.parse(c.created_at)-Date.parse(deadline))/60000):NaN;
-      info+=pair('Keterlambatan',Number.isFinite(m)&&m>=0?m+' Menit':'-')+pair('Toleransi','15 Menit')+pair('Overtime tertagih',eventTotal!==null&&eventTotal%50000===0?eventTotal/50000+' Jam':'-')+cost('Tarif per jam',50000);
+      info+=pair('Keterlambatan tercatat',Number.isFinite(m)&&m>=0?m+' Menit':'-')+pair('Toleransi','15 Menit');
+      if(eventTotal!==null&&eventTotal%50000===0)info+=pair('Overtime tertagih',eventTotal/50000+' Jam');
+      info+=cost('Tarif per jam',50000);
       times=time('Check-out',deadline)+time('Overtime',c.created_at);
     }
-    if(charge==='room_transfer')info+=pair('Kamar asal',s.room_transfer?.source_room)+pair('Kamar tujuan',s.room_transfer?.target_room);
+    if(charge==='room_transfer')info+=pair('Paket',display(s.package).replace(/^Paket\s+/i,''))+pair('Kamar asal',s.room_transfer?.source_room)+pair('Kamar tujuan',s.room_transfer?.target_room);
     details=cost(({extra_guest:'Tamu Tambahan',room_transfer:'Biaya Pindah Kamar',extend:'Biaya Extend',overtime:'Biaya Overtime'} as Record<string,string>)[charge]!,amount);
     if(eventTotal!==null&&eventTotal!==amount)details+=cost('Total biaya tambahan',eventTotal);
     if(same&&compact.paymentCount>1)scope='Pembayaran terbagi menjadi '+compact.paymentCount+' struk.';
   }
-  const status=charge?(eventTotal===amount&&refund===0?'PAID IN FULL':'PAYMENT RECEIVED'):full?'PAID IN FULL':dp&&refund===0?'DOWN PAYMENT':display(s.payment_status);
+  const status=charge?(eventTotal===amount&&refund===0?'PAID IN FULL':'RECEIVED'):full?'PAID IN FULL':dp&&refund===0?'DOWN PAYMENT':display(s.payment_status);
   const issued=masterTime(c.created_at),copyNo=Number(data.print_no);
   const copy=Number.isInteger(copyNo)&&copyNo>1?'<b class="copy">SALINAN '+(copyNo-1)+'/COPY '+(copyNo-1)+'</b>':'';
   return '<article class="receipt"><div class="master-ticket">'+

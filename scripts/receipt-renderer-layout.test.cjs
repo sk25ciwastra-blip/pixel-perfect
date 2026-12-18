@@ -253,7 +253,7 @@ test('all charge types display only selected payment, never whole room bill',()=
    const d=fixture();d.receipt_snapshot.current_payment.charge_kind=kind;d.receipt_snapshot.current_payment.amount=50000;
    const html=masterReceiptHtml(d);
    assert.match(html,/Rp50\.000/);assert.doesNotMatch(html,/Rp130\.000/);
-   assert.match(html,/PAYMENT RECEIVED/);assert.doesNotMatch(html,/bukan pelunasan seluruh tagihan|Status pembayaran hanya untuk biaya tambahan|CATATAN &amp; KETENTUAN/);
+   assert.match(html,/RECEIVED/);assert.doesNotMatch(html,/PAYMENT RECEIVED|bukan pelunasan seluruh tagihan|Status pembayaran hanya untuk biaya tambahan|CATATAN &amp; KETENTUAN/);
    assert.match(html,/<header>.*Jl\. Baturaden Raya No\. 25.*<\/header>/);
    assert.match(html,/<footer>.*<em>Kritik &amp; Saran:<\/em><br><em>hello@baturaden25\.com<\/em>/);
    assert.doesNotMatch(html,/Ref: |WhatsApp \+62811669805/);
@@ -271,6 +271,24 @@ test('overtime time columns use short matching labels and preserve exact timesta
   assert.match(html,/<div class="master-times"><div class="master-time"><b>Check-out<\/b><small>Kamis, 12\/11\/2026<\/small><strong>12\.00 WIB<\/strong><\/div><div class="master-time"><b>Overtime<\/b><small>Kamis, 12\/11\/2026<\/small><strong>12\.24 WIB<\/strong><\/div><\/div>/);
   assert.doesNotMatch(html,/Waktu Overtime/);
   assert.equal(JSON.stringify(d),original);
+});
+test('historical supplement fields share three detail rows without inventing old deadlines or guest counts',()=>{
+  for(const kind of ['extra_guest','room_transfer','extend','overtime']){
+    const d=fixture();
+    d.receipt_snapshot.guest_count=3;
+    d.receipt_snapshot.current_payment.charge_kind=kind;
+    d.receipt_snapshot.current_payment.amount=50000;
+    d.receipt_snapshot.current_payment.created_at='2026-11-12T12:24:00+07:00';
+    const html=masterReceiptHtml(d);
+    const info=html.split('<hr class="master-id-divider">')[1].split('<div class="master-times">')[0];
+    assert.equal((info.match(/class="row"/g)||[]).length,6);
+    if(kind==='extra_guest')assert.match(info,/Jumlah tamu sekarang[^]*3 Orang/);
+    if(kind==='extend'){
+      assert.match(html,/<div class="master-times"><div class="master-time"><b>Check-out<\/b><small>Kamis, 12\/11\/2026<\/small><strong>12\.00 WIB<\/strong><\/div><div class="master-time"><b>Extend<\/b><small>Kamis, 12\/11\/2026<\/small><strong>12\.24 WIB<\/strong><\/div><\/div>/);
+      assert.doesNotMatch(html,/Check-out Lama|Check-out Baru/);
+    }
+    if(kind==='room_transfer')assert.match(info,/Paket[^]*Kamar asal[^]*Kamar tujuan/);
+  }
 });
 test('refunds stay reconciled, no false paid mark',()=>{
  const d=fixture();Object.assign(d.receipt_snapshot,{refund_total:30000,outstanding_balance:30000,payment_status:'BALANCE DUE',total_paid:130000,total_paid_basis:'gross'});

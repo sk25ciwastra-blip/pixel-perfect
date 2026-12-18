@@ -353,10 +353,12 @@ function Get-MasterReceiptLines($data) {
     }elseif($charge -ceq 'extra_guest'){
         $lines+=Master-Row 'Tamu sebelumnya' '-'
         $lines+=Master-Row 'Tamu tambahan' '-'
-        $lines+=Master-Row 'Jumlah tamu sekarang' '-'
+        $lines+=Master-Row 'Jumlah tamu sekarang' $(if($display.guest_count -gt 0){([string]$display.guest_count+' Orang')}else{'-'})
     }elseif($charge -ceq 'extend'){
-        $lines+=Master-Row 'Paket sebelumnya' (Master-Package $data.package_name)
+        # The frozen package is not proof of the pre-extend package or event duration.
+        $lines+=Master-Row 'Paket' (Master-Package $data.package_name)
         $lines+=Master-Row 'Paket tambahan' '-'
+        $lines+=Master-Row 'Durasi tambahan' '-'
      }elseif($charge -ceq 'overtime'){
         $late='-'
         if($data.check_out){
@@ -367,14 +369,17 @@ function Get-MasterReceiptLines($data) {
         $lines+=Master-Row 'Toleransi' '15 Menit'
         $lines+=Master-Row 'Tarif per jam' (Master-Money 50000)
     }elseif($charge -ceq 'room_transfer'){
+        $lines+=Master-Row 'Paket' (Master-Package $data.package_name)
         $lines+=Master-Row 'Kamar asal' '-'
         $lines+=Master-Row 'Kamar tujuan' '-'
     }
     $lines+='S'
-    $firstLabel=if($charge -ceq 'extend'){'Check-out Lama'}elseif($charge -ceq 'overtime'){'Check-out'}else{'Check-in'}
-    $secondLabel=if($charge -ceq 'extend'){'Check-out Baru'}elseif($charge -ceq 'overtime'){'Overtime'}else{'Check-out'}
-    $firstValue=if($charge -ceq 'extend'){'-'}elseif($charge -ceq 'overtime'){Master-Time $data.check_out}else{Master-Time $data.check_in}
-    $secondValue=if($charge -ceq 'overtime'){Master-Time $payment.created_at}else{Master-Time $data.check_out}
+    # Historical v1 snapshots carry a recorded check-out and payment timestamp,
+    # not a verified pair of old/new extend deadlines. Do not label it as one.
+    $firstLabel=if($charge -cin @('extend','overtime')){'Check-out'}else{'Check-in'}
+    $secondLabel=if($charge -ceq 'extend'){'Extend'}elseif($charge -ceq 'overtime'){'Overtime'}else{'Check-out'}
+    $firstValue=if($charge -cin @('extend','overtime')){Master-Time $data.check_out}else{Master-Time $data.check_in}
+    $secondValue=if($charge -cin @('extend','overtime')){Master-Time $payment.created_at}else{Master-Time $data.check_out}
     $lines+=(@('D',$firstLabel,$firstValue,$secondLabel,$secondValue) -join [char]9)
     $lines+=Master-Token B 'DETAIL PEMBAYARAN'
     if($charge){
@@ -400,7 +405,7 @@ function Get-MasterReceiptLines($data) {
     $lines+=Master-Token A (Master-Money $payment.amount)
     $lines+='S'
     $lines+=Master-Row 'Metode Bayar' $payment.method.ToUpperInvariant()
-    $status=if($charge){'PAYMENT RECEIVED'}elseif($paid){'PAID IN FULL'}elseif($dp -and -not $data.refund_total){'DOWN PAYMENT'}else{$data.payment_status}
+    $status=if($charge){'RECEIVED'}elseif($paid){'PAID IN FULL'}elseif($dp -and -not $data.refund_total){'DOWN PAYMENT'}else{$data.payment_status}
     $lines+=Master-Row 'Payment Status' $status
     $lines+=Master-Row 'Served by' (Master-Display $display.served_by_name)
     $lines+=Master-Token M ('Print #'+$data.print_no)
