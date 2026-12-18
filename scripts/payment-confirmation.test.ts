@@ -134,7 +134,9 @@ test('real landscape PDF, official logo, one page when it fits, full multipage h
   expect(await pdfText(pdf)).toContain('Siti');
   expect(pdf.getPage(0).node.Resources()?.toString()).toContain('XObject');
   const summary = await PDFDocument.load(await generatePaymentConfirmationPdf(data, logo, undefined, true));
-  expect(summary.getPage(0).getWidth()).toBeCloseTo(297*72/25.4,2);
+  expect(summary.getPage(0).getWidth()).toBeCloseTo(210*72/25.4,2);
+  expect(summary.getPage(0).getHeight()).toBeCloseTo(148*72/25.4,2);
+  expect(await pdfText(summary)).toContain('Informasi Menginap');
   expect(await pdfText(summary)).toContain('RINGKASAN TRANSAKSI');
   expect(confirmationDownloadFilename(data,'pdf',true)).toStartWith('RINGKASAN-');
   data.history = Array.from({ length: 205 }, (_, i) => ({ ...data.history[0]!, id: `p${i}`, method: `METHOD-${String(i).padStart(3, '0')}` }));
@@ -479,7 +481,18 @@ test('shortened Walk-in keeps full package price and actual 10.00 deadline in PD
   expect(confirmationStayDisplayTimes(proof.times)).toMatchObject({
     checkIn:'13 Dec 2026, 08:25 WIB',checkOut:'13 Dec 2026, 10:00 WIB',actualCheckOut:false
   });
-  const rendered=await pdfText(await PDFDocument.load(await generatePaymentConfirmationPdf(proof,logo)));
+  const pdf=await PDFDocument.load(await generatePaymentConfirmationPdf(proof,logo));
+  expect(pdf.getPageCount()).toBe(1);
+  expect(pdf.getPage(0).getWidth()).toBeCloseTo(210*72/25.4,2);
+  expect(pdf.getPage(0).getHeight()).toBeCloseTo(148*72/25.4,2);
+  const rendered=await pdfText(pdf);
+  expect(rendered).toContain('BUKTI PEMBAYARAN CHECK-IN');
+  for(const value of ['CASH Rp30.000','QRIS Rp50.000','Rp80.000'])expect(rendered).toContain(value);
+  const summary=await PDFDocument.load(await generatePaymentConfirmationPdf(proof,logo,undefined,true));
+  expect(summary.getPageCount()).toBe(1);
+  expect(summary.getPage(0).getWidth()).toBeCloseTo(210*72/25.4,2);
+  const summaryText=await pdfText(summary);
+  for(const value of ['RINGKASAN TRANSAKSI','CASH','QRIS','Rp30.000','Rp50.000','Rp80.000','Bukan bukti penerimaan uang baru'])expect(summaryText).toContain(value);
   expect(rendered).toContain('Check-out Due');
   expect(rendered).toContain('10.00');
   expect(rendered).not.toContain('10.25');
