@@ -60,6 +60,7 @@ test('button ignores a second click while pending and never falls back after an 
     react: { useState: value => [value, next => messages.push(next)], useRef: value => ({ current: value }) },
     'lucide-react': { Printer: 'icon' },
     '@/components/ui/button': { Button: 'button' },
+    '@/components/premium-confirmation': { usePremiumConfirmation: () => async () => { throw Error('Preview must not request copy confirmation'); } },
     '@/lib/feature-flags': { featureFlags: { receipt58mm: true } },
     '@/lib/receipt-print': { openReceiptPrintWindow() { popups++; } },
     '@/lib/pos58-official-download': {
