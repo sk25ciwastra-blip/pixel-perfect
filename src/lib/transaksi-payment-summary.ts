@@ -41,6 +41,14 @@ export function summarizeTransactionPayments(rows: readonly TransactionPaymentRo
     [id, { label: [...values].join(' + '), ...amounts.get(id)! }]));
 }
 
+/** Actual amount received for one ID; call only after the payment query succeeds. */
+export function transactionPaymentTotal(
+  id: string,
+  byTransaction: Readonly<Record<string, TransactionPaymentSummary>>,
+): number {
+  return byTransaction[id]?.total ?? 0;
+}
+
 /** Never double count a transaction ID when forming a page-visible footer. */
 export function totalVisibleTransactionPayments(
   transactionIds: readonly string[],
@@ -53,7 +61,7 @@ export function totalVisibleTransactionPayments(
     sum.cash += entry.cash;
     sum.qris += entry.qris;
     sum.transfer += entry.transfer;
-    sum.total += entry.total;
+    sum.total += transactionPaymentTotal(id, byTransaction);
   }
   if (![sum.cash, sum.qris, sum.transfer, sum.total].every(Number.isSafeInteger)
     || sum.total !== sum.cash + sum.qris + sum.transfer) {

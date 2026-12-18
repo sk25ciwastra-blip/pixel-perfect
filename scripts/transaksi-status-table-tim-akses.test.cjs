@@ -45,7 +45,9 @@ test('Payment, Booking and historical statuses are preserved rather than modifie
   assert.match(list,/tr\.started_at \?\? tr\.scheduled_check_in/);
   assert.match(list,/tr\.checked_out_at \?\? tr\.scheduled_check_out/);
   assert.match(list,/!tr\.started_at && waktuMasuk \? ' · Jadwal' : ''/);
-  assert.match(list,/tr\.price_snapshot === null \? '—' : rupiah\(Number\(tr\.price_snapshot\)\)/);
+  assert.match(list,/className="tx-amount tabular-nums"[^>]*>\{nominalPembayaran\(tr\.id\)\}/);
+  assert.match(page,/const nominalPembayaran = \(id: string\) => metodePembayaran.isSuccess\s*\? rupiah\(transactionPaymentTotal\(id, metodePembayaran.data\)\)\s*:\s*metodePembayaran.isError \? '—' : 'Memuat…'/);
+  assert.doesNotMatch(list,/className="tx-amount[^"]*"[^>]*>[^<]*price_snapshot/);
   assert.doesNotMatch(page,/\.update\(|\.delete\(|\.insert\(/);
 });
 
@@ -115,4 +117,7 @@ test('Method labels and total footer are payment-ledger based and page-scoped',(
   assert.match(page,/Bukan total kas berdasarkan tanggal atau sesi pembayaran/);
   assert.match(page,/metodePembayaran.isError/);
   assert.match(page,/void metodePembayaran.refetch\(\)/);
+  assert.match(page,/table: 'payments' \}, \(\) => \{\s*void queryClient.invalidateQueries\(\{ queryKey: \['metode-transaksi-daftar'\] \}\)/);
+  assert.match(page,/refetchOnWindowFocus: 'always'/);
+  assert.match(page,/refetchOnReconnect: 'always'/);
 });

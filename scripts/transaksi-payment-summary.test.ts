@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { summarizeTransactionPayments, totalVisibleTransactionPayments } from '../src/lib/transaksi-payment-summary';
+import { summarizeTransactionPayments, transactionPaymentTotal, totalVisibleTransactionPayments } from '../src/lib/transaksi-payment-summary';
 
 describe('Ringkasan pembayaran pada halaman Transaksi (baca-saja)', () => {
   it('menghitung DP QRIS + pelunasan CASH per transaksi sekali, tidak memakai harga kamar', () => {
@@ -41,6 +41,35 @@ describe('Ringkasan pembayaran pada halaman Transaksi (baca-saja)', () => {
     expect(summary['A']?.label).toBe('CASH + QRIS');
     expect(summary['A']?.total).toBe(20_000);
     expect(summary['A']?.cash).toBe(15_000);
+  });
+
+  it('menyatukan nominal per ID dan footer ketika pembayaran tambahan tercatat', () => {
+    const payments = [
+      { transaction_id: 'overtime', method: 'Cash', amount: 90_000 },
+      { transaction_id: 'pindah', method: 'Cash', amount: 125_000 },
+      { transaction_id: 'tambah', method: 'Cash', amount: 100_000 },
+      { transaction_id: 'extend', method: 'QRIS', amount: 150_000 },
+      { transaction_id: 'dp', method: 'Transfer', amount: 60_000 },
+      { transaction_id: 'lain', method: 'Cash', amount: 500_000 },
+    ];
+    const ids = ['overtime', 'pindah', 'tambah', 'extend', 'dp', 'belum-bayar'];
+    const before = summarizeTransactionPayments(payments);
+    expect(transactionPaymentTotal('overtime', before)).toBe(90_000);
+    const after = summarizeTransactionPayments([
+      ...payments,
+      { transaction_id: 'overtime', method: 'Cash', amount: 50_000 },
+      { transaction_id: 'pindah', method: 'Cash', amount: 35_000 },
+      { transaction_id: 'tambah', method: 'QRIS', amount: 50_000 },
+      { transaction_id: 'extend', method: 'Transfer', amount: 100_000 },
+    ]);
+    expect(ids.map(id => transactionPaymentTotal(id, after))).toEqual([140_000, 160_000, 150_000, 250_000, 60_000, 0]);
+    expect(after['tambah']?.label).toBe('CASH + QRIS');
+    expect(after['extend']?.label).toBe('QRIS + TRANSFER');
+    const footer = totalVisibleTransactionPayments(ids, after);
+    expect(footer).toEqual({ cash: 400_000, qris: 200_000, transfer: 160_000, total: 760_000 });
+    expect(footer.total).toBe(ids.reduce((sum, id) => sum + transactionPaymentTotal(id, after), 0));
+    expect(footer.total - totalVisibleTransactionPayments(ids, before).total).toBe(235_000);
+    expect(totalVisibleTransactionPayments([...ids, 'overtime'], after)).toEqual(footer);
   });
 
   it('menolak nominal atau metode rusak dan tidak menampilkan total palsu', () => {
