@@ -539,3 +539,23 @@ test('late-issued original room is corrected from first later transfer, without 
   rows.room_transfer_events[0].transaction_number='WRONG';
   await assert.rejects(withVerifiedPos58OriginalRoom(original,client),/belum dapat diverifikasi/);
 });
+
+test('official tray autostart preserves terminal and replay checks and uses per-user startup only',()=>{
+  const read=n=>fs.readFileSync(path.join(__dirname,n),'utf8');
+  const companion=read('pos58-print-companion.ps1'), installer=read('pos58-install-tray.ps1'), launcher=read('Pendamping-POS58-Cetak-Resmi.cmd');
+  assert.match(launcher,/-WindowStyle Hidden[^\n]*-WatchInbox -EnableOfficialPhysicalPrint -Tray/);
+  assert.match(installer,/GetFolderPath\('Startup'\)/);
+  assert.match(installer,/GetFolderPath\('DesktopDirectory'\)/);
+  assert.match(installer,/Get-PrintJob -PrinterName 'POS-58 \(1\)'/);
+  assert.match(installer,/Pendamping masih aktif/);
+  assert.match(installer,/Get-FileHash/);
+  assert.match(installer,/BACKUP-POS58-/);
+  assert(!/Register-ScheduledTask|New-Service|Stop-Process|runas/i.test(installer));
+  assert.match(companion,/Open-Pos58WatcherMutex \$terminalId/);
+  assert.match(companion,/Initialize-Pos58Seen \$folder \$downloads \$seen/);
+  assert.match(companion,/Open-PrintReservation \$ledger \$package/);
+  assert.match(companion,/SUBMITTED_PHYSICAL_UNVERIFIED/);
+  assert.match(companion,/Dikirim; periksa hasil fisik/);
+  assert.match(companion,/if\(-not \$Tray\)\{\[void\]\[Windows\.Forms\.MessageBox\]::Show\(\$message/);
+  assert.match(companion,/Start-Transcript -LiteralPath \$logPath/);
+});
