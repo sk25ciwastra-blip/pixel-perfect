@@ -254,6 +254,13 @@ public static class Pos58GdiDemo
             image.Save(output,System.Drawing.Imaging.ImageFormat.Png);
     }
 
+    // Image-only verification of the exact physical layout (including copy
+    // label when provided), with no PrintDocument or printer access.
+    public static void RenderMasterPhysicalLayoutImage(string logoPath,string output,string[] details,string copyLabel){
+        using(var image=RenderMasterReceipt(logoPath,details,copyLabel,true))
+            image.Save(output,System.Drawing.Imaging.ImageFormat.Png);
+    }
+
     private static Bitmap RenderReceipt(string logoPath, string[] details, string copyLabel, bool officialPreview, bool physicalPrint)
     {
         if (officialPreview && details.Length>0 && details[0]=="@MASTER1")
