@@ -15,6 +15,8 @@ param(
     [Parameter(Mandatory, ParameterSetName='Identity')][switch]$ShowTerminalId,
     [Parameter(Mandatory, ParameterSetName='Inbox')][switch]$WatchInbox,
     [Parameter(ParameterSetName='Inbox')][switch]$ScanOnce,
+    [Parameter(ParameterSetName='Inbox')][switch]$Tray,
+    [Parameter(Mandatory, ParameterSetName='TrayTest')][switch]$TraySelfTest,
     [Parameter(ParameterSetName='Inbox')][string]$InboxPath,
     [Parameter(ParameterSetName='Inbox')][string]$DownloadsPath,
     [Parameter(Mandatory, ParameterSetName='Test')][switch]$SelfTest,
@@ -617,17 +619,129 @@ function Get-Pos58ReadyFiles($folder,$downloads,$seen,$observed,[switch]$Once) {
     }
 }
 
+# One watcher per paired Windows user/terminal, including the console mode.
+# The durable receipt journal remains the separate per-payment replay guard.
+function Open-Pos58WatcherMutex([string]$identity) {
+    $name='Global\B25.POS58.Watcher.'+($identity.Replace('+','-').Replace('/','_').TrimEnd('='))
+    $mutex=[Threading.Mutex]::new($false,$name)
+    $owned=$false
+    try {
+        try { $owned=$mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $owned=$true }
+        if($owned){return $mutex}
+        return $null
+    } finally {if(-not $owned){$mutex.Dispose()}}
+}
+
+function Initialize-Pos58Tray([string]$logPath,[switch]$Hidden) {
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -AssemblyName System.Drawing
+    if(-not ('B25Pos58TrayIcon' -as [type])){
+        Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
+using System;
+using System.Drawing;
+using System.Runtime.InteropServices;
+public static class B25Pos58TrayIcon {
+    [DllImport("user32.dll", SetLastError=true)] private static extern bool DestroyIcon(IntPtr hIcon);
+    public static Icon Build(string state) {
+        Color dot = state == "ready" ? Color.FromArgb(40,158,93) :
+            state == "busy" ? Color.FromArgb(42,123,218) :
+            state == "warning" ? Color.FromArgb(224,76,55) : Color.FromArgb(217,153,31);
+        using (var bitmap = new Bitmap(32,32)) using (var g = Graphics.FromImage(bitmap)) {
+            g.Clear(Color.Transparent);
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using(var dark = new SolidBrush(Color.FromArgb(38,43,52))) {
+                g.FillRectangle(dark,3,10,26,16);
+                g.FillRectangle(Brushes.White,8,3,16,12);
+                g.DrawRectangle(Pens.DimGray,8,3,15,11);
+                g.FillRectangle(Brushes.White,8,19,16,10);
+                g.DrawRectangle(Pens.DimGray,8,19,15,9);
+                g.DrawLine(Pens.Gray,11,24,20,24);
+                g.FillEllipse(Brushes.White,21,13,3,3);
+            }
+            using(var brush=new SolidBrush(dot)) { g.FillEllipse(Brushes.White,20,19,12,12);g.FillEllipse(brush,21,20,10,10); }
+            IntPtr handle=bitmap.GetHicon();
+            try { using(Icon borrowed=Icon.FromHandle(handle)){return (Icon)borrowed.Clone();} }
+            finally {DestroyIcon(handle);}
+        }
+    }
+}
+'@ -ErrorAction Stop
+    }
+    $script:Pos58TrayStop=$false
+    $script:Pos58TrayLog=$logPath
+    $script:Pos58TrayIcons=@{}
+    foreach($state in 'ready','busy','warning','sent'){$script:Pos58TrayIcons[$state]=[B25Pos58TrayIcon]::Build($state)}
+    $script:Pos58TrayMenu=[Windows.Forms.ContextMenuStrip]::new()
+    $script:Pos58TrayStatusItem=[Windows.Forms.ToolStripMenuItem]::new('Memulai Pendamping...')
+    $script:Pos58TrayStatusItem.Enabled=$false
+    [void]$script:Pos58TrayMenu.Items.Add($script:Pos58TrayStatusItem)
+    [void]$script:Pos58TrayMenu.Items.Add([Windows.Forms.ToolStripSeparator]::new())
+    $openLog=[Windows.Forms.ToolStripMenuItem]::new('Buka log Pendamping')
+    $openLog.add_Click({
+        try {
+            if(Test-Path -LiteralPath $script:Pos58TrayLog -PathType Leaf){
+                Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\notepad.exe') -ArgumentList ('"'+$script:Pos58TrayLog+'"')
+            }
+        } catch {
+            [void][Windows.Forms.MessageBox]::Show('Log belum dapat dibuka.','Pendamping POS58')
+        }
+    })
+    [void]$script:Pos58TrayMenu.Items.Add($openLog)
+    $close=[Windows.Forms.ToolStripMenuItem]::new('Berhenti / tutup Pendamping')
+    $close.add_Click({
+        $answer=[Windows.Forms.MessageBox]::Show('Hentikan Pendamping? Struk tidak akan dikirim sampai Pendamping dijalankan kembali. Tunggu antrean printer kosong sebelum melakukan update.', 'Pendamping POS58',
+            [Windows.Forms.MessageBoxButtons]::YesNo,[Windows.Forms.MessageBoxIcon]::Question,[Windows.Forms.MessageBoxDefaultButton]::Button2)
+        if($answer -eq [Windows.Forms.DialogResult]::Yes){$script:Pos58TrayStop=$true}
+    })
+    [void]$script:Pos58TrayMenu.Items.Add($close)
+    $script:Pos58TrayIcon=[Windows.Forms.NotifyIcon]::new()
+    $script:Pos58TrayIcon.ContextMenuStrip=$script:Pos58TrayMenu
+    $script:Pos58TrayIcon.Icon=$script:Pos58TrayIcons['ready']
+    $script:Pos58TrayIcon.Text='Baturaden 25 POS58 - memulai'
+    $script:Pos58TrayIcon.add_DoubleClick({
+        try { $script:Pos58TrayIcon.ShowBalloonTip(3000,'Baturaden 25 POS58',$script:Pos58TrayStatusItem.Text,[Windows.Forms.ToolTipIcon]::Info) } catch {}
+    })
+    $script:Pos58TrayIcon.Visible=-not $Hidden
+}
+function Set-Pos58TrayStatus([string]$state,[string]$message,[switch]$Notify) {
+    if(-not $script:Pos58TrayIcon){return}
+    try{
+        $script:Pos58TrayStatusItem.Text=$message
+        $tooltip='Baturaden 25 POS58 - '+$message
+        if($tooltip.Length -gt 63){$tooltip=$tooltip.Substring(0,63)}
+        $script:Pos58TrayIcon.Text=$tooltip
+        $script:Pos58TrayIcon.Icon=$script:Pos58TrayIcons[$state]
+        Write-Host ('STATUS POS58: '+$message)
+        if($Notify -and $script:Pos58TrayIcon.Visible){
+            $kind=if($state -ceq 'warning'){[Windows.Forms.ToolTipIcon]::Warning}else{[Windows.Forms.ToolTipIcon]::Info}
+            $script:Pos58TrayIcon.ShowBalloonTip(5000,'Baturaden 25 POS58',$message,$kind)
+        }
+    }catch{} # UI failures never change the authorized print outcome.
+}
+function Close-Pos58Tray {
+    if($script:Pos58TrayIcon){$script:Pos58TrayIcon.Visible=$false;$script:Pos58TrayIcon.Dispose();$script:Pos58TrayIcon=$null}
+    if($script:Pos58TrayMenu){$script:Pos58TrayMenu.Dispose();$script:Pos58TrayMenu=$null}
+    if($script:Pos58TrayIcons){foreach($icon in $script:Pos58TrayIcons.Values){$icon.Dispose()};$script:Pos58TrayIcons=$null}
+}
+
 function Receive-Pos58Inbox($folder,$state,$downloads,$seen,[switch]$Once) {
     $observed=@{}
     for (;;) {
+        if($Tray){
+            [Windows.Forms.Application]::DoEvents()
+            if($script:Pos58TrayStop){return}
+        }
         foreach ($file in Get-Pos58ReadyFiles $folder $downloads $seen $observed -Once:$Once) {
+            if($Tray){Set-Pos58TrayStatus 'busy' 'Memeriksa paket struk'}
             try { $package = Import-DemoData $file.FullName } catch {
                 Write-Warning "Paket ditolak ($($file.Name)): $($_.Exception.Message) Tidak mencetak."
+                if($Tray){Set-Pos58TrayStatus 'warning' 'Paket ditolak; buka log' -Notify}
                 continue
             }
             if (($file.Name -cmatch '^baturaden-struk-resmi-' -and $package.schema -cne 'pos58-official-print-v1') -or
                 ($file.Name -cmatch '^baturaden-struk-preview-' -and $package.schema -cne 'pos58-official-preview-v1')) {
                 Write-Warning "Jenis paket tidak sesuai nama file: $($file.Name). Tidak mencetak."
+                if($Tray){Set-Pos58TrayStatus 'warning' 'Paket tidak sesuai; buka log' -Notify}
                 continue
             }
             $requestId = ([guid]$package.print_request_id).ToString('D')
@@ -636,6 +750,7 @@ function Receive-Pos58Inbox($folder,$state,$downloads,$seen,[switch]$Once) {
                 $ledger = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Baturaden25\Pos58Official\journal'
                 try { Invoke-DemoRender $package; Assert-DemoExpiry $package } catch {
                     Write-Warning "Paket belum dikirim ke printer ($requestId): $($_.Exception.Message) Tidak mencetak."
+                    if($Tray){Set-Pos58TrayStatus 'warning' 'Paket belum dikirim; buka log' -Notify}
                     continue
                 }
                 $reservation = $null
@@ -643,27 +758,32 @@ function Receive-Pos58Inbox($folder,$state,$downloads,$seen,[switch]$Once) {
                     if (-not $Once -and $package.print_no -gt 1) {
                         $previous = Join-Path $ledger ('{0}-{1}.jsonl' -f $package.payment_id, ($package.print_no - 1))
                         if (-not [IO.File]::Exists($previous)) {
+                            if($Tray){Set-Pos58TrayStatus 'warning' 'Menunggu konfirmasi pemulihan'}
                             Confirm-MissingPrintHistory $ledger $package
                         }
                     }
                     $reservation = Open-PrintReservation $ledger $package
                     try {
+                        if($Tray){Set-Pos58TrayStatus 'busy' 'Mengirim ke printer'}
                         Invoke-DemoRender $package -Submit
                         Write-PrintEvent $reservation $package 'SUBMITTED_PHYSICAL_UNVERIFIED' 'GDI returned without error; physical result not confirmed.'
                         "GDI resmi dikirim, hasil fisik belum pasti: $requestId"
+                        if($Tray){Set-Pos58TrayStatus 'sent' 'Dikirim; periksa hasil fisik'}
                     } catch {
                         Write-PrintEvent $reservation $package 'ERROR_SUBMISSION_UNCERTAIN' $_.Exception.Message
                         Write-Warning "Status cetak $requestId tidak pasti. Jangan klik ulang atau mengirim ulang otomatis."
+                        if($Tray){Set-Pos58TrayStatus 'warning' 'Hasil cetak belum pasti; buka log' -Notify}
                     }
                 } catch {
                     Write-Warning "Permintaan $requestId tidak dikirim: $($_.Exception.Message) Jangan buat nomor cetak baru jika hasil sebelumnya belum pasti."
+                    if($Tray){Set-Pos58TrayStatus 'warning' 'Cetak tertahan; buka log' -Notify}
                 } finally { if ($reservation) { $reservation.Dispose() } }
                 continue
             }
             if ($package.schema -cne 'pos58-official-preview-v1') { continue }
             $marker = Join-Path $state "$requestId.preview"
             try { $claim = [IO.File]::Open($marker, [IO.FileMode]::CreateNew) }
-            catch [IO.IOException] { continue }
+            catch [IO.IOException] { if($Tray){Set-Pos58TrayStatus 'ready' 'Siap menerima struk'}; continue }
             try { $claim.Flush($true) } finally { $claim.Dispose() }
 
             # A consumed package is never redispatched automatically. Manual
@@ -672,6 +792,7 @@ function Receive-Pos58Inbox($folder,$state,$downloads,$seen,[switch]$Once) {
             try {
                 Invoke-DemoRender $package -OutputPath $png
                 "Preview Only diterima: $requestId"
+                if($Tray){Set-Pos58TrayStatus 'ready' 'Pratinjau siap; tidak mencetak'}
                 if (-not $Once) {
                     $form = New-Object Windows.Forms.Form
                     $picture = New-Object Windows.Forms.PictureBox
@@ -690,6 +811,7 @@ function Receive-Pos58Inbox($folder,$state,$downloads,$seen,[switch]$Once) {
                 }
             } catch {
                 Write-Warning "Pratinjau $requestId belum berhasil. Periksa paket secara manual. Tidak ada pengiriman ulang otomatis."
+                if($Tray){Set-Pos58TrayStatus 'warning' 'Pratinjau gagal; buka log' -Notify}
             } finally { if ([IO.File]::Exists($png)) { [IO.File]::Delete($png) } }
         }
         if ($Once) { return }
@@ -698,6 +820,25 @@ function Receive-Pos58Inbox($folder,$state,$downloads,$seen,[switch]$Once) {
 }
 
 if ($WatchInbox) {
+    if($Tray -and ($ScanOnce -or -not $EnableOfficialPhysicalPrint -or $PreviewOnly)){
+        throw 'Tray hanya untuk Pendamping cetak resmi interaktif.'
+    }
+    $mutex=Open-Pos58WatcherMutex $terminalId
+    if(-not $mutex){
+        if(-not $Tray){Write-Host 'Pendamping POS58 sudah aktif. Tidak membuka proses kedua.'}
+        return
+    }
+    $transcribing=$false
+    try {
+        if($Tray){
+            Add-Type -AssemblyName System.Windows.Forms
+            $logDir=Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Baturaden25\Pos58Official\logs'
+            [void][IO.Directory]::CreateDirectory($logDir)
+            $logPath=Join-Path $logDir ('pos58-tray-'+(Get-Date -Format 'yyyyMMdd-HHmmss-fff')+'-'+$PID+'.log')
+            Start-Transcript -LiteralPath $logPath -ErrorAction Stop | Out-Null
+            $transcribing=$true
+            Initialize-Pos58Tray $logPath
+        }
     if (-not $InboxPath) {
         $InboxPath = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Baturaden25\Pos58Inbox'
     }
@@ -710,19 +851,61 @@ if ($WatchInbox) {
         $old=Initialize-Pos58Seen $folder $downloads $seen
         Add-Type -AssemblyName System.Windows.Forms
         Add-Type -AssemblyName System.Drawing
-        [Windows.Forms.Clipboard]::SetText($folder)
+        if(-not $Tray){[Windows.Forms.Clipboard]::SetText($folder)}
         $mode = if ($EnableOfficialPhysicalPrint) { 'CETAK FISIK RESMI DIAKTIFKAN. Hanya paket bertanda tangan khusus cetak yang akan dikirim ke POS-58 (1).' }
             else { 'Preview Only: pengiriman fisik OFF.' }
         $message=$mode+[Environment]::NewLine+"Inbox: $folder"
         if ($downloads) { $message += [Environment]::NewLine+"Downloads: $downloads" }
-        $message += [Environment]::NewLine+"$old paket resmi lama diabaikan saat startup. Klik OK sebelum membuat permintaan cetak baru."
-        [void][Windows.Forms.MessageBox]::Show($message,'Pendamping POS58')
+        $message += [Environment]::NewLine+"$old paket resmi lama diabaikan saat startup. Jangan gunakan paket lama."
+        if(-not $Tray){[void][Windows.Forms.MessageBox]::Show($message,'Pendamping POS58')}
         Write-Host 'SIAP - Pendamping POS58 aktif.' -ForegroundColor Green
         Write-Host "Inbox: $folder"
         if ($downloads) { Write-Host "Downloads: $downloads" }
         if ($old) { Write-Warning "$old paket resmi lama diabaikan. Jangan pindahkan atau cetak ulang paket lama." }
+        if($Tray){Set-Pos58TrayStatus 'ready' 'Siap menerima struk' -Notify}
     }
     Receive-Pos58Inbox $folder $state $downloads $seen -Once:$ScanOnce
+    } catch {
+        if(-not $Tray){throw}
+        Write-Warning ('Pendamping berhenti: '+$_.Exception.Message)
+        try {
+            Add-Type -AssemblyName System.Windows.Forms
+            [void][Windows.Forms.MessageBox]::Show('Pendamping POS58 tidak dapat berjalan. Periksa log dan antrean sebelum menjalankan kembali. '+$_.Exception.Message,'Pendamping POS58 - Bermasalah',[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Error)
+        } catch {}
+    } finally {
+        if($Tray){try{Close-Pos58Tray}catch{}}
+        if($transcribing){try{Stop-Transcript | Out-Null}catch{}}
+        $mutex.ReleaseMutex()
+        $mutex.Dispose()
+    }
+    return
+}
+
+# Visual/status smoke test in CI only; no package, spooler, journal or autostart.
+if($TraySelfTest){
+    $id='selftest-'+[guid]::NewGuid().ToString('N')
+    $m=Open-Pos58WatcherMutex $id
+    if(-not $m){throw 'First watcher lock failed.'}
+    try {
+        # Mutexes are reentrant on the same thread. Test with another process/thread.
+        $runspace=[RunspaceFactory]::CreateRunspace()
+        $runspace.ThreadOptions=[Management.Automation.Runspaces.PSThreadOptions]::ReuseThread
+        $runspace.Open()
+        $check=[powershell]::Create()
+        $check.Runspace=$runspace
+        try {
+            $fn=${function:Open-Pos58WatcherMutex}.ToString()
+            [void]$check.AddScript('param($id,$fn) . ([scriptblock]::Create("function Open-Pos58WatcherMutex {"+$fn+"}")); $other=Open-Pos58WatcherMutex $id; if($other){$other.ReleaseMutex();$other.Dispose();"ACQUIRED"}else{"BLOCKED"}').AddArgument($id).AddArgument($fn)
+            $result=@($check.Invoke())
+            if($check.HadErrors -or ($result -join '') -cne 'BLOCKED'){throw 'Second watcher lock was not rejected.'}
+        } finally {$check.Dispose();$runspace.Dispose()}
+        Initialize-Pos58Tray (Join-Path ([IO.Path]::GetTempPath()) 'pos58-tray-test.log') -Hidden
+        foreach($state in 'ready','busy','sent','warning'){
+            Set-Pos58TrayStatus $state ('Selftest '+$state)
+            if($script:Pos58TrayStatusItem.Text -cne ('Selftest '+$state) -or -not $script:Pos58TrayIcon.Icon){throw 'Tray state not updated.'}
+        }
+        'PASS: single watcher, tray icon, status transitions; no physical print.'
+    } finally {Close-Pos58Tray;$m.ReleaseMutex();$m.Dispose()}
     return
 }
 

@@ -228,6 +228,7 @@ jobs:
           name: B25-POS58-Part30-Supplement-Uniform
           path: |
             scripts/UPDATE-POS58-Part30.cmd
+            scripts/pos58-install-tray.ps1
             scripts/Pendamping-POS58-Cetak-Resmi.cmd
             scripts/pos58-print-companion.ps1
             scripts/pos58-gdi-demo.ps1

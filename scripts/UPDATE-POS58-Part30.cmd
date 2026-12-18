@@ -1,8 +1,13 @@
 @echo off
 setlocal
 set "B25_UPDATE_SOURCE=%~dp0"
-echo Baturaden 25 - Update Pendamping POS58
+echo Baturaden 25 - Setup Pendamping POS58 Otomatis
 echo Target: D:\scripts
 echo Tutup Pendamping lama dan pastikan antrean printer kosong.
-"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "$ErrorActionPreference='Stop'; try { $target='D:\scripts'; $source=$env:B25_UPDATE_SOURCE; $names=@('pos58-print-companion.ps1','pos58-gdi-demo.ps1','Pendamping-POS58-Cetak-Resmi.cmd'); if(-not (Test-Path -LiteralPath (Join-Path $target 'pos58-official-print-public-key.json') -PathType Leaf)){throw 'Instalasi D:\scripts tidak ditemukan. Tidak ada file diubah.'}; foreach($name in $names){if(-not (Test-Path -LiteralPath (Join-Path $source $name) -PathType Leaf) -or -not (Test-Path -LiteralPath (Join-Path $target $name) -PathType Leaf)){throw ('File kurang: '+$name)}}; if((Get-Item -LiteralPath (Join-Path $source $names[0])).FullName -eq (Get-Item -LiteralPath (Join-Path $target $names[0])).FullName){throw 'Ekstrak ZIP ke folder terpisah, bukan D:\scripts.'}; $watchers=@(Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.Name -in @('powershell.exe','pwsh.exe') -and $_.CommandLine -match 'pos58-print-companion\.ps1' -and $_.CommandLine -match 'WatchInbox' }); if($watchers.Count){throw 'Pendamping masih berjalan. Tutup jendelanya dulu.'}; if(@(Get-PrintJob -PrinterName 'POS-58 (1)').Count){throw 'Antrean printer belum kosong.'}; $backup=Join-Path $target ('BACKUP-POS58-'+(Get-Date -Format 'yyyyMMdd-HHmmss-fff')); $null=New-Item -ItemType Directory -Path $backup; foreach($name in $names){Copy-Item -LiteralPath (Join-Path $target $name) -Destination $backup}; try {foreach($name in $names){$from=Join-Path $source $name;$to=Join-Path $target $name;Copy-Item -LiteralPath $from -Destination $to -Force;if((Get-FileHash -LiteralPath $from).Hash -ne (Get-FileHash -LiteralPath $to).Hash){throw ('Verifikasi salinan gagal: '+$name)};Unblock-File -LiteralPath $to}} catch {foreach($name in $names){Copy-Item -LiteralPath (Join-Path $backup $name) -Destination (Join-Path $target $name) -Force};throw}; Write-Host 'BERHASIL - Update POS58 terpasang.' -ForegroundColor Green; Write-Host ('Backup: '+$backup); Write-Host 'Jalankan D:\scripts\Pendamping-POS58-Cetak-Resmi.cmd setelah memastikan antrean aman.' } catch {Write-Host ('GAGAL: '+$_.Exception.Message) -ForegroundColor Red;exit 1}"
-pause
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy RemoteSigned -Command "$ErrorActionPreference='Stop'; $installer=Join-Path $env:B25_UPDATE_SOURCE 'pos58-install-tray.ps1'; Unblock-File -LiteralPath $installer; & $installer; if(-not $?) { exit 1 }"
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+timeout /t 3 /nobreak >nul
+exit /b 0
