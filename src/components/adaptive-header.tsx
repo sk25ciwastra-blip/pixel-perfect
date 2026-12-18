@@ -18,11 +18,9 @@ export function MobileHeaderBrand() {
 }
 
 export function AdaptiveMobileHeader({children}:{children:ReactNode}) {
-  return <header className="b25-global-mobile-header sticky top-0 z-20 bg-navy-deep/90 text-foreground backdrop-blur lg:hidden">
-    <div className="b25-header-panel">
-      <MobileHeaderBrand />
-      {children}
-    </div>
+  return <header className="b25-global-mobile-header sticky top-0 z-20 border-b border-gold/20 bg-navy-deep/90 text-foreground backdrop-blur lg:hidden">
+    <MobileHeaderBrand />
+    {children}
   </header>;
 }
 
