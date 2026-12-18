@@ -3,7 +3,7 @@ import type { PDFFont, PDFPage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { confirmationMoney, confirmationStayDisplayTimes, confirmationReceiptPresentation, type PaymentConfirmation } from './payment-confirmation';
 import { confirmationDownloadFilename } from './payment-confirmation-filename';
-import { generateMasterPrimaryPdf } from './payment-proof-master-a5';
+import { generateMasterPrimaryPdf, masterWibParts, masterWibTimestamp, MASTER_A5_LANDSCAPE } from './payment-proof-master-a5';
 
 // Exact bundled copy of the official public brand asset (Git blob 19fad2e474a0c947e8ff1e0d6ffa234cfe824375).
 export const CONFIRMATION_LOGO = '/assets/email/b25-daily-weekly.png';
@@ -33,7 +33,7 @@ export const CONFIRMATION_FONTS: ConfirmationFontUrls = {
 };
 
 
-/** A4 landscape customer proof and complete ledger summary.
+/** A5 master proof and paginated A5 ledger summary.
  * Pure byte generation; no financial or network mutation. */
 export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, logoPng: Uint8Array, fontBytes?: ConfirmationFontBytes, forceSummary = false) {
   const pdf = await PDFDocument.create();
@@ -56,11 +56,15 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
     pdf.embedFont(fontBytes.regular,{subset:true}),pdf.embedFont(fontBytes.bold,{subset:true})
   ]) : await Promise.all([pdf.embedFont(StandardFonts.Helvetica),pdf.embedFont(StandardFonts.HelveticaBold)]);
   const logo=await pdf.embedPng(logoPng);
-  const width=297*72/25.4,height=210*72/25.4;
+  // Use the established full-ledger logical grid, on the exact approved A5 paper.
+  // Every coordinate and font is scaled together; long histories still paginate.
+  const [pageWidth,pageHeight]=MASTER_A5_LANDSCAPE;
+  const scale=pageWidth/(297*72/25.4);
+  const width=pageWidth/scale,height=pageHeight/scale;
   const x=30,right=width-x,usable=right-x;
-  const ink=rgb(.10,.12,.15),muted=rgb(.35,.39,.44),line=rgb(.82,.85,.88),white=rgb(1,1,1),accent=rgb(.02,.35,.65),pale=rgb(.94,.96,.98);
+  const ink=rgb(.125,.145,.169),muted=rgb(.337,.38,.431),line=rgb(.816,.851,.886),white=rgb(1,1,1),accent=rgb(.027,.365,.663),pale=rgb(.918,.941,.961),cyan=rgb(.082,.604,.906),paidRed=rgb(.886,.149,.212);
   const money=(v:number)=>confirmationMoney(v).replace(/^Rp\s+/,'Rp');
-  const when=(v:string)=>v==='Not available'?'—':v.replace(/ WIB$/,'').replace(/(\d{2}):(\d{2})/,'$1.$2')+' WIB';
+  const when=(v:string)=>v==='Not available'?'—':masterWibTimestamp(v);
   const clean=(v:string)=>v.replace(/[\r\n\t\u0000-\u001f]/g,' ');
   const charsets=new Map<PDFFont,Set<number>>();
   function wrap(value:string,maxWidth:number,size:number,f=font){
@@ -77,25 +81,25 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
   }
   const pages:PDFPage[]=[];let page!:PDFPage;let y=0;
   const bottom=69;
-  function draw(t:string,px:number,py:number,size=12,f=font,color=ink){page.drawText(t,{x:px,y:py,size,font:f,color});}
-  function rect(px:number,py:number,w:number,h:number,fill=white){page.drawRectangle({x:px,y:py,width:w,height:h,color:fill,borderColor:line,borderWidth:.6});}
-  function rule(at:number,color=line){page.drawLine({start:{x,y:at},end:{x:right,y:at},color,thickness:.65});}
+  function draw(t:string,px:number,py:number,size=12,f=font,color=ink){page.drawText(t,{x:px*scale,y:py*scale,size:size*scale,font:f,color});}
+  function rect(px:number,py:number,w:number,h:number,fill=white,stroke=line){page.drawRectangle({x:px*scale,y:py*scale,width:w*scale,height:h*scale,color:fill,borderColor:stroke,borderWidth:.6*scale});}
+  function rule(at:number,color=line){page.drawLine({start:{x:x*scale,y:at*scale},end:{x:right*scale,y:at*scale},color,thickness:.65*scale});}
   const status=data.totals.status==='PAID'?'LUNAS':data.totals.status==='PARTIALLY PAID'?'BELUM LUNAS':'BELUM DIBAYAR';
   const codes={CHECKIN:'CI',BOOKING_FULL:'BO-LUNAS',BOOKING_DP:'BO-DP',BOOKING_SETTLEMENT:'BO-PELUNASAN',BOOKING_PARTIAL:'BO-SEBAGIAN',SUMMARY:'RINGKASAN'} as const;
   const kind=summary?'SUMMARY':presentation.kind;
   function next(){
-    page=pdf.addPage([width,height]);pages.push(page);
-    page.drawRectangle({x:0,y:0,width,height,color:white});
-    const logoSize=confirmationLogoSize(logo);
-    page.drawImage(logo,{x,y:height-18-logoSize.height,...logoSize});
+    page=pdf.addPage([pageWidth,pageHeight]);pages.push(page);
+    page.drawRectangle({x:0,y:0,width:pageWidth,height:pageHeight,color:white});
+    const logoSize=confirmationLogoSize(logo),logoHeight=48*scale;
+    page.drawImage(logo,{x:x*scale,y:(height-13)*scale-logoHeight,width:logoHeight*logoSize.width/logoSize.height,height:logoHeight});
     const idW=285,idX=right-idW;
     rect(idX,height-65,idW,42);
     draw('ID TRANSAKSI / TRANSACTION ID',idX+12,height-37,9,font,muted);
     draw(data.transactionNumber,idX+12,height-54,13,bold);
     const code=codes[kind],codeW=bold.widthOfTextAtSize(code,10)+18;
-    page.drawRectangle({x:right-codeW-9,y:height-55,width:codeW,height:22,color:accent});
+    page.drawRectangle({x:(right-codeW-9)*scale,y:(height-55)*scale,width:codeW*scale,height:22*scale,color:accent});
     draw(code,right-codeW,height-48,10,bold,white);
-    y=height-84;rule(y);y-=22;
+    y=height-69;rule(y);y-=22;
     draw(title,x,y,19,bold);
     const subtitle=summary?'TRANSACTION SUMMARY':presentation.title;
     draw(subtitle,right-font.widthOfTextAtSize(subtitle,9),y,9,font,muted);
@@ -105,9 +109,14 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
   function need(h:number){if(y-h<bottom)next();}
   function section(t:string){need(46);rect(x,y-23,usable,23,pale);draw(t,x+11,y-15,12,bold,accent);y-=23;}
   // Equal grid cells, fixed type size, continuation pages for extreme inputs.
-  function guestRow(fields:[string,string][]){
+  function guestRow(fields:[string,string][],timeRow=false){
     const cellW=usable/fields.length;
-    const blocks=fields.map(([k,v])=>({k,lines:wrap(v,cellW-22,12,bold)}));
+    const blocks=fields.map(([k,v])=>{
+      const parts=timeRow?masterWibParts(v):null;
+      const dateLines=parts?.time?wrap(parts.date,cellW-22,12,bold):null;
+      const timeLines=parts?.time?wrap(parts.time,cellW-22,12,bold):[];
+      return {k,lines:dateLines?[...dateLines,...timeLines]:wrap(v,cellW-22,12,bold),timeStart:dateLines?.length??Infinity};
+    });
     const count=Math.max(...blocks.map(b=>b.lines.length));
     let offset=0;
     while(offset<count){
@@ -117,15 +126,19 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
       blocks.forEach((b,i)=>{
         const px=x+i*cellW;rect(px,y-h,cellW,h);
         draw(b.k,px+11,y-11,9,font,muted);
-        b.lines.slice(offset,offset+take).forEach((v,j)=>draw(v,px+11,y-25-j*15,12,bold));
+        b.lines.slice(offset,offset+take).forEach((v,j)=>draw(v,px+11,y-25-j*15,12,bold,offset+j>=b.timeStart?cyan:ink));
       });y-=h;offset+=take;
     }
   }
   next();
   const stayTimes=confirmationStayDisplayTimes(data.times);
   section('Informasi Tamu');
-  guestRow([['Nama Tamu',data.guest.name],['No. WhatsApp',data.guest.phone??'Tidak tersedia'],['No. Kamar',data.room.number],['Tipe Kamar',data.room.type]]);
-  guestRow([['Paket',data.package.name],['Jumlah Tamu',data.guests.total+' Orang'+(data.guests.extra?' / +'+data.guests.extra:'')],[data.transactionStatus==='booking'?'Jadwal Check-in':'Check-in',when(stayTimes.checkIn)],[stayTimes.actualCheckOut ? 'Check-out Aktual (Check-out Actual)' : 'Batas Check-out (Check-out Due)',when(stayTimes.checkOut)]]);
+  guestRow([['Nama Tamu',data.guest.name],['No. WhatsApp',data.guest.phone??'Tidak tersedia'],['Jumlah Tamu',data.guests.total+' Orang'],['Tamu Tambahan',data.guests.extra+' Orang']]);
+  guestRow([['Alamat Tamu',data.guest.address||'Tidak tersedia']]);
+  y-=5;
+  section('Informasi Menginap');
+  guestRow([['Tipe Kamar',data.room.type],['No. Kamar',data.room.number],['Paket',data.package.name],['Season',data.season??'Tidak tersedia']]);
+  guestRow([[data.transactionStatus==='booking'?'Jadwal Check-in':'Check-in',stayTimes.checkIn==='Not available'?'—':stayTimes.checkIn],[stayTimes.actualCheckOut ? 'Check-out Aktual (Check-out Actual)' : 'Batas Check-out (Check-out Due)',stayTimes.checkOut==='Not available'?'—':stayTimes.checkOut]],true);
   y-=7;
   section('Detail Pembayaran');
   const cols=[.19,.245,.115,.25,.20],starts=cols.map((_,i)=>x+usable*cols.slice(0,i).reduce((s,n)=>s+n,0));
@@ -180,8 +193,11 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
   const remainLabel=data.totals.remaining>0?'Sisa Pelunasan / Remaining balance':'Sisa Tagihan / Remaining balance';
   draw(remainLabel,right-12-font.widthOfTextAtSize(remainLabel,10),y-14,10,font,muted);
   draw(rem,right-12-bold.widthOfTextAtSize(rem,19),y-35,19,bold);
-  const statusX=x+usable*.49-bold.widthOfTextAtSize(status,12)/2;
-  draw(status,statusX,y-27,12,bold,data.totals.status==='PAID'?rgb(.08,.40,.22):accent);y-=44;
+  const stampColor=data.totals.status==='PAID'?paidRed:accent;
+  const statusW=Math.max(110,bold.widthOfTextAtSize(status,13)+20),statusLeft=x+usable*.49-statusW/2;
+  rect(statusLeft,y-36,statusW,28,white,stampColor);
+  rect(statusLeft+2,y-34,statusW-4,24,white,stampColor);
+  draw(status,statusLeft+(statusW-bold.widthOfTextAtSize(status,13))/2,y-26,13,bold,stampColor);y-=44;
   // Payment references are retained in the document, on continuation pages when required.
   const refs=data.history.map(h=>h.id).join(' / ');
   if(refs){const lines=wrap('Ref: '+refs,usable,8);for(const t of lines){need(12);draw(t,x,y-10,8,font,muted);y-=12;}}
@@ -195,9 +211,9 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
       const ls=wrap(value,fw-16,10,bold);
       if(ls.length>3)throw Error('Kontak resmi terlalu panjang.');
       ls.forEach((t,k)=>draw(t,px,35-k*11,10,bold));
-      if(j>0)page.drawLine({start:{x:px-9,y:19},end:{x:px-9,y:55},color:line,thickness:.6});
+      if(j>0)page.drawLine({start:{x:(px-9)*scale,y:19*scale},end:{x:(px-9)*scale,y:55*scale},color:line,thickness:.6*scale});
     });
-    draw('Dibuat: '+data.generatedAt,x,7,8,font,muted);
+    draw('Dibuat: '+masterWibTimestamp(data.generatedAt),x,7,8,font,muted);
     if(pages.length>1)draw('Halaman '+(i+1)+' / '+pages.length,right-80,7,8,font,muted);
   }
   return pdf.save();
