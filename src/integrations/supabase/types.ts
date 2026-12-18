@@ -3533,6 +3533,26 @@ export type Database = {
         Args: { _expected_fingerprint: string; _session_id: string }
         Returns: Json
       }
+      commit_limited_walkin: {
+        Args: {
+          _address: string
+          _consent: boolean
+          _day_mode: string
+          _guest_count: number
+          _mode: string
+          _name: string
+          _package_id: string
+          _payments: Json
+          _phone: string
+          _quote_id: string
+          _request_fingerprint: string
+          _request_idempotency_key: string
+          _room_id: string
+          _scheduled_check_in: string
+          _session_id: string
+        }
+        Returns: Json
+      }
       complete_housekeeping_checklist: {
         Args: {
           _ashtray_ok: boolean
@@ -3898,6 +3918,10 @@ export type Database = {
       }
       is_receptionist: { Args: { _user_id: string }; Returns: boolean }
       issue_payment_receipt: { Args: { _payment_id: string }; Returns: string }
+      limited_walkin_ready: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       list_pos58_pending_owner_confirmation: {
         Args: { _limit?: number; _owner_id: string }
         Returns: Json
@@ -3967,6 +3991,15 @@ export type Database = {
           _idempotency_key: string
           _payment_id: string
           _terminal_id: string
+        }
+        Returns: Json
+      }
+      quote_limited_walkin: {
+        Args: {
+          _guest_count: number
+          _package_id: string
+          _room_id: string
+          _session_id: string
         }
         Returns: Json
       }
@@ -4059,6 +4092,10 @@ export type Database = {
           _request_key: string
           _transaction_id: string
         }
+        Returns: Json
+      }
+      reconcile_limited_walkin: {
+        Args: { _quote_id: string; _request_key: string }
         Returns: Json
       }
       record_finance_expense: {
