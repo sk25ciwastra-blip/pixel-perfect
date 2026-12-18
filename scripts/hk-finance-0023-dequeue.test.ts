@@ -14,7 +14,13 @@ test('applied Drizzle journal entries 0000-0022 preserved; obsolete finance 0023
   expect(j.entries.map((e:{idx:number})=>e.idx)).toEqual(Array.from({length:j.entries.length},(_,i)=>i));
   expect(j.entries[22].tag).toBe('0022_activate_pending_expense_and_booking_audits');
   expect(existsSync(p+'0023_closing_mandatory_setor_legacy_carry_owner.sql')).toBe(false);
-  expect(existsSync(p+'meta/0023_snapshot.json')).toBe(false);
+  expect(j.entries.some((e:{tag:string})=>e.tag==='0023_closing_mandatory_setor_legacy_carry_owner')).toBe(false);
+  // The newly allocated index 23 has its own payment/PDF snapshot, not the archived finance snapshot.
+  const activeSnapshot=JSON.parse(readFileSync(p+'meta/0023_snapshot.json','utf8'));
+  const archivedSnapshot=JSON.parse(readFileSync(archive+'0023_snapshot.json','utf8'));
+  expect(activeSnapshot.id).toBe('4b31aef5-6ef7-431c-8086-ef21340cbbfd');
+  expect(archivedSnapshot.id).toBe('d6ea3210-d0a0-40ae-914c-dc9f7a1c0023');
+  expect(activeSnapshot.id).not.toBe(archivedSnapshot.id);
 });
 test('finance 0023 SQL, snapshot and journal entry are preserved off-queue',()=>{
   const sql=readFileSync(archive+'0023_closing_mandatory_setor_legacy_carry_owner.sql');
