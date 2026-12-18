@@ -211,6 +211,13 @@
       "when": 1797394894627,
       "tag": "0029_owner_checkout_pin",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797582180000,
+      "tag": "0030_limited_walkin",
+      "breakpoints": true
     }
   ]
 }
