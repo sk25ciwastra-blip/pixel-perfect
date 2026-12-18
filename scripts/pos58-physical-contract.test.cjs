@@ -149,6 +149,71 @@ test('browser physical handoff writes separate packages and reuses idempotency a
   await assert.rejects(download.openPos58OfficialPrint([ids[0], ids[0]], folder), /berbeda/);
 });
 
+test('a deliberate confirmed copy uses one fresh key; ordinary retry keeps it even after failure', async () => {
+  const keys = new Map(), requested = [];
+  const store = { getItem: name => keys.get(name), setItem: (name, value) => keys.set(name, value) };
+  let fail = false;
+  const download = load('src/lib/pos58-official-download.ts', {
+    './pos58-official.functions': { async downloadPos58OfficialPhysical({ data }) {
+      requested.push(data);
+      if (fail) throw Error('Uncertain delivery');
+      return { contents: 'signed-fixture' };
+    } },
+  }, { sessionStorage: store, crypto: { randomUUID }, window: {} });
+  const folder = {async getFileHandle(){return {async createWritable(){return {async write(){},async close(){},async abort(){}};}};}};
+  const paymentId = randomUUID(), other = randomUUID();
+  const initial = download.pos58PhysicalRequestKey(paymentId, store);
+  const otherKey = download.pos58PhysicalRequestKey(other, store);
+  await assert.rejects(download.openPos58OfficialCopy(paymentId, folder, false), /Konfirmasi/);
+  assert.equal(requested.length, 0);
+  assert.equal(download.pos58PhysicalRequestKey(paymentId, store), initial);
+  fail = true;
+  await assert.rejects(download.openPos58OfficialCopy(paymentId, folder, true), /Uncertain delivery/);
+  const copyKey = download.pos58PhysicalRequestKey(paymentId, store);
+  assert.notEqual(copyKey, initial);
+  assert.equal(download.pos58PhysicalRequestKey(other, store), otherKey);
+  fail = false;
+  await download.openPos58OfficialPrint([paymentId], folder);
+  assert.equal(requested.length, 2);
+  assert.equal(requested[0].requestKey, copyKey);
+  assert.equal(requested[1].requestKey, copyKey);
+  assert(requested.every(r => r.paymentId === paymentId));
+});
+test('individual physical payment copy action requires explicit confirmation; normal action never rotates key', async () => {
+  const paymentId = randomUUID(), calls = [];
+  let confirmed = false;
+  const jsx = (type, props) => ({type, props});
+  const Button = ()=>{};
+  const components = load('src/components/receipt-actions.tsx', {
+    react:{useState:v=>[v,()=>{}], useRef:v=>({current:v})},
+    'react/jsx-runtime':{jsx,jsxs:jsx},
+    'lucide-react':{Printer:()=>{}},
+    '@/components/ui/button':{Button},
+    '@/lib/feature-flags':{featureFlags:{receipt58mm:true}},
+    '@/lib/receipt-print':{},
+    '@/lib/pos58-official-download':{
+      selectPos58Inbox:async()=>({}),
+      openPos58OfficialPrint:async ids=>calls.push(['retry',ids[0]]),
+      openPos58OfficialCopy:async(id,folder,ok)=>calls.push(['copy',id,ok]),
+    },
+  }, {__env:{VITE_POS58_OFFICIAL_PHYSICAL_ENABLED:'true'},window:{confirm:()=>confirmed}});
+  const element = components.ReceiptPrintButton({paymentId});
+  const view = element.type(element.props);
+  const buttons = view.props.children.filter(c=>c?.type===Button);
+  assert.equal(buttons.length,2);
+  buttons[1].props.onClick();
+  await new Promise(setImmediate);
+  assert.equal(calls.length,0);
+  confirmed=true;
+  buttons[1].props.onClick();
+  await new Promise(setImmediate);
+  assert.deepEqual(calls,[['copy',paymentId,true]]);
+  buttons[0].props.onClick();
+  await new Promise(setImmediate);
+  assert.deepEqual(calls,[['copy',paymentId,true],['retry',paymentId]]);
+  const batch=components.ReceiptTransactionButton({transactionNumber:'FIXTURE'});
+  assert.equal(batch.type(batch.props).props.children.filter(c=>c?.type===Button).length,1);
+});
 test('Windows accepts a physical package only with its distinct pinned key, without printing', {
   skip: process.platform !== 'win32',
 }, () => {
