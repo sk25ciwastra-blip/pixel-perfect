@@ -369,6 +369,15 @@
 .db-panel-operasional .db-activity-table .db-activity-grid :is(.db-activity-name, .db-activity-time) {
   color: var(--premium-ink);
 }
+/* Give payment methods a real minimum column width in the narrower desktop card.
+   Header and body use the same colgroup rules; the phone widths stay unchanged.
+   Preserve the Waktu and Nominal widths and share the remaining space between
+   the two identity columns (which already have accessible full-text titles). */
+@media (min-width: 1280px) {
+  .db-activity-grid colgroup > col:nth-child(2),
+  .db-activity-grid colgroup > col:nth-child(3) { width: auto; }
+  .db-activity-grid colgroup > col:nth-child(4) { width: 84px; }
+}
 /* Metode follows the same bold P24 package code typography in Status Kamar. */
 .db-activity-payment-method {
   display: inline-block;
@@ -380,7 +389,9 @@
   color: var(--premium-ink);
   text-align: center;
   line-height: 1.35;
-  overflow-wrap: normal;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
 }
 /* Nominal uses Status Kamar timer typography and semantic colors.
    Plain text, without any capsule, fill, border or added padding. */
