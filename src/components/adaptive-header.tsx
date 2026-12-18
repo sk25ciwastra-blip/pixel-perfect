@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react';
 import { Bell, BellRing, ChevronDown } from 'lucide-react';
-import logoHp from '@/assets/logo-baturaden-25-hp.png.asset.json';
+import logoHp from '@/assets/logo-baturaden-25-hp-rapat.png.asset.json';
 import './adaptive-header.css';
 
 /** Presentation only. All session, role and notification state stays with existing callers. */
