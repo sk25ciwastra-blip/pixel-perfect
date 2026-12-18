@@ -10,8 +10,8 @@ export function MobileHeaderBrand() {
       className="b25-header-brand-img"
       src={logoHp.url}
       alt="Baturaden 25 Homestay"
-      width={1920}
-      height={640}
+      width={1808}
+      height={526}
       decoding="async"
     />
   </div>;
