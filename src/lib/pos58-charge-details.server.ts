@@ -9,6 +9,35 @@ const validText = (v: unknown): v is string => typeof v === 'string' && v.trim()
 const instant = (v:unknown):v is string => typeof v==='string' && Number.isFinite(Date.parse(v));
 const missing = ():never => { throw new Error('Rincian riwayat pembayaran belum dapat diverifikasi. Struk tidak dikirim; gunakan permintaan yang sama setelah diperiksa.'); };
 
+async function eventRoom(client: SupabaseClient<Database>, roomId:string,group:string) {
+      const x=await client.from('rooms').select('id,room_number,room_type_id').eq('id',roomId).maybeSingle();
+      if(x.error||!x.data||x.data.id!==roomId||!validText(x.data.room_number)||!uuid(x.data.room_type_id))return missing();
+      const type=await client.from('room_types').select('id,name,pricing_group').eq('id',x.data.room_type_id).maybeSingle();
+      if(type.error||!type.data||type.data.id!==x.data.room_type_id||!validText(type.data.name)||type.data.pricing_group!==group)return missing();
+      return {number:x.data.room_number,type:type.data.name};
+}
+
+// A legacy receipt may have been issued only after a room move. For the
+// original, non-charge payment use the source of the first later transfer.
+// No edits to the stored snapshot, and never use transactions.room_id today.
+export async function withVerifiedPos58OriginalRoom(bound:Obj,client:SupabaseClient<Database>):Promise<Obj>{
+  const snap=record(bound['receipt_snapshot']), c=record(snap?.['current_payment']);
+  if(!snap||!c||c['charge_kind']||!integer(snap['room_transfer_charge'])||snap['room_transfer_charge']===0)return bound;
+  if(!uuid(bound['payment_id'])||!integer(c['amount'])||!instant(c['created_at']))return missing();
+  const p=await client.from('payments').select('id,transaction_id,charge_event_id,amount,method,created_at').eq('id',bound['payment_id']).maybeSingle();
+  if(p.error||!p.data||p.data.id!==bound['payment_id']||!uuid(p.data.transaction_id)||p.data.charge_event_id!==null||
+    p.data.amount!==c['amount']||p.data.method!==c['method']||Date.parse(p.data.created_at)!==Date.parse(c['created_at']))return missing();
+  const r=await client.from('room_transfer_events').select('transaction_id,transaction_number,created_at,source_room_id,source_group').eq('transaction_id',p.data.transaction_id).gt('created_at',p.data.created_at).order('created_at',{ascending:true}).limit(2);
+  if(r.error||!r.data)return missing();
+  if(!r.data.length)return bound; // payment made after the last transfer
+  const first=r.data[0]!;
+  if(first.transaction_id!==p.data.transaction_id||first.transaction_number!==bound['transaction_number']||!uuid(first.source_room_id)||
+    !instant(first.created_at)||Date.parse(first.created_at)<=Date.parse(p.data.created_at)||
+    (r.data[1]&&Date.parse(first.created_at)===Date.parse(r.data[1].created_at)))return missing();
+  const original=await eventRoom(client,first.source_room_id,first.source_group);
+  return {...bound,receipt_snapshot:{...snap,verified_room_at_payment:original}};
+}
+
 // Only invoked by a server handler after prepare_receipt_gdi has authorized the
 // exact payment, operator and terminal. The service client is read-only here:
 // stay_time_actions has no authenticated SELECT grant (LIVE), and charge events
@@ -39,14 +68,7 @@ export async function withVerifiedPos58ChargeDetails(bound: Obj, client: Supabas
   if(kind==='room_transfer'){
     const r=await client.from('room_transfer_events').select('transaction_id,transaction_number,charge_event_id,charge_amount,payment_ids,source_room_id,target_room_id,source_group,target_group').eq('charge_event_id',eventId).eq('transaction_id',txId).maybeSingle();
     if(r.error||!r.data||!matches(r.data)||!uuid(r.data.source_room_id)||!uuid(r.data.target_room_id)||r.data.source_room_id===r.data.target_room_id)return missing();
-    const room=async(roomId:string,group:string)=>{
-      const x=await client.from('rooms').select('id,room_number,room_type_id').eq('id',roomId).maybeSingle();
-      if(x.error||!x.data||x.data.id!==roomId||!validText(x.data.room_number)||!uuid(x.data.room_type_id))return missing();
-      const type=await client.from('room_types').select('id,name,pricing_group').eq('id',x.data.room_type_id).maybeSingle();
-      if(type.error||!type.data||type.data.id!==x.data.room_type_id||!validText(type.data.name)||type.data.pricing_group!==group)return missing();
-      return {number:x.data.room_number,type:type.data.name};
-    };
-    const [source,target]=await Promise.all([room(r.data.source_room_id,r.data.source_group),room(r.data.target_room_id,r.data.target_group)]);
+    const [source,target]=await Promise.all([eventRoom(client,r.data.source_room_id,r.data.source_group),eventRoom(client,r.data.target_room_id,r.data.target_group)]);
     details={kind,event_amount:total,source_room:source.number,source_type:source.type,target_room:target.number,target_type:target.type};
   }else if(kind==='extra_guest'){
     const r=await client.from('transaction_extra_guest_events').select('transaction_id,transaction_number,charge_event_id,charge_amount,payment_ids,previous_guest_count,added_count,current_guest_count').eq('charge_event_id',eventId).eq('transaction_id',txId).maybeSingle();

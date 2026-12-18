@@ -37,10 +37,13 @@ async function completePos58Receipt(bound: Record<string, unknown>, client: Supa
   const raw=prepared['receipt_snapshot'];
   if (!raw || typeof raw!=='object') return prepared;
   const payment=(raw as Record<string,unknown>)['current_payment'];
-  if (!payment || typeof payment!=='object' || !(payment as Record<string,unknown>)['charge_kind']) return prepared;
-  const {withVerifiedPos58ChargeDetails}=await import('./pos58-charge-details.server');
+  if (!payment || typeof payment!=='object') return prepared;
+  const charge=(payment as Record<string,unknown>)['charge_kind'];
+  const transfer=(raw as Record<string,unknown>)['room_transfer_charge'];
+  if (!charge && !(typeof transfer==='number' && transfer>0)) return prepared;
+  const {withVerifiedPos58ChargeDetails,withVerifiedPos58OriginalRoom}=await import('./pos58-charge-details.server');
   const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
-  return withVerifiedPos58ChargeDetails(prepared,supabaseAdmin);
+  return charge ? withVerifiedPos58ChargeDetails(prepared,supabaseAdmin) : withVerifiedPos58OriginalRoom(prepared,supabaseAdmin);
 }
 
 const terminalPattern = /^[A-Za-z0-9+/]{43}=$/;

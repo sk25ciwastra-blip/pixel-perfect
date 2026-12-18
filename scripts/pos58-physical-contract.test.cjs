@@ -520,3 +520,22 @@ test('all operational charge receipts use exact payment-bound event data, not la
   const mismatch=bound('room_transfer');mismatch.receipt_snapshot.verified_charge_details=expected.extra_guest;
   assert.throws(()=>signature.signPos58OfficialPhysical(mismatch,terminal,printPem),/Rincian aksi/);
 });
+
+test('late-issued original room is corrected from first later transfer, without changing frozen receipt',async()=>{
+  const {withVerifiedPos58OriginalRoom}=load('src/lib/pos58-charge-details.server.ts');
+  const tx=randomUUID(),src=randomUUID(),type=randomUUID(),at=fixture.receipt_snapshot.current_payment.created_at;
+  const rows={
+    payments:[{id:fixture.payment_id,transaction_id:tx,charge_event_id:null,amount:80000,method:'Cash',created_at:at}],
+    room_transfer_events:[{transaction_id:tx,transaction_number:fixture.transaction_number,created_at:'2026-12-05T15:00:00+07:00',source_room_id:src,source_group:'standard'}],
+    rooms:[{id:src,room_number:'08',room_type_id:type}],room_types:[{id:type,name:'Standard',pricing_group:'standard'}],
+  };
+  const client={from(table){const filters=[];return {select(){return this},eq(k,v){filters.push(r=>r[k]===v);return this},gt(k,v){filters.push(r=>Date.parse(r[k])>Date.parse(v));return this},order(){return this},async limit(){return {data:rows[table].filter(r=>filters.every(f=>f(r))),error:null}},async maybeSingle(){return{data:rows[table].find(r=>filters.every(f=>f(r))),error:null}}}}};
+  const original={...fixture,receipt_snapshot:{...fixture.receipt_snapshot,room:{number:'05',type:'Deluxe'},room_transfer_charge:35000}};
+  const fixed=await withVerifiedPos58OriginalRoom(original,client);
+  const body=unpack(signature.signPos58OfficialPhysical(fixed,terminal,printPem)).payload;
+  assert.equal(body.room,'08');assert.equal(body.room_type,'Standard');
+  assert.equal(body.current_payment.amount,80000);assert.equal(body.total_bill,80000);
+  assert.equal(original.receipt_snapshot.room.number,'05');
+  rows.room_transfer_events[0].transaction_number='WRONG';
+  await assert.rejects(withVerifiedPos58OriginalRoom(original,client),/belum dapat diverifikasi/);
+});
