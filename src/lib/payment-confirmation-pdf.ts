@@ -80,7 +80,7 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
     if(current||!lines.length)lines.push(current);return lines;
   }
   const pages:PDFPage[]=[];let page!:PDFPage;let y=0;
-  const bottom=69;
+  const bottom=56;
   function draw(t:string,px:number,py:number,size=12,f=font,color=ink){page.drawText(t,{x:px*scale,y:py*scale,size:size*scale,font:f,color});}
   function rect(px:number,py:number,w:number,h:number,fill=white,stroke=line){page.drawRectangle({x:px*scale,y:py*scale,width:w*scale,height:h*scale,color:fill,borderColor:stroke,borderWidth:.6*scale});}
   function rule(at:number,color=line){page.drawLine({start:{x:x*scale,y:at*scale},end:{x:right*scale,y:at*scale},color,thickness:.65*scale});}
@@ -132,13 +132,57 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
   }
   next();
   const stayTimes=confirmationStayDisplayTimes(data.times);
-  section('Informasi Tamu');
-  guestRow([['Nama Tamu',data.guest.name],['No. WhatsApp',data.guest.phone??'Tidak tersedia'],['Jumlah Tamu',data.guests.total+' Orang'],['Tamu Tambahan',data.guests.extra+' Orang']]);
-  guestRow([['Alamat Tamu',data.guest.address||'Tidak tersedia']]);
-  y-=5;
-  section('Informasi Menginap');
-  guestRow([['Tipe Kamar',data.room.type],['No. Kamar',data.room.number],['Paket',data.package.name],['Season',data.season??'Tidak tersedia']]);
-  guestRow([[data.transactionStatus==='booking'?'Jadwal Check-in':'Check-in',stayTimes.checkIn==='Not available'?'—':stayTimes.checkIn],[stayTimes.actualCheckOut ? 'Check-out Aktual (Check-out Actual)' : 'Batas Check-out (Check-out Due)',stayTimes.checkOut==='Not available'?'—':stayTimes.checkOut]],true);
+  // Ordinary summaries reuse the approved side-by-side guest/stay form. Long
+  // values fall back to the paginated grid, never truncating guest information.
+  type PanelFields=[string,string][];
+  const guestRows:PanelFields[]=[
+    [['Nama Tamu',data.guest.name],['No. WhatsApp',data.guest.phone??'Tidak tersedia']],
+    [['Alamat Tamu',data.guest.address||'Tidak tersedia']],
+    [['Jumlah Tamu',data.guests.total+' Orang'],['Tamu Tambahan',data.guests.extra+' Orang']],
+  ];
+  const stayRows:PanelFields[]=[
+    [['Tipe Kamar',data.room.type],['No. Kamar',data.room.number]],
+    [['Paket',data.package.name],['Season',data.season??'Tidak tersedia']],
+    [[data.transactionStatus==='booking'?'Jadwal Check-in':'Check-in',stayTimes.checkIn==='Not available'?'—':stayTimes.checkIn],[stayTimes.actualCheckOut ? 'Check-out Aktual (Check-out Actual)' : 'Batas Check-out (Check-out Due)',stayTimes.checkOut==='Not available'?'—':stayTimes.checkOut]],
+  ];
+  const gap=8, leftW=usable*.44, stayX=x+leftW+gap, stayW=usable-leftW-gap;
+  function compactBlocks(fields:PanelFields,w:number,timeRow=false){
+    const cw=w/fields.length;
+    return fields.map(([label,value])=>{
+      const dt=timeRow?masterWibParts(value):null;
+      const dates=dt?.time?wrap(dt.date,cw-16,12,bold):null;
+      const lines=dates?[...dates,...wrap(dt!.time,cw-16,15,bold)]:wrap(value,cw-16,12,bold);
+      return {label,lines,cw,timeStart:dates?.length??Infinity};
+    });
+  }
+  const compactRows=guestRows.map((fields,i)=>{
+    const left=compactBlocks(fields,leftW),right=compactBlocks(stayRows[i]!,stayW,i===2);
+    const maxLines=Math.max(...[...left,...right].map(b=>b.lines.length));
+    return {left,right,h:18+maxLines*15+(i===2?3:0),valid:[...left,...right].every(b=>font.widthOfTextAtSize(b.label,9)<=b.cw-16)};
+  });
+  const compactH=23+compactRows.reduce((n,r)=>n+r.h,0);
+  if(compactH<=165&&compactRows.every(r=>r.valid)&&y-compactH>=bottom){
+    rect(x,y-23,leftW,23,pale);draw('Informasi Tamu',x+10,y-15,12,bold,accent);
+    rect(stayX,y-23,stayW,23,pale);draw('Informasi Menginap',stayX+10,y-15,12,bold,accent);y-=23;
+    for(const row of compactRows){
+      for(const [blocks,start] of [[row.left,x],[row.right,stayX]] as const){
+        blocks.forEach((b,i)=>{
+          const px=start+i*b.cw;rect(px,y-row.h,b.cw,row.h);
+          draw(b.label,px+8,y-11,9,font,muted);
+          b.lines.forEach((v,j)=>draw(v,px+8,y-25-j*15,j>=b.timeStart?15:12,bold,j>=b.timeStart?cyan:ink));
+        });
+      }
+      y-=row.h;
+    }
+  }else{
+    section('Informasi Tamu');
+    guestRow([['Nama Tamu',data.guest.name],['No. WhatsApp',data.guest.phone??'Tidak tersedia'],['Jumlah Tamu',data.guests.total+' Orang'],['Tamu Tambahan',data.guests.extra+' Orang']]);
+    guestRow([['Alamat Tamu',data.guest.address||'Tidak tersedia']]);
+    y-=5;
+    section('Informasi Menginap');
+    guestRow([['Tipe Kamar',data.room.type],['No. Kamar',data.room.number],['Paket',data.package.name],['Season',data.season??'Tidak tersedia']]);
+    guestRow([[data.transactionStatus==='booking'?'Jadwal Check-in':'Check-in',stayTimes.checkIn==='Not available'?'—':stayTimes.checkIn],[stayTimes.actualCheckOut ? 'Check-out Aktual (Check-out Actual)' : 'Batas Check-out (Check-out Due)',stayTimes.checkOut==='Not available'?'—':stayTimes.checkOut]],true);
+  }
   y-=7;
   section('Detail Pembayaran');
   const cols=[.19,.245,.115,.25,.20],starts=cols.map((_,i)=>x+usable*cols.slice(0,i).reduce((s,n)=>s+n,0));
@@ -156,9 +200,9 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
     let offset=0;
     while(offset<count){
       if(y-24<bottom){next();section('Detail Pembayaran · Lanjutan');tableHeader();}
-      const take=Math.max(1,Math.min(count-offset,Math.floor((y-bottom-8)/14)));
-      const hgt=take*14+8;rect(x,y-hgt,usable,hgt);
-      lines.forEach((ls,i)=>ls.slice(offset,offset+take).forEach((t,j)=>{const f=i===4?bold:font;draw(t,i===4?right-8-f.widthOfTextAtSize(t,11):starts[i]!+8,y-14-j*14,11,f);}));
+      const take=Math.max(1,Math.min(count-offset,Math.floor((y-bottom-6)/14)));
+      const hgt=take*14+6;rect(x,y-hgt,usable,hgt);
+      lines.forEach((ls,i)=>ls.slice(offset,offset+take).forEach((t,j)=>{const f=i===4?bold:font;draw(t,i===4?right-8-f.widthOfTextAtSize(t,11):starts[i]!+8,y-13-j*14,11,f);}));
       y-=hgt;offset+=take;
     }
   }
@@ -175,11 +219,11 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
   if(data.totals.refunded>0)totals.push(['Refund',-data.totals.refunded]);
   if(data.totals.credit>0)totals.push(['Kelebihan bayar',data.totals.credit]);
   const rows=Math.max(charges.length,totals.length);
-  const totalH=rows*13+12;
+  const totalH=rows*12+10;
   need(totalH+44+(summary?13:0));
   rect(x,y-totalH,usable,totalH);
   for(let i=0;i<rows;i++){
-    const at=y-12-i*13;
+    const at=y-11-i*12;
     for(const [entry,px,rpx] of [[charges[i],x+11,x+usable/2-15],[totals[i],x+usable/2+12,right-11]] as const){
       if(entry){draw(entry[0],px,at,10,font,muted);const m=money(entry[1]);draw(m,rpx-bold.widthOfTextAtSize(m,11),at,11,bold);}
     }
@@ -204,15 +248,15 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
   const refs=data.history.map(h=>h.id).join(' / ');
   if(refs){const lines=wrap('Ref: '+refs,usable,8);for(const t of lines){need(12);draw(t,x,y-10,8,font,muted);y-=12;}}
   for(let i=0;i<pages.length;i++){
-    page=pages[i]!;rule(64,accent);
+    page=pages[i]!;rule(51,accent);
     const fields: [string,string][]=[['Alamat','Jl. Baturaden Raya No. 25, Ciwastra - Kota Bandung'],[CONFIRMATION_WHATSAPP_LABEL,CONFIRMATION_RESERVATION_WHATSAPP],[CONFIRMATION_FEEDBACK_LABEL,CONFIRMATION_EMAIL]];
     const fw=usable/3;
     fields.forEach(([label,value],j)=>{
-      const px=x+j*fw+8;draw(label,px,49,9,font,muted);
+      const px=x+j*fw+8;draw(label,px,38,9,font,muted);
       const ls=wrap(value,fw-16,10,bold);
       if(ls.length>3)throw Error('Kontak resmi terlalu panjang.');
-      ls.forEach((t,k)=>draw(t,px,35-k*11,10,bold));
-      if(j>0)page.drawLine({start:{x:(px-9)*scale,y:19*scale},end:{x:(px-9)*scale,y:55*scale},color:line,thickness:.6*scale});
+      ls.forEach((t,k)=>draw(t,px,25-k*11,10,bold));
+      if(j>0)page.drawLine({start:{x:(px-9)*scale,y:16*scale},end:{x:(px-9)*scale,y:44*scale},color:line,thickness:.6*scale});
     });
     draw('Dibuat: '+masterWibTimestamp(data.generatedAt),x,7,8,font,muted);
     if(pages.length>1)draw('Halaman '+(i+1)+' / '+pages.length,right-80,7,8,font,muted);
