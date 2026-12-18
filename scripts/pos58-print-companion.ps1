@@ -537,14 +537,19 @@ function Get-MasterReceiptLines($data) {
     return $lines
 }
 
-function Invoke-DemoRender($data, [switch]$Submit, [string]$OutputPath) {
+function Invoke-DemoRender($data, [switch]$Submit, [string]$OutputPath, [switch]$PreflightPhysical) {
     $previewMode = Test-PackagePreviewOnly $data
+    if ($PreflightPhysical -and ($Submit -or $previewMode -or $data.schema -cne 'pos58-official-print-v1')) {
+        throw 'Preflight fisik hanya untuk paket resmi tanpa pengiriman.'
+    }
     if ($previewMode -and $Submit) { throw 'Preview Only: pengiriman fisik dinonaktifkan.' }
     if ($data.schema -cin @('pos58-official-preview-v1','pos58-official-print-v1')) {
         $copy = if ($data.print_no -gt 1) { 'SALINAN ' + ($data.print_no - 1) } else { '' }
         $lines = @(Get-MasterReceiptLines $data)
         if ($data.schema -ceq 'pos58-official-print-v1' -and $Submit) {
             & $renderer -OfficialPrint -PrintOnce -ReceiptLines $lines -CopyLabel $copy -RequestId ([guid]$data.print_request_id)
+        } elseif ($PreflightPhysical) {
+            & $renderer -OfficialPrintPreflight -ReceiptLines $lines -CopyLabel $copy
         } else {
             & $renderer -OfficialPreview -PreviewPath $OutputPath -ReceiptLines $lines -CopyLabel $copy
         }
@@ -748,7 +753,17 @@ function Receive-Pos58Inbox($folder,$state,$downloads,$seen,[switch]$Once) {
             if ($package.schema -ceq 'pos58-official-print-v1') {
                 if (-not $EnableOfficialPhysicalPrint -or $PreviewOnly) { continue }
                 $ledger = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Baturaden25\Pos58Official\journal'
-                try { Invoke-DemoRender $package; Assert-DemoExpiry $package } catch {
+                try {
+                    Invoke-DemoRender $package -PreflightPhysical
+                    # Split payments are independent receipts. Let an earlier
+                    # spool job finish before reserving the next print number.
+                    $deadline = [DateTime]::UtcNow.AddSeconds(12)
+                    while (@(Get-PrintJob -PrinterName 'POS-58 (1)' -ErrorAction Stop).Count -gt 0 -and [DateTime]::UtcNow -lt $deadline) {
+                        Start-Sleep -Milliseconds 500
+                    }
+                    Assert-EmptyPos58Queue
+                    Assert-DemoExpiry $package
+                } catch {
                     Write-Warning "Paket belum dikirim ke printer ($requestId): $($_.Exception.Message) Tidak mencetak."
                     if($Tray){Set-Pos58TrayStatus 'warning' 'Paket belum dikirim; buka log' -Notify}
                     continue
@@ -762,6 +777,8 @@ function Receive-Pos58Inbox($folder,$state,$downloads,$seen,[switch]$Once) {
                             Confirm-MissingPrintHistory $ledger $package
                         }
                     }
+                    Assert-EmptyPos58Queue
+                    Assert-DemoExpiry $package
                     $reservation = Open-PrintReservation $ledger $package
                     try {
                         if($Tray){Set-Pos58TrayStatus 'busy' 'Mengirim ke printer'}
@@ -1086,6 +1103,10 @@ if ($Gui) {
 
 if (Test-PackagePreviewOnly $data) {
     throw 'Preview Only: pengiriman fisik dinonaktifkan.'
+}
+if ($data.schema -ceq 'pos58-official-print-v1') {
+    Invoke-DemoRender $data -PreflightPhysical
+    Assert-EmptyPos58Queue
 }
 Assert-DemoExpiry $data
 $ledger = if ($data.schema -ceq 'pos58-official-print-v1') {
