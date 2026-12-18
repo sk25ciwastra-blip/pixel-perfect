@@ -167,8 +167,8 @@ public static class Pos58GdiDemo
             };
             Action<string,string,string,string> timePair=(label1,value1,label2,value2)=>{
                 float cellWidth=width/2f-10, x1=6, x2=width/2f+4;
-                string[] v1=value1.EndsWith(" WIB")?new[]{value1.Substring(0,value1.Length-10),value1.Substring(value1.Length-9)}:new[]{value1,"-"};
-                string[] v2=value2.EndsWith(" WIB")?new[]{value2.Substring(0,value2.Length-10),value2.Substring(value2.Length-9)}:new[]{value2,"-"};
+                string[] v1=value1.EndsWith(" WIB")?new[]{value1.Substring(0,value1.Length-10),value1.Substring(value1.Length-9)}:new[]{value1,""};
+                string[] v2=value2.EndsWith(" WIB")?new[]{value2.Substring(0,value2.Length-10),value2.Substring(value2.Length-9)}:new[]{value2,""};
                 string[] left={label1,v1[0],v1[1]},rightText={label2,v2[0],v2[1]};
                 for(int r=0;r<3;r++){
                     Font f=r==0?bold:r==1?dateCompact:headline;

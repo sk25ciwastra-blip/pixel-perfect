@@ -5,6 +5,13 @@ const id = z.string().uuid().transform(value => value.toLowerCase());
 const text = z.string().min(1).max(96).regex(/^[^\p{C}\p{Zl}\p{Zp}<>]+$/u).refine(value => value.trim().length > 0);
 const money = z.number().int().min(0).max(999_999_999);
 const time = z.string().datetime({ offset: true });
+const count = z.number().int().min(1).max(1000);
+const chargeDetails = z.discriminatedUnion('kind', [
+  z.object({kind:z.literal('room_transfer'),event_amount:money,source_room:text,target_room:text,source_type:text,target_type:text}).strict(),
+  z.object({kind:z.literal('extra_guest'),event_amount:money,previous_guest_count:count,added_count:count,current_guest_count:count}).strict(),
+  z.object({kind:z.literal('extend'),event_amount:money,extend_package:text,deadline_before:time,deadline_after:time}).strict(),
+  z.object({kind:z.literal('overtime'),event_amount:money,deadline_before:time,hours_billed:count,hourly_rate:money}).strict(),
+]);
 const payment = z.object({
   method: z.enum(['Cash', 'QRIS', 'Transfer']),
   amount: money,
@@ -21,6 +28,7 @@ const snapshot = z.object({
   guest: z.object({name: z.unknown().optional(), phone: z.unknown().optional()}).nullish(),
   served_by: z.object({name: z.unknown().optional()}).nullish(),
   guest_count: z.unknown().optional(),
+  verified_charge_details: chargeDetails.optional(),
   day_mode: z.unknown().optional(),
   registration_number: text,
   payment_reference: text,
@@ -108,6 +116,13 @@ function signPos58Official(input: unknown, terminalId: string, privateKeyPem: st
   if (layout === 'compact_charge' && (!['extra_guest', 'extend', 'overtime'].includes(receipt.current_payment.charge_kind ?? '') || receipt.current_payment.amount <= 0)) {
     throw new Error('Snapshot bukan pembayaran biaya tambahan yang sah.');
   }
+  const event = receipt.verified_charge_details;
+  if (event && (event.kind !== receipt.current_payment.charge_kind || event.event_amount < receipt.current_payment.amount ||
+      (event.kind === 'extra_guest' && event.previous_guest_count + event.added_count !== event.current_guest_count) ||
+      (event.kind === 'extend' && Date.parse(event.deadline_after) <= Date.parse(event.deadline_before)) ||
+      (event.kind === 'overtime' && (event.hourly_rate <= 0 || event.hours_billed * event.hourly_rate !== event.event_amount)))) {
+    throw new Error('Rincian aksi pembayaran POS58 tidak cocok.');
+  }
   const netPaid = receipt.total_paid_basis === 'gross'
     ? receipt.total_paid - receipt.refund_total : receipt.total_paid;
   const grossPaid = netPaid + receipt.refund_total;
@@ -148,6 +163,7 @@ function signPos58Official(input: unknown, terminalId: string, privateKeyPem: st
     room_type: receipt.room.type,
     package_name: receipt.package,
     ...(Object.keys(displayDetails).length ? { display_details: displayDetails } : {}),
+    ...(event ? { charge_details: event } : {}),
     check_in: checkIn,
     check_out: checkOut ?? null,
     current_payment: cleanPayment(receipt.current_payment),

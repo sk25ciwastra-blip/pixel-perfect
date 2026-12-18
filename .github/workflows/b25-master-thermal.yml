@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'src/lib/receipt-print.ts'
+      - 'src/lib/pos58-charge-details.server.ts'
+      - 'src/lib/pos58-official-package.server.ts'
+      - 'src/lib/pos58-official.functions.ts'
+      - 'scripts/pos58-physical-contract.test.cjs'
       - 'scripts/pos58-print-companion.ps1'
       - 'scripts/pos58-gdi-demo.ps1'
       - 'scripts/receipt-renderer-layout.test.cjs'
@@ -69,6 +73,7 @@ jobs:
               room='04';room_type='Superior B';package_name='Paket 4 Jam';check_in='2026-12-17T12:04:00+07:00';check_out='2026-12-17T16:04:00+07:00'
               total_bill=100000;total_paid=100000;outstanding_balance=0;extra_guest_charge=0;room_transfer_charge=0;extend_charge=0;overtime_charge=0;refund_total=0
               payment_status='PAID IN FULL';print_no=1;payment_history=@()
+              charge_details=$null
               current_payment=[pscustomobject]@{kind='FINAL_PAYMENT';method='Cash';amount=100000;created_at='2026-12-17T12:04:00+07:00';charge_kind=''}
             }
             if($title -like '*BOOKING*'){$d.transaction_type='BOOKING'}
@@ -79,10 +84,20 @@ jobs:
               $d.current_payment.amount=50000
               $d.total_paid=150000;$d.total_bill=150000
             }
-            if($title -eq 'TAMBAH TAMU'){$d.display_details.guest_count=3}
+            if($title -eq 'TAMBAH TAMU'){
+              $d.display_details.guest_count=3
+              $d.charge_details=[pscustomobject]@{kind='extra_guest';event_amount=50000;previous_guest_count=2;added_count=1;current_guest_count=3}
+            }
+            if($title -eq 'PINDAH KAMAR'){
+              $d.charge_details=[pscustomobject]@{kind='room_transfer';event_amount=50000;source_room='08';source_type='Standard';target_room='05';target_type='Deluxe'}
+            }
+            if($title -eq 'EXTEND'){
+              $d.charge_details=[pscustomobject]@{kind='extend';event_amount=50000;extend_package='Paket 2 Jam';deadline_before='2026-12-17T16:04:00+07:00';deadline_after='2026-12-17T18:04:00+07:00'}
+            }
             if($title -eq 'OVERTIME'){
               $d.check_in='2026-12-17T08:00:00+07:00'
-              $d.check_out='2026-12-17T11:40:00+07:00'
+              $d.check_out=$null
+              $d.charge_details=[pscustomobject]@{kind='overtime';event_amount=50000;deadline_before='2026-12-17T11:40:00+07:00';hours_billed=1;hourly_rate=50000}
             }
             $lines=@(Get-MasterReceiptLines $d)
             if($title -eq 'OVERTIME'){
@@ -107,9 +122,12 @@ jobs:
               if($lines -notcontains (Master-Row 'Payment Status' 'RECEIVED')){throw 'Compact payment status missing'}
               if($title -eq 'TAMBAH TAMU' -and $lines -notcontains (Master-Row 'Jumlah tamu sekarang' '3 Orang')){throw 'Frozen guest count missing'}
               if($title -eq 'EXTEND'){
-                $expectedExtend=(@('D','Check-out','Kamis, 17/12/2026 16.04 WIB','Extend','Kamis, 17/12/2026 12.04 WIB') -join [char]9)
-                if($lines -cnotcontains $expectedExtend){throw 'Historical extend incorrectly labelled old/new deadline'}
+                $expectedExtend=(@('D','CO Lama','Kamis, 17/12/2026 16.04 WIB','CO Baru','Kamis, 17/12/2026 18.04 WIB') -join [char]9)
+                if($lines -cnotcontains $expectedExtend -or $lines -notcontains (Master-Row 'Paket tambahan' '2 Jam') -or $lines -notcontains (Master-Row 'Durasi tambahan' '2 Jam 0 Menit')){throw 'Verified extend details missing'}
               }
+              if($title -eq 'PINDAH KAMAR' -and ($lines -notcontains (Master-Row 'Kamar asal' '08 / Standard') -or $lines -notcontains (Master-Row 'Kamar tujuan' '05 / Deluxe'))){throw 'Verified room history missing'}
+              if($title -eq 'TAMBAH TAMU' -and ($lines -notcontains (Master-Row 'Tamu sebelumnya' '2 Orang') -or $lines -notcontains (Master-Row 'Tamu tambahan' '1 Orang'))){throw 'Verified guest history missing'}
+              if($lines -match '\t-$|Tidak tercatat'){throw ('Incomplete verified fixture: '+$title)}
               # Render the true physical geometry without calling the spooler.
               foreach($n in 1,2){
                 $d.print_no=$n

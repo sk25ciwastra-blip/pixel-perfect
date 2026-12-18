@@ -30,6 +30,19 @@ export async function withVerifiedPos58Season(bound: Record<string, unknown>, cl
   } catch { return bound; } // Denied/unavailable enrichment must not consume another print request.
 }
 
+// The RPC authorizes the payment/actor/terminal first. Only a verified charge
+// may use the server-only client for its exact operational event.
+async function completePos58Receipt(bound: Record<string, unknown>, client: SupabaseClient<Database>) {
+  const prepared=await withVerifiedPos58Season(bound,client);
+  const raw=prepared['receipt_snapshot'];
+  if (!raw || typeof raw!=='object') return prepared;
+  const payment=(raw as Record<string,unknown>)['current_payment'];
+  if (!payment || typeof payment!=='object' || !(payment as Record<string,unknown>)['charge_kind']) return prepared;
+  const {withVerifiedPos58ChargeDetails}=await import('./pos58-charge-details.server');
+  const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
+  return withVerifiedPos58ChargeDetails(prepared,supabaseAdmin);
+}
+
 const terminalPattern = /^[A-Za-z0-9+/]{43}=$/;
 
 // Owner's queue is populated exclusively by server-recorded spool events.
@@ -132,7 +145,7 @@ export const downloadPos58OfficialPreview = createServerFn({ method: 'POST' })
       throw new Error('Binding pembayaran atau operator tidak cocok.');
     }
     const { signPos58OfficialPreview } = await import('./pos58-official-package.server');
-    return { contents: signPos58OfficialPreview(await withVerifiedPos58Season(bound,context.supabase), terminal, key, Date.now(), data.layout) };
+    return { contents: signPos58OfficialPreview(await completePos58Receipt(bound,context.supabase), terminal, key, Date.now(), data.layout) };
   });
 
 
@@ -178,5 +191,5 @@ export const downloadPos58OfficialPhysical = createServerFn({ method: 'POST' })
     if (bound['payment_id'] !== data.paymentId.toLowerCase() || bound['actor_id'] !== context.userId) {
       throw new Error('Pembayaran atau identitas operator tidak sesuai.');
     }
-    return { contents: signPos58OfficialPhysical(await withVerifiedPos58Season(bound,context.supabase), terminal, signingKey, Date.now(), data.layout) };
+    return { contents: signPos58OfficialPhysical(await completePos58Receipt(bound,context.supabase), terminal, signingKey, Date.now(), data.layout) };
   });
