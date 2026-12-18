@@ -261,6 +261,17 @@ test('all charge types display only selected payment, never whole room bill',()=
    assert.match(html,/<div class="master-meta">Print #\d+<\/div>/);
  }
 });
+test('overtime time columns use short matching labels and preserve exact timestamps',()=>{
+  const d=fixture();
+  d.receipt_snapshot.current_payment.charge_kind='overtime';
+  d.receipt_snapshot.current_payment.amount=50000;
+  d.receipt_snapshot.current_payment.created_at='2026-11-12T12:24:00+07:00';
+  const original=JSON.stringify(d);
+  const html=masterReceiptHtml(d);
+  assert.match(html,/<div class="master-times"><div class="master-time"><b>Check-out<\/b><small>Kamis, 12\/11\/2026<\/small><strong>12\.00 WIB<\/strong><\/div><div class="master-time"><b>Overtime<\/b><small>Kamis, 12\/11\/2026<\/small><strong>12\.24 WIB<\/strong><\/div><\/div>/);
+  assert.doesNotMatch(html,/Waktu Overtime/);
+  assert.equal(JSON.stringify(d),original);
+});
 test('refunds stay reconciled, no false paid mark',()=>{
  const d=fixture();Object.assign(d.receipt_snapshot,{refund_total:30000,outstanding_balance:30000,payment_status:'BALANCE DUE',total_paid:130000,total_paid_basis:'gross'});
  const html=masterReceiptHtml(d);assert.match(html,/Rp100\.000/);assert.match(html,/Rp30\.000/);assert.doesNotMatch(html,/>PAID IN FULL</);

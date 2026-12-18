@@ -77,7 +77,25 @@ jobs:
               $d.current_payment.amount=50000
               $d.total_paid=150000;$d.total_bill=150000
             }
+            if($title -eq 'OVERTIME'){
+              $d.check_in='2026-12-17T08:00:00+07:00'
+              $d.check_out='2026-12-17T11:40:00+07:00'
+            }
             $lines=@(Get-MasterReceiptLines $d)
+            if($title -eq 'OVERTIME'){
+              $expectedTime=(@('D','Check-out','Kamis, 17/12/2026 11.40 WIB','Overtime','Kamis, 17/12/2026 12.04 WIB') -join [char]9)
+              if($lines -cnotcontains $expectedTime){throw 'Overtime time labels or timestamps changed'}
+              # Match the existing native GDI timePair cell width and bold font.
+              $probe=[Drawing.Bitmap]::new(352,100)
+              $probe.SetResolution(203,203)
+              $measure=[Drawing.Graphics]::FromImage($probe)
+              $font=[Drawing.Font]::new('Arial',7.6,[Drawing.FontStyle]::Bold)
+              try{
+                foreach($label in 'Check-out','Overtime'){
+                  if($measure.MeasureString($label,$font).Width -gt 166){throw ('Time label wraps: '+$label)}
+                }
+              } finally {$font.Dispose();$measure.Dispose();$probe.Dispose()}
+            }
             if($lines[2].Split([char]9)[1] -cne $title){throw ('Wrong title '+$title)}
             if($lines -notcontains (Master-Row 'Nama Tamu' 'Fixture Guest') -or $lines -notcontains (Master-Row 'Served by' 'Fixture Staff')){throw 'Frozen guest/staff missing'}
             if(-not $d.current_payment.charge_kind){
@@ -149,7 +167,7 @@ jobs:
             DOKUMEN_PROYEK/MASTER_STRUK_58MM_20261218.md
       - uses: actions/upload-artifact@v4
         with:
-          name: B25-POS58-Part30-Final-Header-Footer
+          name: B25-POS58-Part30-Overtime-Alignment
           path: |
             scripts/UPDATE-POS58-Part30.cmd
             scripts/Pendamping-POS58-Cetak-Resmi.cmd

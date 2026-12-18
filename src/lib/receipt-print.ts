@@ -372,7 +372,7 @@ export function masterReceiptHtml(data:ReceiptPrintData,compact?:CompactExtraGue
       const deadline=x?.newDeadline??co;
       const m=typeof deadline==='string'?Math.floor((Date.parse(c.created_at)-Date.parse(deadline))/60000):NaN;
       info+=pair('Keterlambatan',Number.isFinite(m)&&m>=0?m+' Menit':'-')+pair('Toleransi','15 Menit')+pair('Overtime tertagih',eventTotal!==null&&eventTotal%50000===0?eventTotal/50000+' Jam':'-')+cost('Tarif per jam',50000);
-      times=time('Check-out',deadline)+time('Waktu Overtime',c.created_at);
+      times=time('Check-out',deadline)+time('Overtime',c.created_at);
     }
     if(charge==='room_transfer')info+=pair('Kamar asal',s.room_transfer?.source_room)+pair('Kamar tujuan',s.room_transfer?.target_room);
     details=cost(({extra_guest:'Tamu Tambahan',room_transfer:'Biaya Pindah Kamar',extend:'Biaya Extend',overtime:'Biaya Overtime'} as Record<string,string>)[charge]!,amount);

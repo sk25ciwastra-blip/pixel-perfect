@@ -372,7 +372,7 @@ function Get-MasterReceiptLines($data) {
     }
     $lines+='S'
     $firstLabel=if($charge -ceq 'extend'){'Check-out Lama'}elseif($charge -ceq 'overtime'){'Check-out'}else{'Check-in'}
-    $secondLabel=if($charge -ceq 'extend'){'Check-out Baru'}elseif($charge -ceq 'overtime'){'Waktu Overtime'}else{'Check-out'}
+    $secondLabel=if($charge -ceq 'extend'){'Check-out Baru'}elseif($charge -ceq 'overtime'){'Overtime'}else{'Check-out'}
     $firstValue=if($charge -ceq 'extend'){'-'}elseif($charge -ceq 'overtime'){Master-Time $data.check_out}else{Master-Time $data.check_in}
     $secondValue=if($charge -ceq 'overtime'){Master-Time $payment.created_at}else{Master-Time $data.check_out}
     $lines+=(@('D',$firstLabel,$firstValue,$secondLabel,$secondValue) -join [char]9)
