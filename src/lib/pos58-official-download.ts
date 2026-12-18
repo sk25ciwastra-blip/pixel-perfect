@@ -141,6 +141,10 @@ export async function openPos58OfficialPreview(paymentIds: readonly string[], fo
 // Retain the same key after uncertain delivery or an expired signed package.
 // A deliberate retry in the same tab may renew the signature/expiry for the
 // same request. Windows still rejects duplicate or out-of-order submissions.
+export function hasPos58PhysicalRequest(paymentId: string, storage: Pick<Storage, 'getItem'> = sessionStorage) {
+  return Boolean(storage.getItem(`b25.pos58.physical.${paymentId.toLowerCase()}`));
+}
+
 export function pos58PhysicalRequestKey(paymentId: string, storage: Pick<Storage, 'getItem' | 'setItem'> = sessionStorage) {
   const id = `b25.pos58.physical.${paymentId.toLowerCase()}`;
   const existing = storage.getItem(id);

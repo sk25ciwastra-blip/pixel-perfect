@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { usePremiumConfirmation } from '@/components/premium-confirmation';
 import { featureFlags } from '@/lib/feature-flags';
 import { openReceiptPrintWindow, printReceiptBatch, receiptPaymentIds, printReceiptSelfTest } from '@/lib/receipt-print';
-import { openPos58OfficialPreview, openPos58OfficialPrint, openPos58OfficialCopy, selectPos58Inbox } from '@/lib/pos58-official-download';
+import { openPos58OfficialPreview, openPos58OfficialPrint, openPos58OfficialCopy, hasPos58PhysicalRequest, selectPos58Inbox } from '@/lib/pos58-official-download';
 
 function ReceiptAction({ paymentIds, transactionNumber, label, allowCopy = false }: {
   paymentIds?: string[];
@@ -23,20 +23,31 @@ function ReceiptAction({ paymentIds, transactionNumber, label, allowCopy = false
   const canCopy = allowCopy && paymentIds?.length === 1 && !transactionNumber &&
     import.meta.env['VITE_POS58_OFFICIAL_PHYSICAL_ENABLED'] === 'true';
 
-  async function print(copy = false) {
+  async function print() {
     if (inFlight.current) return;
-    if (copy && !canCopy) return;
+    let copy = false;
     inFlight.current = true;
     let popup: Window | null = null;
     try {
-      if (copy) {
+      if (canCopy && hasPos58PhysicalRequest(paymentIds![0]!)) {
         const answer = await askConfirmation({
-          title: 'Cetak Salinan Struk?',
-          description: 'Lanjut hanya jika cetakan terakhir untuk pembayaran ini benar-benar sudah keluar dan antrean printer kosong. Jangan pilih salinan jika hasil sebelumnya belum pasti.',
-          confirmLabel: 'Cetak Salinan',
+          title: 'Cetak Struk',
+          description: 'Jika struk belum keluar, ulangi permintaan yang sama. Jika struk terakhir sudah keluar dan antrean printer kosong, pilih cetak salinan.',
+          confirmLabel: 'Ulangi Permintaan',
+          alternativeLabel: 'Cetak Salinan',
           cancelLabel: 'Batal',
         });
         if (answer === null) return;
+        if (answer === 'alternative') {
+          const confirmed = await askConfirmation({
+            title: 'Konfirmasi Cetak Ulang',
+            description: 'Pastikan cetakan terakhir pembayaran ini sudah keluar dan antrean printer kosong. Salinan baru memakai nomor cetak berikutnya.',
+            confirmLabel: 'Cetak Salinan',
+            cancelLabel: 'Batal',
+          });
+          if (confirmed === null) return;
+          copy = true;
+        }
       }
       setBusy(true);
       setError('');
@@ -46,7 +57,7 @@ function ReceiptAction({ paymentIds, transactionNumber, label, allowCopy = false
         const ids = transactionNumber ? await receiptPaymentIds(transactionNumber) : paymentIds ?? [];
         if (copy) await openPos58OfficialCopy(ids[0]!, folder, true);
         else await openPos58OfficialPrint(ids, folder);
-        setNotice('Paket struk resmi diunduh. Periksa hasil fisik dan antrean. Untuk paket kedaluwarsa yang dipastikan belum dikirim, gunakan Cetak Struk pada tab ini untuk mengulang permintaan yang sama. Cetak Salinan hanya setelah cetakan terakhir keluar.');
+        setNotice('Paket struk resmi diunduh. Periksa hasil fisik dan antrean. Jika belum keluar, klik Cetak Struk pada tab ini dan pilih Ulangi Permintaan.');
         return;
       }
       if (import.meta.env['VITE_POS58_OFFICIAL_PREVIEW_ENABLED'] === 'true') {
@@ -73,9 +84,6 @@ function ReceiptAction({ paymentIds, transactionNumber, label, allowCopy = false
     <Button type="button" variant="outline" size="sm" disabled={busy || (!transactionNumber && !paymentIds?.length)} onClick={() => void print()}>
       <Printer className="size-4" />{busy ? 'Menyiapkan…' : label}
     </Button>
-    {canCopy && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void print(true)}>
-      <Printer className="size-4" />Cetak Salinan
-    </Button>}
     {error && <span role="alert" className="text-xs text-destructive">{error}</span>}
     {notice && <span role="status" className="text-xs">{notice}</span>}
   </span>;

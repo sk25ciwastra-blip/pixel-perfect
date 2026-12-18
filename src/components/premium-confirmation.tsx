@@ -10,6 +10,7 @@ type RequestOptions = {
   cancelLabel?: string;
   danger?: boolean;
   reasonRequired?: boolean;
+  alternativeLabel?: string;
 };
 type Ask = (options: RequestOptions, signal: AbortSignal) => Promise<string | null>;
 type Pending = {
@@ -85,6 +86,7 @@ export function PremiumConfirmationProvider({ children }: { children: ReactNode 
               placeholder="Masukkan alasan untuk keperluan audit…" />
           </label>}
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2 border-t border-[#dfcdae] pt-4">
+            {options.alternativeLabel && !options.reasonRequired && <AlertDialog.Action asChild><Button type="button" variant="outline" className="col-span-2 h-auto min-h-11 whitespace-normal border-[#cdbb9a] bg-transparent px-2 text-[#30291f]" onClick={() => finish('alternative')}>{options.alternativeLabel}</Button></AlertDialog.Action>}
             <AlertDialog.Cancel asChild><Button type="button" variant="outline" className="h-auto min-h-11 whitespace-normal border-[#cdbb9a] bg-transparent px-2 text-[#30291f]">{options.cancelLabel ?? 'Batal'}</Button></AlertDialog.Cancel>
             <AlertDialog.Action asChild><Button type="button" disabled={options.reasonRequired && !reason.trim()}
               className={options.danger ? 'h-auto min-h-11 whitespace-normal border-0 bg-[#a73535] px-2 text-white hover:bg-[#8d2929]' : 'h-auto min-h-11 whitespace-normal px-2 text-[#30291f]'}
