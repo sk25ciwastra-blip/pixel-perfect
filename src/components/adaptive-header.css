@@ -1,15 +1,36 @@
 /* Shared visual treatment; no session or notification behavior here. */
 .b25-global-mobile-header {
+  padding:8px 12px;
+  padding-top:max(8px,env(safe-area-inset-top));
+}
+/* Mode HP: satu panel bergaris emas berisi logo satu baris, lonceng dan profil. */
+.b25-header-panel {
   display:grid;
   grid-template-columns:minmax(0,1fr) auto;
   align-items:center;
-  column-gap:10px;
-  padding:7px 12px;
-  padding-top:max(7px,env(safe-area-inset-top));
-  min-height:58px;
+  column-gap:8px;
+  min-height:52px;
+  padding:3px 8px 3px 10px;
+  border:1px solid color-mix(in oklab,var(--gold) 55%,transparent);
+  border-radius:16px;
+  background:color-mix(in oklab,var(--background) 70%,transparent);
 }
-.b25-header-brand { display:flex; align-items:center; justify-content:flex-start; width:100%; max-width:340px; min-width:0; }
-.b25-header-brand-img { display:block; width:100%; max-width:228px; height:auto; object-fit:contain; }
+.b25-header-brand { display:flex; align-items:center; justify-content:flex-start; width:100%; min-width:0; }
+.b25-header-brand-img { display:block; width:100%; max-width:300px; height:auto; object-fit:contain; }
+.b25-header-panel .b25-header-actions { position:relative; gap:6px; padding-left:7px; }
+.b25-header-panel .b25-header-actions > :last-child { position:relative; padding-left:7px; }
+.b25-header-panel .b25-header-actions::before,
+.b25-header-panel .b25-header-actions > :last-child::before {
+  content:""; position:absolute; left:0; top:50%; width:1px; height:26px; transform:translateY(-50%);
+  background:color-mix(in oklab,var(--gold) 45%,transparent);
+}
+.b25-header-panel .b25-header-control { border:0; background:none; box-shadow:none; backdrop-filter:none; }
+.b25-header-panel .b25-header-bell { width:38px; color:#fff; }
+.b25-header-panel .b25-header-bell > svg { width:24px; height:24px; }
+.b25-header-panel .b25-header-notice-count { top:3px; right:0; }
+.b25-header-panel .b25-header-actions-compact .b25-header-profile { width:44px; padding:0; justify-content:center; border-radius:999px; }
+.b25-header-panel .b25-header-profile > svg:last-child { display:none; }
+.b25-header-panel .b25-header-profile > :first-child { width:38px; height:38px; font-size:15px; }
 .b25-header-actions { gap:8px; }
 .b25-header-control { box-sizing:border-box; min-height:44px; border-radius:14px; box-shadow:inset 0 1px 0 color-mix(in oklab,var(--gold) 18%,transparent),0 3px 10px #0003; }
 .b25-header-control:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
