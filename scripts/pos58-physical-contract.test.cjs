@@ -579,7 +579,7 @@ test('Windows native GDI height negotiation handles exact, rounded, and fraction
 }, () => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'b25-gdi-height-'));
   try {
-    const renderer = fs.readFileSync(path.join(__dirname, 'pos58-gdi-demo.ps1'), 'utf8');
+    const renderer = fs.readFileSync(path.join(__dirname, 'pos58-gdi-demo.ps1'), 'utf8').replace(/\r\n/g, '\n');
     const start = renderer.indexOf(" -TypeDefinition @'\n") + " -TypeDefinition @'\n".length;
     const end = renderer.indexOf("\n'@", start);
     assert.ok(start > 20 && end > start);
