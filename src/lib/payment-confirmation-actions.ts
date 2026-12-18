@@ -24,7 +24,7 @@ export type ConfirmationDependencies = {
   /** Optional fast final check. When absent, retain the old full-reload guard. */
   revalidate?: (data: ConfirmationDocument) => Promise<void>;
   download: (data: ConfirmationDocument, forceSummary?: boolean) => Promise<() => void>;
-  downloadPayment?: (data: ConfirmationDocument, paymentId: string) => Promise<() => void>;
+  downloadPayment?: (data: ConfirmationDocument, paymentId: string | string[]) => Promise<() => void>;
   /** Legacy isolated-test adapter only; the production hook no longer wires JPG. */
   downloadJpg?: (data: ConfirmationDocument) => Promise<() => void>;
   reserveWhatsApp: () => ConfirmationWhatsAppWindow;
@@ -97,14 +97,15 @@ export function createPaymentConfirmationActions(deps: ConfirmationDependencies)
       return data;
     } finally { busy = false; }
   }
-  async function downloadPayment(transactionId: string,paymentId:string) {
+  async function downloadPayment(transactionId: string,paymentId:string|string[]) {
     if(!deps.downloadPayment)throw Error('Bukti riwayat belum tersedia.');
     if(busy)throw Error('Dokumen sedang disiapkan.');
     const current=generation;busy=true;
     try{
       const data=await deps.load(transactionId);
-      if(generation!==current || data.transactionId!==transactionId ||
-        data.history.filter(p=>p.id===paymentId&&p.type==='payment').length!==1)
+      const ids=typeof paymentId==='string'?[paymentId]:paymentId;
+      if(generation!==current || data.transactionId!==transactionId || ids.length<1||ids.length>2||
+        new Set(ids).size!==ids.length||ids.some(id=>data.history.filter(p=>p.id===id&&p.type==='payment').length!==1))
         throw Error('Referensi pembayaran tidak cocok atau permintaan ditutup.');
       const save=await deps.downloadPayment(data,paymentId);
       if(generation!==current)throw Error('Permintaan dokumen sudah ditutup.');
