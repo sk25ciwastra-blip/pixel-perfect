@@ -18,7 +18,7 @@ import '@/components/transaksi-warm.css';
 import { NAMA_BULAN, periodeWib, tanggalTransaksi, TRANSAKSI_PER_HALAMAN } from '@/lib/transaksi-filter';
 import { transaksiQuery, transaksiTanggalQuery, transaksiHariTetanggaQuery, tahunTransaksiQuery } from '@/lib/transaksi-query';
 import { pilihHariAwalTransaksi, tanggalHariIniWib } from '@/lib/transaksi-hari';
-import { summarizeTransactionPayments, totalVisibleTransactionPayments } from '@/lib/transaksi-payment-summary';
+import { summarizeTransactionPayments, transactionPaymentTotal, totalVisibleTransactionPayments } from '@/lib/transaksi-payment-summary';
 
 export const Route = createFileRoute('/transaksi')({
   ssr: false,
@@ -105,6 +105,10 @@ function Halaman() {
       return summarizeTransactionPayments(payments);
     },
     staleTime: 15_000,
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: 'always',
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
   const { data: tahunTersedia } = useSuspenseQuery(tahunTransaksiQuery);
   const queryClient = useQueryClient();
@@ -128,7 +132,11 @@ function Halaman() {
       void queryClient.invalidateQueries({ queryKey: ['metode-transaksi-daftar'] });
     }).on('postgres_changes', { event: '*', schema: 'public', table: 'payments' }, () => {
       void queryClient.invalidateQueries({ queryKey: ['metode-transaksi-daftar'] });
-    }).subscribe();
+    }).subscribe(status => {
+      if (status === 'SUBSCRIBED') {
+        void queryClient.invalidateQueries({ queryKey: ['metode-transaksi-daftar'] });
+      }
+    });
     return () => { void supabase.removeChannel(channel); };
   }, [queryClient]);
   const ubah = (values: Partial<typeof filter>) => void navigate({ search: prev => ({ ...prev, ...values, halaman: values.halaman ?? 1 }) });
@@ -151,6 +159,9 @@ function Halaman() {
   const metode = (id: string) => metodePembayaran.isSuccess
     ? metodePembayaran.data[id]?.label ?? 'Belum tercatat'
     : metodePembayaran.isError ? 'Belum tersedia' : 'Memuat…';
+  const nominalPembayaran = (id: string) => metodePembayaran.isSuccess
+    ? rupiah(transactionPaymentTotal(id, metodePembayaran.data))
+    : metodePembayaran.isError ? '—' : 'Memuat…';
   const totalPembayaranTampil = metodePembayaran.isSuccess
     ? totalVisibleTransactionPayments(pageIds, metodePembayaran.data)
     : null;
@@ -253,7 +264,7 @@ function Halaman() {
                 <td><time className="tx-time" dateTime={waktuMasuk ?? undefined} title={waktuMasuk ?? 'Belum ada waktu Check-in'}><strong>{jam(waktuMasuk)}</strong><small>{tanggalSingkatWib(waktuMasuk)}{!tr.started_at && waktuMasuk ? ' · Jadwal' : ''}</small></time></td>
                 <td><time className="tx-time" dateTime={waktuKeluar ?? undefined} title={waktuKeluar ?? 'Belum ada waktu Check-out'}><strong>{jam(waktuKeluar)}</strong><small>{tanggalSingkatWib(waktuKeluar)}{!tr.checked_out_at && waktuKeluar ? ' · Jadwal' : ''}</small></time></td>
                 <td><span className="tx-payment-method" title={metode(tr.id)}>{metode(tr.id)}</span></td>
-                <td><strong className="tx-amount tabular-nums">{tr.price_snapshot === null ? '—' : rupiah(Number(tr.price_snapshot))}</strong></td>
+                <td><strong className="tx-amount tabular-nums" title="Total pembayaran tercatat untuk ID ini">{nominalPembayaran(tr.id)}</strong></td>
                 <td><span className="tx-status-pill" data-status={tr.status}><i aria-hidden="true"/>{labels[tr.status]}</span></td>
                 <td>
                   <div className="tx-actions" role="group" aria-label={'Aksi transaksi ' + tr.transaction_number}>
@@ -296,7 +307,7 @@ function Halaman() {
             {totalPembayaranTampil.transfer > 0 && <div className="tx-payments-summary-metric tx-payments-transfer"><span>TRANSFER</span><strong>{rupiah(totalPembayaranTampil.transfer)}</strong></div>}
             <div className="tx-payments-summary-metric tx-payments-grand"><span>TOTAL</span><strong>{rupiah(totalPembayaranTampil.total)}</strong></div>
           </div>}
-      <p className="tx-payments-summary-note">Berdasarkan pembayaran tercatat (termasuk DP dan pelunasan) untuk transaksi pada halaman ini. Bukan total kas berdasarkan tanggal atau sesi pembayaran.</p>
+      <p className="tx-payments-summary-note">Mencakup DP, pelunasan dan seluruh pembayaran tambahan pada ID transaksi di halaman ini. Bukan total kas berdasarkan tanggal atau sesi pembayaran.</p>
     </section>}
     {pages > 1 && <footer className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground"><span>{data.total ? `${(data.halaman - 1) * 20 + 1}–${Math.min(data.halaman * 20, data.total)} dari ${data.total} transaksi` : '0 transaksi'} · 20 per halaman</span>{paginasi(true)}</footer>}
     {detail && <DetailTransaksi transactionId={detail} onClose={() => setDetail(null)} onDeleted={() => refreshSetelahHapus(detail)} />}
