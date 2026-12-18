@@ -176,7 +176,7 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
   if(data.totals.credit>0)totals.push(['Kelebihan bayar',data.totals.credit]);
   const rows=Math.max(charges.length,totals.length);
   const totalH=rows*13+12;
-  need(totalH+44);
+  need(totalH+44+(summary?13:0));
   rect(x,y-totalH,usable,totalH);
   for(let i=0;i<rows;i++){
     const at=y-12-i*13;
@@ -198,10 +198,11 @@ export async function generatePaymentConfirmationPdf(data: PaymentConfirmation, 
   rect(statusLeft,y-36,statusW,28,white,stampColor);
   rect(statusLeft+2,y-34,statusW-4,24,white,stampColor);
   draw(status,statusLeft+(statusW-bold.widthOfTextAtSize(status,13))/2,y-26,13,bold,stampColor);y-=44;
+  // Keep the summary disclaimer with its totals, not on an isolated page.
+  if(summary){draw('Ringkasan seluruh transaksi. Bukan bukti penerimaan uang baru.',x,y-10,9,font,muted);y-=13;}
   // Payment references are retained in the document, on continuation pages when required.
   const refs=data.history.map(h=>h.id).join(' / ');
   if(refs){const lines=wrap('Ref: '+refs,usable,8);for(const t of lines){need(12);draw(t,x,y-10,8,font,muted);y-=12;}}
-  if(summary){need(13);draw('Ringkasan seluruh transaksi. Bukan bukti penerimaan uang baru.',x,y-10,9,font,muted);y-=13;}
   for(let i=0;i<pages.length;i++){
     page=pages[i]!;rule(64,accent);
     const fields: [string,string][]=[['Alamat','Jl. Baturaden Raya No. 25, Ciwastra - Kota Bandung'],[CONFIRMATION_WHATSAPP_LABEL,CONFIRMATION_RESERVATION_WHATSAPP],[CONFIRMATION_FEEDBACK_LABEL,CONFIRMATION_EMAIL]];
