@@ -43,12 +43,15 @@ mock.module('../src/lib/payment-confirmation-assets',()=>({loadConfirmationPdfAs
 const validIds=(ids:string[])=>ids.length===1?ids:[];
 mock.module('../src/lib/extra-guest-receipt',()=>({extraGuestPaymentIds:validIds}));
 mock.module('../src/lib/stay-time-receipt',()=>({stayTimePaymentIds:validIds}));
-async function save(name:string,bytes:Uint8Array,width:number,height:number){
+async function save(name:string,bytes:Uint8Array,width:number,height:number,allowContinuation=false){
  const pdf=await PDFDocument.load(bytes);
- expect(pdf.getPageCount()).toBe(1);
- expect(pdf.getPage(0).getWidth()).toBeCloseTo(width*72/25.4,2);
- expect(pdf.getPage(0).getHeight()).toBeCloseTo(height*72/25.4,2);
- expect(pdf.getPage(0).node.Resources()?.toString()).toContain('XObject');
+ if(allowContinuation)expect(pdf.getPageCount()).toBeGreaterThanOrEqual(1);
+ else expect(pdf.getPageCount()).toBe(1);
+ for(const page of pdf.getPages()){
+  expect(page.getWidth()).toBeCloseTo(width*72/25.4,2);
+  expect(page.getHeight()).toBeCloseTo(height*72/25.4,2);
+  expect(page.node.Resources()?.toString()).toContain('XObject');
+ }
  writeFileSync(dir+'/'+name,bytes);
 }
 test('generate nine actual mixed landscape and portrait payment PDF previews (synthetic ledger)',async()=>{
@@ -68,7 +71,7 @@ test('generate nine actual mixed landscape and portrait payment PDF previews (sy
   const data=buildPaymentConfirmation(input);
   const filename=confirmationDownloadFilename(data,'pdf',summary);
   expect(filename).toBe(kind+'-DEWI-7890-BTRDTRX-000025.pdf');
-  await save(filename,await generatePaymentConfirmationPdf(data,logoPng,fontBytes,summary),summary?297:210,summary?210:148);
+  await save(filename,await generatePaymentConfirmationPdf(data,logoPng,fontBytes,summary),210,148,summary);
  }
  const create=URL.createObjectURL;
  const revoke=URL.revokeObjectURL;

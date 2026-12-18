@@ -22,7 +22,8 @@ assert.ok(confirmation.includes('batasCheckoutTransaksi(t, input.package.time_mo
 assert.ok(confirmation.includes("value !== 'Not available'"), 'Use real missing-time sentinel');
 assert.ok(confirmation.includes('tersedia(times.checkoutDeadline) ? times.checkoutDeadline : times.scheduledCheckOut'));
 assert.ok(pdf.includes('confirmationStayDisplayTimes(data.times)'));
-assert.ok(pdf.includes('when(stayTimes.checkOut)'));
+assert.ok(pdf.includes('stayTimes.checkOut===\'Not available\'?\'—\':stayTimes.checkOut')); // A5 summary separates official date and time
+assert.ok(pdf.includes('masterWibParts(v)'));
 assert.ok(pdf.includes("stayTimes.actualCheckOut ? 'Check-out Aktual (Check-out Actual)' : 'Batas Check-out (Check-out Due)'"), 'Correctly distinguish due from actual');
 assert.ok(!pdf.includes("actualCheckOut !== '-'"), 'Old false nonempty checkout branch must be removed');
 assert.ok(jpg.includes('confirmationPdfToJpg'), 'JPG remains derived from corrected PDF');
