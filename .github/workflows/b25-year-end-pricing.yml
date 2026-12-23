@@ -1,0 +1,38 @@
+name: B25 Year End Pricing
+on:
+  pull_request:
+    paths:
+      - 'src/lib/year-end-pricing.ts'
+      - 'src/components/formulir-pemesanan.tsx'
+      - 'src/routes/booking.tsx'
+      - 'src/lib/booking-quote.ts'
+      - 'drizzle/migrations/0032_year_end_pricing_2026.sql'
+      - 'scripts/year-end-pricing*'
+      - '.github/workflows/b25-year-end-pricing.yml'
+jobs:
+  rates:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test scripts/year-end-pricing.test.mjs
+      - name: SQL pricing and boundary matrix
+        env:
+          PGPASSWORD: fixture-only
+        run: |
+          sed '/^--> statement-breakpoint/,$d' drizzle/migrations/0032_year_end_pricing_2026.sql > /tmp/b25-year-end-helper.sql
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f scripts/year-end-pricing.sql
