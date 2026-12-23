@@ -16,7 +16,7 @@ export function isNewYearPricing(start: string | number | null | undefined): boo
   return Number.isFinite(instant) && instant >= NY_START && instant < NY_END;
 }
 export function yearEndRoomPrice(durationMinutes: number | undefined, group: string, start: string | number | null | undefined, regularPrice: number): number {
-  const groupIndex = group === 'standard' ? 0 : group === 'superior' ? 1 : group === 'deluxe' ? 2 : -1;
-  if (!isNewYearPricing(start) || durationMinutes == null || groupIndex < 0) return regularPrice;
+  const groupIndex = group === 'standard' ? 0 : group === 'superior' ? 1 : group === 'deluxe' ? 2 : undefined;
+  if (!isNewYearPricing(start) || durationMinutes == null || groupIndex === undefined) return regularPrice;
   return rates[durationMinutes]?.[groupIndex] ?? regularPrice;
 }
