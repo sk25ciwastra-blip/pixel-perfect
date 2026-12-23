@@ -19,7 +19,8 @@ try{
   await page.screenshot({path:dir+'/summary-'+size.width+'.png',fullPage:true});
   await page.getByRole('button',{name:'Lihat Rincian'}).first().click();
   assert.equal(await page.getByRole('heading',{name:'Riwayat Komisi Harian'}).count(),1);
-  assert.equal(await page.getByRole('columnheader',{name:/Komisi A/}).count(),1);
+  await page.getByRole('columnheader',{name:/Komisi A/i}).waitFor();
+  assert.equal(await page.getByRole('columnheader',{name:/Komisi A/i}).count(),1);
   await page.getByRole('button',{name:'Lihat',exact:true}).first().click();
   assert.equal(await page.locator('.kk-expanded').count(),1);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'history wrapper overflows viewport');

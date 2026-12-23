@@ -975,7 +975,7 @@ function HalamanKeuangan() {
         </section>
       )}
       {tab === 'Pengeluaran' && <RiwayatPengeluaranKeuangan isTraining={isTraining} position={posisiKode} />}
-      {tab !== 'Ringkasan' && tab !== 'Komisi' && tab !== 'Kinerja Karyawan' && tab !== 'Pengeluaran' && (
+      {tab !== 'Ringkasan' && tab !== 'Komisi' && tab !== 'Pengeluaran' && tab !== 'Kinerja Karyawan' && (
       <div className="kf-grille kf-focus">
         {(tab === 'Sesi Kas' || tab === 'Arus Kas') && <div className="kf-colonne">
           {selectedSession && tab === 'Sesi Kas' && (
