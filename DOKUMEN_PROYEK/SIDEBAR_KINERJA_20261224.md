@@ -19,3 +19,5 @@ Owner menyetujui menu kelompok Utama, Operasional, Manajemen, Sistem, serta Kine
 
 ## Peninjauan ulang Owner — 24 Desember
 Owner memilih ukuran font sebelumnya sesudah membandingkan preview. Kembalikan CSS sidebar tepat ke versi #492: menu 0.84rem (~13.44px), judul kelompok 10px. Pertahankan semua struktur, akses, fungsi, serta tes ukuran dan no-scroll. Tidak mengubah Cloud atau publish.
+
+- PR #494 merged `ec9fa424f3dc2f6620668b4f4a6f92143dbd85cd`; 22/22 CI SUCCESS; browser run 51453098056 PASS. Lovable source sync ready verified. Tidak ada publish; Owner review preview berikutnya.
