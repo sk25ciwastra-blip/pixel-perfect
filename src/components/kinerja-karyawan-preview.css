@@ -20,11 +20,6 @@
 .kk-kpis strong{font-size:clamp(17px,1.7vw,26px);font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
 .kk-kpis small,.kk-metrics small,.kk-commission small{font-size:12px;color:var(--premium-muted);line-height:1.4;}
 .kk-charts{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr));}
-.kk-bar-row{margin:10px 0;display:grid;gap:6px;}
-.kk-bar-row>div:first-child{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;}
-.kk-bar-row strong{font-variant-numeric:tabular-nums;}
-.kk-track{height:13px;border-radius:6px;overflow:hidden;background:var(--premium-highlight);}
-.kk-track>div{height:100%;border-radius:6px;}
 .kk-staff{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
 .kk-card{display:flex;flex-direction:column;gap:12px;}
 .kk-person{display:flex;align-items:center;gap:10px;min-width:0;}
@@ -57,4 +52,54 @@
   .kk-preview .kk-controls{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:10px;padding:12px;}
   .kk-preview .kk-controls label{display:flex;flex-direction:row;flex-wrap:wrap;align-content:start;justify-content:flex-start;gap:5px;min-height:0;}
   .kk-preview .kk-controls .kk-status{margin:0;justify-items:start;gap:4px;}
+}
+
+/* Dashboard-inspired chart plotted on a linear rupiah axis; theme stays Finance. */
+.kk-dashboard-chart{display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px;margin:18px 0 4px;}
+.kk-chart-axis{height:150px;display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:var(--premium-muted);text-align:right;transform:translateY(-6px);}
+.kk-chart-plot{min-width:0;}
+.kk-chart-bars{height:150px;position:relative;display:flex;gap:12px;align-items:end;}
+.kk-chart-bars>i{position:absolute;left:0;right:0;border-top:1px dashed var(--premium-line);pointer-events:none;}
+.kk-chart-column{display:flex;height:100%;flex:1;min-width:0;justify-content:center;align-items:end;position:relative;}
+.kk-chart-bar{width:100%;max-width:50px;border-radius:6px 6px 0 0;box-shadow:0 0 10px -4px var(--gold);transition:height .3s;}
+.kk-chart-labels{display:flex;gap:12px;text-align:center;margin-top:9px;}
+.kk-chart-labels>div{flex:1;min-width:0;display:grid;gap:4px;font-size:11px;overflow-wrap:anywhere;}
+.kk-chart-labels strong{font-size:12px;font-variant-numeric:tabular-nums;}
+.kk-person p{margin:2px 0;color:var(--premium-muted);font-size:12px;}
+.kk-portrait{display:block;width:62px;height:62px;flex:none;border:2px solid var(--premium-line);border-radius:10px;background-size:768% auto;background-repeat:no-repeat;background-color:var(--premium-highlight);box-shadow:var(--finance-paper-relief);}
+.kk-portrait-a{background-position:60.6% 11%;}
+.kk-portrait-b{background-position:76% 17.6%;}
+.kk-portrait-c{background-position:91.3% 17.6%;}
+.kk-employee-id{font-family:ui-monospace,monospace;font-size:11px;color:var(--premium-ink);font-weight:600;letter-spacing:.02em;}
+/* Portal dialog is intentionally independent of ancestor Finance CSS selectors. */
+.kk-detail-dialog{display:flex!important;flex-direction:column;gap:0!important;padding:0!important;width:min(960px,calc(100vw - 24px))!important;max-width:960px!important;max-height:calc(100dvh - 24px);border:1px solid #cbb78c!important;border-radius:14px!important;overflow:hidden;color:#27221b;background:#fcf8ee!important;font-family:var(--font-sans);box-shadow:0 20px 70px #0008;}
+.kk-detail-header{flex:none;padding:17px 20px;background:linear-gradient(135deg,#23211d,#10100f);color:#fff;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;}
+.kk-detail-header h2{font-size:21px;font-weight:700;line-height:1.3;}
+.kk-detail-header p{font-size:12px;color:#efdbad;margin-top:5px;}
+.kk-close{border:1px solid #a58b55;border-radius:7px;color:#f4e6c3;width:32px;height:32px;flex:none;cursor:pointer;}
+.kk-detail-body{overflow:auto;min-height:0;overscroll-behavior:contain;display:grid;gap:12px;padding:16px;}
+.kk-detail-identity{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.kk-detail-identity h3{font-weight:700;font-size:17px;}
+.kk-detail-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;}
+.kk-detail-kpis>div{display:grid;gap:5px;border:1px solid #dccbae;border-radius:8px;padding:11px;background:linear-gradient(130deg,#fffdf5,#f2e6ce);}
+.kk-detail-kpis span{font-size:12px;color:#615646;font-weight:600;}
+.kk-detail-kpis strong{font-size:19px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
+.kk-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start;}
+.kk-detail-panel{border:1px solid #d7c7a9;border-radius:9px;padding:12px 14px;background:#fffdf7;}
+.kk-detail-panel h3{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:700;color:#3e311b;margin:0 0 9px;}
+.kk-detail-panel h3 svg{color:#a57525;flex:none;}
+.kk-detail-panel dl{margin:0;display:grid;}
+.kk-detail-panel dl>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:7px 0;border-top:1px solid #e8decc;font-size:12px;}
+.kk-detail-panel dt{min-width:0;color:#504b40;}
+.kk-detail-panel dd{margin:0;text-align:right;flex:none;font-weight:700;font-variant-numeric:tabular-nums;}
+.kk-detail-panel p,.kk-detail-footnote{font-size:12px;line-height:1.55;color:#615646;}
+.kk-detail-footer{flex:none;padding:10px 16px;border-top:1px solid #d7c7a9;display:flex;justify-content:flex-end;background:#fcf8ee;}
+.kk-detail-footer button{background:linear-gradient(135deg,#f3d58e,#be8c37);color:#292114;border:1px solid #c5a05c;font-weight:700;min-width:100px;}
+@media(max-width:600px){
+ .kk-detail-dialog{width:calc(100vw - 16px)!important;max-height:calc(100dvh - 16px);}
+ .kk-detail-header{padding:12px}.kk-detail-header h2{font-size:17px}
+ .kk-detail-body{padding:10px;gap:10px}.kk-detail-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .kk-detail-kpis strong{font-size:16px}.kk-detail-grid{grid-template-columns:minmax(0,1fr)}
+ .kk-detail-panel{padding:10px}.kk-chart-axis,.kk-chart-bars{height:128px}
+ .kk-chart-labels strong{font-size:11px}
 }
