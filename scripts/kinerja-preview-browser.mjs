@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+const {chromium}=await import(process.env.B25_PLAYWRIGHT_MODULE);
+const browser=await chromium.launch({headless:true});
+const origin='http://127.0.0.1:4187';
+const dir='test-results/kinerja-preview';
+await mkdir(dir,{recursive:true});
+try{
+ for(const size of [{width:1280,height:900},{width:390,height:844}]){
+  const page=await browser.newPage({viewport:size});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  // Deny any external network requests in the synthetic browser fixture.
+  await page.route('**/*',route=>route.request().url().startsWith(origin)?route.continue():route.abort());
+  for(let i=0;i<40;i++){try{await page.goto(origin+'/qa/kinerja-preview.html');break;}catch(e){if(i===39)throw e;await new Promise(r=>setTimeout(r,500));}}
+  await page.getByRole('heading',{name:'Kinerja Karyawan',exact:true}).waitFor();
+  assert.equal(await page.locator('.kk-card').count(),3);
+  assert.equal(await page.getByText('DATA CONTOH',{exact:true}).count(),1);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'summary overflows viewport');
+  await page.screenshot({path:dir+'/summary-'+size.width+'.png',fullPage:true});
+  await page.getByRole('button',{name:'Lihat Rincian'}).first().click();
+  assert.equal(await page.getByRole('heading',{name:'Riwayat Komisi Harian'}).count(),1);
+  assert.equal(await page.getByRole('columnheader',{name:/Komisi A/}).count(),1);
+  await page.getByRole('button',{name:'Lihat',exact:true}).first().click();
+  assert.equal(await page.locator('.kk-expanded').count(),1);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'history wrapper overflows viewport');
+  await page.screenshot({path:dir+'/history-'+size.width+'.png',fullPage:true});
+  await page.getByRole('button',{name:'Ringkasan',exact:true}).click();
+  assert.equal(await page.locator('.kk-card').count(),3);
+  await page.getByRole('combobox',{name:'Periode contoh'}).click();
+  await page.getByRole('option',{name:'Januari 2027',exact:true}).click();
+  assert.ok((await page.locator('.kk-kpis').innerText()).includes('Rp 0'));
+  await page.getByRole('button',{name:'Riwayat Komisi',exact:true}).click();
+  assert.equal(await page.getByText('Belum ada catatan untuk periode contoh ini.').count(),1);
+  assert.deepEqual(errors,[]);
+  await page.close();
+ }
+ console.log('PASS: desktop and mobile, summary/detail/period rollover, no page errors or horizontal page overflow');
+} finally {await browser.close();}
