@@ -44,9 +44,9 @@ type Mode = 'booking' | 'check_in' | 'offer';
 type DayMode = 'weekday' | 'weekend';
 type MetodePembayaran = 'Cash' | 'QRIS' | 'Transfer';
 
-function Bidang({ label, children, lebar }: { label: string; children: ReactNode; lebar?: boolean }) {
+function Bidang({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className={`ci-operational-field ${lebar ? 'sm:col-span-2' : ''}`}>
+    <label className="ci-operational-field">
       <span className="ci-operational-label">{label}</span>
       {children}
     </label>
@@ -904,7 +904,7 @@ export function FormulirPemesanan({
                   <option value="" disabled hidden>Pilih paket sesuai waktu</option>
                   {paketUrut.map(pack=><option key={pack.id} value={pack.id}>{pack.name}</option>)}
                 </PremiumSelect></Bidang>
-                {(isOffer || offer) && <Bidang label={offer ? "Jadwal Check-out" : "Estimasi Check-out"} lebar><div className={readClass} aria-readonly="true" aria-live="polite">
+                {(isOffer || offer) && <Bidang label={offer ? "Jadwal Check-out" : "Estimasi Check-out"}><div className={readClass} aria-readonly="true" aria-live="polite">
                   {typeof reservationCheckout === 'number' && Number.isFinite(reservationCheckout) ? offerWib.format(new Date(reservationCheckout)) + ' WIB' : '—'}
                 </div></Bidang>}
                 <Bidang label="Harga Kamar"><div className={readClass} aria-readonly="true">
