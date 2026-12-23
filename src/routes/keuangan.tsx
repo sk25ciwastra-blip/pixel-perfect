@@ -27,7 +27,6 @@ import { closingCommissionFigures, useFinalClosingCommission } from '@/lib/finan
 import { closingCarryLineage, ownerDepositStatusText } from '@/lib/finance-closing-carry-lineage';
 import { calculateClosingAllocation, type ClosingAllocationPriority, type ClosingRemittanceMethod } from '@/lib/finance-closing-allocation';
 import { canRequestLegacyRemittance, legacyRemittanceErrorMessage } from '@/lib/finance-legacy-remittance-ui';
-import { KinerjaKaryawanPreview } from '@/components/kinerja-karyawan-preview';
 import '@/components/keuangan.css';
 import '@/components/keuangan-tim-akses.css';
 import '@/components/keuangan-sesi-setoran-layout.css';
@@ -112,6 +111,9 @@ function Panel({ judul, sub, kanan, children }: { judul: string; sub?: string; k
 function HalamanKeuangan() {
   const { view: tab = 'Ringkasan' } = Route.useSearch();
   const navigate = useNavigate({ from: '/keuangan' });
+  // Legacy subsection URLs remain valid, with the parent tab selected.
+  const tabUtama = tab === 'Setoran' ? 'Sesi Kas' : tab === 'Arus Kas' ? 'Riwayat' : tab;
+  useEffect(() => { if(tab === 'Kinerja Karyawan') void navigate({to:'/kinerja-karyawan',replace:true}); },[tab,navigate]);
   const pilihTab = (view: KeuanganView) => {
     void navigate({ search: { view } });
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -829,12 +831,17 @@ function HalamanKeuangan() {
       <nav className="kf-tabs" aria-label="Bagian Keuangan">
         {([
           ['Ringkasan', ChartNoAxesCombined], ['Sesi Kas', Wallet], ['Pengeluaran', ArrowUpRight], ['Setoran', Upload],
-          ['Refund', RotateCcw], ['Komisi', Percent], ['Kinerja Karyawan', ChartNoAxesCombined], ['Arus Kas', ChartNoAxesCombined],
+          ['Refund', RotateCcw], ['Komisi', Percent], ['Arus Kas', ChartNoAxesCombined],
           ['Riwayat', ReceiptText], ['Closing', ClipboardCheck],
-        ] as const).filter(([label]) => (label !== 'Refund' && label !== 'Kinerja Karyawan') || isOwner).map(([label, Icon]) =>
-          <Button key={label} type="button" variant="outline" aria-pressed={tab === label}
+        ] as const).filter(([label]) => label !== 'Refund' || isOwner).filter(([label]) => label !== 'Setoran' && label !== 'Arus Kas').map(([label, Icon]) =>
+          <Button key={label} type="button" variant="outline" aria-pressed={tabUtama === label}
             onClick={() => pilihTab(label)}><Icon size={17} aria-hidden="true" />{label}</Button>)}
       </nav>
+      {tab === 'Sesi Kas' && !selectedSession && <div className="mb-3 flex justify-end"><Button type="button" variant="outline" onClick={()=>pilihTab('Setoran')}>Riwayat Setoran</Button></div>}
+      {tab === 'Arus Kas' && !selectedSession && <p role="status" className="mb-3 text-sm text-muted-foreground">Tidak ada sesi kas terpilih untuk menampilkan arus kas.</p>}
+      {tab === 'Setoran' && <div className="mb-3 flex items-center gap-3"><Button type="button" variant="outline" onClick={()=>pilihTab('Sesi Kas')}>Kembali ke Sesi Kas</Button><span className="text-sm text-muted-foreground">Sesi Kas / Setoran</span></div>}
+      {tab === 'Arus Kas' && <div className="mb-3 flex items-center gap-3"><Button type="button" variant="outline" onClick={()=>pilihTab('Riwayat')}>Kembali ke Riwayat</Button><span className="text-sm text-muted-foreground">Riwayat / Arus Kas</span></div>}
+      {tab === 'Riwayat' && <div className="mb-3 flex justify-end"><Button type="button" variant="outline" onClick={()=>pilihTab('Arus Kas')}><ChartNoAxesCombined size={16}/> Lihat Arus Kas</Button></div>}
       {needsAssistedContext && <p role="alert" className="mb-4 rounded-md bg-secondary px-3 py-2 text-sm">Pilih sesi kas OPEN melalui Bantu Sesi Aktif. Sesi tidak dialihkan otomatis.</p>}
       {isOwner && (tab === 'Sesi Kas' || tab === 'Closing') && !deposits.loading && !deposits.error &&
         deposits.rows.some(row => row.status === 'MENUNGGU_KONFIRMASI_OWNER') && (
@@ -843,7 +850,7 @@ function HalamanKeuangan() {
             <ClipboardCheck size={22} aria-hidden="true"/>
             <div>
               <h3 id="kf-owner-pending-banner-title">Setoran Menunggu Persetujuan Owner</h3>
-              <p>Closing sudah FINAL. Persetujuan dilakukan pada <strong>Setoran</strong>, setelah uang atau bukti Transfer benar-benar diterima.</p>
+              <p>Closing sudah FINAL. Persetujuan dilakukan pada <strong>Sesi Kas → Setoran</strong>, setelah uang atau bukti Transfer benar-benar diterima.</p>
             </div>
           </div>
           <div className="kf-owner-pending-banner-list">
@@ -918,7 +925,7 @@ function HalamanKeuangan() {
           <KeuanganRingkasanGrafik isTraining={isTraining}/>
         </div>
       )}
-      {tab === 'Kinerja Karyawan' && (isOwner ? <KinerjaKaryawanPreview /> : <p role="status" className="mb-4 rounded-md bg-secondary px-3 py-2 text-sm">Pratinjau Kinerja Karyawan saat ini hanya untuk peninjauan Owner.</p>)}
+      {tab === 'Kinerja Karyawan' && <p role="status">Membuka Kinerja Karyawan…</p>}
       {selectedSession && tab === 'Komisi' && (
         <section id="keuangan-komisi" className="kf-panel" data-panel="komisi" aria-label="Rincian Komisi Sesi Kas">
           <div className="kf-panel-head">
