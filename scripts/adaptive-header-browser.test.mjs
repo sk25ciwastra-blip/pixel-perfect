@@ -8,8 +8,8 @@ assert.ok(frame.includes('<AdaptiveMobileHeader>')&&frame.includes('<MenuProfil 
 assert.ok(frame.includes('selectAssistedSession')&&frame.includes('unregisterWebPushBeforeSignOut'));
 assert.ok(ui.includes('HeaderNotificationButton unread={unread} onClick={() => setOpen(true)}')&&ui.includes('markAllRead'));
 assert.ok(frame.includes('logo-baturaden-25.png.asset.json'),'desktop official logo preserved');
-assert.ok(header.includes('b25-brand-name')&&header.includes('b25-brand-homestay')&&header.includes('b25-brand-verified'));
-assert.ok(!header.includes('b25-header-brand-caption')&&header.includes('b25-brand-lodging')&&header.includes('b25-brand-divider'));
+assert.ok(header.includes('logo-baturaden-25-satu-baris.png.asset.json')&&header.includes('b25-header-brand-img'),'approved one-line mobile logo asset');
+assert.ok(!header.includes('b25-header-brand-caption'),'no management caption on mobile');
 assert.ok(readFileSync('src/routes/index.tsx','utf8').includes('db-dashboard-subtitle'));
 assert.ok(readFileSync('src/routes/index.tsx','utf8').includes('<MobileDashboardGreeting greeting='));
 await mkdir('test-results/adaptive-header',{recursive:true});
@@ -18,7 +18,7 @@ const browser=await chromium.launch({headless:true});
 try{for(const width of [320,360,375,390,430,768,1023,1024,1280,1920]){
  const page=await browser.newPage({viewport:{width,height:800},reducedMotion:'reduce'});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.route('**/*',r=>{const url=r.request().url();if(url.includes('/__l5e/assets-v1/'))return r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="900" height="287"><rect width="900" height="287" fill="#101010"/><text x="20" y="120" fill="white" font-size="90">Baturaden 25</text><text x="20" y="235" fill="#d4af37" font-size="90">Homestay</text></svg>'});return url.startsWith(origin)?r.continue():r.abort();});
+ await page.route('**/*',r=>{const url=r.request().url();if(url.includes('/__l5e/assets-v1/'))return r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="1803" height="184"><rect width="1803" height="184" fill="#101010"/><text x="20" y="125" fill="white" font-size="110">Baturaden 25 Homestay</text></svg>'});return url.startsWith(origin)?r.continue():r.abort();});
  try{
   await page.goto(origin+'/qa/adaptive-header.html');
   const bell=page.getByRole('button',{name:'Pusat notifikasi, 125 belum dibaca'}),profile=page.getByRole('button',{name:'Menu profil'});
@@ -28,33 +28,14 @@ try{for(const width of [320,360,375,390,430,768,1023,1024,1280,1920]){
   assert.ok(b.x+b.width<=p.x+1&&p.x+p.width<=width+1,'buttons fit');
   const many=bell.locator('.b25-header-notice-many');
   if(width<1024){
-   await page.locator('.b25-header-brand[data-brand-fitted="true"]').waitFor();
-   await page.evaluate(()=>document.fonts.ready);
-   const logo=page.locator('.b25-header-logo'),l=await logo.boundingBox();
-   const brand=await page.locator('.b25-header-brand').boundingBox(),lockup=await page.locator('.b25-header-lockup').boundingBox(),pin=await page.locator('.b25-brand-lodging').boundingBox(),divider=await page.locator('.b25-brand-divider').boundingBox();
-   assert.ok(l&&brand&&lockup&&pin&&divider);
-   assert.ok(Math.abs(brand.height-b.height)<2&&Math.abs(brand.y-b.y)<2,'brand block aligned');
-   assert.ok(Math.abs(lockup.x-brand.x)<1,'lockup begins at left edge');
-   assert.ok(pin.width>=15.9&&pin.width<=28.1&&divider.height<=24.1&&divider.height<pin.height,'responsive pin and shorter divider');
-   assert.ok(pin.x+pin.width<=divider.x+1&&divider.x+divider.width<=l.x+1,'pin divider wordmark order');
-   assert.ok(l.x+l.width<=b.x-3,`wordmark leaves space before bell at ${width}px: end=${l.x+l.width}, bell=${b.x}`);
-   assert.ok(Math.abs(pin.y+pin.height/2-l.y-l.height/2)<1&&Math.abs(divider.y+divider.height/2-l.y-l.height/2)<1,'all vertically centered');
+   const logo=page.locator('.b25-header-brand-img');await logo.waitFor();
+   const l=await logo.boundingBox(),brand=await page.locator('.b25-header-brand').boundingBox();
+   assert.ok(l&&brand&&l.width>0&&l.height>0&&l.width<=301,'mobile one-line image fits');
+   assert.equal(await logo.getAttribute('alt'),'Baturaden 25 Homestay');
+   assert.equal(await logo.getAttribute('width'),'1803');assert.equal(await logo.getAttribute('height'),'184');
+   assert.ok(l.x>=brand.x-1&&l.x+l.width<=b.x-3,'logo leaves space before controls');
+   assert.ok(Math.abs(l.y+l.height/2-b.y-b.height/2)<2,'logo and controls vertically centered');
    assert.equal(await page.getByText('MANAJEMEN',{exact:true}).count(),0);
-   assert.equal(await page.locator('.b25-brand-lodging').evaluate(e=>getComputedStyle(e).color),'rgb(242, 242, 239)');
-   assert.equal(await logo.locator('.b25-brand-name').evaluate(e=>getComputedStyle(e).color),'rgb(242, 242, 239)');
-   assert.equal(await logo.locator('.b25-brand-homestay').evaluate(e=>getComputedStyle(e).color),'rgb(233, 198, 118)');
-   assert.ok(await logo.locator('.b25-brand-name').evaluate(e=>getComputedStyle(e).textShadow!=='none'),'white dimensional finish');
-   assert.ok(await logo.locator('.b25-brand-homestay').evaluate(e=>{const s=getComputedStyle(e);return s.backgroundImage.includes('rgb(240, 208, 138)')&&s.backgroundImage.includes('rgb(226, 191, 111)')&&s.backgroundClip==='text'&&s.filter!=='none';}),'reference gold gradient and depth');
-   assert.ok(await logo.locator('.b25-brand-divider').count()===0,'divider remains outside wordmark');
-   assert.ok(await page.locator('.b25-brand-divider').evaluate(e=>getComputedStyle(e).backgroundImage.includes('rgb(240, 208, 138)')),'divider uses reference palette');
-   assert.ok(await logo.locator('.b25-brand-badge-face').evaluate(e=>{const fill=e.getAttribute('fill');const id=fill?.match(/^url\(#(.+)\)$/)?.[1];const gradient=id&&document.getElementById(id);return !!gradient&&gradient.querySelectorAll('stop').length===3&&getComputedStyle(gradient.querySelector('stop')).stopColor==='rgb(240, 208, 138)'&&e.getAttribute('d').startsWith('M12 1C13.4');}),'rounded reference badge with resolved shared gradient');
-   assert.ok(await logo.locator('.b25-brand-verified').evaluate(e=>getComputedStyle(e).filter!=='none'),'dimensional mark');
-   assert.ok(await logo.evaluate(e=>{const [a,b,c]=[...e.children].map(x=>x.getBoundingClientRect());const bounds=e.getBoundingClientRect();return a.x>=bounds.x-1&&a.right<=b.x+1&&b.right<=c.x+1&&c.right<=bounds.right+1&&Math.abs(a.y-b.y)<1;}),'wordmark stays on a single line');
-   const fontSize=await logo.evaluate(e=>parseFloat(getComputedStyle(e).fontSize));
-   assert.ok(fontSize>=9&&fontSize<=20.25,`responsive font at ${width}px: ${fontSize}`);
-   if(width>=768)assert.ok(fontSize>=19.5,'larger wordmark when space permits');
-   if(fontSize<19.5&&width>=360){const remaining=b.x-10-l.x-l.width;assert.ok(remaining<=8,`reduced font uses available space at ${width}px: ${remaining}`);}
-   if(width===430){await page.setViewportSize({width:320,height:800});await page.waitForFunction(()=>{const logo=document.querySelector('.b25-header-logo'),bell=document.querySelector('.b25-global-mobile-header .b25-header-bell');return logo&&bell&&logo.getBoundingClientRect().right<=bell.getBoundingClientRect().left-3;});await page.setViewportSize({width,height:800});await page.waitForFunction(()=>{const logo=document.querySelector('.b25-header-logo');return logo&&parseFloat(getComputedStyle(logo).fontSize)>14;});}
    assert.ok(!(await many.locator('span').isVisible()),'mobile overflow uses dot');
    assert.ok(!(await profile.getByText('Resepsionis',{exact:true}).isVisible()));
    assert.ok((await page.locator('.b25-global-mobile-header').boundingBox()).height<=80);
