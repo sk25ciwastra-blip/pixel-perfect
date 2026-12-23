@@ -42,7 +42,7 @@ export function KinerjaKaryawanPreview() {
       <div className="kk-title"><span className="kk-icon"><TrendingUp size={24} aria-hidden="true"/></span><div><h2>Kinerja Karyawan</h2><p>Produktivitas dan akumulasi komisi bulanan</p></div></div>
       <span className="kk-preview-label"><Info size={14}/> DATA CONTOH</span>
     </div>
-    <p className="kk-note" role="note">Pratinjau desain untuk Owner. Angka, tanggal dan nama di bawah adalah simulasi; bukan transaksi, absensi atau komisi sebenarnya.</p>
+    <p className="kk-note" role="note">Pratinjau desain. Angka, tanggal dan nama di bawah adalah simulasi; bukan transaksi, absensi atau komisi sebenarnya.</p>
     <div className="kk-controls">
       <label><CalendarDays size={16}/> Periode
         <PremiumSelect aria-label="Periode contoh" value={period} onChange={e=>selectPeriod(e.target.value)}>
@@ -73,7 +73,7 @@ export function KinerjaKaryawanPreview() {
       </div>
       <div className="kk-staff">
         {shown.map(s=>{const recent=last?.[s.id];return <article className="kk-paper kk-card" key={s.id}>
-          <div className="kk-person"><span className="kk-icon" style={{color:s.color}}>{s.id==='c'?<Brush size={23}/>:<UserRound size={23}/>}</span><div><h3>{s.name}</h3><p>{s.role}</p></div></div>
+          <div className="kk-person"><span className="kk-icon" style={{color:s.color}}>{s.id==='c'?<Brush size={23}/>:<UserRound size={23}/>}</span><div><h3>{s.name}</h3></div></div>
           <div className="kk-metrics">{s.id==='c'?<div><span>Total pekerjaan selesai</span><strong>{angka(s.tasks)}</strong><small>+{angka(recent?.tasks??0)} pada tanggal pilihan</small></div>:<>
             <div><span>Omzet saat bekerja</span><strong>{rupiah(s.revenue)}</strong><small>+{rupiah(recent?.revenue??0)} pada tanggal pilihan</small></div>
             <div><span>Jumlah transaksi</span><strong>{angka(s.transactions)}</strong><small>+{angka(recent?.transactions??0)} pada tanggal pilihan</small></div></>}
@@ -84,13 +84,13 @@ export function KinerjaKaryawanPreview() {
       </div>
     </>:<section className="kk-paper kk-history">
       <div className="kk-history-head"><div><h3>Riwayat Komisi Harian</h3><p>Contoh susunan Riwayat Closing per karyawan</p></div><PremiumSelect aria-label="Filter karyawan" value={filter} onChange={e=>{setFilter(e.target.value as StaffId|'semua');setExpanded(null);}}><option value="semua">Semua karyawan</option>{PREVIEW_STAFF.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</PremiumSelect></div>
-      {rows.length===0?<p className="kk-empty">Belum ada catatan untuk periode contoh ini.</p>:<div className="kk-table-wrap"><table><caption className="sr-only">Catatan komisi harian simulasi</caption><thead><tr><th>Tanggal</th>{PREVIEW_STAFF.filter(s=>filter==='semua'||s.id===filter).map(s=><th key={s.id} scope="col" data-staff-column={s.id} aria-label={'Komisi '+s.id.toUpperCase()+' '+s.name} className="kk-num">{'Komisi '+s.id.toUpperCase()}<span>{s.name}</span></th>)}<th className="kk-num">Total Komisi</th><th>Status</th><th>Detail</th></tr></thead>
+      {rows.length===0?<p className="kk-empty">Belum ada catatan untuk periode contoh ini.</p>:<div className="kk-table-wrap"><table><caption className="sr-only">Catatan komisi harian simulasi</caption><thead><tr><th>Tanggal</th>{PREVIEW_STAFF.filter(s=>filter==='semua'||s.id===filter).map(s=><th key={s.id} scope="col" data-staff-column={s.id} aria-label={'Komisi '+s.id.toUpperCase()+' '+s.name} className="kk-num">{'Komisi '+s.id.toUpperCase()}<span>{s.name}</span></th>)}{filter==='semua'&&<th className="kk-num">Total Komisi</th>}<th>Status</th><th>Detail</th></tr></thead>
       <tbody>{[...rows].reverse().map(row=><HistoryRows key={row.date} row={row} filter={filter} expanded={expanded===row.date} toggle={()=>setExpanded(expanded===row.date?null:row.date)}/>)}</tbody></table></div>}
     </section>}
   </section>;
 }
 function HistoryRows({row,filter,expanded,toggle}:{row:ReturnType<typeof previewDays>[number];filter:StaffId|'semua';expanded:boolean;toggle:()=>void}) {
   const people=PREVIEW_STAFF.filter(s=>filter==='semua'||s.id===filter);
-  return <><tr><td>{labelDate(row.date)}</td>{people.map(s=><td key={s.id} className="kk-num">{row.status==='FINAL'?rupiah(row[s.id].commission):'—'}</td>)}<td className="kk-num"><strong>{row.status==='FINAL'?rupiah(previewCommission(row)):'—'}</strong></td><td><span className="kk-tag" data-final={row.status==='FINAL'}>{row.status}</span></td><td><button type="button" className="kk-row-btn" aria-expanded={expanded} onClick={toggle}>{expanded?'Tutup':'Lihat'}</button></td></tr>
-  {expanded&&<tr className="kk-expanded"><td colSpan={people.length+4}><div>{people.map(s=><section key={s.id}><strong>{s.name}</strong>{s.id==='c'?<span>{angka(row[s.id].tasks)} pekerjaan selesai</span>:<><span>{rupiah(row[s.id].revenue)} omzet</span><span>{angka(row[s.id].transactions)} transaksi</span></>}</section>)}</div></td></tr>}</>;
+  return <><tr><td>{labelDate(row.date)}</td>{people.map(s=><td key={s.id} className="kk-num">{row.status==='FINAL'?rupiah(row[s.id].commission):'—'}</td>)}{filter==='semua'&&<td className="kk-num"><strong>{row.status==='FINAL'?rupiah(previewCommission(row)):'—'}</strong></td>}<td><span className="kk-tag" data-final={row.status==='FINAL'}>{row.status}</span></td><td><button type="button" className="kk-row-btn" aria-expanded={expanded} onClick={toggle}>{expanded?'Tutup':'Lihat'}</button></td></tr>
+  {expanded&&<tr className="kk-expanded"><td colSpan={people.length+(filter==='semua'?4:3)}><div>{people.map(s=><section key={s.id}><strong>{s.name}</strong>{s.id==='c'?<span>{angka(row[s.id].tasks)} pekerjaan selesai</span>:<><span>{rupiah(row[s.id].revenue)} omzet</span><span>{angka(row[s.id].transactions)} transaksi</span></>}</section>)}</div></td></tr>}</>;
 }

@@ -1,6 +1,6 @@
 import { Link, useRouterState } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { BedDouble, ClipboardList, Ellipsis, History, House, Package, Settings, X } from 'lucide-react';
+import { BedDouble, ChartNoAxesCombined, ClipboardList, Ellipsis, History, House, Package, Settings, X } from 'lucide-react';
 import '@/components/housekeeping-v2.css';
 
 /** Replaces (never stacks with) the global mobile bottom bar for Housekeeping accounts. */
@@ -37,6 +37,7 @@ export function HousekeepingMobileNav() {
       <section className="hk-v2-other-sheet" role="dialog" aria-modal="true" aria-label="Menu Housekeeping lainnya">
         <header><h2>Menu Lainnya</h2><button type="button" aria-label="Tutup menu" onClick={() => setOtherOpen(false)}><X /></button></header>
         <Link to="/housekeeping" search={{ bagian: 'perlengkapan' }} onClick={() => setOtherOpen(false)}><Package /> Perlengkapan &amp; Laporan Kendala</Link>
+        <Link to="/kinerja-karyawan" onClick={() => setOtherOpen(false)}><ChartNoAxesCombined /> Kinerja Karyawan</Link>
         <Link to="/pengaturan" onClick={() => setOtherOpen(false)}><Settings /> Pengaturan Akun</Link>
       </section>
     </div>}

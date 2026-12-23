@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'src/routes/keuangan.tsx'
+      - 'src/routes/kinerja-karyawan.tsx'
+      - 'src/components/sidebar-groups*'
+      - 'src/components/kerangka.tsx'
       - 'src/components/kinerja-karyawan-preview*'
       - 'src/lib/kinerja-karyawan-preview.ts'
       - 'scripts/kinerja-preview*'
@@ -24,6 +27,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun scripts/kinerja-preview.test.ts
+      - run: bun scripts/kinerja-preview-access.test.ts
       - run: bunx tsc --noEmit
       - run: |
           mkdir -p /tmp/b25-playwright

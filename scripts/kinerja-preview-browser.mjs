@@ -23,6 +23,7 @@ try{
   await page.screenshot({path:dir+'/history-before-detail-'+size.width+'.png',fullPage:true});
   assert.equal(await headers.count(),1,await page.locator('.kk-history').innerText());
   assert.match(await headers.innerText(),/Komisi\s*A/i);
+  assert.equal(await page.locator('.kk-table-wrap th').filter({hasText:'Total Komisi'}).count(),0);
   await page.getByRole('button',{name:'Lihat',exact:true}).first().click();
   assert.equal(await page.locator('.kk-expanded').count(),1);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'history wrapper overflows viewport');
@@ -37,5 +38,19 @@ try{
   assert.deepEqual(errors,[]);
   await page.close();
  }
+ for(const height of [720,768,900,560]){
+  const page=await browser.newPage({viewport:{width:1280,height}});
+  await page.route('**/*',route=>route.request().url().startsWith(origin)?route.continue():route.abort());
+  await page.goto(origin+'/qa/kinerja-preview.html?sidebar=1');
+  const nav=page.getByRole('navigation',{name:'Menu utama'});
+  await nav.waitFor();
+  assert.equal(await nav.getByRole('link').count(),11);
+  assert.equal(await nav.locator('section').count(),4);
+  const fit=await nav.evaluate(e=>({height:e.clientHeight,content:e.scrollHeight}));
+  if(height>=720)assert.ok(fit.content<=fit.height+1,'sidebar scroll at '+height+': '+JSON.stringify(fit));
+  await page.screenshot({path:dir+'/sidebar-'+height+'.png'});
+  await page.close();
+ }
+ console.log('PASS: sidebar 720/768/900px fits, short viewport preserves overflow fallback');
  console.log('PASS: desktop and mobile, summary/detail/period rollover, no page errors or horizontal page overflow');
 } finally {await browser.close();}

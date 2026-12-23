@@ -3,7 +3,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   LayoutGrid, BedDouble, CalendarDays, Receipt, Users, Sparkles, Wallet,
-  IdCard, Settings, MoreHorizontal, X, FileBarChart, LogOut, type LucideIcon,
+  IdCard, Settings, ChartNoAxesCombined, MoreHorizontal, X, FileBarChart, LogOut, type LucideIcon,
 } from "lucide-react";
 import { usePeran } from "@/lib/peran";
 import { canAccessSupervisorOperationalPage } from "@/lib/supervisor-routes";
@@ -21,11 +21,14 @@ import { HousekeepingMobileNav } from "@/components/housekeeping-mobile-nav";
 import { SesiKasFinalClosingGate } from "@/components/sesi-kas-final-closing-gate";
 import { LoncengNotifikasi } from "@/components/notifikasi-operasional";
 import { AdaptiveMobileHeader, MobileHeaderBrand, HeaderActions, HeaderProfileButton } from "@/components/adaptive-header";
+import { SidebarGroups } from "@/components/sidebar-groups";
+import { canViewKinerjaPreview } from "@/lib/kinerja-preview-access";
 import { unregisterWebPushBeforeSignOut } from "@/lib/notifikasi-web-push";
 
 type Menu = { ke: string; label: string; ikon: LucideIcon; ownerSaja?: boolean };
 
 function bolehAksesMenu(ke: string, peran: string, posisiKode: string | null) {
+  if (ke === "/kinerja-karyawan") return canViewKinerjaPreview(peran, posisiKode);
   if (peran === "owner") return true;
   // Semua karyawan operasional boleh mengelola password milik sendiri.
   if (ke === "/pengaturan") return Boolean(posisiKode);
@@ -54,6 +57,7 @@ const semuaMenu: Menu[] = [
   { ke: "/tamu", label: "Tamu", ikon: Users },
   { ke: "/housekeeping", label: "Housekeeping", ikon: Sparkles },
   { ke: "/keuangan", label: "Keuangan", ikon: Wallet, ownerSaja: true },
+  { ke: "/kinerja-karyawan", label: "Kinerja Karyawan", ikon: ChartNoAxesCombined },
   { ke: "/laporan", label: "Laporan", ikon: FileBarChart },
   { ke: "/karyawan", label: "Tim & Akses", ikon: IdCard, ownerSaja: true },
   { ke: "/pengaturan", label: "Pengaturan", ikon: Settings },
@@ -134,26 +138,24 @@ export function Kerangka({
       >
         <img src={gedungSate} alt="" aria-hidden="true" width={768} height={1024} className="pointer-events-none absolute inset-x-0 bottom-0 h-80 w-full object-cover object-[50%_40%] opacity-55 [mask-image:linear-gradient(to_top,black_35%,transparent)]" />
         <div className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-gold/40 via-gold/10 to-transparent" />
-        <div className="relative px-5 pb-5 pt-7"><Logo /></div>
+        <div className="b25-sidebar-brand relative px-5"><Logo /></div>
         <div className="relative mx-5 h-px bg-gradient-to-r from-transparent via-gold/35 to-transparent" />
-        <nav className="relative mt-4 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
-          {menu.map((m) => (
+        <SidebarGroups menu={menu} renderLink={(m) => (
             <Link
               key={m.ke}
               to={m.ke}
               activeOptions={{ exact: m.ke === "/" }}
               activeProps={{ className: "menu-aktif font-semibold text-gold-light" }}
               inactiveProps={{ className: "text-muted-foreground hover:bg-gold/[0.06] hover:text-foreground" }}
-              className="group relative flex items-center gap-3 rounded-xl px-3 py-2 text-[0.88rem] transition-all"
+              className="b25-sidebar-link group relative flex items-center gap-2 rounded-lg px-2 text-[0.84rem] transition-all"
             >
-              <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-transparent transition group-hover:border-gold/20 group-[.menu-aktif]:border-gold/40 group-[.menu-aktif]:bg-gold/15 group-[.menu-aktif]:text-gold-light">
+              <span className="b25-sidebar-icon grid shrink-0 place-items-center rounded-md border border-transparent transition group-hover:border-gold/20 group-[.menu-aktif]:border-gold/40 group-[.menu-aktif]:bg-gold/15 group-[.menu-aktif]:text-gold-light">
                 <m.ikon className="h-[17px] w-[17px]" strokeWidth={1.6} />
               </span>
               <span className="flex-1 truncate">{m.label}</span>
             </Link>
-          ))}
-        </nav>
-        <PengumumanSidebar />
+        )} />
+        <div className="b25-sidebar-announcement"><PengumumanSidebar /></div>
       </aside>
 
       {/* Header HP */}
@@ -228,7 +230,7 @@ export function Kerangka({
         <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setLainnya(false)}>
           <div className="absolute inset-0 bg-navy-deep/75 backdrop-blur-sm" />
           <div
-            className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-gold/30 px-4 pb-8 pt-4"
+            className="absolute inset-x-0 bottom-0 max-h-[90dvh] overflow-y-auto rounded-t-3xl border-t border-gold/30 px-4 pb-8 pt-4"
             style={{ background: "var(--sidebar-mewah)" }}
             onClick={(e) => e.stopPropagation()}
           >
