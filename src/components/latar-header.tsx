@@ -19,7 +19,7 @@ const temaHeader: Record<string, { tema: string; gambar: string; posisi: string 
   '/keuangan': { tema: 'art-deco', gambar: keuangan, posisi: 'object-[65%_60%] lg:object-[50%_60%]' },
   '/housekeeping': { tema: 'linen', gambar: housekeeping, posisi: 'object-[62%_50%] lg:object-[50%_50%]' },
   '/laporan': { tema: 'priangan', gambar: laporan, posisi: 'object-[60%_55%] lg:object-[50%_55%]' },
-  '/kinerja-karyawan': { tema: 'kinerja-tim', gambar: kinerja, posisi: 'object-[83%_45%] lg:object-[50%_43%]' },
+  '/kinerja-karyawan': { tema: 'kinerja-tim', gambar: kinerja, posisi: 'object-[83%_45%] lg:object-[50%_5%]' },
   '/karyawan': { tema: 'ukiran', gambar: tim, posisi: 'object-[65%_50%] lg:object-[50%_50%]' },
   '/pengaturan': { tema: 'pendopo', gambar: pengaturan, posisi: 'object-[60%_45%] lg:object-[50%_45%]' },
   '/paket': { tema: 'pendopo', gambar: pengaturan, posisi: 'object-[60%_45%] lg:object-[50%_45%]' },
