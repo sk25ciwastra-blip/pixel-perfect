@@ -1,3 +1,4 @@
+import { isNewYearPricing } from '@/lib/year-end-pricing';
 import { rupiah } from '@/lib/data-contoh';
 import { normalizeWhatsAppNumber } from '@/lib/whatsapp';
 
@@ -89,7 +90,7 @@ export function formatBookingQuote(draft: BookingQuoteDraft, schedule: { schedul
     `Jumlah Tamu : ${draft.guestCount} Orang`,
     '',
     '*RINCIAN PEMBAYARAN*',
-    `Harga Kamar (${draft.dayMode === 'weekday' ? 'Weekday' : 'Weekend'}) : ${rupiah(draft.roomPrice)}`,
+    `Harga Kamar (${isNewYearPricing(draft.checkIn) && /^(2 Jam|4 Jam|6 Jam|12 Jam|24 Jam|Malam|Pagi|Harian)$/i.test(packageLabel) ? 'Tahun Baru' : draft.dayMode === 'weekday' ? 'Weekday' : 'Weekend'}) : ${rupiah(draft.roomPrice)}`,
     `Biaya Tambahan : ${rupiah(draft.extraCharge)}`,
     `*Total Tagihan : ${rupiah(draft.total)}*`,
     '',
