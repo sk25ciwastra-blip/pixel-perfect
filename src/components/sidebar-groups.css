@@ -2,8 +2,8 @@
 .b25-sidebar-brand{flex:none;padding-top:18px;padding-bottom:14px}
 .b25-sidebar-groups{padding:8px 12px 8px;scrollbar-width:thin;display:flex;flex-direction:column;gap:5px}
 .b25-sidebar-group{flex:none;display:grid;gap:1px}
-.b25-sidebar-group h2{padding:2px 9px 1px;font-size:0.6875rem;line-height:15px;letter-spacing:.10em;text-transform:uppercase;color:var(--gold);font-weight:650}
-.b25-sidebar-link{min-height:34px;font-size:0.9375rem;line-height:20px;}
+.b25-sidebar-group h2{padding:2px 9px 1px;font-size:10px;line-height:15px;letter-spacing:.10em;text-transform:uppercase;color:var(--gold);font-weight:650}
+.b25-sidebar-link{min-height:34px;line-height:18px;}
 .b25-sidebar-icon{width:26px;height:26px}
 .b25-sidebar-announcement{flex:none;position:relative}
 .b25-sidebar-announcement>div{padding:8px 16px 10px}

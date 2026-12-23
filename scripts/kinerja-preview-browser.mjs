@@ -46,8 +46,8 @@ try{
   await nav.waitFor();
   assert.equal(await nav.getByRole('link').count(),11);
   assert.equal(await nav.locator('section').count(),4);
-  assert.equal(await nav.locator('.b25-sidebar-link').first().evaluate(e=>getComputedStyle(e).fontSize),'15px');
-  assert.equal(await nav.locator('h2').first().evaluate(e=>getComputedStyle(e).fontSize),'11px');
+  assert.ok(Math.abs((await nav.locator('.b25-sidebar-link').first().evaluate(e=>parseFloat(getComputedStyle(e).fontSize)))-13.44)<0.05,'original compact font');
+  assert.equal(await nav.locator('h2').first().evaluate(e=>getComputedStyle(e).fontSize),'10px');
   assert.ok(await nav.locator('.b25-sidebar-link .truncate').evaluateAll(items=>items.every(e=>e.scrollWidth<=e.clientWidth+1)),'sidebar labels fit without truncation');
   const fit=await nav.evaluate(e=>({height:e.clientHeight,content:e.scrollHeight}));
   if(height>=720)assert.ok(fit.content<=fit.height+1,'sidebar scroll at '+height+': '+JSON.stringify(fit));

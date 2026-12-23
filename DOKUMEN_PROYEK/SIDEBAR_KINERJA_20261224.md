@@ -16,3 +16,6 @@ Owner menyetujui menu kelompok Utama, Operasional, Manajemen, Sistem, serta Kine
 - Menu sidebar desktop 15px (sebelumnya 0.84rem / 13.44px); judul grup 11px (sebelumnya 10px), tetap font Plus Jakarta Sans. Tinggi baris dan mode responsif dipertahankan; uji ukuran teks, label tidak terpotong, dan tanpa scroll pada viewport desktop sintetis 720/768/900px. Tidak mengubah menu, hak akses, data keuangan, atau publish.
 
 - PR #493 merged `6cc52153785ec650b6662ae789450c537294c79b`, head `f21146736c57628231c7812eb9d82def466d389c`; 22/22 CI SUCCESS, browser run 51452215640 PASS. Lovable source sync ready verified; belum publish LIVE, Owner visual check berikutnya.
+
+## Peninjauan ulang Owner — 24 Desember
+Owner memilih ukuran font sebelumnya sesudah membandingkan preview. Kembalikan CSS sidebar tepat ke versi #492: menu 0.84rem (~13.44px), judul kelompok 10px. Pertahankan semua struktur, akses, fungsi, serta tes ukuran dan no-scroll. Tidak mengubah Cloud atau publish.
