@@ -14,6 +14,12 @@ try{
   for(let i=0;i<40;i++){try{await page.goto(origin+'/qa/kinerja-preview.html');break;}catch(e){if(i===39)throw e;await new Promise(r=>setTimeout(r,500));}}
   await page.getByRole('heading',{name:'Kinerja Karyawan',exact:true}).waitFor();
   assert.equal(await page.locator('.kk-card').count(),3);
+  assert.equal(await page.getByRole('heading',{name:'Kinerja Karyawan',exact:true}).count(),1);
+  const photo=page.locator('[data-header-tema="kinerja-tim"] img');
+  await photo.waitFor();await page.waitForFunction(()=>{const e=document.querySelector('[data-header-tema="kinerja-tim"] img');return e instanceof HTMLImageElement&&e.complete&&e.naturalWidth>0;});
+  assert.equal(await photo.evaluate(e=>e.naturalWidth),1536);
+  assert.ok((await page.locator('.kk-preview').evaluate(e=>getComputedStyle(e).fontFamily)).includes('Plus Jakarta Sans'));
+  assert.equal(await page.locator('.kk-nav button').first().evaluate(e=>getComputedStyle(e).fontSize),'13px');
   assert.equal(await page.getByText('DATA CONTOH',{exact:true}).count(),1);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'summary overflows viewport');
   await page.screenshot({path:dir+'/summary-'+size.width+'.png',fullPage:true});
