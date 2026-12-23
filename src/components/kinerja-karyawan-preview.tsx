@@ -18,7 +18,7 @@ const labelDate = (iso:string) => new Date(iso+'T00:00:00+07:00').toLocaleDateSt
 type BarItem = { name:string; value:number; color:string };
 // Dashboard-style vertical chart: grid, scaled rupiah axis and labelled columns.
 function BarChart({title,items}:{title:string;items:BarItem[]}) {
-  const max=Math.max(1,...items.map(i=>i.value));
+  const max=Math.max(1_000_000,...items.map(i=>i.value));
   const unit=10**Math.floor(Math.log10(max/4));
   const step=[1,2,5,10].map(v=>v*unit).find(v=>v>=max/4)??unit*10;
   const ticks=Array.from({length:5},(_,i)=>i*step);

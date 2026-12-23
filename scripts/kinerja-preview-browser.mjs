@@ -34,14 +34,14 @@ try{
   assert.match(await popup.innerText(),/Pencatatan pengeluaran/);
   assert.match(await popup.innerText(),/Cash · jumlah penerimaan/);
   assert.ok(await popup.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'dialog horizontal overflow');
-  await page.screenshot({path:dir+'/detail-receptionist-'+size.width+'.png'});
+  await page.screenshot({path:dir+'/detail-receptionist-'+size.width+'.png',animations:'disabled'});
   await page.keyboard.press('Escape');
   await popup.waitFor({state:'hidden'});
   await page.getByRole('button',{name:'Lihat Detail'}).last().click();
   await popup.waitFor();
   assert.match(await popup.innerText(),/Rincian pekerjaan HK/);
   assert.doesNotMatch(await popup.innerText(),/Penerimaan pembayaran/);
-  await page.screenshot({path:dir+'/detail-hk-'+size.width+'.png'});
+  await page.screenshot({path:dir+'/detail-hk-'+size.width+'.png',animations:'disabled'});
   await popup.getByRole('button',{name:'Tutup',exact:true}).click();
   await popup.waitFor({state:'hidden'});
   await page.getByRole('button',{name:'Riwayat Komisi',exact:true}).click();
