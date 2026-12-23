@@ -11,3 +11,6 @@ Owner menyetujui menu kelompok Utama, Operasional, Manajemen, Sistem, serta Kine
 - PR #492 merged `befa09a0bc8829a52edfb62a8b1cdf8e83d1f6eb`; head `8fb7f456408ee31efa2ee413d67e92675c6c4dda`. CI 51/51 SUCCESS; kinerja + sidebar synthetic browser run 51441761411: 11 menu fit pada 720/768/900px; 560px fallback. Pengujian header lama diselaraskan dengan logo HP satu baris yang sudah berlaku, tanpa mengubah source header.
 - Lovable editor ready, source sync verified pada merge SHA. Tidak ada publish LIVE, UAT akun nyata belum; data tetap simulasi.
 - Next: Owner cek Preview; finalisasi absensi dan formula komisi, belum diaktifkan.
+
+## Polesan tipografi setelah peninjauan Owner
+- Menu sidebar desktop 15px (sebelumnya 0.84rem / 13.44px); judul grup 11px (sebelumnya 10px), tetap font Plus Jakarta Sans. Tinggi baris dan mode responsif dipertahankan; uji ukuran teks, label tidak terpotong, dan tanpa scroll pada viewport desktop sintetis 720/768/900px. Tidak mengubah menu, hak akses, data keuangan, atau publish.
