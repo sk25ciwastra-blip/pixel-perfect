@@ -1,0 +1,45 @@
+name: B25 Kinerja Karyawan Preview
+on:
+  pull_request:
+    paths:
+      - 'src/routes/keuangan.tsx'
+      - 'src/components/kinerja-karyawan-preview*'
+      - 'src/lib/kinerja-karyawan-preview.ts'
+      - 'scripts/kinerja-preview*'
+      - 'qa/kinerja-preview.html'
+      - '.github/workflows/b25-kinerja-preview.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun scripts/kinerja-preview.test.ts
+      - run: bunx tsc --noEmit
+      - run: |
+          mkdir -p /tmp/b25-playwright
+          npm install --prefix /tmp/b25-playwright --no-save --package-lock=false --ignore-scripts playwright@1.56.1
+          /tmp/b25-playwright/node_modules/.bin/playwright install --with-deps chromium
+      - run: |
+          bunx vite --config scripts/ui26-browser-vite.config.mjs --host 127.0.0.1 --port 4187 --strictPort > /tmp/b25-kinerja-vite.log 2>&1 &
+      - run: node scripts/kinerja-preview-browser.mjs
+        env:
+          B25_PLAYWRIGHT_MODULE: /tmp/b25-playwright/node_modules/playwright/index.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: b25-kinerja-preview-evidence
+          path: |
+            test-results/kinerja-preview/
+            /tmp/b25-kinerja-vite.log
+          if-no-files-found: warn
+          retention-days: 7

@@ -27,6 +27,7 @@ import { closingCommissionFigures, useFinalClosingCommission } from '@/lib/finan
 import { closingCarryLineage, ownerDepositStatusText } from '@/lib/finance-closing-carry-lineage';
 import { calculateClosingAllocation, type ClosingAllocationPriority, type ClosingRemittanceMethod } from '@/lib/finance-closing-allocation';
 import { canRequestLegacyRemittance, legacyRemittanceErrorMessage } from '@/lib/finance-legacy-remittance-ui';
+import { KinerjaKaryawanPreview } from '@/components/kinerja-karyawan-preview';
 import '@/components/keuangan.css';
 import '@/components/keuangan-tim-akses.css';
 import '@/components/keuangan-sesi-setoran-layout.css';
@@ -37,7 +38,7 @@ function NomorTeks({ teks }: { teks: string }) {
   return <>{teks.split(POLA_NOMOR).map((bagian, i) => (i % 2 ? <span key={i} className="font-mono text-gold">{bagian}</span> : <span key={i}>{bagian}</span>))}</>;
 }
 
-const VIEWS = ['Ringkasan', 'Sesi Kas', 'Pengeluaran', 'Setoran', 'Refund', 'Komisi', 'Arus Kas', 'Riwayat', 'Closing'] as const;
+const VIEWS = ['Ringkasan', 'Sesi Kas', 'Pengeluaran', 'Setoran', 'Refund', 'Komisi', 'Kinerja Karyawan', 'Arus Kas', 'Riwayat', 'Closing'] as const;
 type KeuanganView = typeof VIEWS[number];
 type ClosingAllocationDetails = {
   sessionId: string;
@@ -828,9 +829,9 @@ function HalamanKeuangan() {
       <nav className="kf-tabs" aria-label="Bagian Keuangan">
         {([
           ['Ringkasan', ChartNoAxesCombined], ['Sesi Kas', Wallet], ['Pengeluaran', ArrowUpRight], ['Setoran', Upload],
-          ['Refund', RotateCcw], ['Komisi', Percent], ['Arus Kas', ChartNoAxesCombined],
+          ['Refund', RotateCcw], ['Komisi', Percent], ['Kinerja Karyawan', ChartNoAxesCombined], ['Arus Kas', ChartNoAxesCombined],
           ['Riwayat', ReceiptText], ['Closing', ClipboardCheck],
-        ] as const).filter(([label]) => label !== 'Refund' || isOwner).map(([label, Icon]) =>
+        ] as const).filter(([label]) => (label !== 'Refund' && label !== 'Kinerja Karyawan') || isOwner).map(([label, Icon]) =>
           <Button key={label} type="button" variant="outline" aria-pressed={tab === label}
             onClick={() => pilihTab(label)}><Icon size={17} aria-hidden="true" />{label}</Button>)}
       </nav>
@@ -917,6 +918,7 @@ function HalamanKeuangan() {
           <KeuanganRingkasanGrafik isTraining={isTraining}/>
         </div>
       )}
+      {tab === 'Kinerja Karyawan' && (isOwner ? <KinerjaKaryawanPreview /> : <p role="status" className="mb-4 rounded-md bg-secondary px-3 py-2 text-sm">Pratinjau Kinerja Karyawan saat ini hanya untuk peninjauan Owner.</p>)}
       {selectedSession && tab === 'Komisi' && (
         <section id="keuangan-komisi" className="kf-panel" data-panel="komisi" aria-label="Rincian Komisi Sesi Kas">
           <div className="kf-panel-head">
@@ -973,7 +975,7 @@ function HalamanKeuangan() {
         </section>
       )}
       {tab === 'Pengeluaran' && <RiwayatPengeluaranKeuangan isTraining={isTraining} position={posisiKode} />}
-      {tab !== 'Ringkasan' && tab !== 'Komisi' && tab !== 'Pengeluaran' && (
+      {tab !== 'Ringkasan' && tab !== 'Komisi' && tab !== 'Pengeluaran' && tab !== 'Kinerja Karyawan' && (
       <div className="kf-grille kf-focus">
         {(tab === 'Sesi Kas' || tab === 'Arus Kas') && <div className="kf-colonne">
           {selectedSession && tab === 'Sesi Kas' && (
