@@ -19,3 +19,8 @@ Use the supported More → Emails → Customize auth emails flow for this LIVE p
 5. The separate app welcome/security notifications are outside this activation. Their gates and unsupported event integrations remain unchanged until explicitly verified.
 
 No Lovable credit used for this GitHub preparation. Actual native registration and LIVE UAT still pending.
+
+## Verified checkpoint after merge — 24 Dec 2026 WIB
+- PR #490 merged: 83f7a8ff161fdebd002c4739334313a2fa249606; 22/22 PR workflow runs SUCCESS including Email Preparation Gate run 51415448387, native render/validation and TypeScript. GitHub test coverage is not real LIVE delivery.
+- Lovable project metadata confirmed synced to that application commit and ready. No agent message, credit expenditure, production publish, auth config/flag change or live account/data mutation was performed in this preparation.
+- Next: Owner's explicit permission for credit-spending native activation only, then separate publish/UAT decision. Existing previously published application remains in service; production delivery not verified in this preparation.
