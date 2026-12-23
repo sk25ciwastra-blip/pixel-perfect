@@ -232,6 +232,13 @@
       "when": 1798035300000,
       "tag": "0032_year_end_pricing_2026",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798038673083,
+      "tag": "0033_record_year_end_pricing_2026_activation",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,2 @@
+-- Native completion marker only: apply pending 0032_year_end_pricing_2026 unchanged.
+-- No additional schema, table, function, or data changes.
