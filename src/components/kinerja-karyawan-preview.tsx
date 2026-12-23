@@ -1,8 +1,11 @@
 import { useState } from 'react';
-import { BarChart3, CalendarDays, ClipboardCheck, Coins, Info, ReceiptText, UserRound, Brush, TrendingUp, ChevronDown } from 'lucide-react';
+import { BarChart3, CalendarDays, ClipboardCheck, Coins, Info, ReceiptText, TrendingUp, Eye, Wallet, Users, BedDouble, CalendarCheck, NotebookPen, Brush } from 'lucide-react';
 import { PremiumSelect } from '@/components/premium-select';
 import { Button } from '@/components/ui/button';
-import { PREVIEW_PERIODS, PREVIEW_STAFF, previewDays, previewTotals, previewCommission, type PreviewPeriod, type StaffId } from '@/lib/kinerja-karyawan-preview';
+import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog';
+import { posisiSkala } from '@/lib/skala-grafik';
+import teamPhoto from '@/assets/header-kinerja-karyawan.jpg';
+import { PREVIEW_PERIODS, PREVIEW_STAFF, previewDays, previewTotals, previewCommission, previewActivity, type PreviewPeriod, type StaffId } from '@/lib/kinerja-karyawan-preview';
 // Reuse the same finance presentation layer, not finance data or handlers.
 import '@/components/keuangan.css';
 import '@/components/keuangan-tim-akses.css';
@@ -13,15 +16,59 @@ const rupiah = (n:number) => 'Rp '+n.toLocaleString('id-ID');
 const angka = (n:number) => n.toLocaleString('id-ID');
 const labelDate = (iso:string) => new Date(iso+'T00:00:00+07:00').toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',day:'2-digit',month:'short',year:'numeric'});
 type BarItem = { name:string; value:number; color:string };
+// Dashboard-style vertical chart: grid, scaled rupiah axis and labelled columns.
 function BarChart({title,items}:{title:string;items:BarItem[]}) {
   const max=Math.max(1,...items.map(i=>i.value));
+  const unit=10**Math.floor(Math.log10(max/4));
+  const step=[1,2,5,10].map(v=>v*unit).find(v=>v>=max/4)??unit*10;
+  const ticks=Array.from({length:5},(_,i)=>i*step);
   return <section className="kf-overview-chart-card kk-chart" aria-label={title}>
     <div className="kf-overview-chart-header"><span className="kf-overview-chart-icon"><BarChart3 size={19} aria-hidden="true"/></span><div><h3>{title}</h3></div></div>
-    {items.map(i=><div className="kk-bar-row" key={i.name}>
-      <div><span>{i.name}</span><strong>{rupiah(i.value)}</strong></div>
-      <div className="kk-track" aria-hidden="true"><div style={{width:(i.value/max*100)+'%',background:i.color}}/></div>
-    </div>)}
+    <div className="kk-dashboard-chart" role="img" aria-label={items.map(i=>i.name+': '+rupiah(i.value)).join(', ')}>
+      <div className="kk-chart-axis">{[...ticks].reverse().map(t=><span key={t}>{t===0?'0':(t/1e6).toLocaleString('id-ID')+' jt'}</span>)}</div>
+      <div className="kk-chart-plot">
+        <div className="kk-chart-bars">
+          {ticks.map((t,i)=><i key={t} style={{bottom:i*25+'%'}} aria-hidden="true"/>)}
+          {items.map(i=><div className="kk-chart-column" key={i.name} title={i.name+': '+rupiah(i.value)}><div className="kk-chart-bar" style={{height:posisiSkala(i.value,ticks)*100+'%',background:`linear-gradient(to top,${i.color},color-mix(in srgb,${i.color} 50%,white))`}}/></div>)}
+        </div>
+        <div className="kk-chart-labels">{items.map(i=><div key={i.name}><span>{i.name}</span><strong>{rupiah(i.value)}</strong></div>)}</div>
+      </div>
+    </div>
   </section>;
+}
+type Staff=typeof PREVIEW_STAFF[number];
+function StaffIdentity({staff}:{staff:Staff}){
+  return <div className="kk-person"><span role="img" aria-label={'Foto ilustrasi '+staff.name} className={'kk-portrait kk-portrait-'+staff.id} style={{backgroundImage:`url(${teamPhoto})`}}/><div><h3>{staff.name}</h3><p>{staff.role}</p><span className="kk-employee-id">{staff.employeeCode}</span></div></div>;
+}
+type Metric=[string,string|number];
+function MetricPanel({title,icon:Icon,items}:{title:string;icon:typeof BarChart3;items:Metric[]}){
+  return <section className="kk-detail-panel"><h3><Icon size={18} aria-hidden="true"/>{title}</h3><dl>{items.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{typeof value==='number'?angka(value):value}</dd></div>)}</dl></section>;
+}
+function StaffPerformanceDialog({staff,rows,periodLabel,open,onClose}:{staff:Staff;rows:ReturnType<typeof previewDays>;periodLabel:string;open:boolean;onClose:()=>void}){
+  const totals=previewTotals(rows,staff.id),m=previewActivity(rows,staff.id),hk=staff.id==='c';
+  return <Dialog open={open} onOpenChange={v=>{if(!v)onClose()}}>
+    <DialogContent className="kk-detail-dialog" hideCloseButton>
+      <header className="kk-detail-header"><div><DialogTitle>Detail Kinerja Karyawan</DialogTitle><DialogDescription>{periodLabel} · {rows.length?('sampai '+labelDate(rows[rows.length-1]!.date)):'Belum ada data'} · Data contoh</DialogDescription></div><DialogClose asChild><button type="button" aria-label="Tutup detail" className="kk-close">✕</button></DialogClose></header>
+      <div className="kk-detail-body">
+        <div className="kk-detail-identity"><StaffIdentity staff={staff}/><span className="kk-tag">SIMULASI</span></div>
+        <div className="kk-detail-kpis">
+          {(!hk?[['Total omzet',rupiah(totals.revenue)],['Total transaksi',angka(totals.transactions)]]:[['Total pekerjaan',angka(totals.tasks)]]).concat([['Total komisi FINAL',rupiah(totals.commission)],['Hari aktif contoh',angka(m.activeDays)]]).map(([label,value])=><div key={label}><span>{label}</span><strong>{value}</strong></div>)}
+        </div>
+        <div className="kk-detail-grid">
+        {hk?<MetricPanel icon={Brush} title="Rincian pekerjaan HK" items={ [['Kamar selesai dibersihkan',m.cleaned],['Penggantian linen',m.linen],['Pemeriksaan kamar',m.roomChecks],['Laporan perawatan',m.maintenanceReports]] }/>:<>
+          <MetricPanel icon={Users} title="Tamu" items={ [['Tamu baru',m.newGuests],['Tamu lama',m.returningGuests]] }/>
+          <MetricPanel icon={CalendarCheck} title="Booking & check-in" items={ [['Booking dibuat',m.bookings],['Booking lunas',m.paidBookings],['Check-in langsung',m.walkIns],['Check-out',m.checkouts]] }/>
+          <MetricPanel icon={BedDouble} title="Aktivitas menginap" items={ [['Overtime',m.overtime],['Extend',m.extend],['Tambah tamu',m.extraGuests],['Pindah kamar',m.roomMoves]] }/>
+          <MetricPanel icon={Wallet} title="Penerimaan pembayaran" items={ [['Cash · jumlah penerimaan',m.cashCount],['Cash · nominal',rupiah(m.cashAmount)],['QRIS · jumlah penerimaan',m.qrisCount],['QRIS · nominal',rupiah(m.qrisAmount)],['Transfer · jumlah penerimaan',m.transferCount],['Transfer · nominal',rupiah(m.transferAmount)]] }/>
+          <MetricPanel icon={ReceiptText} title="Pengeluaran" items={ [['Pengeluaran dilakukan',m.expenseCount],['Pencatatan pengeluaran',m.expenseEntries],['Total nominal pengeluaran',rupiah(m.expenseAmount)]] }/>
+        </>}
+        <section className="kk-detail-panel kk-detail-notes"><h3><NotebookPen size={18}/>Catatan evaluasi</h3><p>{rows.length?'Belum ada catatan evaluasi pada data contoh.':'Belum ada aktivitas pada periode contoh ini.'}</p></section>
+        </div>
+        <p className="kk-detail-footnote">Ilustrasi identitas dan seluruh angka adalah simulasi. {hk?'Hari aktif bukan data absensi.':'Penerimaan per metode dapat lebih banyak dari transaksi karena pembayaran gabungan. Tamu baru/lama adalah contoh pencatatan, bukan jumlah tamu unik.'}</p>
+      </div>
+      <footer className="kk-detail-footer"><DialogClose asChild><Button variant="outline">Tutup</Button></DialogClose></footer>
+    </DialogContent>
+  </Dialog>;
 }
 export function KinerjaKaryawanPreview() {
   const [period,setPeriod]=useState<PreviewPeriod>('2026-12');
@@ -29,6 +76,7 @@ export function KinerjaKaryawanPreview() {
   const [tab,setTab]=useState<'ringkasan'|'riwayat'>('ringkasan');
   const [filter,setFilter]=useState<StaffId|'semua'>('semua');
   const [expanded,setExpanded]=useState<string|null>(null);
+  const [detailStaff,setDetailStaff]=useState<Staff|null>(null);
   const config=PREVIEW_PERIODS.find(p=>p.id===period)!;
   const rows=previewDays(period,day);
   const totals=PREVIEW_STAFF.map(staff=>({...staff,...previewTotals(rows,staff.id)}));
@@ -38,7 +86,7 @@ export function KinerjaKaryawanPreview() {
   function selectPeriod(value:string) {
     const next=PREVIEW_PERIODS.find(p=>p.id===value);
     if(!next)return;
-    setPeriod(next.id);setDay(next.days);setFilter('semua');setExpanded(null);
+    setPeriod(next.id);setDay(next.days);setFilter('semua');setExpanded(null);setDetailStaff(null);
   }
   const shown=filter==='semua'?totals:totals.filter(s=>s.id===filter);
   return <section className="kf-halaman kk-preview" aria-label="Pratinjau Kinerja Karyawan" data-kinerja-preview>
@@ -74,13 +122,13 @@ export function KinerjaKaryawanPreview() {
       </div>
       <div className="kk-staff">
         {shown.map(s=>{const recent=last?.[s.id];return <article className="kf-panel kf-paper kk-card" key={s.id}>
-          <div className="kk-person kf-panel-heading"><span className="ikon-bulat kk-icon">{s.id==='c'?<Brush size={23}/>:<UserRound size={23}/>}</span><div><h3>{s.name}</h3></div></div>
+          <StaffIdentity staff={s}/>
           <div className="kk-metrics">{s.id==='c'?<div><span>Total pekerjaan selesai</span><strong>{angka(s.tasks)}</strong><small>+{angka(recent?.tasks??0)} pada tanggal pilihan</small></div>:<>
             <div><span>Omzet saat bekerja</span><strong>{rupiah(s.revenue)}</strong><small>+{rupiah(recent?.revenue??0)} pada tanggal pilihan</small></div>
             <div><span>Jumlah transaksi</span><strong>{angka(s.transactions)}</strong><small>+{angka(recent?.transactions??0)} pada tanggal pilihan</small></div></>}
           </div>
           <div className="kk-commission"><span>Total komisi FINAL</span><strong>{rupiah(s.commission)}</strong><small>{last?.status==='BERJALAN'?'Komisi tanggal pilihan menunggu contoh closing.':'Akumulasi closing FINAL contoh'}</small></div>
-          <Button type="button" variant="outline" className="kk-detail-btn" onClick={()=>{setFilter(s.id);setTab('riwayat');setExpanded(null);}}>Lihat Rincian <ChevronDown size={16}/></Button>
+          <Button type="button" variant="outline" className="kk-detail-btn" onClick={()=>setDetailStaff(s)}>Lihat Detail <Eye size={16}/></Button>
         </article>;})}
       </div>
     </>:<section className="kf-panel kf-paper kk-history">
@@ -88,6 +136,7 @@ export function KinerjaKaryawanPreview() {
       {rows.length===0?<p className="kk-empty">Belum ada catatan untuk periode contoh ini.</p>:<div className="kk-table-wrap"><table><caption className="sr-only">Catatan komisi harian simulasi</caption><thead><tr><th>Tanggal</th>{PREVIEW_STAFF.filter(s=>filter==='semua'||s.id===filter).map(s=><th key={s.id} scope="col" data-staff-column={s.id} aria-label={'Komisi '+s.id.toUpperCase()+' '+s.name} className="kk-num">{'Komisi '+s.id.toUpperCase()}<span>{s.name}</span></th>)}{filter==='semua'&&<th className="kk-num">Total Komisi</th>}<th>Status</th><th>Detail</th></tr></thead>
       <tbody>{[...rows].reverse().map(row=><HistoryRows key={row.date} row={row} filter={filter} expanded={expanded===row.date} toggle={()=>setExpanded(expanded===row.date?null:row.date)}/>)}</tbody></table></div>}
     </section>}
+    {detailStaff&&<StaffPerformanceDialog staff={detailStaff} rows={rows} periodLabel={config.label} open={true} onClose={()=>setDetailStaff(null)}/>}
   </section>;
 }
 function HistoryRows({row,filter,expanded,toggle}:{row:ReturnType<typeof previewDays>[number];filter:StaffId|'semua';expanded:boolean;toggle:()=>void}) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {previewDays,previewTotals,previewCommission,PREVIEW_STAFF} from '../src/lib/kinerja-karyawan-preview';
+import {previewDays,previewTotals,previewCommission,previewActivity,PREVIEW_STAFF} from '../src/lib/kinerja-karyawan-preview';
 const dec=previewDays('2026-12');
 assert.equal(dec.length,24);
 assert.equal(dec.at(-1)?.status,'BERJALAN');
@@ -38,3 +38,18 @@ assert.match(header,/'\/kinerja-karyawan': \{ tema: 'kinerja-tim'/);
 assert.match(finance,/tab === 'Setoran' \? 'Sesi Kas' : tab === 'Arus Kas' \? 'Riwayat'/);
 assert.match(finance,/label !== 'Setoran' && label !== 'Arus Kas'/);
 console.log('PASS: synthetic period rollover, accumulations, final-only commission and isolated standalone preview');
+
+for(const s of PREVIEW_STAFF){
+ const m=previewActivity(dec,s.id),t=previewTotals(dec,s.id);
+ assert.ok(Object.values(previewActivity([],s.id)).every(n=>n===0));
+ if(s.id==='c')assert.equal(m.cleaned+m.linen+m.roomChecks+m.maintenanceReports,t.tasks);
+ else {
+   assert.equal(m.cashAmount+m.qrisAmount+m.transferAmount,t.revenue);
+   assert.equal(m.bookings+m.walkIns,t.transactions);
+   assert.ok(m.paidBookings<=m.bookings);
+   assert.ok(m.cashCount+m.qrisCount+m.transferCount>=t.transactions);
+   assert.ok(m.expenseEntries>=m.expenseCount);
+ }
+}
+assert.match(view,/Lihat Detail/);
+assert.match(view,/StaffPerformanceDialog/);

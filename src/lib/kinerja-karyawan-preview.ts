@@ -1,8 +1,8 @@
 // SYNTHETIC PRESENTATION FIXTURES ONLY. Never use as payroll, finance, attendance or production calculations.
 export const PREVIEW_STAFF = [
-  { id: 'a', name: 'Receptionist A', role: 'Receptionist', color: '#a57525' },
-  { id: 'b', name: 'Receptionist B', role: 'Receptionist', color: '#d1a756' },
-  { id: 'c', name: 'Housekeeping', role: 'Housekeeping', color: '#477d68' },
+  { id: 'a', name: 'Receptionist A', employeeCode: 'CONTOH-001', role: 'Receptionist', color: '#a57525' },
+  { id: 'b', name: 'Receptionist B', employeeCode: 'CONTOH-002', role: 'Receptionist', color: '#d1a756' },
+  { id: 'c', name: 'Housekeeping', employeeCode: 'CONTOH-003', role: 'Housekeeping', color: '#477d68' },
 ] as const;
 export type StaffId = typeof PREVIEW_STAFF[number]['id'];
 export type PreviewPeriod = '2026-11' | '2026-12' | '2027-01';
@@ -42,4 +42,42 @@ export function previewTotals(rows: PreviewDay[], id: StaffId): Metrics {
 }
 export function previewCommission(row: PreviewDay) {
   return row.status==='FINAL'?row.a.commission+row.b.commission+row.c.commission:0;
+}
+
+// Activity counters are fictional daily examples derived solely from fixture rows.
+// They model the requested display, not real attribution, unique guests or compensation.
+export function previewActivity(rows: PreviewDay[], id: StaffId) {
+  const initial = {activeDays:0,newGuests:0,returningGuests:0,bookings:0,paidBookings:0,walkIns:0,
+    overtime:0,extend:0,extraGuests:0,roomMoves:0,checkouts:0,cashCount:0,qrisCount:0,transferCount:0,
+    cashAmount:0,qrisAmount:0,transferAmount:0,expenseCount:0,expenseEntries:0,expenseAmount:0,
+    cleaned:0,linen:0,roomChecks:0,maintenanceReports:0};
+  return rows.reduce((sum,row)=>{
+    const m=row[id];
+    if(id==='c'){
+      if(!m.tasks)return sum;
+      const linen=Math.floor(m.tasks/4);
+      const roomChecks=Math.floor(m.tasks/5);
+      const maintenanceReports=m.tasks>=21?1:0;
+      return {...sum,activeDays:sum.activeDays+1,linen:sum.linen+linen,roomChecks:sum.roomChecks+roomChecks,
+        maintenanceReports:sum.maintenanceReports+maintenanceReports,
+        cleaned:sum.cleaned+m.tasks-linen-roomChecks-maintenanceReports};
+    }
+    if(!m.transactions)return sum;
+    const n=m.transactions;
+    const bookings=Math.floor(n/3), cashCount=Math.floor(n/2), qrisCount=Math.floor(n/3);
+    const transferCount=n-cashCount-qrisCount+1; // sample mixed-method receipt
+    const cashAmount=Math.round(m.revenue*.45/1000)*1000, qrisAmount=Math.round(m.revenue*.4/1000)*1000;
+    const expenseCount=n>=13?2:1;
+    return { ...sum,activeDays:sum.activeDays+1,newGuests:sum.newGuests+Math.floor(n/3),
+      returningGuests:sum.returningGuests+n-Math.floor(n/3),bookings:sum.bookings+bookings,
+      paidBookings:sum.paidBookings+Math.max(0,bookings-1),walkIns:sum.walkIns+n-bookings,
+      overtime:sum.overtime+Math.floor(n/6),extend:sum.extend+Math.floor(n/5),
+      extraGuests:sum.extraGuests+Math.floor(n/9),roomMoves:sum.roomMoves+(n>=15?1:0),
+      checkouts:sum.checkouts+Math.max(0,n-2),cashCount:sum.cashCount+cashCount,
+      qrisCount:sum.qrisCount+qrisCount,transferCount:sum.transferCount+transferCount,
+      cashAmount:sum.cashAmount+cashAmount,qrisAmount:sum.qrisAmount+qrisAmount,
+      transferAmount:sum.transferAmount+m.revenue-cashAmount-qrisAmount,
+      expenseCount:sum.expenseCount+expenseCount,expenseEntries:sum.expenseEntries+expenseCount+(n>=16?1:0),
+      expenseAmount:sum.expenseAmount+expenseCount*25000};
+  },initial);
 }
