@@ -1,3 +1,4 @@
+import { yearEndRoomPrice } from '@/lib/year-end-pricing';
 import { PremiumDateTime } from '@/components/premium-date-time';
 import { PremiumSelect } from '@/components/premium-select';
 import { rpc } from "@/lib/data-live";
@@ -191,7 +192,8 @@ const {
     if (!from || !to || (dayMode !== 'weekday' && dayMode !== 'weekend')) return null;
     const rate = (group: string) => {
       const item = packagePrices.rows.find(p => p.package_id === transferBooking.package_id && p.pricing_group === group);
-      return item ? Number(dayMode === 'weekday' ? item.weekday_price : item.weekend_price) : 0;
+      const duration = packages.rows.find(p => p.id === transferBooking.package_id)?.duration_minutes;
+      return item ? yearEndRoomPrice(duration, group, transferBooking.scheduled_check_in ?? transferBooking.started_at, Number(dayMode === 'weekday' ? item.weekday_price : item.weekend_price)) : 0;
     };
     try {
       return roomTransferQuote({
@@ -199,7 +201,7 @@ const {
         sourceGroup: from, targetGroup: to, sourceRate: rate(from), targetRate: rate(to),
       });
     } catch { return null; }
-  }, [transferBooking, transferSourceRoom, transferTargetRoom, transferOptions, roomTypes.rows, packagePrices.rows]);
+  }, [transferBooking, transferSourceRoom, transferTargetRoom, transferOptions, roomTypes.rows, packagePrices.rows, packages.rows]);
 
   const selectedBooking = transactions.rows.find(
     (item) => item.id === selectedBookingId,
