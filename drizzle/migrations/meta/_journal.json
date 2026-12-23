@@ -225,6 +225,13 @@
       "when": 1797584157988,
       "tag": "0031_limited_walkin_native_completion",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798035300000,
+      "tag": "0032_year_end_pricing_2026",
+      "breakpoints": true
     }
   ]
 }
