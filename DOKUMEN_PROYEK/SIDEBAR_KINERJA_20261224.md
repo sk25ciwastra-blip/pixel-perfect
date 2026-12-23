@@ -21,3 +21,6 @@ Owner menyetujui menu kelompok Utama, Operasional, Manajemen, Sistem, serta Kine
 Owner memilih ukuran font sebelumnya sesudah membandingkan preview. Kembalikan CSS sidebar tepat ke versi #492: menu 0.84rem (~13.44px), judul kelompok 10px. Pertahankan semua struktur, akses, fungsi, serta tes ukuran dan no-scroll. Tidak mengubah Cloud atau publish.
 
 - PR #494 merged `ec9fa424f3dc2f6620668b4f4a6f92143dbd85cd`; 22/22 CI SUCCESS; browser run 51453098056 PASS. Lovable source sync ready verified. Tidak ada publish; Owner review preview berikutnya.
+
+## Penyeragaman Kinerja Karyawan dengan template Keuangan — 24 Desember
+Owner meminta font, warna, panel, tabel dan header seragam seperti Keuangan. Gunakan Kerangka + LatarHeader, CSS skin Keuangan/Tim & Akses dan token premium existing. Foto header ilustrasi AI 1536x512 (dua receptionist dan seorang housekeeping bekerja bersama, bukan foto karyawan nyata), JPEG terkompresi. Satu judul halaman; simulasi jelas. Tidak ada perubahan data, formula, akses atau publish. Tes browser sintetis desktop/HP menguji foto dimuat, font, fungsi rincian dan periode, no overflow.

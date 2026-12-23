@@ -4,6 +4,8 @@ on:
     paths:
       - 'src/routes/keuangan.tsx'
       - 'src/routes/kinerja-karyawan.tsx'
+      - 'src/components/latar-header.tsx'
+      - 'src/assets/header-kinerja-karyawan.jpg'
       - 'src/components/sidebar-groups*'
       - 'src/components/kerangka.tsx'
       - 'src/components/kinerja-karyawan-preview*'

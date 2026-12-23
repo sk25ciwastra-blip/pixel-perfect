@@ -11,5 +11,5 @@ export const Route=createFileRoute('/kinerja-karyawan')({
 function HalamanKinerja(){
   const {masuk,peran,posisiKode}=usePeran();
   if(!masuk||!canViewKinerjaPreview(peran,posisiKode))return null;
-  return <Kerangka judul="Kinerja Karyawan" tanpaJudul><div className="pt-4"><KinerjaKaryawanPreview/></div></Kerangka>;
+  return <Kerangka judul="Kinerja Karyawan" keterangan="Produktivitas tim, kontribusi omzet, dan akumulasi komisi bulanan."><KinerjaKaryawanPreview/></Kerangka>;
 }
