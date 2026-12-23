@@ -32,6 +32,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as TamuRouteImport } from './routes/tamu'
 import { Route as TipeKamarRouteImport } from './routes/tipe-kamar'
 import { Route as TransaksiRouteImport } from './routes/transaksi'
+import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 
@@ -154,6 +155,11 @@ const TransaksiRoute = TransaksiRouteImport.update({
   path: '/transaksi',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
+  id: '/lovable/email/auth/preview',
+  path: '/lovable/email/auth/preview',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LovableEmailAuthWebhookRoute = LovableEmailAuthWebhookRouteImport.update({
   id: '/lovable/email/auth/webhook',
   path: '/lovable/email/auth/webhook',
@@ -190,6 +196,7 @@ export interface FileRoutesByFullPath {
   '/tamu': typeof TamuRoute
   '/tipe-kamar': typeof TipeKamarRoute
   '/transaksi': typeof TransaksiRoute
+  '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
@@ -217,6 +224,7 @@ export interface FileRoutesByTo {
   '/tamu': typeof TamuRoute
   '/tipe-kamar': typeof TipeKamarRoute
   '/transaksi': typeof TransaksiRoute
+  '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
@@ -245,6 +253,7 @@ export interface FileRoutesById {
   '/tamu': typeof TamuRoute
   '/tipe-kamar': typeof TipeKamarRoute
   '/transaksi': typeof TransaksiRoute
+  '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
@@ -274,6 +283,7 @@ export interface FileRouteTypes {
     | '/tamu'
     | '/tipe-kamar'
     | '/transaksi'
+    | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
   fileRoutesByTo: FileRoutesByTo
@@ -301,6 +311,7 @@ export interface FileRouteTypes {
     | '/tamu'
     | '/tipe-kamar'
     | '/transaksi'
+    | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
   id:
@@ -328,6 +339,7 @@ export interface FileRouteTypes {
     | '/tamu'
     | '/tipe-kamar'
     | '/transaksi'
+    | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
   fileRoutesById: FileRoutesById
@@ -356,6 +368,7 @@ export interface RootRouteChildren {
   TamuRoute: typeof TamuRoute
   TipeKamarRoute: typeof TipeKamarRoute
   TransaksiRoute: typeof TransaksiRoute
+  LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
@@ -523,6 +536,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TransaksiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lovable/email/auth/preview': {
+      id: '/lovable/email/auth/preview'
+      path: '/lovable/email/auth/preview'
+      fullPath: '/lovable/email/auth/preview'
+      preLoaderRoute: typeof LovableEmailAuthPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/auth/webhook': {
       id: '/lovable/email/auth/webhook'
       path: '/lovable/email/auth/webhook'
@@ -564,6 +584,7 @@ const rootRouteChildren: RootRouteChildren = {
   TamuRoute: TamuRoute,
   TipeKamarRoute: TipeKamarRoute,
   TransaksiRoute: TransaksiRoute,
+  LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
