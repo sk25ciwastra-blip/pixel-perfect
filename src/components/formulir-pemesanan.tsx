@@ -1,3 +1,4 @@
+import { yearEndRoomPrice, isNewYearPricing } from '@/lib/year-end-pricing';
 import { PremiumDateTime } from '@/components/premium-date-time';
 import { PremiumSelect } from '@/components/premium-select';
 import { usePremiumConfirmation } from '@/components/premium-confirmation';
@@ -266,13 +267,16 @@ export function FormulirPemesanan({
     if(!type?.pricing_group)return 0;
     const price=packagePrices.rows.find(item=>
       item.package_id===targetPackageId&&item.pricing_group===type.pricing_group);
-    return price?Number(targetDayMode==='weekday'?price.weekday_price:price.weekend_price):0;
+    if (!price) return 0;
+    const start = scheduled ? quoteCheckInWib(scheduledDate, scheduledTime) : clockMs;
+    const duration = packages.rows.find(p => p.id === targetPackageId)?.duration_minutes;
+    return yearEndRoomPrice(duration, type.pricing_group, start, Number(targetDayMode==='weekday'?price.weekday_price:price.weekend_price));
   }
   function priceForPackage(targetPackageId: string, targetDayMode = dayMode) {
     return selectedRoom?priceForRoomType(selectedRoom.room_type_id,targetPackageId,targetDayMode):0;
   }
 
-  const selectedPrice = selectedPackage ? priceForPackage(selectedPackage.id) : 0;
+  const selectedPrice = offer ? Number(offer.total) : selectedPackage ? priceForPackage(selectedPackage.id) : 0;
   const jumlahTamu = 2 + Math.max(0, Math.floor(Number(extraGuests) || 0));
   const extra = biayaTamuTambahan(jumlahTamu);
   const total = selectedPrice + extra.total;
@@ -805,7 +809,7 @@ export function FormulirPemesanan({
             <p>{isOffer ? 'OPERASIONAL / PERMINTAAN RESERVASI' : 'OPERASIONAL / TRANSAKSI BARU'}</p>
             {mode === 'check_in' && dayModeReady && <span className="ci-header-season" data-season={dayMode}
               role="status" aria-label="Season berdasarkan tanggal check-in">
-              {dayMode.toUpperCase()}
+              {isNewYearPricing(scheduled ? quoteCheckInWib(scheduledDate, scheduledTime) : clockMs) ? 'TARIF TAHUN BARU' : dayMode.toUpperCase()}
             </span>}
           </div>
           <div className="ci-header-title"><h2>{isOffer ? 'Buat Reservasi' : mode === 'booking' ? 'Reservasi' : 'Check-in Langsung'}</h2><span className="ci-header-id">{isOffer ? 'Belum mengunci kamar' : 'ID otomatis setelah disimpan'}</span></div>
@@ -905,6 +909,7 @@ export function FormulirPemesanan({
                 </div></Bidang>}
                 <Bidang label="Harga Kamar"><div className={readClass} aria-readonly="true">
                   {selectedPrice>0&&!selectedRoomUnavailable&&!selectedPackageUnavailable?rupiah(selectedPrice):'—'}
+                  {!offer && isNewYearPricing(scheduled ? quoteCheckInWib(scheduledDate, scheduledTime) : clockMs) && <span className="ml-2 text-xs font-medium">Tarif Tahun Baru</span>}
                 </div></Bidang>
                 {mode==='check_in'&&<Bidang label="Tamu Tambahan">
                   <div className="ci-extra-guest-input">
