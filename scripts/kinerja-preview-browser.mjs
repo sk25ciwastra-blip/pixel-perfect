@@ -27,7 +27,7 @@ try{
   assert.equal(await page.locator('.kk-donut').count(),1);
   assert.equal(await page.locator('.kk-hk-metrics>div').count(),4);
   assert.equal(await page.locator('.kk-summary-table .ta-table').count(),1);
-  assert.match(await page.locator('.kk-comparison-note').innerText(),/November 2026/);
+  assert.match(await page.locator('.kk-comparison-note').filter({hasText:'Pembanding:'}).innerText(),/November 2026/);
   await page.locator('.kk-trend-svg g[role=button]').first().focus();
   assert.match(await page.locator('.kk-trend-detail').innerText(),/01 Des 2026/);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
