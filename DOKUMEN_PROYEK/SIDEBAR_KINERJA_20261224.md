@@ -63,3 +63,8 @@ Owner menyetujui prototipe Ringkasan, Riwayat Komisi, Achievement, Salary. Ringk
 - Owner menolak laurel CSS kaku dan kolase mini dalam satu lingkaran kosong. Ganti dengan aset original hasil ImageGen `src/assets/hall-of-fame-laurel.webp` transparan 400 × 400, dipasang sebagai overlay di atas foto individu. Foto tim memakai strip potret berdampingan, bingkai emas individual tanpa lingkaran besar. Tombol jumlah anggota tetap membuka detail roster.
 - Ikon sesuai kategori + judul italic. Hapus tombol dan popup Riwayat Rekor dari seluruh kartu; hanya tiga podium terbaik terlihat, rekor yang dilampaui keluar dari layar. Arsip kandidat tetap dipertahankan di model/pondasi pending supaya ranking sepanjang masa tidak hilang.
 - QA visual desktop/HP, aset foto ilustrasi, no Cloud change/finance/activation/publish. Angka dan foto masih simulasi.
+
+## Revisi panggung 3D dan mosaik tim — 24 Desember 2026
+- Owner mengembalikan judul kartu ke font tegak; kategori kapital dengan bullet, ikon lencana lingkar metal emas/gelap.
+- Tim kembali menggunakan bingkai laurel bulat yang sama dengan individu. Aperture diisi mosaik foto tanpa jarak: satu foto penuh, dua split, tiga dua di atas dan satu di bawah. Tidak menaruh tiga lingkaran mini dalam lingkaran; roster historis dan popup anggota tetap.
+- Dua aset original ImageGen: pedestal emas 3D transparan 540×225 dan backdrop sorotan panggung 900×600. Tiga podium emas dengan perbedaan tinggi/tingkat kilau dan angka peringkat timbul, tampilan responsif gelap. QA preview sintetis; no finance/Cloud/API/ACL/publish or data real activation.

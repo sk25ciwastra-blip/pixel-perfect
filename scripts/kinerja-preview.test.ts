@@ -98,3 +98,7 @@ assert.doesNotMatch(view,/Riwayat Rekor/);
 assert.match(view,/hall-of-fame-laurel\.webp/);
 assert.match(view,/AchievementHeading/);
 assert.match(view,/kk-team-portraits/);
+
+assert.match(view,/hall-of-fame-podium\.webp/);
+assert.match(view,/hall-of-fame-stage\.webp/);
+assert.match(view,/kk-record-group-title/);
