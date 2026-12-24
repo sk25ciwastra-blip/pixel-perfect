@@ -100,7 +100,20 @@ export function previewFinance(rows: PreviewDay[]){
   const expense=previewActivity(rows,'a').expenseAmount+previewActivity(rows,'b').expenseAmount;
   return {gross,commission,expense,net:gross-commission-expense};
 }
-type RecordHolder={name:string;date:string;endDate:string};
+export type RecordHolder={id:StaffId|'team';name:string;date:string;endDate:string;value:number};
+export type AchievementScore=RecordHolder;
+/** All-time ranking retains each person's earliest best. Equal scores do not displace the existing record. */
+export function rankAchievementScores(scores:AchievementScore[]){
+  const chronological=[...scores].filter(s=>Number.isFinite(s.value)&&s.value>0).sort((a,b)=>a.endDate.localeCompare(b.endDate)||a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+  const best=new Map<RecordHolder['id'],RecordHolder>();
+  const history:RecordHolder[]=[];
+  for(const score of chronological){
+    if(score.value>(best.get(score.id)?.value??0))best.set(score.id,score);
+    if(score.value>(history.at(-1)?.value??0))history.push(score);
+  }
+  const ranking=[...best.values()].sort((a,b)=>b.value-a.value||a.endDate.localeCompare(b.endDate)||a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+  return {ranking,history};
+}
 type RecordGroup='Harian'|'Mingguan'|'Bulanan'|'Produktivitas dan Tamu';
 export function previewAchievements(period:PreviewPeriod,through:number){
   const selected=PREVIEW_PERIODS.findIndex(p=>p.id===period);
@@ -132,16 +145,20 @@ export function previewAchievements(period:PreviewPeriod,through:number){
     {id:'booking',title:'Booking Harian Terbanyak',group:'Produktivitas dan Tamu',money:false,team:false,windows:days,measure:(r,id)=>previewActivity(r,id).bookings,eligible:rec},
   ];
   return categories.map(cat=>{
-    let value=0,holders:RecordHolder[]=[];
+    const scores:AchievementScore[]=[];
     for(const window of cat.windows)for(const id of cat.eligible){
       const score=cat.measure(window,id);
-      const name=cat.team?'Tim Baturaden 25':PREVIEW_STAFF.find(s=>s.id===id)!.name;
-      const holder={name,date:window[0]!.date,endDate:window.at(-1)!.date};
-      if(score>value){value=score;holders=[holder];}
-      else if(score>0&&score===value&&!holders.some(h=>h.name===name))holders.push(holder);
+      scores.push({id:cat.team?'team':id,name:cat.team?'Tim Baturaden 25':PREVIEW_STAFF.find(s=>s.id===id)!.name,date:window[0]!.date,endDate:window.at(-1)!.date,value:score});
     }
-    return {id:cat.id,title:cat.title,group:cat.group,money:cat.money,value,holders};
+    const {ranking,history:recordHistory}=rankAchievementScores(scores);
+    const winner=ranking[0];
+    return {id:cat.id,title:cat.title,group:cat.group,money:cat.money,value:winner?.value??0,holders:winner?[winner]:[],ranking,recordHistory};
   });
+}
+/** Hall of Fame is independent of the monthly page filters. All available fixtures, not wall-clock fabricated data. */
+export function previewHallOfFame(){
+  const latest=[...PREVIEW_PERIODS].reverse().find(p=>p.days>0)!;
+  return previewAchievements(latest.id,latest.days);
 }
 export function previewSalary(period:PreviewPeriod,rows:PreviewDay[],id:StaffId){
   const month=PREVIEW_PERIODS.find(p=>p.id===period)!;

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog';
 import { createSalaryPreviewPdf } from '@/lib/kinerja-salary-preview-pdf';
 import teamPhoto from '@/assets/header-kinerja-karyawan.jpg';
-import { PREVIEW_PERIODS, PREVIEW_STAFF, previewDays, previewTotals, previewCommission, previewActivity, previewHousekeeping, previewFinance, previewAchievements, previewSalary, type PreviewPeriod, type StaffId } from '@/lib/kinerja-karyawan-preview';
+import { PREVIEW_PERIODS, PREVIEW_STAFF, previewDays, previewTotals, previewCommission, previewActivity, previewHousekeeping, previewFinance, previewHallOfFame, previewSalary, type RecordHolder, type PreviewPeriod, type StaffId } from '@/lib/kinerja-karyawan-preview';
 // Reuse the same finance presentation layer, not finance data or handlers.
 import '@/components/tim-akses.css';
 import '@/components/keuangan.css';
@@ -133,7 +133,7 @@ export function KinerjaKaryawanPreview() {
       <Button type="button" variant="outline" aria-pressed={tab==='salary'} onClick={()=>setTab('salary')}><Banknote size={17}/>Salary</Button>
     </nav>
     <div className="kk-note" role="note"><span className="kk-preview-label"><Info size={14} aria-hidden="true"/> DATA CONTOH</span><p>Pratinjau desain. Angka, tanggal dan nama di bawah adalah simulasi; bukan transaksi, absensi atau komisi sebenarnya.</p></div>
-    <div className="kf-overview-period kk-controls">
+    {tab!=='achievement'&&<div className="kf-overview-period kk-controls">
       <label><CalendarDays size={16}/> Periode
         <PremiumSelect aria-label="Periode contoh" value={period} onChange={e=>selectPeriod(e.target.value)}>
           {PREVIEW_PERIODS.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}
@@ -145,7 +145,7 @@ export function KinerjaKaryawanPreview() {
         </PremiumSelect>
       </label>
       <div className="kk-status"><span className="kk-tag" data-final={config.status==='FINAL'&&day===config.days}>{config.status==='FINAL'&&day<config.days?'SIMULASI BERJALAN':config.status}</span><span>{last?'Sampai '+labelDate(last.date):'Awal periode baru'}</span></div>
-    </div>
+    </div>}
     {tab==='ringkasan'?<>
     <div className="ta-ringkasan kk-kpis">
       <section className="ta-kpi"><TrendingUp/><div><p>Pendapatan Kotor</p><strong>{rupiah(teamRevenue)}</strong><small>{comparison(teamRevenue,previousTotal?.reduce((n,s)=>n+s.revenue,0),rupiah)}</small></div></section>
@@ -168,7 +168,7 @@ export function KinerjaKaryawanPreview() {
       <div className="kk-history-head kf-panel-head"><div className="kf-panel-heading"><span className="ikon-bulat"><ClipboardCheck size={22} aria-hidden="true"/></span><div><h2>Riwayat Komisi Harian</h2><p>Contoh susunan Riwayat Closing per karyawan</p></div></div><PremiumSelect aria-label="Filter karyawan" value={filter} onChange={e=>{setFilter(e.target.value as StaffId|'semua');setHistoryDate(null);}}><option value="semua">Semua karyawan</option>{PREVIEW_STAFF.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</PremiumSelect></div>
       {rows.length===0?<p className="kk-empty">Belum ada catatan untuk periode contoh ini.</p>:<div className="kk-table-wrap"><table><caption className="sr-only">Catatan komisi harian simulasi</caption><thead><tr><th>Tanggal</th>{PREVIEW_STAFF.filter(s=>filter==='semua'||s.id===filter).map(s=><th key={s.id} scope="col" data-staff-column={s.id} aria-label={'Komisi '+s.id.toUpperCase()+' '+s.name} className="kk-num">{'Komisi '+s.id.toUpperCase()}<span>{s.name}</span></th>)}{filter==='semua'&&<th className="kk-num">Total Komisi</th>}<th>Status</th><th>Detail</th></tr></thead>
       <tbody>{[...rows].reverse().map(row=><HistoryRows key={row.date} row={row} filter={filter} onView={()=>setHistoryDate(row.date)}/>)}</tbody></table></div>}
-    </section>:tab==='achievement'?<AchievementPanel period={period} day={day}/>:<SalaryPanel period={period} rows={rows} onView={setSalaryStaff}/>}
+    </section>:tab==='achievement'?<AchievementPanel/>:<SalaryPanel period={period} rows={rows} onView={setSalaryStaff}/>}
     {historyDate&&rows.find(r=>r.date===historyDate)&&<CommissionDialog row={rows.find(r=>r.date===historyDate)!} filter={filter} onClose={()=>setHistoryDate(null)}/>}
     {salaryStaff&&<SalaryDialog staff={salaryStaff} period={period} rows={rows} onClose={()=>setSalaryStaff(null)}/>}
     {detailStaff&&<StaffPerformanceDialog staff={detailStaff} rows={rows} periodLabel={config.label} open={true} onClose={()=>setDetailStaff(null)}/>}
@@ -190,11 +190,26 @@ function CommissionDialog({row,filter,onClose}:{row:PreviewRows[number];filter:S
     {filter==='semua'&&<div className="kk-slip-total"><span>Total Komisi</span><strong>{row.status==='FINAL'?rupiah(previewCommission(row)):'Belum final'}</strong></div>}
   </PreviewDialog>;
 }
-function AchievementPanel({period,day}:{period:PreviewPeriod;day:number}){
-  const items=previewAchievements(period,day);
+type AchievementItem=ReturnType<typeof previewHallOfFame>[number];
+function recordPeriod(h:RecordHolder,item:AchievementItem){
+  return item.group==='Bulanan'||item.id==='new-guests'?new Date(h.date+'T00:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',month:'long',year:'numeric'}):h.date===h.endDate?labelDate(h.date):labelDate(h.date)+' – '+labelDate(h.endDate);
+}
+function PodiumIdentity({entry}:{entry:RecordHolder}){
+  const staff=PREVIEW_STAFF.find(s=>s.id===entry.id);
+  return <><span className="kk-podium-frame">{staff?<span role="img" aria-label={'Foto ilustrasi '+staff.name} className={'kk-portrait kk-portrait-'+staff.id} style={{backgroundImage:`url(${teamPhoto})`}}/>:<Trophy size={42} aria-label="Trofi tim"/>}</span><strong>{entry.name}</strong>{staff?<><small>{staff.role}</small><span className="kk-podium-id">{staff.employeeCode}</span></>:<small>Rekor bersama</small>}</>;
+}
+function AchievementPodium({item}:{item:AchievementItem}){
+  const placements=item.ranking.slice(0,3).map((entry,index)=>({entry,rank:index+1}));
+  const arranged=[...placements].sort((a,b)=>[2,1,3].indexOf(a.rank)-[2,1,3].indexOf(b.rank));
+  return <div className="kk-podium" role="group" aria-label={'Podium '+item.title} data-count={arranged.length}>
+    {!arranged.length?<p className="kk-podium-empty">Belum ada rekor terverifikasi pada contoh ini.</p>:arranged.map(({entry,rank})=><div className="kk-podium-place" data-rank={rank} key={entry.id}><PodiumIdentity entry={entry}/><div className="kk-podium-score">{item.money?rupiah(entry.value):angka(entry.value)}</div><small className="kk-podium-period">{recordPeriod(entry,item)}</small><span className="kk-podium-plinth" aria-label={'Peringkat '+rank}>{rank}</span></div>)}
+  </div>;
+}
+function AchievementPanel(){
+  const items=previewHallOfFame();
+  const [detail,setDetail]=useState<AchievementItem|null>(null);
   const groups=['Harian','Mingguan','Bulanan','Produktivitas dan Tamu'] as const;
-  const periodText=(h:typeof items[number]['holders'][number],item:typeof items[number])=>item.group==='Bulanan'||item.id==='new-guests'?new Date(h.date+'T00:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',month:'long',year:'numeric'}):h.date===h.endDate?weekdayDate(h.date):labelDate(h.date)+' – '+labelDate(h.endDate);
-  return <section className="ta-isi kk-achievement"><header className="kk-analytics-heading"><span className="ikon-bulat"><Trophy size={18}/></span><h3>Rekor Pencapaian</h3></header><p className="kk-section-caption">Rekor riwayat contoh hingga tanggal pilihan. Hanya hari FINAL, minggu lengkap (Senin–Minggu) dan bulan selesai yang dibandingkan. Jika seri, pemegang rekor berbagi pencapaian.</p>{groups.map(group=><section className="kk-record-group" key={group}><h3>{group==='Produktivitas dan Tamu'?group:'Rekor Omzet '+group}</h3><div className="kk-achievement-grid" data-group={group}>{items.filter(item=>item.group===group).map((item,i)=><article key={item.id} className="kk-achievement-card" data-tone={i%3}><div className="kk-achievement-top"><span className="kk-trophy"><Trophy size={22}/></span><h3>{item.title}</h3></div><strong>{item.holders.length?(item.money?rupiah(item.value):angka(item.value)):'—'}</strong><div className="kk-record-holders">{item.holders.length?item.holders.map(holder=><div key={holder.name}><b>{holder.name}</b><small>{periodText(holder,item)}</small></div>):<small>Belum ada periode selesai</small>}</div></article>)}</div></section>)}</section>;
+  return <section className="ta-isi kk-achievement"><header className="kk-analytics-heading"><span className="ikon-bulat"><Trophy size={18}/></span><div><h3>Hall of Fame</h3><p className="kk-section-caption">Rekor sepanjang masa · Data contoh</p></div></header><p className="kk-section-caption">Podium berubah saat rekor dilampaui, tidak di-reset saat berganti bulan atau tahun. Hari FINAL, minggu lengkap (Senin–Minggu), dan bulan selesai. Nilai sama mempertahankan pemegang rekor sebelumnya.</p>{groups.map(group=><section className="kk-record-group" key={group}><h3>{group==='Produktivitas dan Tamu'?group:'Rekor Omzet '+group}</h3><div className="kk-achievement-grid" data-group={group}>{items.filter(item=>item.group===group).map(item=><article key={item.id} className="kk-achievement-card"><div className="kk-achievement-top"><h3>{item.title}</h3></div><AchievementPodium item={item}/><Button type="button" variant="outline" className="kk-record-button" onClick={()=>setDetail(item)}><Eye size={15}/>Riwayat Rekor</Button></article>)}</div></section>)}{detail&&<PreviewDialog title="Riwayat Rekor" description={detail.title+' · Sepanjang masa · Data contoh'} onClose={()=>setDetail(null)}><div className="kk-record-history">{detail.recordHistory.length?[...detail.recordHistory].reverse().map((record,index)=><div key={record.id+record.date+record.value}><div><b>{record.name}</b><small>{recordPeriod(record,detail)}</small></div><div><strong>{detail.money?rupiah(record.value):angka(record.value)}</strong>{index===0&&<span className="kk-tag">REKOR SAAT INI</span>}</div></div>):<p>Belum ada riwayat rekor.</p>}</div></PreviewDialog>}</section>;
 }
 function SalaryPanel({period,rows,onView}:{period:PreviewPeriod;rows:PreviewRows;onView:(s:Staff)=>void}){
   const issue=previewSalary(period,rows,'a');
