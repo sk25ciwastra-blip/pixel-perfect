@@ -23,7 +23,15 @@ try{
   assert.equal(await page.getByText('DATA CONTOH',{exact:true}).count(),1);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'summary overflows viewport');
   await page.screenshot({path:dir+'/summary-'+size.width+'.png',fullPage:true});
-  assert.equal(await page.locator('.kk-chart-bar').count(),5);
+  assert.equal(await page.locator('.kk-analytics-panel').count(),4);
+  assert.equal(await page.locator('.kk-product-column').count(),8);
+  assert.equal(await page.locator('.kk-donut').count(),1);
+  assert.equal(await page.locator('.kk-hk-track').count(),4);
+  assert.equal(await page.locator('.kk-summary-table .ta-table').count(),1);
+  assert.match(await page.locator('.kk-comparison-note').innerText(),/November 2026/);
+  await page.locator('.kk-trend-svg g[role=button]').first().focus();
+  assert.match(await page.locator('.kk-trend-detail').innerText(),/01 Des 2026/);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert.equal(await page.locator('.kk-person .kk-portrait').count(),3);
   assert.equal(await page.locator('.kk-employee-id').count(),3);
   await page.getByRole('button',{name:'Lihat Detail'}).first().click();
