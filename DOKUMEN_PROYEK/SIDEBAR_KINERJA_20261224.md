@@ -78,3 +78,5 @@ Owner menyetujui prototipe Ringkasan, Riwayat Komisi, Achievement, Salary. Ringk
 ## Polesan medali podium — 24 Desember 2026
 - Owner menyetujui arah compact satin #504 dan meminta angka peringkat menjadi medali menggantung natural, pencahayaan dinaikkan sedikit. Tambahkan tiga medali emas/perak/perunggu dengan tepi timbul, angka terukir dan pita burgundy berlipat di bibir podium. Latar hitam tetap; kurangi lapisan gelap sorotan atas sedikit. Pertahankan ukuran, warna podium satin, foto/laurel, kategori hitam, data dan ranking.
 - Perubahan presentasi TSX/CSS + pengujian browser sintetis, tidak ada Cloud, finance, hak akses, atau publish. CI/sinkron/preview Owner perlu diverifikasi.
+
+- Hasil: PR #505 MERGED `e3d55cd8cd084dfc22184574f93bc3954b7e7b47` (head `e3deefb18e531acbe969f921648ea5c93235a9c4`), 22/22 CI SUCCESS, browser synthetic run 51523702287 PASS. Screenshot desktop 1280 dan HP 390 diperiksa: medal/ribbon tersambung, angka terbaca, panggung tetap compact dengan lampu sedikit lebih terang. Lovable ready dan SHA source sesuai merge. Belum publish/UAT visual Owner; data contoh. Next: Owner cek Preview.
