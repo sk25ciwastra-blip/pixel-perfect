@@ -1,8 +1,9 @@
-import { useState } from 'react';
-import { BarChart3, CalendarDays, ClipboardCheck, Coins, Info, ReceiptText, TrendingUp, Eye, Wallet, Users, BedDouble, CalendarCheck, NotebookPen, Brush, Trophy, Banknote, Clock3, MessageSquareWarning } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { BarChart3, CalendarDays, ClipboardCheck, Coins, Info, ReceiptText, TrendingUp, Eye, Wallet, Users, BedDouble, CalendarCheck, NotebookPen, Brush, Trophy, Banknote, Clock3, MessageSquareWarning, Download, FileText } from 'lucide-react';
 import { PremiumSelect } from '@/components/premium-select';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog';
+import { createSalaryPreviewPdf } from '@/lib/kinerja-salary-preview-pdf';
 import teamPhoto from '@/assets/header-kinerja-karyawan.jpg';
 import { PREVIEW_PERIODS, PREVIEW_STAFF, previewDays, previewTotals, previewCommission, previewActivity, previewHousekeeping, previewFinance, previewAchievements, previewSalary, type PreviewPeriod, type StaffId } from '@/lib/kinerja-karyawan-preview';
 // Reuse the same finance presentation layer, not finance data or handlers.
@@ -24,23 +25,26 @@ function ChartPanel({title,icon:Icon,children}:{title:string;icon:typeof BarChar
 function RevenueTrend({rows}:{rows:PreviewRows}){
   const [selected,setSelected]=useState(Math.max(0,rows.length-1));
   const index=Math.min(selected,rows.length-1);
-  const max=Math.max(1000000,...rows.flatMap(r=>[r.a.revenue,r.b.revenue]));
-  const upper=Math.ceil(max/1000000)*1000000;
-  const x=(i:number)=>44+Math.max(0,i)*304/Math.max(1,rows.length-1);
-  const y=(n:number)=>128-n/upper*112;
+  const upper=Math.max(1000000,Math.ceil(Math.max(0,...rows.map(r=>r.a.revenue+r.b.revenue))/1000000)*1000000);
+  const step=356/Math.max(1,rows.length),width=Math.min(27,step*.72);
+  const x=(i:number)=>54+step*(i+.5);
+  const y=(n:number)=>132-n/upper*112;
   const record=rows[index];
-  return <ChartPanel title="Tren omzet harian" icon={TrendingUp}>
-    {rows.length?<><svg className="kk-trend-svg" viewBox="0 0 360 150" aria-label="Grafik omzet harian receptionist">
-      {[0,1,2,3,4].map(i=>{const n=upper*i/4;return <g key={i}><line x1="44" x2="350" y1={y(n)} y2={y(n)} className="kk-grid-line"/><text x="38" y={y(n)+3} textAnchor="end">{n===0?'0':(n/1e6).toLocaleString('id-ID')+' jt'}</text></g>})}
-      {receptionists.map(s=><polyline key={s.id} points={rows.map((r,i)=>x(i)+','+y(r[s.id].revenue)).join(' ')} stroke={s.color} strokeWidth="2.5" fill="none" strokeLinejoin="round"/>)}
-      {record&&<line x1={x(index)} x2={x(index)} y1="16" y2="128" stroke="#a99b7f" strokeDasharray="3 3"/>}
-      {rows.map((r,i)=><g key={r.date} tabIndex={0} role="button" aria-label={labelDate(r.date)+': '+receptionists.map(s=>s.name+' '+rupiah(r[s.id].revenue)).join(', ')} onMouseEnter={()=>setSelected(i)} onFocus={()=>setSelected(i)} onClick={()=>setSelected(i)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(i)}}}>
-        <rect x={x(i)-Math.min(10,152/Math.max(1,rows.length-1))} y="12" width={Math.min(20,304/Math.max(1,rows.length-1))} height="120" fill="transparent"/>
-        {receptionists.map(s=><circle key={s.id} cx={x(i)} cy={y(r[s.id].revenue)} r={i===index?4:2} fill={s.color} pointerEvents="none"/>)}
-        <title>{labelDate(r.date)} · {receptionists.map(s=>s.name+': '+rupiah(r[s.id].revenue)).join(' · ')}</title>
+  const ticks=rows.map((_,i)=>i).filter(i=>i===0||i===rows.length-1||(i+1)%5===0&&i<rows.length-2);
+  return <ChartPanel title="Grafik Omzet Harian" icon={TrendingUp}>
+    {record?<><div className="kk-chart-key">{receptionists.map(s=><span key={s.id}><i style={{background:s.color}}/>{s.name}</span>)}</div>
+    <svg className="kk-trend-svg" viewBox="0 0 420 156" aria-label="Grafik batang omzet harian gabungan receptionist">
+      {[0,1,2,3,4].map(i=>{const n=upper*i/4;return <g key={i}><line x1="54" x2="410" y1={y(n)} y2={y(n)} className="kk-grid-line"/><text x="48" y={y(n)+3} textAnchor="end">{n===0?'Rp 0':(n/1e6).toLocaleString('id-ID')+' jt'}</text></g>})}
+      {rows.map((r,i)=><g key={r.date} tabIndex={0} role="button" aria-pressed={i===index} aria-label={labelDate(r.date)+': '+receptionists.map(s=>s.name+' '+rupiah(r[s.id].revenue)).join(', ')} onMouseEnter={()=>setSelected(i)} onFocus={()=>setSelected(i)} onClick={()=>setSelected(i)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(i)}}}>
+        <rect className="kk-day-hit" x={x(i)-step/2} y="12" width={step} height="122" rx="3" fill={i===index?'#b58a3622':'transparent'}/>
+        <rect x={x(i)-width/2} y={y(r.a.revenue)} width={width} height={132-y(r.a.revenue)} fill={PREVIEW_STAFF[0].color} pointerEvents="none"/>
+        <rect x={x(i)-width/2} y={y(r.a.revenue+r.b.revenue)} width={width} height={y(r.a.revenue)-y(r.a.revenue+r.b.revenue)} fill={PREVIEW_STAFF[1].color} pointerEvents="none"/>
+        <title>{labelDate(r.date)} · Total {rupiah(r.a.revenue+r.b.revenue)}</title>
       </g>)}
-      {[...new Set([0,Math.floor((rows.length-1)/2),rows.length-1])].map(i=><text key={i} x={x(i)} y="146" textAnchor={i===0?'start':i===rows.length-1?'end':'middle'}>{rows[i]!.date.slice(-2)} </text>)}
-    </svg><div className="kk-trend-detail" aria-live="polite"><span>{record?labelDate(record.date):'—'}</span>{receptionists.map(s=><span key={s.id}><i style={{background:s.color}}/>{s.name.replace('Receptionist ','Rec. ')} <strong>{rupiah(record?.[s.id].revenue??0)}</strong></span>)}</div></>:<p className="kk-chart-empty">Belum ada omzet pada periode ini.</p>}
+      {ticks.map(i=><text key={i} x={x(i)} y="149" textAnchor="middle">{rows[i]!.date.slice(-2)}</text>)}
+    </svg>
+    <div className="kk-trend-date"><label>Tanggal omzet <PremiumSelect aria-label="Tanggal detail omzet" value={String(index)} onChange={e=>setSelected(Number(e.target.value))}>{rows.map((r,i)=><option key={r.date} value={String(i)}>{labelDate(r.date)}</option>)}</PremiumSelect></label></div>
+    <div className="kk-trend-detail" aria-live="polite"><span className="kk-selected-date">{labelDate(record.date)}</span><div><small>Total omzet tim</small><strong>{rupiah(record.a.revenue+record.b.revenue)}</strong></div>{receptionists.map(s=><div key={s.id}><small><i style={{background:s.color}}/>{s.name}</small><strong>{rupiah(record[s.id].revenue)}</strong></div>)}</div></>:<p className="kk-chart-empty">Belum ada omzet pada periode ini.</p>}
   </ChartPanel>;
 }
 function PaymentChart({rows}:{rows:PreviewRows}){
@@ -144,10 +148,10 @@ export function KinerjaKaryawanPreview() {
     </div>
     {tab==='ringkasan'?<>
     <div className="ta-ringkasan kk-kpis">
-      <section className="ta-kpi"><TrendingUp/><div><p>Gross Income</p><strong>{rupiah(teamRevenue)}</strong><small>{comparison(teamRevenue,previousTotal?.reduce((n,s)=>n+s.revenue,0),rupiah)}</small></div></section>
+      <section className="ta-kpi"><TrendingUp/><div><p>Pendapatan Kotor</p><strong>{rupiah(teamRevenue)}</strong><small>{comparison(teamRevenue,previousTotal?.reduce((n,s)=>n+s.revenue,0),rupiah)}</small></div></section>
       <section className="ta-kpi"><ReceiptText/><div><p>Total Transaksi</p><strong>{angka(totals.reduce((n,s)=>n+s.transactions,0))}</strong><small>{comparison(totals.reduce((n,s)=>n+s.transactions,0),previousTotal?.reduce((n,s)=>n+s.transactions,0),angka)}</small></div></section>
       <section className="ta-kpi"><Coins/><div><p>Total Komisi</p><strong>{rupiah(teamCommission)}</strong><small>{comparison(teamCommission,previousFinal?.reduce((n,r)=>n+previewCommission(r),0),rupiah)}</small></div></section>
-      <section className="ta-kpi"><Wallet/><div><p>Net Profit (contoh)</p><strong>{rupiah(finance.net)}</strong><small>Gross − komisi FINAL − biaya contoh</small></div></section>
+      <section className="ta-kpi"><Wallet/><div><p>Pendapatan Bersih (contoh)</p><strong>{rupiah(finance.net)}</strong><small>Kotor − komisi FINAL − biaya contoh</small></div></section>
     </div>
     {previous&&<p className="kk-comparison-note">Pembanding: {previousPeriod?.label} sampai tanggal {rows.length}; komisi membandingkan {currentFinalDays} hari FINAL.</p>}
       <div className="kk-analytics-grid kk-overview-grid">
@@ -159,7 +163,7 @@ export function KinerjaKaryawanPreview() {
         <header className="kk-analytics-heading"><span className="ikon-bulat"><Users size={18}/></span><h3>Ringkasan Kinerja Tim</h3></header>
         <div className="ta-table-scroll"><table className="ta-table" aria-label="Ringkasan kinerja per karyawan"><thead><tr><th>Karyawan</th><th>Omzet</th><th>Transaksi</th><th>Pekerjaan HK</th><th>Komisi FINAL</th><th>Detail</th></tr></thead><tbody>{totals.map(s=><tr key={s.id} className="kk-card"><td data-label="Karyawan"><StaffIdentity staff={s}/></td><td data-label="Omzet"><span className="kk-cell-card">{s.id==='c'?'—':rupiah(s.revenue)}</span></td><td data-label="Transaksi"><span className="kk-cell-card">{s.id==='c'?'—':angka(s.transactions)}</span></td><td data-label="Pekerjaan HK"><span className="kk-cell-card">{s.id==='c'?angka(s.tasks):'—'}</span></td><td data-label="Komisi FINAL"><strong className="kk-cell-card kk-cell-commission">{rupiah(s.commission)}</strong></td><td data-label="Detail"><div className="ta-actions"><Button type="button" variant="outline" onClick={()=>setDetailStaff(s)}>Lihat Detail <Eye size={16}/></Button></div></td></tr>)}</tbody></table></div>
       </section>
-      <p className="kk-comparison-note">Net Profit simulasi belum mencakup seluruh biaya usaha. Total Komisi hanya closing FINAL contoh.</p>
+      <p className="kk-comparison-note">Pendapatan bersih simulasi belum mencakup seluruh biaya usaha. Total Komisi hanya closing FINAL contoh.</p>
     </>:tab==='riwayat'?<section className="kf-panel kf-paper kk-history">
       <div className="kk-history-head kf-panel-head"><div className="kf-panel-heading"><span className="ikon-bulat"><ClipboardCheck size={22} aria-hidden="true"/></span><div><h2>Riwayat Komisi Harian</h2><p>Contoh susunan Riwayat Closing per karyawan</p></div></div><PremiumSelect aria-label="Filter karyawan" value={filter} onChange={e=>{setFilter(e.target.value as StaffId|'semua');setHistoryDate(null);}}><option value="semua">Semua karyawan</option>{PREVIEW_STAFF.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</PremiumSelect></div>
       {rows.length===0?<p className="kk-empty">Belum ada catatan untuk periode contoh ini.</p>:<div className="kk-table-wrap"><table><caption className="sr-only">Catatan komisi harian simulasi</caption><thead><tr><th>Tanggal</th>{PREVIEW_STAFF.filter(s=>filter==='semua'||s.id===filter).map(s=><th key={s.id} scope="col" data-staff-column={s.id} aria-label={'Komisi '+s.id.toUpperCase()+' '+s.name} className="kk-num">{'Komisi '+s.id.toUpperCase()}<span>{s.name}</span></th>)}{filter==='semua'&&<th className="kk-num">Total Komisi</th>}<th>Status</th><th>Detail</th></tr></thead>
@@ -188,14 +192,27 @@ function CommissionDialog({row,filter,onClose}:{row:PreviewRows[number];filter:S
 }
 function AchievementPanel({period,day}:{period:PreviewPeriod;day:number}){
   const items=previewAchievements(period,day);
-  return <section className="ta-isi kk-achievement"><header className="kk-analytics-heading"><span className="ikon-bulat"><Trophy size={18}/></span><h3>Rekor Pencapaian</h3></header><p className="kk-section-caption">Rekor harian dari seluruh riwayat contoh sampai periode yang dipilih. Rekor diperbarui jika dilampaui; nilai setara berbagi rekor.</p><div className="kk-achievement-grid">{items.map((item,i)=><article key={item.id} className="kk-achievement-card" data-tone={i%3}><div className="kk-achievement-top"><span className="kk-trophy"><Trophy size={24}/></span><h3>{item.title}</h3></div><strong>{item.holders.length?(item.money?rupiah(item.value):angka(item.value)):'—'}</strong><div className="kk-record-holders">{item.holders.length?item.holders.map(holder=><div key={holder.name}><b>{holder.name}</b><small>{weekdayDate(holder.date)}</small></div>):<small>Belum ada rekor</small>}</div></article>)}</div></section>;
+  const groups=['Harian','Mingguan','Bulanan','Produktivitas dan Tamu'] as const;
+  const periodText=(h:typeof items[number]['holders'][number],item:typeof items[number])=>item.group==='Bulanan'||item.id==='new-guests'?new Date(h.date+'T00:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',month:'long',year:'numeric'}):h.date===h.endDate?weekdayDate(h.date):labelDate(h.date)+' – '+labelDate(h.endDate);
+  return <section className="ta-isi kk-achievement"><header className="kk-analytics-heading"><span className="ikon-bulat"><Trophy size={18}/></span><h3>Rekor Pencapaian</h3></header><p className="kk-section-caption">Rekor riwayat contoh hingga tanggal pilihan. Hanya hari FINAL, minggu lengkap (Senin–Minggu) dan bulan selesai yang dibandingkan. Jika seri, pemegang rekor berbagi pencapaian.</p>{groups.map(group=><section className="kk-record-group" key={group}><h3>{group==='Produktivitas dan Tamu'?group:'Rekor Omzet '+group}</h3><div className="kk-achievement-grid" data-group={group}>{items.filter(item=>item.group===group).map((item,i)=><article key={item.id} className="kk-achievement-card" data-tone={i%3}><div className="kk-achievement-top"><span className="kk-trophy"><Trophy size={22}/></span><h3>{item.title}</h3></div><strong>{item.holders.length?(item.money?rupiah(item.value):angka(item.value)):'—'}</strong><div className="kk-record-holders">{item.holders.length?item.holders.map(holder=><div key={holder.name}><b>{holder.name}</b><small>{periodText(holder,item)}</small></div>):<small>Belum ada periode selesai</small>}</div></article>)}</div></section>)}</section>;
 }
 function SalaryPanel({period,rows,onView}:{period:PreviewPeriod;rows:PreviewRows;onView:(s:Staff)=>void}){
   const issue=previewSalary(period,rows,'a');
-  return <section className="ta-isi kk-salary"><header className="kk-analytics-heading"><span className="ikon-bulat"><Banknote size={18}/></span><h3>Rekap Pendapatan Bulanan</h3></header><div className="kk-issue-banner"><div><b>{issue.issued?'Slip terbit (simulasi)':'Jadwal penerbitan slip'}</b><p>{weekdayDate(issue.issuance)} · 00.00 WIB</p></div><span className="kk-tag" data-final={issue.issued}>{issue.issued?'TERBIT CONTOH':rows.length?'DRAF':'BELUM ADA DATA'}</span></div><p className="kk-section-caption">Rekap komisi FINAL dan pembayaran contoh, bukan instruksi membayar ulang. Belum ada penerbitan otomatis nyata.</p><div className="kk-salary-grid">{PREVIEW_STAFF.map(s=>{const slip=previewSalary(period,rows,s.id);return <article className="kk-salary-card" key={s.id}><StaffIdentity staff={s}/><div className="kk-slip-total"><span>Penghasilan bersih contoh</span><strong>{rupiah(slip.net)}</strong></div><dl><div><dt>Sudah dibayar (contoh)</dt><dd>{rupiah(slip.paid)}</dd></div><div><dt>Sisa (contoh)</dt><dd>{rupiah(slip.remaining)}</dd></div></dl><Button variant="outline" onClick={()=>onView(s)}><Eye size={16}/>Lihat Slip</Button></article>})}</div></section>;
+  return <section className="ta-isi kk-salary"><header className="kk-analytics-heading"><span className="ikon-bulat"><Banknote size={18}/></span><h3>Rekap Pendapatan Bulanan</h3></header><div className="kk-issue-banner"><div><b>{issue.issued?'Slip terbit (simulasi)':'Jadwal penerbitan slip'}</b><p>{weekdayDate(issue.issuance)} · 00.00 WIB</p></div><span className="kk-tag" data-final={issue.issued}>{issue.issued?'TERBIT CONTOH':rows.length?'DRAF':'BELUM ADA DATA'}</span></div><p className="kk-section-caption">Rekap komisi FINAL dan pembayaran contoh, bukan instruksi membayar ulang. Belum ada penerbitan otomatis nyata.</p><div className="kk-salary-grid">{PREVIEW_STAFF.map(s=>{const slip=previewSalary(period,rows,s.id);return <article className="kk-salary-card" key={s.id}><StaffIdentity staff={s}/><div className="kk-slip-total"><span>Penghasilan bersih contoh</span><strong>{rupiah(slip.net)}</strong></div><dl><div><dt>Sudah dibayar (contoh)</dt><dd>{rupiah(slip.paid)}</dd></div><div><dt>Sisa (contoh)</dt><dd>{rupiah(slip.remaining)}</dd></div></dl><Button variant="outline" onClick={()=>onView(s)}><FileText size={16}/>Lihat Slip PDF</Button></article>})}</div></section>;
 }
 function SalaryDialog({staff,period,rows,onClose}:{staff:Staff;period:PreviewPeriod;rows:PreviewRows;onClose:()=>void}){
-  const slip=previewSalary(period,rows,staff.id);
-  const status=!rows.length?'BELUM ADA DATA':!slip.issued?'DRAF':slip.remaining===0?'LUNAS CONTOH':'BELUM LUNAS CONTOH';
-  return <PreviewDialog title="Slip Pendapatan Karyawan" description={PREVIEW_PERIODS.find(p=>p.id===period)!.label+' · Simulasi'} onClose={onClose}><div className="kk-detail-identity"><StaffIdentity staff={staff}/><span className="kk-tag" data-final={slip.issued}>{status}</span></div><div className="kk-issue-banner"><div><b>{slip.issued?'Tanggal terbit contoh':'Rencana terbit'}</b><p>{weekdayDate(slip.issuance)} · 00.00 WIB</p></div></div><MetricPanel title="Rincian pendapatan" icon={Banknote} items={ [['Hari aktif contoh (bukan absensi)',slip.activeDays],['Komisi FINAL',rupiah(slip.commission)],['Bonus / insentif contoh',rupiah(slip.bonus)],['Penyesuaian contoh',rupiah(slip.adjustment)]] }/><div className="kk-slip-total"><span>Total penghasilan bersih</span><strong>{rupiah(slip.net)}</strong></div><MetricPanel title="Status pembayaran contoh" icon={Wallet} items={ [['Sudah dibayarkan',rupiah(slip.paid)],['Sisa belum dibayar',rupiah(slip.remaining)],['Status',status]] }/><p className="kk-detail-footnote">Ini slip simulasi. Tidak ada transaksi pembayaran, absensi, bonus, atau penerbitan gaji nyata.</p></PreviewDialog>;
+  const [url,setUrl]=useState<string|null>(null);
+  const [error,setError]=useState(false);
+  useEffect(()=>{
+    let active=true,objectUrl:string|undefined;
+    createSalaryPreviewPdf(period,rows,staff.id).then(bytes=>{
+      if(!active)return;
+      objectUrl=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'application/pdf'}));setUrl(objectUrl);
+    }).catch(()=>{if(active)setError(true)});
+    return ()=>{active=false;if(objectUrl)URL.revokeObjectURL(objectUrl);};
+  },[period,rows,staff.id]);
+  return <PreviewDialog title="Slip Pendapatan Karyawan" description={PREVIEW_PERIODS.find(p=>p.id===period)!.label+' · PDF A5 · Simulasi'} onClose={onClose}>
+    {error?<p role="alert">PDF belum dapat dibuat. Tutup dan buka kembali slip untuk mencoba lagi.</p>:url?<><iframe className="kk-salary-pdf" title="PDF slip pendapatan" src={url}/><div className="kk-pdf-actions"><a className="kk-row-btn" href={url} target="_blank" rel="noopener noreferrer"><Eye size={16}/>Buka PDF</a><a className="kk-row-btn" href={url} download={'Slip-Simulasi-'+staff.employeeCode+'-'+period+'.pdf'}><Download size={16}/>Unduh PDF</a></div></>:<p role="status">Menyiapkan PDF slip pendapatan…</p>}
+    <p className="kk-detail-footnote">Dokumen ini hanya simulasi desain, bukan slip resmi atau bukti pembayaran.</p>
+  </PreviewDialog>;
 }

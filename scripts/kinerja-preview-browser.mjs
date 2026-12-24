@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,readFile} from 'node:fs/promises';
 const {chromium}=await import(process.env.B25_PLAYWRIGHT_MODULE);
 const browser=await chromium.launch({headless:true});
 const origin='http://127.0.0.1:4187';
@@ -70,7 +70,7 @@ try{
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'history wrapper overflows viewport');
   await page.screenshot({path:dir+'/history-'+size.width+'.png',fullPage:true});
   await page.getByRole('button',{name:'Achievement',exact:true}).click();
-  assert.equal(await page.locator('.kk-achievement-card').count(),7);
+  assert.equal(await page.locator('.kk-achievement-card').count(),12);
   await page.screenshot({path:dir+'/achievement-'+size.width+'.png',fullPage:true});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.getByRole('button',{name:'Salary',exact:true}).click();
@@ -80,7 +80,13 @@ try{
   await page.getByRole('button',{name:'Lihat Slip'}).first().click();
   const slip=page.getByRole('dialog',{name:'Slip Pendapatan Karyawan'});
   await slip.waitFor();
-  assert.match(await slip.innerText(),/Sisa belum dibayar/);
+  await slip.getByRole('link',{name:'Unduh PDF'}).waitFor();
+  assert.match(await slip.locator('iframe').getAttribute('src'),/^blob:/);
+  const download=page.waitForEvent('download');
+  await slip.getByRole('link',{name:'Unduh PDF'}).click();
+  const file=dir+'/salary-slip-'+size.width+'.pdf';
+  await (await download).saveAs(file);
+  assert.equal((await readFile(file)).subarray(0,5).toString(),'%PDF-');
   await page.screenshot({path:dir+'/salary-slip-'+size.width+'.png',animations:'disabled'});
   await page.keyboard.press('Escape');await slip.waitFor({state:'hidden'});
   await page.getByRole('combobox',{name:'Periode contoh'}).click();

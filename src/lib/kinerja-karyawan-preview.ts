@@ -100,28 +100,47 @@ export function previewFinance(rows: PreviewDay[]){
   const expense=previewActivity(rows,'a').expenseAmount+previewActivity(rows,'b').expenseAmount;
   return {gross,commission,expense,net:gross-commission-expense};
 }
-type RecordHolder={name:string;date:string};
+type RecordHolder={name:string;date:string;endDate:string};
+type RecordGroup='Harian'|'Mingguan'|'Bulanan'|'Produktivitas dan Tamu';
 export function previewAchievements(period:PreviewPeriod,through:number){
   const selected=PREVIEW_PERIODS.findIndex(p=>p.id===period);
   const history=PREVIEW_PERIODS.slice(0,selected+1).flatMap(p=>previewDays(p.id,p.id===period?through:p.days));
-  const categories=[
-    {id:'transactions',title:'Transaksi Individu Terbanyak',money:false,team:false,measure:(r:PreviewDay,id:StaffId)=>r[id].transactions,eligible:['a','b'] as StaffId[]},
-    {id:'revenue',title:'Omzet Individu Tertinggi',money:true,team:false,measure:(r:PreviewDay,id:StaffId)=>r[id].revenue,eligible:['a','b'] as StaffId[]},
-    {id:'team',title:'Omzet Tim Tertinggi',money:true,team:true,measure:(r:PreviewDay)=>r.a.revenue+r.b.revenue,eligible:['a'] as StaffId[]},
-    {id:'cleaned',title:'Pembersihan Kamar Terbanyak',money:false,team:false,measure:(r:PreviewDay)=>previewHousekeeping([r]).cleaned,eligible:['c'] as StaffId[]},
-    {id:'linen',title:'Penggantian Sprei Terbanyak',money:false,team:false,measure:(r:PreviewDay)=>previewHousekeeping([r]).linen,eligible:['c'] as StaffId[]},
-    {id:'extend',title:'Extend Terbanyak',money:false,team:false,measure:(r:PreviewDay,id:StaffId)=>previewActivity([r],id).extend,eligible:['a','b'] as StaffId[]},
-    {id:'booking',title:'Booking Terbanyak',money:false,team:false,measure:(r:PreviewDay,id:StaffId)=>previewActivity([r],id).bookings,eligible:['a','b'] as StaffId[]},
+  const days=history.filter(r=>r.status==='FINAL').map(r=>[r]);
+  const weeks=new Map<string,PreviewDay[]>(), months=new Map<string,PreviewDay[]>();
+  for(const r of history.filter(r=>r.status==='FINAL')){
+    const date=new Date(r.date+'T00:00:00Z');
+    date.setUTCDate(date.getUTCDate()-((date.getUTCDay()+6)%7));
+    const week=date.toISOString().slice(0,10),month=r.date.slice(0,7);
+    weeks.set(week,[...(weeks.get(week)??[]),r]);
+    months.set(month,[...(months.get(month)??[]),r]);
+  }
+  const completedWeeks=[...weeks.values()].filter(w=>w.length===7);
+  const completedMonths=[...months.entries()].filter(([key,m])=>{const [y,n]=key.split('-').map(Number);return m.length===new Date(Date.UTC(y!,n!,0)).getUTCDate();}).map(([,m])=>m);
+  const individual=(r:PreviewDay[],id:StaffId)=>previewTotals(r,id).revenue;
+  const team=(r:PreviewDay[])=>individual(r,'a')+individual(r,'b');
+  const rec=['a','b'] as StaffId[], hk=['c'] as StaffId[], both=['a'] as StaffId[];
+  const categories:{id:string;title:string;group:RecordGroup;money:boolean;team:boolean;windows:PreviewDay[][];measure:(r:PreviewDay[],id:StaffId)=>number;eligible:StaffId[]}[]=[
+    ...([{id:'revenue',label:'Harian',windows:days},{id:'weekly',label:'Mingguan',windows:completedWeeks},{id:'monthly',label:'Bulanan',windows:completedMonths}] as const).flatMap(({id,label,windows})=>[
+      {id:id+'-individual',title:'Omzet Individu '+label+' Tertinggi',group:label,money:true,team:false,windows,measure:individual,eligible:rec},
+      {id:id+'-team',title:'Omzet Tim '+label+' Tertinggi',group:label,money:true,team:true,windows,measure:team,eligible:both},
+    ]),
+    {id:'new-guests',title:'Tamu Baru Terbanyak dalam Sebulan',group:'Produktivitas dan Tamu',money:false,team:false,windows:completedMonths,measure:(r,id)=>previewActivity(r,id).newGuests,eligible:rec},
+    {id:'transactions',title:'Transaksi Individu Harian Terbanyak',group:'Produktivitas dan Tamu',money:false,team:false,windows:days,measure:(r,id)=>previewTotals(r,id).transactions,eligible:rec},
+    {id:'cleaned',title:'Pembersihan Kamar Harian Terbanyak',group:'Produktivitas dan Tamu',money:false,team:false,windows:days,measure:r=>previewHousekeeping(r).cleaned,eligible:hk},
+    {id:'linen',title:'Penggantian Sprei Harian Terbanyak',group:'Produktivitas dan Tamu',money:false,team:false,windows:days,measure:r=>previewHousekeeping(r).linen,eligible:hk},
+    {id:'extend',title:'Perpanjangan Menginap Harian Terbanyak',group:'Produktivitas dan Tamu',money:false,team:false,windows:days,measure:(r,id)=>previewActivity(r,id).extend,eligible:rec},
+    {id:'booking',title:'Booking Harian Terbanyak',group:'Produktivitas dan Tamu',money:false,team:false,windows:days,measure:(r,id)=>previewActivity(r,id).bookings,eligible:rec},
   ];
   return categories.map(cat=>{
     let value=0,holders:RecordHolder[]=[];
-    for(const row of history)for(const id of cat.eligible){
-      const score=cat.measure(row,id);
+    for(const window of cat.windows)for(const id of cat.eligible){
+      const score=cat.measure(window,id);
       const name=cat.team?'Tim Baturaden 25':PREVIEW_STAFF.find(s=>s.id===id)!.name;
-      if(score>value){value=score;holders=[{name,date:row.date}];}
-      else if(score>0&&score===value&&!holders.some(h=>h.name===name))holders.push({name,date:row.date});
+      const holder={name,date:window[0]!.date,endDate:window.at(-1)!.date};
+      if(score>value){value=score;holders=[holder];}
+      else if(score>0&&score===value&&!holders.some(h=>h.name===name))holders.push(holder);
     }
-    return {id:cat.id,title:cat.title,money:cat.money,value,holders};
+    return {id:cat.id,title:cat.title,group:cat.group,money:cat.money,value,holders};
   });
 }
 export function previewSalary(period:PreviewPeriod,rows:PreviewDay[],id:StaffId){
