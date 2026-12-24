@@ -229,7 +229,7 @@
 .kk-commission-person{background:#fffdf7;border:1px solid #d7c7a9;border-radius:8px;padding:12px;display:grid;gap:9px;}
 .kk-review-dialog .kk-issue-banner{margin:0;}
 @media(max-width:1050px){.kk-hk-metrics,.kk-achievement-grid,.kk-salary-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
-@media(max-width:600px){.kk-preview .kk-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}.kk-preview .kk-nav button{min-width:0;font-size:12px!important;padding:7px;}
+@media(max-width:600px){.kk-preview .kk-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}.kk-preview .kk-nav button{min-width:0;font-size:13px!important;padding:7px;}
  .kk-hk-metrics>div{align-items:flex-start;flex-direction:column;padding:9px;gap:5px;}
  .kk-hk-metrics strong{font-size:16px;}.kk-achievement-grid,.kk-salary-grid{grid-template-columns:1fr;}
  .kk-summary-table .kk-cell-card{width:100%;padding:6px;}.kk-summary-table .kk-person{width:100%;}
