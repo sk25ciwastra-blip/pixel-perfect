@@ -68,3 +68,7 @@ Owner menyetujui prototipe Ringkasan, Riwayat Komisi, Achievement, Salary. Ringk
 - Owner mengembalikan judul kartu ke font tegak; kategori kapital dengan bullet, ikon lencana lingkar metal emas/gelap.
 - Tim kembali menggunakan bingkai laurel bulat yang sama dengan individu. Aperture diisi mosaik foto tanpa jarak: satu foto penuh, dua split, tiga dua di atas dan satu di bawah. Tidak menaruh tiga lingkaran mini dalam lingkaran; roster historis dan popup anggota tetap.
 - Dua aset original ImageGen: pedestal emas 3D transparan 540×225 dan backdrop sorotan panggung 900×600. Tiga podium emas dengan perbedaan tinggi/tingkat kilau dan angka peringkat timbul, tampilan responsif gelap. QA preview sintetis; no finance/Cloud/API/ACL/publish or data real activation.
+
+## Revisi panggung satin kompak — 24 Desember 2026
+- Baseline PR #503 merged; Owner menolak ukuran terlalu tinggi, sorot lampu kuat dan emas mencolok. Kartu dan panggung diringkas tanpa mengurangi ukuran skor, judul kategori hitam tebal, latar hitam dengan sorotan atas baur dan podium 3D satin warna emas kecokelatan (aset lama sebagai tekstur halus). Tiga posisi, mosaik/laurel, popup roster dan ranking tetap identik. Responsif desktop/HP.
+- Hanya CSS Achievement dan regression browser synthetic; data contoh, tidak mengubah Cloud, hak akses, finance, aturan/collector, atau publish. CI, source sync dan preview Owner perlu diverifikasi setelah PR; tidak mengklaim LIVE.
