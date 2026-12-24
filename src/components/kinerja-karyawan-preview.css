@@ -188,3 +188,49 @@
 
 .kk-preview .kk-analytics-heading .ikon-bulat{background:var(--premium-surface);color:var(--gold-krem);border:1px solid var(--premium-line);box-shadow:var(--finance-paper-relief);}
 .kk-preview .kk-analytics-heading .ikon-bulat svg{color:#90621f;stroke-width:1.8;}
+
+/* Four-tab review prototype; Tim & Akses skin remains unchanged. */
+.kk-preview .kk-nav button{flex:1 1 120px;}
+.kk-overview-grid>.kk-analytics-panel:last-child{grid-column:1/-1;}
+.kk-hk-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}
+.kk-hk-metrics>div{display:flex;align-items:center;gap:8px;border:1px solid var(--premium-line);border-radius:8px;padding:10px;background:var(--finance-paper-satin);min-width:0;}
+.kk-hk-metrics>div>span{display:grid;place-items:center;width:32px;height:32px;background:var(--premium-surface);border:1px solid var(--premium-line);border-radius:8px;flex:none;}
+.kk-hk-metrics p{font-size:11px;color:var(--premium-muted);line-height:1.35;}
+.kk-hk-metrics strong{display:block;font-size:18px;font-weight:700;line-height:1.2;margin-top:3px;}
+.kk-cell-card{display:block;border:1px solid var(--premium-line);border-radius:7px;padding:7px;background:var(--finance-paper-satin);font-variant-numeric:tabular-nums;}
+.kk-cell-commission{background:var(--premium-highlight);}
+.kk-summary-table .kk-person{border:1px solid var(--premium-line);border-radius:8px;background:var(--premium-surface);padding:6px;}
+.kk-preview .kk-achievement,.kk-preview .kk-salary{color:var(--premium-ink);padding:14px;}
+.kk-section-caption{font-size:12px;color:var(--premium-muted);margin:0 0 12px;line-height:1.5;}
+.kk-achievement-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
+.kk-achievement-card{border:1px solid var(--premium-line);padding:13px;border-radius:10px;background:var(--finance-paper-satin);box-shadow:var(--finance-paper-relief);display:flex;flex-direction:column;gap:9px;min-width:0;}
+.kk-achievement-top{display:flex;align-items:center;gap:9px;min-height:45px;}
+.kk-achievement-top h3{font-size:13px;font-weight:700;line-height:1.4;}
+.kk-trophy{width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:10px;color:#93651b;background:#f4e3bd;border:1px solid #ddc28b;}
+.kk-achievement-card[data-tone="1"] .kk-trophy{color:#356da4;background:#e5eef7;border-color:#b7cee1;}
+.kk-achievement-card[data-tone="2"] .kk-trophy{color:#317c63;background:#e2f1e9;border-color:#b6d6c6;}
+.kk-achievement-card>strong{font-size:24px;font-weight:700;line-height:1.2;overflow-wrap:anywhere;letter-spacing:-.025em;}
+.kk-record-holders{display:grid;gap:6px;border-top:1px solid var(--premium-line);padding-top:8px;}
+.kk-record-holders>div{display:grid;gap:2px;}
+.kk-record-holders b{font-size:13px;}
+.kk-record-holders small{font-size:11px;color:var(--premium-muted);}
+.kk-salary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
+.kk-salary-card{display:grid;align-content:start;gap:12px;border:1px solid var(--premium-line);border-radius:9px;background:var(--finance-paper-satin);padding:12px;min-width:0;}
+.kk-issue-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--premium-highlight,#f5e8cd);border:1px solid #d9c6a2;border-radius:8px;padding:11px;margin-bottom:10px;}
+.kk-issue-banner b{font-size:12px;}.kk-issue-banner p{font-size:13px;font-weight:600;margin:3px 0 0;}
+.kk-slip-total{display:grid;gap:4px;padding:12px;background:#f5e9d1;border:1px solid #d8c399;border-radius:8px;color:#302518;}
+.kk-slip-total span{font-size:12px;font-weight:600;}.kk-slip-total strong{font-size:21px;font-weight:700;overflow-wrap:anywhere;}
+.kk-salary-card dl,.kk-commission-person dl{display:grid;gap:6px;margin:0;}
+.kk-salary-card dl>div,.kk-commission-person dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:8px;border-top:1px solid #e5d7bc;padding:7px 0;font-size:12px;}
+.kk-salary-card dd,.kk-commission-person dd{font-weight:700;margin:0;text-align:right;}
+.kk-salary-card button{background:var(--success-metal);color:var(--premium-ink);border-color:var(--premium-line);}
+.kk-review-dialog{max-width:680px!important;}
+.kk-review-dialog .kk-tag{justify-self:start;}
+.kk-commission-person{background:#fffdf7;border:1px solid #d7c7a9;border-radius:8px;padding:12px;display:grid;gap:9px;}
+.kk-review-dialog .kk-issue-banner{margin:0;}
+@media(max-width:1050px){.kk-hk-metrics,.kk-achievement-grid,.kk-salary-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:600px){.kk-preview .kk-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}.kk-preview .kk-nav button{min-width:0;font-size:12px!important;padding:7px;}
+ .kk-hk-metrics>div{align-items:flex-start;flex-direction:column;padding:9px;gap:5px;}
+ .kk-hk-metrics strong{font-size:16px;}.kk-achievement-grid,.kk-salary-grid{grid-template-columns:1fr;}
+ .kk-summary-table .kk-cell-card{width:100%;padding:6px;}.kk-summary-table .kk-person{width:100%;}
+}

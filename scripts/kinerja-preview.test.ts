@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {previewDays,previewTotals,previewCommission,previewActivity,PREVIEW_STAFF} from '../src/lib/kinerja-karyawan-preview';
+import {previewDays,previewTotals,previewCommission,previewActivity,previewHousekeeping,previewFinance,previewAchievements,previewSalary,PREVIEW_STAFF} from '../src/lib/kinerja-karyawan-preview';
 const dec=previewDays('2026-12');
 assert.equal(dec.length,24);
 assert.equal(dec.at(-1)?.status,'BERJALAN');
@@ -58,3 +58,14 @@ assert.match(view,/tim-akses\.css/);
 assert.match(view,/kk-summary-table/);
 assert.match(view,/RevenueTrend/);
 assert.match(view,/PaymentChart/);
+
+const fi=previewFinance(dec);assert.equal(fi.net,fi.gross-fi.commission-fi.expense);
+const hk=previewHousekeeping(dec);assert.equal(hk.cleaned,previewActivity(dec,'c').cleaned);assert.ok(hk.averageMinutes!==null);assert.equal(previewHousekeeping([]).averageMinutes,null);
+const records=previewAchievements('2026-12',24),early=previewAchievements('2026-12',1);
+assert.equal(records.length,7);
+assert.ok(records.every((r,i)=>r.value>=early[i]!.value));
+assert.equal(previewAchievements('2026-11',0).every(r=>r.holders.length===0),true);
+const slip=previewSalary('2026-12',dec,'a');assert.equal(slip.issuance,'2027-01-01');assert.equal(slip.issued,false);assert.equal(slip.net,slip.paid+slip.remaining);assert.equal(slip.commission,previewTotals(dec,'a').commission);
+assert.ok(previewSalary('2026-11',previewDays('2026-11'),'a').issued);
+assert.equal(previewSalary('2026-11',previewDays('2026-11',1),'a').issued,false);
+assert.equal(previewSalary('2027-01',[],'a').net,0);
