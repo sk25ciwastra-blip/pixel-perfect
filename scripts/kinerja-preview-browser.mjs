@@ -82,6 +82,26 @@ try{
   await page.waitForFunction(()=>[...document.querySelectorAll('.kk-podium-block-art')].every(img=>img.complete&&img.naturalWidth===540));
   assert.ok(await page.locator('.kk-podium').first().evaluate(e=>getComputedStyle(e).backgroundImage.includes('hall-of-fame-stage')));
   assert.match(await page.locator('.kk-record-group-title').first().innerText(),/• REKOR OMZET HARIAN/);
+  const headingStyle=await page.locator('.kk-record-group-title').first().evaluate(e=>({color:getComputedStyle(e).color,weight:+getComputedStyle(e).fontWeight}));
+  assert.equal(headingStyle.color,'rgb(17, 17, 17)');
+  assert.ok(headingStyle.weight>=800);
+  const compact=await page.locator('.kk-achievement-grid[data-group="Harian"] .kk-podium').evaluateAll(stages=>stages.map(e=>{
+    const style=getComputedStyle(e),overlay=getComputedStyle(e,'::before');
+    const ranks=[1,2,3].map(n=>e.querySelector('.kk-podium-place[data-rank="'+n+'"] .kk-podium-plinth').getBoundingClientRect().height);
+    return {height:e.getBoundingClientRect().height,background:style.backgroundColor,lighting:overlay.backgroundImage,
+      ranks,textureOpacity:+getComputedStyle(e.querySelector('.kk-podium-block-art')).opacity,
+      scoreFits:[...e.querySelectorAll('.kk-podium-score')].every(s=>s.scrollWidth<=s.clientWidth+1&&+parseFloat(getComputedStyle(s).fontSize)>=12)};
+  }));
+  assert.equal(compact.length,2);
+  for(const stage of compact){
+    assert.ok(stage.height<=285,'daily award stage not compact: '+stage.height);
+    assert.equal(stage.background,'rgb(5, 5, 5)');
+    assert.ok(stage.lighting.includes('radial-gradient'));
+    assert.ok(stage.ranks[0]>stage.ranks[1]&&stage.ranks[1]>stage.ranks[2]);
+    assert.ok(stage.textureOpacity<.2,'metal texture too bright');
+    assert.ok(stage.scoreFits,'score clipped or too small');
+  }
+
   await page.waitForFunction(()=>[...document.querySelectorAll('.kk-laurel-art')].every(img=>img.complete&&img.naturalWidth===400));
   assert.equal(await page.locator('.kk-achievement-icon').count(),12);
   assert.equal(await page.locator('.kk-achievement-top h3').first().evaluate(e=>getComputedStyle(e).fontStyle),'normal');
