@@ -81,3 +81,58 @@ export function previewActivity(rows: PreviewDay[], id: StaffId) {
       expenseAmount:sum.expenseAmount+expenseCount*25000};
   },initial);
 }
+
+// Extra display fixtures only; durations and complaints are invented, never operational measurements.
+export function previewHousekeeping(rows: PreviewDay[]) {
+  let cleaned=0,linen=0,minutes=0,complaints=0;
+  for(const row of rows){
+    const m=previewActivity([row],'c');
+    cleaned+=m.cleaned;linen+=m.linen;
+    const day=Number(row.date.slice(-2));
+    minutes+=m.cleaned*(21+day%8);
+    complaints+=m.cleaned>0&&day%7===0?1:0;
+  }
+  return {cleaned,linen,averageMinutes:cleaned?Math.round(minutes/cleaned):null,complaints};
+}
+export function previewFinance(rows: PreviewDay[]){
+  const gross=PREVIEW_STAFF.reduce((sum,s)=>sum+previewTotals(rows,s.id).revenue,0);
+  const commission=rows.reduce((sum,r)=>sum+previewCommission(r),0);
+  const expense=previewActivity(rows,'a').expenseAmount+previewActivity(rows,'b').expenseAmount;
+  return {gross,commission,expense,net:gross-commission-expense};
+}
+type RecordHolder={name:string;date:string};
+export function previewAchievements(period:PreviewPeriod,through:number){
+  const selected=PREVIEW_PERIODS.findIndex(p=>p.id===period);
+  const history=PREVIEW_PERIODS.slice(0,selected+1).flatMap(p=>previewDays(p.id,p.id===period?through:p.days));
+  const categories=[
+    {id:'transactions',title:'Transaksi Individu Terbanyak',money:false,team:false,measure:(r:PreviewDay,id:StaffId)=>r[id].transactions,eligible:['a','b'] as StaffId[]},
+    {id:'revenue',title:'Omzet Individu Tertinggi',money:true,team:false,measure:(r:PreviewDay,id:StaffId)=>r[id].revenue,eligible:['a','b'] as StaffId[]},
+    {id:'team',title:'Omzet Tim Tertinggi',money:true,team:true,measure:(r:PreviewDay)=>r.a.revenue+r.b.revenue,eligible:['a'] as StaffId[]},
+    {id:'cleaned',title:'Pembersihan Kamar Terbanyak',money:false,team:false,measure:(r:PreviewDay)=>previewHousekeeping([r]).cleaned,eligible:['c'] as StaffId[]},
+    {id:'linen',title:'Penggantian Sprei Terbanyak',money:false,team:false,measure:(r:PreviewDay)=>previewHousekeeping([r]).linen,eligible:['c'] as StaffId[]},
+    {id:'extend',title:'Extend Terbanyak',money:false,team:false,measure:(r:PreviewDay,id:StaffId)=>previewActivity([r],id).extend,eligible:['a','b'] as StaffId[]},
+    {id:'booking',title:'Booking Terbanyak',money:false,team:false,measure:(r:PreviewDay,id:StaffId)=>previewActivity([r],id).bookings,eligible:['a','b'] as StaffId[]},
+  ];
+  return categories.map(cat=>{
+    let value=0,holders:RecordHolder[]=[];
+    for(const row of history)for(const id of cat.eligible){
+      const score=cat.measure(row,id);
+      const name=cat.team?'Tim Baturaden 25':PREVIEW_STAFF.find(s=>s.id===id)!.name;
+      if(score>value){value=score;holders=[{name,date:row.date}];}
+      else if(score>0&&score===value&&!holders.some(h=>h.name===name))holders.push({name,date:row.date});
+    }
+    return {id:cat.id,title:cat.title,money:cat.money,value,holders};
+  });
+}
+export function previewSalary(period:PreviewPeriod,rows:PreviewDay[],id:StaffId){
+  const month=PREVIEW_PERIODS.find(p=>p.id===period)!;
+  const [year,m]=period.split('-').map(Number);
+  const issuance=new Date(Date.UTC(year!,m!,1)).toISOString().slice(0,10);
+  const issued=month.status==='FINAL'&&rows.length===month.days;
+  const commission=previewTotals(rows,id).commission;
+  // The demo's payment balance is not a payroll ledger: historical month is paid,
+  // active month assumes all previous FINAL examples except the latest one were paid.
+  const finals=rows.filter(r=>r.status==='FINAL');
+  const paid=month.status==='FINAL'?commission:previewTotals(finals.slice(0,-1),id).commission;
+  return {issuance,issued,commission,bonus:0,adjustment:0,net:commission,paid,remaining:commission-paid,activeDays:previewActivity(rows,id).activeDays};
+}
