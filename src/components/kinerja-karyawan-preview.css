@@ -366,9 +366,9 @@
 .kk-achievement .kk-podium::before{
   display:block;position:absolute;inset:0;width:auto;height:auto;
   transform:none;filter:none;z-index:0;pointer-events:none;
-  background:radial-gradient(ellipse at 28% -9%,#e2d8bd24 0%,transparent 56%),
-    radial-gradient(ellipse at 72% -9%,#d4d3cb1c 0%,transparent 56%),
-    linear-gradient(180deg,#030303d9 0%,#030303ed 62%,#050505f2 100%);
+  background:radial-gradient(ellipse at 28% -9%,#e2d8bd31 0%,transparent 56%),
+    radial-gradient(ellipse at 72% -9%,#d4d3cb27 0%,transparent 56%),
+    linear-gradient(180deg,#030303c2 0%,#030303e5 62%,#050505ef 100%);
 }
 .kk-achievement .kk-podium::after{
   display:block;position:absolute;inset:auto 0 0;width:auto;height:25%;
@@ -416,13 +416,55 @@
   opacity:.13;filter:grayscale(.75) brightness(.7);mix-blend-mode:soft-light;
   z-index:0;
 }
-.kk-achievement .kk-podium-place .kk-podium-rank{
-  top:50%;font-family:var(--font-sans);font-size:23px;line-height:1;
-  color:#f1e2c0;font-weight:800;z-index:2;-webkit-text-stroke:0;
-  text-shadow:0 -1px 0 #fff2d43b,0 2px 2px #1a150dc9;
+/* Realistically draped miniature medals: ribbon folded over the bevel,
+   metallic rim, fine inner strike and engraved numeral. Keep podium geometry. */
+.kk-achievement .kk-podium-place .kk-podium-plinth{
+  --medal-size:25px;--medal-drop:8px;--medal-font:15px;
+  --medal-hi:#f3f2ed;--medal-mid:#b3b6b8;--medal-low:#72797d;
+  --medal-rim:#e4e5e3;--medal-ink:#364045;--medal-ring:#697278aa;
 }
-.kk-achievement .kk-podium-place[data-rank="1"] .kk-podium-rank{font-size:31px;}
-.kk-achievement .kk-podium-place[data-rank="3"] .kk-podium-rank{font-size:20px;}
+.kk-achievement .kk-podium-place[data-rank="1"] .kk-podium-plinth{
+  --medal-size:31px;--medal-drop:11px;--medal-font:19px;
+  --medal-hi:#fff1c1;--medal-mid:#c8a75e;--medal-low:#96713d;
+  --medal-rim:#e6d3a0;--medal-ink:#5b431d;--medal-ring:#8a682eb5;
+}
+.kk-achievement .kk-podium-place[data-rank="3"] .kk-podium-plinth{
+  --medal-size:22px;--medal-drop:5px;--medal-font:13px;
+  --medal-hi:#eec9ad;--medal-mid:#b57d56;--medal-low:#794c36;
+  --medal-rim:#d5a78a;--medal-ink:#562f22;--medal-ring:#774b36b0;
+}
+.kk-achievement .kk-podium-medal-ribbon{
+  position:absolute;left:50%;top:-5px;transform:translateX(-50%);
+  width:calc(var(--medal-size) * .79);height:calc(var(--medal-drop) + 11px);
+  pointer-events:none;z-index:2;filter:drop-shadow(0 1px 1px #0008);
+}
+.kk-achievement .kk-podium-medal-ribbon::before,
+.kk-achievement .kk-podium-medal-ribbon::after{
+  content:"";position:absolute;top:0;bottom:0;width:43%;
+  background:linear-gradient(90deg,#4a131b 0%,#7d3036 14%,#d9bba2 19%,#8b3941 29%,#a34d51 70%,#e4c8af 80%,#67222a 86%,#371219 100%);
+  box-shadow:inset 0 1px 1px #ffffff23;
+  transform-origin:top center;border-radius:1px;
+}
+.kk-achievement .kk-podium-medal-ribbon::before{left:8%;transform:rotate(-24deg);}
+.kk-achievement .kk-podium-medal-ribbon::after{right:8%;transform:rotate(24deg);}
+.kk-achievement .kk-podium-place .kk-podium-rank{
+  position:absolute;left:50%;top:var(--medal-drop);transform:translateX(-50%);
+  width:var(--medal-size);height:var(--medal-size);border-radius:50%;
+  display:grid;place-items:center;box-sizing:border-box;
+  background:radial-gradient(circle at 30% 23%,var(--medal-hi) 0%,var(--medal-mid) 48%,var(--medal-low) 100%);
+  border:1px solid var(--medal-rim);
+  box-shadow:inset 0 0 0 1px #ffffff4a,inset 0 -2px 3px #0003,0 2px 3px #0009;
+  font-family:Georgia,serif;font-size:var(--medal-font);line-height:1;
+  color:var(--medal-ink);font-weight:800;z-index:3;-webkit-text-stroke:0;
+  text-shadow:0 1px 0 #fff6;
+}
+.kk-achievement .kk-podium-place .kk-podium-rank::after{
+  content:"";position:absolute;inset:2.5px;border-radius:50%;
+  border:1px solid var(--medal-ring);box-shadow:0 0 0 .5px #ffffff32;
+  pointer-events:none;
+}
+.kk-achievement .kk-podium-place[data-rank="1"] .kk-podium-rank,
+.kk-achievement .kk-podium-place[data-rank="3"] .kk-podium-rank{font-size:var(--medal-font);}
 @media(max-width:700px){
   .kk-achievement .kk-achievement-card{padding:7px;}
   .kk-achievement .kk-podium{min-height:228px;padding:12px 5px 10px;gap:4px;}
