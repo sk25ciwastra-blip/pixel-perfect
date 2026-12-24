@@ -100,18 +100,22 @@ export function previewFinance(rows: PreviewDay[]){
   const expense=previewActivity(rows,'a').expenseAmount+previewActivity(rows,'b').expenseAmount;
   return {gross,commission,expense,net:gross-commission-expense};
 }
-export type RecordHolder={id:StaffId|'team';name:string;date:string;endDate:string;value:number};
+export type RecordHolder={id:StaffId|'team';name:string;date:string;endDate:string;value:number;members?:StaffId[]};
 export type AchievementScore=RecordHolder;
-/** All-time ranking retains each person's earliest best. Equal scores do not displace the existing record. */
+/** All-time podium ranks distinct participant/period achievements, including repeat winners.
+ * Earliest achievement wins ties; same participant/period cannot claim two slots. */
 export function rankAchievementScores(scores:AchievementScore[]){
-  const chronological=[...scores].filter(s=>Number.isFinite(s.value)&&s.value>0).sort((a,b)=>a.endDate.localeCompare(b.endDate)||a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
-  const best=new Map<RecordHolder['id'],RecordHolder>();
-  const history:RecordHolder[]=[];
-  for(const score of chronological){
-    if(score.value>(best.get(score.id)?.value??0))best.set(score.id,score);
-    if(score.value>(history.at(-1)?.value??0))history.push(score);
+  const distinct=new Map<string,AchievementScore>();
+  for(const s of scores){
+    if(!Number.isFinite(s.value)||s.value<=0)continue;
+    const key=[s.id,s.date,s.endDate].join(':');
+    // Snapshot identity is immutable; ignore an accidental repeat of the same period.
+    if(!distinct.has(key))distinct.set(key,s);
   }
-  const ranking=[...best.values()].sort((a,b)=>b.value-a.value||a.endDate.localeCompare(b.endDate)||a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+  const chronological=[...distinct.values()].sort((a,b)=>a.endDate.localeCompare(b.endDate)||a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+  const history:RecordHolder[]=[];
+  for(const score of chronological)if(score.value>(history.at(-1)?.value??0))history.push(score);
+  const ranking=[...chronological].sort((a,b)=>b.value-a.value||a.endDate.localeCompare(b.endDate)||a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
   return {ranking,history};
 }
 type RecordGroup='Harian'|'Mingguan'|'Bulanan'|'Produktivitas dan Tamu';
@@ -148,7 +152,7 @@ export function previewAchievements(period:PreviewPeriod,through:number){
     const scores:AchievementScore[]=[];
     for(const window of cat.windows)for(const id of cat.eligible){
       const score=cat.measure(window,id);
-      scores.push({id:cat.team?'team':id,name:cat.team?'Tim Baturaden 25':PREVIEW_STAFF.find(s=>s.id===id)!.name,date:window[0]!.date,endDate:window.at(-1)!.date,value:score});
+      scores.push({id:cat.team?'team':id,name:cat.team?'Tim Baturaden 25':PREVIEW_STAFF.find(s=>s.id===id)!.name,date:window[0]!.date,endDate:window.at(-1)!.date,value:score,...(cat.team?{members:PREVIEW_STAFF.filter(s=>previewActivity(window,s.id).activeDays>0).map(s=>s.id)}:{})});
     }
     const {ranking,history:recordHistory}=rankAchievementScores(scores);
     const winner=ranking[0];
