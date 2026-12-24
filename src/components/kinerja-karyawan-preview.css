@@ -185,3 +185,6 @@
  .kk-preview .kk-kpis .ta-kpi strong{font-size:16px;}
  .kk-payment-layout{gap:10px;}
 }
+
+.kk-preview .kk-analytics-heading .ikon-bulat{background:var(--premium-surface);color:var(--gold-krem);border:1px solid var(--premium-line);box-shadow:var(--finance-paper-relief);}
+.kk-preview .kk-analytics-heading .ikon-bulat svg{color:#90621f;stroke-width:1.8;}
