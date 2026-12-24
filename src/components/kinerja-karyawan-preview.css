@@ -256,3 +256,32 @@
 .kk-pdf-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;}
 .kk-pdf-actions a{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;text-decoration:none;}
 @media(max-width:700px){.kk-overview-grid>.kk-analytics-panel:last-child{grid-column:1/-1;}.kk-trend-detail{grid-template-columns:repeat(2,minmax(0,1fr));}.kk-trend-detail>div:first-of-type{grid-column:1/-1;}.kk-trend-svg{max-height:none;}.kk-achievement-grid[data-group]{grid-template-columns:1fr;}.kk-salary-pdf{height:44vh;}}
+
+/* High contrast, compact award stage. Identity and awards remain readable on small screens. */
+.kk-achievement-card .kk-achievement-top{min-height:32px;}
+.kk-podium{display:flex;align-items:flex-end;justify-content:center;gap:8px;isolation:isolate;position:relative;overflow:hidden;border-radius:10px;padding:19px 8px 8px;background:radial-gradient(ellipse at 17% 0%,#f6dfaa44 0%,transparent 42%),radial-gradient(ellipse at 83% 0%,#f6dfaa44 0%,transparent 42%),linear-gradient(155deg,#22201b,#080908 60%,#201b13);color:#fff8e7;min-height:235px;}
+.kk-podium::before,.kk-podium::after{content:"";position:absolute;width:115px;height:215px;top:-65px;background:linear-gradient(180deg,#fff7d844,transparent);filter:blur(15px);transform:rotate(-28deg);left:12%;z-index:-1;pointer-events:none;}
+.kk-podium::after{left:auto;right:12%;transform:rotate(28deg);}
+.kk-podium-place{display:flex;flex:1 1 0;min-width:0;max-width:190px;flex-direction:column;align-items:center;text-align:center;gap:3px;--metal:#c6cbd1;--shadow:#6b727a;}
+.kk-podium-place[data-rank="1"]{--metal:#f2ce77;--shadow:#946524;}
+.kk-podium-place[data-rank="3"]{--metal:#d49c72;--shadow:#754b36;}
+.kk-podium-frame{width:66px;height:66px;border:3px solid var(--metal);border-radius:50%;padding:3px;display:grid;place-items:center;background:#15120c;color:var(--metal);box-shadow:0 0 19px #d7ad4928,0 0 0 2px #13110d;flex:none;}
+.kk-podium-place[data-rank="1"] .kk-podium-frame{width:82px;height:82px;border-width:3px;}
+.kk-podium-frame .kk-portrait{width:100%;height:100%;border-radius:50%;border:0;box-shadow:none;}
+.kk-podium-place>strong{font-size:13px;line-height:1.3;color:#fff8e7;overflow-wrap:anywhere;}
+.kk-podium-place>small{font-size:10px;color:#decfb3;line-height:1.3;}
+.kk-podium-id{font-size:10px;letter-spacing:.035em;color:#e4d3b2;}
+.kk-podium-score{font-size:clamp(12px,1.3vw,17px);font-weight:800;color:var(--metal);line-height:1.25;margin-top:4px;overflow-wrap:anywhere;max-width:100%;}
+.kk-podium-period{min-height:26px;display:flex;align-items:center;justify-content:center;}
+.kk-podium-plinth{display:grid;place-items:center;position:relative;width:100%;height:44px;margin-top:2px;color:#211b10;font-size:25px;font-weight:800;border-radius:50% 50% 8px 8px/12px 12px 8px 8px;background:linear-gradient(100deg,var(--shadow),var(--metal) 40%,var(--metal) 64%,var(--shadow));box-shadow:inset 0 3px 0 #ffffff4d,0 4px 0 var(--shadow);}
+.kk-podium-place[data-rank="1"] .kk-podium-plinth{height:64px;font-size:32px;}
+.kk-podium-place[data-rank="3"] .kk-podium-plinth{height:33px;}
+.kk-podium[data-count="1"]{min-height:235px;}
+.kk-podium[data-count="1"] .kk-podium-place{max-width:225px;}
+.kk-record-button{margin-top:auto;width:100%;justify-content:center;}
+.kk-record-history{display:grid;gap:8px;}
+.kk-record-history>div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px;border:1px solid var(--premium-line);border-radius:8px;}
+.kk-record-history>div>div{display:grid;gap:4px;min-width:0;}
+.kk-record-history>div>div:last-child{text-align:right;justify-items:end;}
+.kk-record-history small{color:var(--premium-muted);}
+@media(max-width:700px){.kk-podium{padding-inline:6px;gap:7px;}.kk-podium-place>strong{font-size:12px;}.kk-podium-score{font-size:13px;}}
