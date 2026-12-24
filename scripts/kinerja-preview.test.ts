@@ -76,13 +76,20 @@ assert.ok(records.find(r=>r.id==='weekly-team')!.holders.every(h=>(new Date(h.en
 assert.equal(records.find(r=>r.id==='new-guests')?.value,Math.max(previewActivity(previewDays('2026-11'),'a').newGuests,previewActivity(previewDays('2026-11'),'b').newGuests));
 
 const allTime=previewHallOfFame();assert.equal(allTime.length,12);
-assert.ok(allTime.every(r=>r.ranking.length===new Set(r.ranking.map(x=>x.id)).size));
+assert.ok(allTime.every(r=>r.ranking.length===new Set(r.ranking.map(x=>x.id+':'+x.date+':'+x.endDate)).size));
 for(const item of allTime){assert.equal(item.ranking[0]?.value??0,item.value);assert.ok(item.recordHistory.every((r,i)=>i===0||r.value>item.recordHistory[i-1]!.value));}
 const sample=(id:'a'|'b',value:number,date:string)=>({id,name:id,date,endDate:date,value});
 const a1=sample('a',2500000,'2026-11-01'),b1=sample('b',2100000,'2026-11-02'),equal=sample('b',2500000,'2026-12-01'),b2=sample('b',2800000,'2027-01-01');
 assert.equal(rankAchievementScores([equal,b1,a1]).ranking[0]?.id,'a');
 const ranking=rankAchievementScores([b2,a1,b1,equal]);
-assert.deepEqual(ranking.ranking.map(r=>r.id),['b','a']);
+assert.deepEqual(ranking.ranking.map(r=>r.id),['b','a','b','b']);
+assert.equal(rankAchievementScores([b2,b2,a1]).ranking.length,2);
 assert.deepEqual(ranking.history.map(r=>r.value),[2500000,2800000]);
 assert.equal(allTime.find(r=>r.id==='monthly-team')?.ranking.length,1);
 assert.doesNotMatch(view,/<AchievementPanel period=/);
+
+assert.ok(allTime.find(r=>r.id==='cleaned')!.ranking.slice(0,3).every(r=>r.id==='c'));
+assert.equal(allTime.find(r=>r.id==='cleaned')!.ranking.slice(0,3).length,3);
+const teamDaily=allTime.find(r=>r.id==='revenue-team')!;
+for(const r of teamDaily.ranking){const source=[...previewDays('2026-11'),...previewDays('2026-12')].filter(d=>d.date===r.date);assert.deepEqual(r.members,PREVIEW_STAFF.filter(s=>previewActivity(source,s.id).activeDays>0).map(s=>s.id));}
+assert.ok(teamDaily.ranking.some(r=>r.members?.length===2));

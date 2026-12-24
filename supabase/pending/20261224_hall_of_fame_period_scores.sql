@@ -13,6 +13,8 @@ create table public.hall_of_fame_period_scores (
   employee_code text,
   employee_name text not null,
   position_label text not null,
+  -- Historical roster, captured from verified attendance/shift facts; not today's staff list.
+  team_members jsonb not null default '[]'::jsonb check(jsonb_typeof(team_members)='array'),
   period_start date not null,
   period_end date not null,
   score bigint not null check(score>0),
@@ -20,6 +22,7 @@ create table public.hall_of_fame_period_scores (
   recorded_at timestamptz not null default now(),
   unique(category,participant_key,period_start,period_end),
   check(period_end>=period_start),
+  check(case when category in ('revenue-team','weekly-team','monthly-team') then jsonb_array_length(team_members)>0 else jsonb_array_length(team_members)=0 end),
   check((category in ('revenue-team','weekly-team','monthly-team') and participant_key='team' and employee_identity is null and employee_code is null)
      or (category not in ('revenue-team','weekly-team','monthly-team') and employee_identity is not null and employee_code is not null and length(employee_code)>0 and participant_key=employee_identity::text)),
   check(case
