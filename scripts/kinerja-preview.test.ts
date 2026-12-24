@@ -62,10 +62,15 @@ assert.match(view,/PaymentChart/);
 const fi=previewFinance(dec);assert.equal(fi.net,fi.gross-fi.commission-fi.expense);
 const hk=previewHousekeeping(dec);assert.equal(hk.cleaned,previewActivity(dec,'c').cleaned);assert.ok(hk.averageMinutes!==null);assert.equal(previewHousekeeping([]).averageMinutes,null);
 const records=previewAchievements('2026-12',24),early=previewAchievements('2026-12',1);
-assert.equal(records.length,7);
+assert.equal(records.length,12);
 assert.ok(records.every((r,i)=>r.value>=early[i]!.value));
 assert.equal(previewAchievements('2026-11',0).every(r=>r.holders.length===0),true);
 const slip=previewSalary('2026-12',dec,'a');assert.equal(slip.issuance,'2027-01-01');assert.equal(slip.issued,false);assert.equal(slip.net,slip.paid+slip.remaining);assert.equal(slip.commission,previewTotals(dec,'a').commission);
 assert.ok(previewSalary('2026-11',previewDays('2026-11'),'a').issued);
 assert.equal(previewSalary('2026-11',previewDays('2026-11',1),'a').issued,false);
 assert.equal(previewSalary('2027-01',[],'a').net,0);
+
+const monthly=records.find(r=>r.id==='monthly-team')!;assert.equal(monthly.holders[0]?.date,'2026-11-01');assert.equal(monthly.holders[0]?.endDate,'2026-11-30');assert.equal(monthly.value,previewFinance(previewDays('2026-11')).gross);
+assert.equal(previewAchievements('2026-11',7).find(r=>r.id==='weekly-team')?.holders.length,0);
+assert.ok(records.find(r=>r.id==='weekly-team')!.holders.every(h=>(new Date(h.endDate).getTime()-new Date(h.date).getTime())/86400000===6));
+assert.equal(records.find(r=>r.id==='new-guests')?.value,Math.max(previewActivity(previewDays('2026-11'),'a').newGuests,previewActivity(previewDays('2026-11'),'b').newGuests));

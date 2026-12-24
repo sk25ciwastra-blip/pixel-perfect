@@ -234,3 +234,25 @@
  .kk-hk-metrics strong{font-size:16px;}.kk-achievement-grid,.kk-salary-grid{grid-template-columns:1fr;}
  .kk-summary-table .kk-cell-card{width:100%;padding:6px;}.kk-summary-table .kk-person{width:100%;}
 }
+
+/* Readable daily totals; full-width graph, with payment and HK below. */
+.kk-overview-grid>.kk-analytics-panel:first-child{grid-column:1/-1;}
+.kk-overview-grid>.kk-analytics-panel:last-child{grid-column:auto;}
+.kk-trend-svg{max-height:300px;width:100%;height:auto;}
+.kk-trend-svg text{font-size:9.5px;}
+.kk-trend-svg g[role=button]:focus-visible .kk-day-hit{stroke:#a57525;stroke-width:1.5;}
+.kk-trend-date{display:flex;justify-content:center;margin:2px 0 8px;}
+.kk-trend-date label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--premium-muted);}
+.kk-trend-date label>button{min-width:148px;}
+.kk-trend-detail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;text-align:left;margin-top:6px;}
+.kk-trend-detail .kk-selected-date{grid-column:1/-1;font-weight:700;}
+.kk-trend-detail>div{border:1px solid var(--premium-line);border-radius:8px;padding:9px;background:#fffdf5;min-width:0;}
+.kk-trend-detail small{display:flex;gap:5px;align-items:center;font-size:11px;line-height:1.4;}
+.kk-trend-detail strong{display:block;font-size:clamp(12px,1.4vw,17px);margin-top:5px;overflow-wrap:anywhere;}
+.kk-record-group{margin-top:18px;}
+.kk-record-group>h3{font-size:14px;font-weight:700;margin:0 0 9px;border-bottom:1px solid var(--premium-line);padding-bottom:7px;}
+.kk-achievement-grid[data-group="Harian"],.kk-achievement-grid[data-group="Mingguan"],.kk-achievement-grid[data-group="Bulanan"]{grid-template-columns:repeat(2,minmax(0,1fr));}
+.kk-salary-pdf{width:100%;height:min(58vh,520px);border:1px solid var(--premium-line);border-radius:7px;background:#ececec;display:block;}
+.kk-pdf-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;}
+.kk-pdf-actions a{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;text-decoration:none;}
+@media(max-width:700px){.kk-overview-grid>.kk-analytics-panel:last-child{grid-column:1/-1;}.kk-trend-detail{grid-template-columns:repeat(2,minmax(0,1fr));}.kk-trend-detail>div:first-of-type{grid-column:1/-1;}.kk-trend-svg{max-height:none;}.kk-achievement-grid[data-group]{grid-template-columns:1fr;}.kk-salary-pdf{height:44vh;}}
