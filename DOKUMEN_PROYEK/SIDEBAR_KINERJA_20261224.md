@@ -74,3 +74,7 @@ Owner menyetujui prototipe Ringkasan, Riwayat Komisi, Achievement, Salary. Ringk
 - Hanya CSS Achievement dan regression browser synthetic; data contoh, tidak mengubah Cloud, hak akses, finance, aturan/collector, atau publish. CI, source sync dan preview Owner perlu diverifikasi setelah PR; tidak mengklaim LIVE.
 
 - Hasil: PR #504 MERGED `4be78ce8b8baf8bdbc4c4df004465dd4fa9bcc9a` (head `e21626e8b005f9684ad09b59d8cc9027b697ad41`). 22/22 workflow SUCCESS, browser synthetic Kinerja run 51522068298 PASS pada desktop/HP; artifact b25-kinerja-preview-evidence tersedia. Lovable editor ready, source SHA sesuai merge. Belum publish LIVE/UAT visual Owner; data dan foto masih simulasi. Next: Owner cek Preview untuk menyetujui tampilan.
+
+## Polesan medali podium — 24 Desember 2026
+- Owner menyetujui arah compact satin #504 dan meminta angka peringkat menjadi medali menggantung natural, pencahayaan dinaikkan sedikit. Tambahkan tiga medali emas/perak/perunggu dengan tepi timbul, angka terukir dan pita burgundy berlipat di bibir podium. Latar hitam tetap; kurangi lapisan gelap sorotan atas sedikit. Pertahankan ukuran, warna podium satin, foto/laurel, kategori hitam, data dan ranking.
+- Perubahan presentasi TSX/CSS + pengujian browser sintetis, tidak ada Cloud, finance, hak akses, atau publish. CI/sinkron/preview Owner perlu diverifikasi.
