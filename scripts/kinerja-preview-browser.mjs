@@ -79,6 +79,18 @@ try{
   assert.equal(await page.locator('.kk-podium-place').count(),36);
   assert.equal(await page.locator('.kk-laurel').count(),36);
   assert.equal(await page.locator('.kk-podium-block-art').count(),36);
+  assert.equal(await page.locator('.kk-podium-medal-ribbon').count(),36);
+  const medals=await page.locator('.kk-podium-rank').evaluateAll(es=>es.map(e=>{
+    const style=getComputedStyle(e),rect=e.getBoundingClientRect(),plinth=e.parentElement.getBoundingClientRect();
+    const ribbon=e.parentElement.querySelector('.kk-podium-medal-ribbon').getBoundingClientRect();
+    return {rank:e.textContent,face:style.backgroundImage,rim:style.borderTopColor,
+      round:style.borderRadius==='50%'&&Math.abs(rect.width-rect.height)<1,
+      centered:Math.abs((rect.left+rect.right-plinth.left-plinth.right)/2)<1,
+      attached:ribbon.top<plinth.top&&ribbon.bottom>rect.top&&rect.bottom<=plinth.bottom+1};
+  }));
+  for(const m of medals){assert.ok(m.round&&m.centered&&m.attached,'medal not naturally attached: '+JSON.stringify(m));assert.ok(m.face.includes('radial-gradient'));}
+  assert.equal(new Set(medals.map(m=>m.rim)).size,3,'different medal metals');
+
   await page.waitForFunction(()=>[...document.querySelectorAll('.kk-podium-block-art')].every(img=>img.complete&&img.naturalWidth===540));
   assert.ok(await page.locator('.kk-podium').first().evaluate(e=>getComputedStyle(e).backgroundImage.includes('hall-of-fame-stage')));
   assert.match(await page.locator('.kk-record-group-title').first().innerText(),/• REKOR OMZET HARIAN/);
