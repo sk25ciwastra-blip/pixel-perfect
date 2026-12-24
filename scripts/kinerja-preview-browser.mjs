@@ -77,10 +77,13 @@ try{
   assert.equal(await page.locator('.kk-podium-place[data-rank="2"]').count(),12);
   assert.equal(await page.locator('.kk-podium-place[data-rank="3"]').count(),12);
   assert.equal(await page.locator('.kk-podium-place').count(),36);
-  assert.equal(await page.locator('.kk-laurel').count(),36);
+  assert.equal(await page.locator('.kk-laurel').count()+await page.locator('.kk-team-portraits').count(),36);
+  await page.waitForFunction(()=>[...document.querySelectorAll('.kk-laurel-art')].every(img=>img.complete&&img.naturalWidth===400));
+  assert.equal(await page.locator('.kk-achievement-icon').count(),12);
+  assert.equal(await page.locator('.kk-achievement-top h3').first().evaluate(e=>getComputedStyle(e).fontStyle),'italic');
   assert.ok(await page.locator('.kk-podium-place[data-vacant="true"]').count()>0);
   const team=page.getByRole('group',{name:'Podium Omzet Tim Harian Tertinggi'});
-  assert.ok(await team.locator('.kk-podium-team-faces [role="img"]').count()>0);
+  assert.ok(await team.locator('.kk-team-portraits [role="img"]').count()>0);
   await team.getByRole('button',{name:'Lihat anggota tim peringkat 1'}).click();
   const teamPopup=page.getByRole('dialog',{name:'Anggota Tim Pencapaian'});
   await teamPopup.waitFor();
@@ -89,11 +92,7 @@ try{
   await page.keyboard.press('Escape');await teamPopup.waitFor({state:'hidden'});
   assert.ok(await page.locator('.kk-podium-id').first().innerText().then(x=>x.startsWith('CONTOH-')));
   const podium=await page.locator('.kk-achievement').innerText();
-  await page.getByRole('button',{name:'Riwayat Rekor'}).first().click();
-  const historyRecord=page.getByRole('dialog',{name:'Riwayat Rekor'});
-  await historyRecord.waitFor();
-  assert.match(await historyRecord.innerText(),/REKOR SAAT INI/);
-  await page.keyboard.press('Escape');await historyRecord.waitFor({state:'hidden'});
+  assert.equal(await page.getByRole('button',{name:'Riwayat Rekor'}).count(),0);
   await page.getByRole('button',{name:'Ringkasan',exact:true}).click();
   await page.getByRole('combobox',{name:'Periode contoh'}).click();
   await page.getByRole('option',{name:'November 2026',exact:true}).click();

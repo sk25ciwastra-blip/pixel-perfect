@@ -4,6 +4,7 @@ import { PremiumSelect } from '@/components/premium-select';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog';
 import { createSalaryPreviewPdf } from '@/lib/kinerja-salary-preview-pdf';
+import laurelGold from '@/assets/hall-of-fame-laurel.webp';
 import teamPhoto from '@/assets/header-kinerja-karyawan.jpg';
 import { PREVIEW_PERIODS, PREVIEW_STAFF, previewDays, previewTotals, previewCommission, previewActivity, previewHousekeeping, previewFinance, previewHallOfFame, previewSalary, type RecordHolder, type PreviewPeriod, type StaffId } from '@/lib/kinerja-karyawan-preview';
 // Reuse the same finance presentation layer, not finance data or handlers.
@@ -195,26 +196,44 @@ function recordPeriod(h:RecordHolder,item:AchievementItem){
   return item.group==='Bulanan'||item.id==='new-guests'?new Date(h.date+'T00:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',month:'long',year:'numeric'}):h.date===h.endDate?labelDate(h.date):labelDate(h.date)+' – '+labelDate(h.endDate);
 }
 function LaurelFrame({children,empty=false}:{children:React.ReactNode;empty?:boolean}){
-  return <span className="kk-laurel" data-empty={empty}><span className="kk-laurel-branch" aria-hidden="true"/>{[220,197,175,153,131,108].flatMap((angle,i)=>{const rad=angle*Math.PI/180;const x=50+45*Math.cos(rad),y=47+45*Math.sin(rad);return [<i aria-hidden="true" className="kk-laurel-leaf" key={'l'+i} style={{left:x+'%',top:y+'%',transform:'translate(-50%,-50%) rotate('+(angle-90)+'deg)'}}/>,<i aria-hidden="true" className="kk-laurel-leaf" key={'r'+i} style={{left:(100-x)+'%',top:y+'%',transform:'translate(-50%,-50%) scaleX(-1) rotate('+(angle-90)+'deg)'}}/>]})}<span className="kk-podium-frame">{children}</span></span>;
+  return <span className="kk-laurel" data-empty={empty}><span className="kk-podium-frame">{children}</span><img src={laurelGold} className="kk-laurel-art" alt="" aria-hidden="true" draggable={false}/></span>;
 }
 function PodiumIdentity({entry,rank,onTeam}:{entry:RecordHolder|null;rank:number;onTeam:()=>void}){
   const staff=PREVIEW_STAFF.find(s=>s.id===entry?.id);
   if(!entry)return <><LaurelFrame empty><span className="kk-podium-vacant">{rank}</span></LaurelFrame><strong>Belum terisi</strong><small>Menunggu rekor</small></>;
   if(entry.id==='team'){
     const members=PREVIEW_STAFF.filter(s=>entry.members?.includes(s.id));
-    return <><LaurelFrame><span className="kk-podium-team-faces">{members.length?members.map(s=><span role="img" aria-label={'Foto ilustrasi '+s.name} title={s.name+' · '+s.employeeCode} key={s.id} className={'kk-portrait kk-portrait-'+s.id} style={{backgroundImage:`url(${teamPhoto})`}}/>):<Trophy size={24}/>}</span></LaurelFrame><strong>Tim Baturaden 25</strong><button type="button" className="kk-podium-roster" onClick={onTeam} aria-label={'Lihat anggota tim peringkat '+rank}>{members.length} anggota <Eye size={12}/></button></>;
+    return <><div className="kk-team-portraits" aria-label="Foto anggota tim contoh" style={{gridTemplateColumns:`repeat(${Math.max(1,members.length)},minmax(0,1fr))`}}>{members.length?members.map(s=><span role="img" aria-label={'Foto ilustrasi '+s.name} title={s.name+' · '+s.employeeCode} key={s.id} className={'kk-portrait kk-portrait-'+s.id} style={{backgroundImage:`url(${teamPhoto})`}}/>):<Trophy size={24}/>}</div><strong>Tim Baturaden 25</strong><button type="button" className="kk-podium-roster" onClick={onTeam} aria-label={'Lihat anggota tim peringkat '+rank}>{members.length} anggota <Eye size={12}/></button></>;
   }
   return <><LaurelFrame>{staff&&<span role="img" aria-label={'Foto ilustrasi '+staff.name} className={'kk-portrait kk-portrait-'+staff.id} style={{backgroundImage:`url(${teamPhoto})`}}/>}</LaurelFrame><strong>{entry.name}</strong>{staff&&<><small>{staff.role}</small><span className="kk-podium-id">{staff.employeeCode}</span></>}</>;
+}
+function achievementIcon(item:AchievementItem){
+  if(item.id.endsWith('-team'))return Users;
+  switch(item.id){
+    case 'revenue-individual':return TrendingUp;
+    case 'weekly-individual':return CalendarDays;
+    case 'monthly-individual':return CalendarCheck;
+    case 'new-guests':return Users;
+    case 'transactions':return ReceiptText;
+    case 'cleaned':return Brush;
+    case 'linen':return BedDouble;
+    case 'extend':return Clock3;
+    case 'booking':return CalendarCheck;
+    default:return Trophy;
+  }
+}
+function AchievementHeading({item}:{item:AchievementItem}){
+  const Icon=achievementIcon(item);
+  return <div className="kk-achievement-top"><span className="kk-achievement-icon"><Icon size={19} aria-hidden="true"/></span><h3>{item.title}</h3></div>;
 }
 function AchievementPodium({item,onTeam}:{item:AchievementItem;onTeam:(entry:RecordHolder,rank:number)=>void}){
   return <div className="kk-podium" role="group" aria-label={'Podium '+item.title} data-count="3">{[2,1,3].map(rank=>{const entry=item.ranking[rank-1]??null;return <div className="kk-podium-place" data-rank={rank} data-vacant={!entry} key={rank}><PodiumIdentity entry={entry} rank={rank} onTeam={()=>{if(entry)onTeam(entry,rank)}}/><div className="kk-podium-score">{entry?(item.money?rupiah(entry.value):angka(entry.value)):'—'}</div><small className="kk-podium-period">{entry?recordPeriod(entry,item):'—'}</small><span className="kk-podium-plinth" aria-label={'Peringkat '+rank}>{rank}</span></div>})}</div>;
 }
 function AchievementPanel(){
   const items=previewHallOfFame();
-  const [detail,setDetail]=useState<AchievementItem|null>(null);
   const [teamDetail,setTeamDetail]=useState<{item:AchievementItem;entry:RecordHolder;rank:number}|null>(null);
   const groups=['Harian','Mingguan','Bulanan','Produktivitas dan Tamu'] as const;
-  return <section className="ta-isi kk-achievement"><header className="kk-analytics-heading"><span className="ikon-bulat"><Trophy size={18}/></span><div><h3>Hall of Fame</h3><p className="kk-section-caption">Rekor sepanjang masa · Data contoh</p></div></header><p className="kk-section-caption">Tiga pencapaian terbaik sepanjang masa, termasuk beberapa rekor dari orang yang sama pada periode berbeda. Hari FINAL, minggu lengkap (Senin–Minggu), dan bulan selesai. Jika seri, pencapaian yang lebih awal tetap di atas.</p>{groups.map(group=><section className="kk-record-group" key={group}><h3>{group==='Produktivitas dan Tamu'?group:'Rekor Omzet '+group}</h3><div className="kk-achievement-grid" data-group={group}>{items.filter(item=>item.group===group).map(item=><article key={item.id} className="kk-achievement-card"><div className="kk-achievement-top"><h3>{item.title}</h3></div><AchievementPodium item={item} onTeam={(entry,rank)=>setTeamDetail({item,entry,rank})}/><Button type="button" variant="outline" className="kk-record-button" onClick={()=>setDetail(item)}><Eye size={15}/>Riwayat Rekor</Button></article>)}</div></section>)}{detail&&<PreviewDialog title="Riwayat Rekor" description={detail.title+' · Sepanjang masa · Data contoh'} onClose={()=>setDetail(null)}><div className="kk-record-history">{detail.recordHistory.length?[...detail.recordHistory].reverse().map((record,index)=><div key={record.id+record.date+record.value}><div><b>{record.name}</b><small>{recordPeriod(record,detail)}</small></div><div><strong>{detail.money?rupiah(record.value):angka(record.value)}</strong>{index===0&&<span className="kk-tag">REKOR SAAT INI</span>}</div></div>):<p>Belum ada riwayat rekor.</p>}</div></PreviewDialog>}{teamDetail&&<PreviewDialog title="Anggota Tim Pencapaian" description={'Peringkat '+teamDetail.rank+' · '+recordPeriod(teamDetail.entry,teamDetail.item)+' · Data contoh'} onClose={()=>setTeamDetail(null)}><div className="kk-slip-total"><span>{teamDetail.item.title}</span><strong>{rupiah(teamDetail.entry.value)}</strong></div>{PREVIEW_STAFF.filter(s=>teamDetail.entry.members?.includes(s.id)).map(s=><div className="kk-roster-person" key={s.id}><StaffIdentity staff={s}/></div>)}<p className="kk-detail-footnote">Anggota berdasarkan aktivitas pada fixture periode rekor, bukan absensi atau foto karyawan asli.</p></PreviewDialog>}</section>;
+  return <section className="ta-isi kk-achievement"><header className="kk-analytics-heading"><span className="ikon-bulat"><Trophy size={18}/></span><div><h3>Hall of Fame</h3><p className="kk-section-caption">Rekor sepanjang masa · Data contoh</p></div></header><p className="kk-section-caption">Tiga pencapaian terbaik sepanjang masa, termasuk beberapa rekor dari orang yang sama pada periode berbeda. Hari FINAL, minggu lengkap (Senin–Minggu), dan bulan selesai. Jika seri, pencapaian yang lebih awal tetap di atas.</p>{groups.map(group=><section className="kk-record-group" key={group}><h3>{group==='Produktivitas dan Tamu'?group:'Rekor Omzet '+group}</h3><div className="kk-achievement-grid" data-group={group}>{items.filter(item=>item.group===group).map(item=><article key={item.id} className="kk-achievement-card"><AchievementHeading item={item}/><AchievementPodium item={item} onTeam={(entry,rank)=>setTeamDetail({item,entry,rank})}/></article>)}</div></section>)}{teamDetail&&<PreviewDialog title="Anggota Tim Pencapaian" description={'Peringkat '+teamDetail.rank+' · '+recordPeriod(teamDetail.entry,teamDetail.item)+' · Data contoh'} onClose={()=>setTeamDetail(null)}><div className="kk-slip-total"><span>{teamDetail.item.title}</span><strong>{rupiah(teamDetail.entry.value)}</strong></div>{PREVIEW_STAFF.filter(s=>teamDetail.entry.members?.includes(s.id)).map(s=><div className="kk-roster-person" key={s.id}><StaffIdentity staff={s}/></div>)}<p className="kk-detail-footnote">Anggota berdasarkan aktivitas pada fixture periode rekor, bukan absensi atau foto karyawan asli.</p></PreviewDialog>}</section>;
 }
 function SalaryPanel({period,rows,onView}:{period:PreviewPeriod;rows:PreviewRows;onView:(s:Staff)=>void}){
   const issue=previewSalary(period,rows,'a');

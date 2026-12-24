@@ -93,3 +93,8 @@ assert.equal(allTime.find(r=>r.id==='cleaned')!.ranking.slice(0,3).length,3);
 const teamDaily=allTime.find(r=>r.id==='revenue-team')!;
 for(const r of teamDaily.ranking){const source=[...previewDays('2026-11'),...previewDays('2026-12')].filter(d=>d.date===r.date);assert.deepEqual(r.members,PREVIEW_STAFF.filter(s=>previewActivity(source,s.id).activeDays>0).map(s=>s.id));}
 assert.ok(teamDaily.ranking.some(r=>r.members?.length===2));
+
+assert.doesNotMatch(view,/Riwayat Rekor/);
+assert.match(view,/hall-of-fame-laurel\.webp/);
+assert.match(view,/AchievementHeading/);
+assert.match(view,/kk-team-portraits/);
