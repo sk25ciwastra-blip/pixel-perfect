@@ -1,8 +1,8 @@
 // SYNTHETIC PRESENTATION FIXTURES ONLY. Never use as payroll, finance, attendance or production calculations.
 export const PREVIEW_STAFF = [
-  { id: 'a', name: 'Receptionist A', employeeCode: 'CONTOH-001', role: 'Receptionist', color: '#a57525' },
-  { id: 'b', name: 'Receptionist B', employeeCode: 'CONTOH-002', role: 'Receptionist', color: '#d1a756' },
-  { id: 'c', name: 'Housekeeping', employeeCode: 'CONTOH-003', role: 'Housekeeping', color: '#477d68' },
+  { id: 'a', name: 'Receptionist A', employeeCode: 'CONTOH-001', role: 'Receptionist', color: '#b58a36' },
+  { id: 'b', name: 'Receptionist B', employeeCode: 'CONTOH-002', role: 'Receptionist', color: '#4285c5' },
+  { id: 'c', name: 'Housekeeping', employeeCode: 'CONTOH-003', role: 'Housekeeping', color: '#45977d' },
 ] as const;
 export type StaffId = typeof PREVIEW_STAFF[number]['id'];
 export type PreviewPeriod = '2026-11' | '2026-12' | '2027-01';

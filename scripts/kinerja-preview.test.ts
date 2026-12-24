@@ -53,3 +53,8 @@ for(const s of PREVIEW_STAFF){
 }
 assert.match(view,/Lihat Detail/);
 assert.match(view,/StaffPerformanceDialog/);
+
+assert.match(view,/tim-akses\.css/);
+assert.match(view,/kk-summary-table/);
+assert.match(view,/RevenueTrend/);
+assert.match(view,/PaymentChart/);
