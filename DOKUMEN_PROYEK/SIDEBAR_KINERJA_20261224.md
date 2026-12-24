@@ -80,3 +80,7 @@ Owner menyetujui prototipe Ringkasan, Riwayat Komisi, Achievement, Salary. Ringk
 - Perubahan presentasi TSX/CSS + pengujian browser sintetis, tidak ada Cloud, finance, hak akses, atau publish. CI/sinkron/preview Owner perlu diverifikasi.
 
 - Hasil: PR #505 MERGED `e3d55cd8cd084dfc22184574f93bc3954b7e7b47` (head `e3deefb18e531acbe969f921648ea5c93235a9c4`), 22/22 CI SUCCESS, browser synthetic run 51523702287 PASS. Screenshot desktop 1280 dan HP 390 diperiksa: medal/ribbon tersambung, angka terbaca, panggung tetap compact dengan lampu sedikit lebih terang. Lovable ready dan SHA source sesuai merge. Belum publish/UAT visual Owner; data contoh. Next: Owner cek Preview.
+
+## Revisi desain PDF Salary — 24 Desember 2026
+- Owner melanjutkan fokus slip gaji setelah menyetujui arah Achievement. PDF A5 landscape mengikuti bukti digital master dengan logo, font, warna putih-biru, identitas dan informasi periode berdampingan, tabel pendapatan dan status pembayaran, total tegas, catatan dan stempel ganda miring DRAF/TERBIT/BELUM ADA DATA berlabel DOKUMEN SIMULASI. Footer alamat dan kontak brand. Hari aktif tetap indikator simulasi, bukan absensi.
+- Data/formula/aturan penerbitan/ledger tidak berubah; bukan slip resmi, tidak ada activation atau publish. Preview download lokal. Browser test tiga status (draft/issued/empty) satu halaman A5 pada desktop dan mobile; verifikasi render PDF setelah CI.
