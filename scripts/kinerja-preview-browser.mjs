@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {PDFDocument} from 'pdf-lib';
 import {mkdir,readFile} from 'node:fs/promises';
 const {chromium}=await import(process.env.B25_PLAYWRIGHT_MODULE);
 const browser=await chromium.launch({headless:true});
@@ -156,16 +157,47 @@ try{
   const file=dir+'/salary-slip-'+size.width+'.pdf';
   await (await download).saveAs(file);
   assert.equal((await readFile(file)).subarray(0,5).toString(),'%PDF-');
+  const assertSlipPdf=async path=>{
+    const doc=await PDFDocument.load(await readFile(path));
+    assert.equal(doc.getPageCount(),1);
+    const {width,height}=doc.getPage(0).getSize();
+    assert.ok(Math.abs(width-210*72/25.4)<.1&&Math.abs(height-148*72/25.4)<.1,'slip must remain A5 landscape');
+    assert.match(doc.getTitle(),/SIMULASI/);
+  };
+  await assertSlipPdf(file);
+
   await page.screenshot({path:dir+'/salary-slip-'+size.width+'.png',animations:'disabled'});
   await page.keyboard.press('Escape');await slip.waitFor({state:'hidden'});
   await page.getByRole('combobox',{name:'Periode contoh'}).click();
   await page.getByRole('option',{name:'November 2026',exact:true}).click();
   assert.match(await page.locator('.kk-issue-banner').innerText(),/TERBIT CONTOH/);
+  await page.getByRole('button',{name:'Lihat Slip'}).last().click();
+  await slip.waitFor();
+  await slip.getByRole('link',{name:'Unduh PDF'}).waitFor();
+  const issuedDownload=page.waitForEvent('download');
+  await slip.getByRole('link',{name:'Unduh PDF'}).click();
+  const issuedFile=dir+'/salary-slip-issued-'+size.width+'.pdf';
+  await (await issuedDownload).saveAs(issuedFile);
+  await assertSlipPdf(issuedFile);
+  await page.keyboard.press('Escape');await slip.waitFor({state:'hidden'});
+
   await page.getByRole('button',{name:'Ringkasan',exact:true}).click();
   assert.equal(await page.locator('.kk-card').count(),3);
   await page.getByRole('combobox',{name:'Periode contoh'}).click();
   await page.getByRole('option',{name:'Januari 2027',exact:true}).click();
   assert.ok((await page.locator('.kk-kpis').innerText()).includes('Rp 0'));
+  await page.getByRole('button',{name:'Salary',exact:true}).click();
+  assert.match(await page.locator('.kk-issue-banner').innerText(),/BELUM ADA DATA/);
+  await page.getByRole('button',{name:'Lihat Slip'}).nth(1).click();
+  await slip.waitFor();
+  await slip.getByRole('link',{name:'Unduh PDF'}).waitFor();
+  const emptyDownload=page.waitForEvent('download');
+  await slip.getByRole('link',{name:'Unduh PDF'}).click();
+  const emptyFile=dir+'/salary-slip-empty-'+size.width+'.pdf';
+  await (await emptyDownload).saveAs(emptyFile);
+  await assertSlipPdf(emptyFile);
+  await page.keyboard.press('Escape');await slip.waitFor({state:'hidden'});
+
   await page.getByRole('button',{name:'Riwayat Komisi',exact:true}).click();
   assert.equal(await page.getByText('Belum ada catatan untuk periode contoh ini.').count(),1);
   assert.deepEqual(errors,[]);
