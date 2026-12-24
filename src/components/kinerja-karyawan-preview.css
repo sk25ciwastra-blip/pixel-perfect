@@ -344,3 +344,91 @@
 .kk-laurel .kk-podium-frame .kk-team-portraits[data-members="3"] .kk-portrait:last-child{background-size:auto 405%;background-position-y:31%;}
 .kk-podium-place[data-vacant="true"] .kk-podium-plinth{opacity:.65;}
 @media(max-width:700px){.kk-podium{min-height:325px;padding:24px 5px 13px;gap:2px;}.kk-podium-plinth{height:53px;}.kk-podium-place[data-rank="1"] .kk-podium-plinth{height:76px;}.kk-podium-place[data-rank="3"] .kk-podium-plinth{height:42px;}.kk-podium-rank{font-size:26px;}.kk-podium-place[data-rank="1"] .kk-podium-rank{font-size:40px;}.kk-podium-place[data-rank="3"] .kk-podium-rank{font-size:23px;}.kk-record-group>h3.kk-record-group-title{font-size:12px;letter-spacing:.045em;}}
+
+/* Owner review: compact black-stage awards, restrained satin metal. Only Achievement. */
+.kk-achievement .kk-record-group{margin-top:13px;}
+.kk-achievement .kk-record-group>h3.kk-record-group-title{
+  color:#111; font-weight:800; font-size:14px; letter-spacing:.055em;
+  padding:0 0 6px; margin:0 0 7px;
+}
+.kk-achievement .kk-achievement-grid{gap:9px;}
+.kk-achievement .kk-achievement-card{padding:9px;gap:6px;}
+.kk-achievement .kk-achievement-card .kk-achievement-top{min-height:32px;gap:8px;}
+.kk-achievement .kk-achievement-icon{width:31px;height:31px;}
+.kk-achievement .kk-achievement-top h3{font-size:13px;line-height:1.3;color:#171614;}
+.kk-achievement .kk-podium{
+  flex:1;min-height:238px;padding:13px 9px 12px;gap:7px;
+  background-color:#050505;border-radius:7px;
+  box-shadow:inset 0 0 0 1px #ffffff0d;
+}
+/* Mask the bright baked-in beams. A broad, soft neutral overhead wash
+   stays well behind the portraits and typography, with a dark stage floor. */
+.kk-achievement .kk-podium::before{
+  display:block;position:absolute;inset:0;width:auto;height:auto;
+  transform:none;filter:none;z-index:0;pointer-events:none;
+  background:radial-gradient(ellipse at 28% -9%,#e2d8bd24 0%,transparent 56%),
+    radial-gradient(ellipse at 72% -9%,#d4d3cb1c 0%,transparent 56%),
+    linear-gradient(180deg,#030303d9 0%,#030303ed 62%,#050505f2 100%);
+}
+.kk-achievement .kk-podium::after{
+  display:block;position:absolute;inset:auto 0 0;width:auto;height:25%;
+  transform:none;filter:none;z-index:0;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 100%,#aa986226,transparent 72%);
+}
+.kk-achievement .kk-podium-place{gap:2px;}
+.kk-achievement .kk-laurel{width:min(100%,80px);margin-bottom:2px;}
+.kk-achievement .kk-podium-place[data-rank="1"] .kk-laurel{width:min(100%,96px);}
+.kk-achievement .kk-laurel-art{filter:drop-shadow(0 2px 2px #0009) saturate(.78);}
+.kk-achievement .kk-podium-place>strong{color:#faf7ef;font-size:12px;line-height:1.25;min-height:16px;}
+.kk-achievement .kk-podium-place>small,.kk-achievement .kk-podium-id{font-size:10px;line-height:1.25;color:#d3cec2;}
+.kk-achievement .kk-podium-roster{padding:2px 5px;min-height:20px;background:#24211c;border-color:#8b7957;color:#e1d0a9;}
+.kk-achievement .kk-podium-score{
+  color:#ead8ac;font-size:clamp(12px,1.18vw,15px);font-weight:800;
+  min-height:17px;line-height:1.2;margin-top:3px;letter-spacing:-.02em;
+}
+.kk-achievement .kk-podium-place[data-rank="1"] .kk-podium-score{color:#f7e6be;}
+.kk-achievement .kk-podium-period{min-height:15px;color:#cfc9bd;}
+/* Physical top bevel + quiet brushed front. Use the existing generated block
+   as a subdued texture rather than a glaring gold reflection. */
+.kk-achievement .kk-podium-place .kk-podium-plinth{
+  --block-top:#9d8760;--block-light:#8b7550;--block-dark:#4b3d2a;
+  position:relative;isolation:isolate;height:35px;width:100%;margin-top:7px;
+  border:1px solid #8f795666;border-top:1px solid #c2ad7b99;
+  border-radius:2px 2px 4px 4px;
+  background:linear-gradient(103deg,var(--block-dark),var(--block-light) 46%,#675438 72%,var(--block-dark));
+  box-shadow:inset 0 1px 0 #eeddb52b,0 4px 8px #000b;filter:none;
+}
+.kk-achievement .kk-podium-place[data-rank="1"] .kk-podium-plinth{
+  --block-top:#b59a66;--block-light:#a58b58;--block-dark:#665030;
+  height:49px;
+}
+.kk-achievement .kk-podium-place[data-rank="3"] .kk-podium-plinth{
+  --block-top:#887359;--block-light:#775f45;--block-dark:#483a2a;
+  height:28px;
+}
+.kk-achievement .kk-podium-plinth::before{
+  content:"";position:absolute;z-index:1;left:-1px;right:-1px;top:-6px;height:6px;
+  clip-path:polygon(7% 0,93% 0,100% 100%,0 100%);
+  background:linear-gradient(180deg,var(--block-top),var(--block-light));
+  box-shadow:inset 0 1px 0 #e8d6aa75;
+}
+.kk-achievement .kk-podium-place .kk-podium-block-art{
+  opacity:.13;filter:grayscale(.75) brightness(.7);mix-blend-mode:soft-light;
+  z-index:0;
+}
+.kk-achievement .kk-podium-place .kk-podium-rank{
+  top:50%;font-family:var(--font-sans);font-size:23px;line-height:1;
+  color:#f1e2c0;font-weight:800;z-index:2;-webkit-text-stroke:0;
+  text-shadow:0 -1px 0 #fff2d43b,0 2px 2px #1a150dc9;
+}
+.kk-achievement .kk-podium-place[data-rank="1"] .kk-podium-rank{font-size:31px;}
+.kk-achievement .kk-podium-place[data-rank="3"] .kk-podium-rank{font-size:20px;}
+@media(max-width:700px){
+  .kk-achievement .kk-achievement-card{padding:7px;}
+  .kk-achievement .kk-podium{min-height:228px;padding:12px 5px 10px;gap:4px;}
+  .kk-achievement .kk-laurel{width:min(100%,76px);}
+  .kk-achievement .kk-podium-place[data-rank="1"] .kk-laurel{width:min(100%,89px);}
+  .kk-achievement .kk-podium-place>strong{font-size:11px;}
+  .kk-achievement .kk-podium-score{font-size:12px;}
+  .kk-achievement .kk-podium-place>small,.kk-achievement .kk-podium-id{font-size:10px;}
+}
