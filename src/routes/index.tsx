@@ -54,6 +54,7 @@ import { checkoutTimeWindow } from "@/lib/checkout-time-policy";
 import { skalaGrafik, skalaAdaptif, posisiSkala, labelJuta, type ModeGrafik } from "@/lib/skala-grafik";
 import { DetailTransaksi } from "@/components/detail-transaksi";
 import { TambahTamuAction } from "@/components/tambah-tamu-action";
+import { BookingRevisionDialog } from "@/components/booking-revision-dialog";
 import { StayActionsDialog } from "@/components/stay-actions-dialog";
 import { usePeran } from "@/lib/peran";
 import { rupiah } from "@/lib/data-contoh";
@@ -1141,7 +1142,7 @@ function Ringkasan() {
                         const packageItem = item ? packages.rows.find((p) => p.id === item.package_id) : undefined;
                         const phoneValid = Boolean(whatsAppReservationRecipient(guest?.phone ?? ""));
                         const checkoutReason = terisi && item ? checkoutDisabledReason(item, room) : "Booking belum Check-in.";
-                        const stayActionAllowed = Boolean(item && checkoutRoleAllowed && !training.is_training && !isCheckoutTraining && !item.demo_archived_at && checkingOutId === null);
+                        const stayActionAllowed = Boolean(item && (terisi || (booking && booking.scheduled_check_out && Date.parse(booking.scheduled_check_out)>sekarang && !rooms.loading && !roomTypes.loading && !packages.loading && !rooms.error && !roomTypes.error && !packages.error)) && checkoutRoleAllowed && !training.is_training && !isCheckoutTraining && !item.demo_archived_at && checkingOutId === null);
                         const checkoutDisabled = !terisi || !item || Boolean(checkoutReason) || checkingOutId !== null;
                         // Route the Booking action to its existing settlement/check-in modal.
                         // The room must be READY after Housekeeping; never treat this as walk-in.
@@ -1247,23 +1248,24 @@ function Ringkasan() {
                                     }}
                                   ><svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4" aria-hidden="true"><path d="M20.52 3.48A11.9 11.9 0 0 0 12.05 0C5.46 0 .1 5.36.1 11.95c0 2.1.55 4.16 1.6 5.98L0 24l6.23-1.63a11.96 11.96 0 0 0 5.82 1.49h.01c6.58 0 11.94-5.36 11.94-11.95 0-3.2-1.24-6.2-3.48-8.43ZM12.05 21.85a9.9 9.9 0 0 1-5.04-1.38l-.36-.21-3.7.97.99-3.61-.24-.37a9.87 9.87 0 0 1-1.51-5.3c0-5.48 4.46-9.94 9.94-9.94a9.87 9.87 0 0 1 7.03 2.91 9.87 9.87 0 0 1 2.91 7.03c0 5.48-4.46 9.94-9.94 9.94Zm5.45-7.44c-.3-.15-1.77-.87-2.04-.97-.28-.1-.48-.15-.68.15-.2.3-.77.97-.95 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.48-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.14.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.49s1.07 2.89 1.22 3.09c.15.2 2.1 3.2 5.08 4.49.71.31 1.27.5 1.7.64.71.22 1.36.19 1.87.12.57-.09 1.77-.73 2.02-1.43.25-.7.25-1.3.17-1.43-.07-.12-.27-.2-.57-.35Z" /></svg></IkonAksi>
 
-                                  {terisi ? <IkonAksi
+                                  <IkonAksi
+                                    label={terisi ? "Tamu sudah Check-in" : booking ? bookingCheckInReason || "Check-in Booking" : "Check-in tidak tersedia"}
+                                    disabled={Boolean(terisi) || !booking || Boolean(bookingCheckInReason)}
+                                    kelas="db-booking-checkin-action text-terisi-foreground"
+                                    onClick={() => { if (!terisi && booking && !bookingCheckInReason) setBookingCheckInId(booking.id); }}
+                                  ><LogIn className="h-4 w-4" /></IkonAksi>
+                                  <IkonAksi
                                     label={checkoutDisabled ? checkoutReason || "Check-out sedang diproses" : "Check-out"}
                                     disabled={checkoutDisabled}
                                     kelas="text-bahaya-foreground"
                                     onClick={() => { if (item) void checkOut(item.id); }}
                                   ><LogOut className="h-4 w-4" /></IkonAksi>
-                                  : booking && posisiKode === "owner" && sisa?.status === "expired" ? <IkonAksi
+                                  {!terisi && booking && posisiKode === "owner" && sisa?.status === "expired" ? <IkonAksi
                                     label="Owner: Koreksi Booking yang sudah benar-benar Check-out"
                                     kelas="text-gold-krem"
                                     onClick={() => setBookingCheckInId(booking.id)}
                                   ><History className="h-4 w-4" /></IkonAksi>
-                                  : <IkonAksi
-                                    label={booking ? bookingCheckInReason || "Check-in Booking" : "Check-in tidak tersedia"}
-                                    disabled={!booking || Boolean(bookingCheckInReason)}
-                                    kelas="db-booking-checkin-action text-terisi-foreground"
-                                    onClick={() => { if (booking) setBookingCheckInId(booking.id); }}
-                                  ><LogIn className="h-4 w-4" /></IkonAksi>}
+                                  : null}
                               </div>
                             </td>
                           </tr>
@@ -1526,23 +1528,21 @@ function Ringkasan() {
           roomTypes={roomTypes.rows} packages={packages.rows}
           sessionId={checkoutSessionId} sessionLoading={checkoutSessionLoading} sessionError={checkoutSessionError || ''}
           onClose={()=>setStayActionId(null)} onSaved={refreshSemua}
-          onLegacyMove={()=>{setStayActionId(null);void navigate({to:"/booking",search:{bagian:"semua",pindah:stayActionItem.id}});}}
           onLegacyExtend={()=>{setStayActionId(null);void checkOut(stayActionItem.id);}}
           onDetail={()=>{setStayActionId(null);setDetailTransactionId(stayActionItem.id);}}
         />
       )}
       {stayActionItem && stayActionItem.status === "booking" && (
-        <Dialog open onOpenChange={open=>{if(!open)setStayActionId(null);}}>
-          <DialogContent className="max-w-sm">
-            <DialogHeader><DialogTitle>Tindakan Booking</DialogTitle><DialogDescription>{stayActionItem.transaction_number}</DialogDescription></DialogHeader>
-            <Button type="button" disabled={!stayActionItem.scheduled_check_out || Date.parse(stayActionItem.scheduled_check_out)<=sekarang}
-              onClick={()=>{setStayActionId(null);void navigate({to:"/booking",search:{bagian:"semua",pindah:stayActionItem.id}});}}><SlidersHorizontal/> Ubah Booking</Button>
-            <TambahTamuAction transactionId={stayActionItem.id} transactionNumber={stayActionItem.transaction_number}
-              guestCount={stayActionItem.guest_count} status={stayActionItem.status} archived={Boolean(stayActionItem.demo_archived_at)}
-              onSuccess={refreshSemua}/>
-            <DialogFooter><Button variant="outline" onClick={()=>setStayActionId(null)}>Tutup</Button></DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <BookingRevisionDialog key={stayActionItem.id} booking={stayActionItem}
+          guestName={guests.rows.find(g=>g.id===stayActionItem.guest_id)?.full_name ?? "Tamu"}
+          rooms={rooms.rows} roomTypes={roomTypes.rows} packages={packages.rows}
+          now={sekarang} canOwnerOverride={canOwnerCheckout}
+          onClose={()=>setStayActionId(null)}
+          onSaved={()=>{setStayActionId(null);setDashboardMessage("Booking berhasil diubah. Pembayaran sebelumnya tetap tercatat.");void refreshSemua().catch(()=>setDashboardMessage("Booking berhasil diubah. Muat ulang Dashboard untuk melihat pembaruan."));}}
+          extraAction={<TambahTamuAction transactionId={stayActionItem.id} transactionNumber={stayActionItem.transaction_number}
+            guestCount={stayActionItem.guest_count} status={stayActionItem.status} archived={Boolean(stayActionItem.demo_archived_at)}
+            onSuccess={refreshSemua}/>}
+        />
       )}
       <DialogCheckInBerhasil hook={bookingCheckInConfirmation} />
       {checkoutPending && !checkoutSuccess && !checkoutTimeMode && !checkoutTimeResult && (
@@ -1793,7 +1793,7 @@ function IkonAksi({ label, disabled, kelas = "text-gold-light", onClick, childre
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className={`grid size-7 shrink-0 place-items-center rounded-lg border border-current/40 bg-[var(--pil-tombol,var(--secondary))] [&_svg]:size-4 transition hover:border-current focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 ${kelas}`}
+      className={`grid size-7 shrink-0 place-items-center rounded-lg border border-current/40 bg-[var(--pil-tombol,var(--secondary))] [&_svg]:size-4 transition hover:border-current focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-30 disabled:grayscale ${kelas}`}
     >
       {children}
     </Button>
