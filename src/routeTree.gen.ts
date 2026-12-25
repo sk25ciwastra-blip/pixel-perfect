@@ -19,6 +19,7 @@ import { Route as KamarRouteImport } from './routes/kamar'
 import { Route as KaryawanRouteImport } from './routes/karyawan'
 import { Route as KeuanganRouteImport } from './routes/keuangan'
 import { Route as KinerjaKaryawanRouteImport } from './routes/kinerja-karyawan'
+import { Route as FoodBeverageRouteImport } from './routes/food-beverage'
 import { Route as LaporanRouteImport } from './routes/laporan'
 import { Route as PaketRouteImport } from './routes/paket'
 import { Route as PengaturanRouteImport } from './routes/pengaturan'
@@ -85,6 +86,11 @@ const KeuanganRoute = KeuanganRouteImport.update({
 const KinerjaKaryawanRoute = KinerjaKaryawanRouteImport.update({
   id: '/kinerja-karyawan',
   path: '/kinerja-karyawan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FoodBeverageRoute = FoodBeverageRouteImport.update({
+  id: '/food-beverage',
+  path: '/food-beverage',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LaporanRoute = LaporanRouteImport.update({
@@ -189,6 +195,7 @@ export interface FileRoutesByFullPath {
   '/karyawan': typeof KaryawanRoute
   '/keuangan': typeof KeuanganRoute
   '/kinerja-karyawan': typeof KinerjaKaryawanRoute
+  '/food-beverage': typeof FoodBeverageRoute
   '/laporan': typeof LaporanRoute
   '/paket': typeof PaketRoute
   '/pengaturan': typeof PengaturanRoute
@@ -218,6 +225,7 @@ export interface FileRoutesByTo {
   '/karyawan': typeof KaryawanRoute
   '/keuangan': typeof KeuanganRoute
   '/kinerja-karyawan': typeof KinerjaKaryawanRoute
+  '/food-beverage': typeof FoodBeverageRoute
   '/laporan': typeof LaporanRoute
   '/paket': typeof PaketRoute
   '/pengaturan': typeof PengaturanRoute
@@ -248,6 +256,7 @@ export interface FileRoutesById {
   '/karyawan': typeof KaryawanRoute
   '/keuangan': typeof KeuanganRoute
   '/kinerja-karyawan': typeof KinerjaKaryawanRoute
+  '/food-beverage': typeof FoodBeverageRoute
   '/laporan': typeof LaporanRoute
   '/paket': typeof PaketRoute
   '/pengaturan': typeof PengaturanRoute
@@ -279,6 +288,7 @@ export interface FileRouteTypes {
     | '/karyawan'
     | '/keuangan'
     | '/kinerja-karyawan'
+    | '/food-beverage'
     | '/laporan'
     | '/paket'
     | '/pengaturan'
@@ -308,6 +318,7 @@ export interface FileRouteTypes {
     | '/karyawan'
     | '/keuangan'
     | '/kinerja-karyawan'
+    | '/food-beverage'
     | '/laporan'
     | '/paket'
     | '/pengaturan'
@@ -337,6 +348,7 @@ export interface FileRouteTypes {
     | '/karyawan'
     | '/keuangan'
     | '/kinerja-karyawan'
+    | '/food-beverage'
     | '/laporan'
     | '/paket'
     | '/pengaturan'
@@ -367,6 +379,7 @@ export interface RootRouteChildren {
   KaryawanRoute: typeof KaryawanRoute
   KeuanganRoute: typeof KeuanganRoute
   KinerjaKaryawanRoute: typeof KinerjaKaryawanRoute
+  FoodBeverageRoute: typeof FoodBeverageRoute
   LaporanRoute: typeof LaporanRoute
   PaketRoute: typeof PaketRoute
   PengaturanRoute: typeof PengaturanRoute
@@ -456,6 +469,13 @@ declare module '@tanstack/react-router' {
       path: '/kinerja-karyawan'
       fullPath: '/kinerja-karyawan'
       preLoaderRoute: typeof KinerjaKaryawanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/food-beverage': {
+      id: '/food-beverage'
+      path: '/food-beverage'
+      fullPath: '/food-beverage'
+      preLoaderRoute: typeof FoodBeverageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/laporan': {
@@ -591,6 +611,7 @@ const rootRouteChildren: RootRouteChildren = {
   KaryawanRoute: KaryawanRoute,
   KeuanganRoute: KeuanganRoute,
   KinerjaKaryawanRoute: KinerjaKaryawanRoute,
+  FoodBeverageRoute: FoodBeverageRoute,
   LaporanRoute: LaporanRoute,
   PaketRoute: PaketRoute,
   PengaturanRoute: PengaturanRoute,
