@@ -5,7 +5,7 @@ import '@/components/sidebar-groups.css';
 export type SidebarEntry = { ke:string; label:string; ikon:LucideIcon; ownerSaja?:boolean };
 const groups = [
   { label:'Utama', paths:['/'] },
-  { label:'Operasional', paths:['/kamar','/booking','/transaksi','/tamu','/housekeeping'] },
+  { label:'Operasional', paths:['/kamar','/booking','/transaksi','/tamu','/housekeeping','/food-beverage'] },
   { label:'Manajemen', paths:['/keuangan','/kinerja-karyawan','/laporan','/karyawan'] },
   { label:'Sistem', paths:['/pengaturan'] },
 ];
