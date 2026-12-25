@@ -11,7 +11,7 @@ const proofTests=read('scripts/payment-confirmation.test.ts');
 
 assert.ok(dashboard.includes('bookingCheckInReason'),'Booking readiness/role guard');
 assert.ok(dashboard.includes('room.status !== "ready"'),'Housekeeping readiness gate');
-assert.ok(dashboard.includes('disabled={!booking || Boolean(bookingCheckInReason)}'));
+assert.ok(dashboard.includes('disabled={Boolean(terisi) || !booking || Boolean(bookingCheckInReason)}'));
 assert.ok(dashboard.includes('label={booking ? bookingCheckInReason || "Check-in Booking" : "Check-in tidak tersedia"}'));
 // The Dashboard now opens its dedicated local modal (approved earlier).
 const dashboardModal=read('src/components/dashboard-booking-checkin.tsx');
