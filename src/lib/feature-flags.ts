@@ -38,6 +38,13 @@ export function isPreviewHost(hostname: string): boolean {
   return okSuffix && /^(?:id-preview|preview)(?:-[a-z0-9]+)?--.+$/.test(first ?? '');
 }
 
+// Exact LIVE hostnames where the Owner runs daily operations. No wildcard or
+// subdomain matching; any other custom domain still needs the env allowlist.
+export const LIVE_OPERATIONAL_HOSTS: readonly string[] = Object.freeze([
+  'pixel-perfect-homestay-hub.lovable.app',
+  'app.baturaden25.com',
+]);
+
 export function extraGuestAktif(
   hostname: string,
   flagOn: boolean = featureFlags.extraGuest,
@@ -57,6 +64,8 @@ export function extraGuestAktif(
   // both backend RPCs and the atomic Checkout/receipt compatibility were
   // installed and verified. Exact hostname only; preview and other custom
   // domains still require the original three-part environment gate.
-  const approvedLiveOperationalHost = host === 'pixel-perfect-homestay-hub.lovable.app';
+  // 25 Dec 2026: the Owner's primary LIVE address is the custom domain, which
+  // was missing here, so Tambah Tamu stayed locked for staff working there.
+  const approvedLiveOperationalHost = LIVE_OPERATIONAL_HOSTS.includes(host);
   return approvedLiveOperationalHost || (flagOn && (isPreviewHost(host) || approved));
 }
