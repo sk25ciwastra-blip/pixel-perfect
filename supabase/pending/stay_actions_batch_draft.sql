@@ -356,10 +356,10 @@ BEGIN
   IF group_from IS NULL OR group_to IS NULL THEN
     RAISE EXCEPTION 'Jenis kamar tidak memiliki kelompok tarif resmi'; END IF;
 
-  SELECT reservation_offer_private.year_end_room_price((SELECT duration_minutes FROM public.packages WHERE id=pr.package_id), pr.pricing_group, COALESCE(booked.scheduled_check_in,booked.started_at), CASE booked.day_mode WHEN 'weekday' THEN pr.weekday_price ELSE pr.weekend_price END)
+  SELECT reservation_offer_private.year_end_room_price((SELECT pkg.duration_minutes FROM public.packages pkg WHERE pkg.id=pr.package_id), pr.pricing_group, COALESCE(booked.scheduled_check_in,booked.started_at), CASE booked.day_mode WHEN 'weekday' THEN pr.weekday_price ELSE pr.weekend_price END)
     INTO original_rate FROM public.package_room_type_prices pr
    WHERE pr.package_id = booked.package_id AND pr.pricing_group = original_group;
-  SELECT reservation_offer_private.year_end_room_price((SELECT duration_minutes FROM public.packages WHERE id=pr.package_id), pr.pricing_group, COALESCE(booked.scheduled_check_in,booked.started_at), CASE booked.day_mode WHEN 'weekday' THEN pr.weekday_price ELSE pr.weekend_price END)
+  SELECT reservation_offer_private.year_end_room_price((SELECT pkg.duration_minutes FROM public.packages pkg WHERE pkg.id=pr.package_id), pr.pricing_group, COALESCE(booked.scheduled_check_in,booked.started_at), CASE booked.day_mode WHEN 'weekday' THEN pr.weekday_price ELSE pr.weekend_price END)
     INTO target_rate FROM public.package_room_type_prices pr
    WHERE pr.package_id = booked.package_id AND pr.pricing_group = target_group;
   IF original_rate IS NULL OR target_rate IS NULL OR original_rate <= 0 OR target_rate <= 0
@@ -534,9 +534,9 @@ BEGIN
  END IF;
  IF _target_room_id IS NOT NULL THEN
    IF deadline<=clock_timestamp() THEN RAISE EXCEPTION 'Waktu menginap habis; pilih Extend'; END IF;
-   SELECT reservation_offer_private.year_end_room_price((SELECT duration_minutes FROM public.packages WHERE id=pr.package_id),pr.pricing_group,COALESCE(t.scheduled_check_in,t.started_at),CASE t.day_mode WHEN 'weekday' THEN pr.weekday_price ELSE pr.weekend_price END) INTO base_rate
+   SELECT reservation_offer_private.year_end_room_price((SELECT pkg.duration_minutes FROM public.packages pkg WHERE pkg.id=pr.package_id),pr.pricing_group,COALESCE(t.scheduled_check_in,t.started_at),CASE t.day_mode WHEN 'weekday' THEN pr.weekday_price ELSE pr.weekend_price END) INTO base_rate
    FROM public.package_room_type_prices pr WHERE pr.package_id=t.package_id AND pr.pricing_group=source_group;
-   SELECT reservation_offer_private.year_end_room_price((SELECT duration_minutes FROM public.packages WHERE id=pr.package_id),pr.pricing_group,COALESCE(t.scheduled_check_in,t.started_at),CASE t.day_mode WHEN 'weekday' THEN pr.weekday_price ELSE pr.weekend_price END) INTO target_rate
+   SELECT reservation_offer_private.year_end_room_price((SELECT pkg.duration_minutes FROM public.packages pkg WHERE pkg.id=pr.package_id),pr.pricing_group,COALESCE(t.scheduled_check_in,t.started_at),CASE t.day_mode WHEN 'weekday' THEN pr.weekday_price ELSE pr.weekend_price END) INTO target_rate
    FROM public.package_room_type_prices pr WHERE pr.package_id=t.package_id AND pr.pricing_group=target_group;
    IF base_rate IS NULL OR target_rate IS NULL OR base_rate<=0 OR target_rate<=0 THEN RAISE EXCEPTION 'Tarif perpindahan tidak tersedia'; END IF;
    IF _package_id IS NULL THEN move_fee:=15000+CASE WHEN dst_rank>src_rank THEN GREATEST(target_rate-base_rate,0) ELSE 0 END; END IF;
