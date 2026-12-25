@@ -9,6 +9,7 @@ export const konteksHeader: Record<string, string> = {
   "/housekeeping": "Kebersihan bukan sekadar pekerjaan, tetapi bentuk kepedulian terhadap kenyamanan setiap tamu.",
   "/keuangan": "Kas yang tertib adalah nafas panjang bagi usaha yang ingin tumbuh dengan sehat.",
   "/laporan": "Catatan hari ini adalah cermin yang menuntun keputusan esok agar lebih tepat.",
+  "/food-beverage": "Setiap hidangan adalah cara sederhana untuk membuat tamu merasa seperti di rumah sendiri.",
   "/kinerja-karyawan": "Kinerja yang baik tumbuh dari kontribusi setiap orang dalam satu tim.",
   "/karyawan": "Tim yang tepat di posisi yang tepat membuat pelayanan terasa ringan dan tulus.",
   "/pengaturan": "Aturan yang jelas membuat pekerjaan tenang dan pelayanan tetap konsisten dari hari ke hari.",
