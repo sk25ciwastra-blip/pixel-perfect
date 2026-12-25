@@ -1740,14 +1740,14 @@ function KartuKpi({ item }: { item: Kpi }) {
         <p className={`mt-1.5 line-clamp-2 text-[11px] leading-snug ${warnaVarian[item.varian]}`}>{item.catatan}</p>
       </div>
       {item.cincin !== undefined && (
-        <div className="relative size-11 shrink-0" aria-label={`${item.cincin}% kamar terisi`}>
+        <div className="db-occupancy-ring relative shrink-0" aria-label={`${item.cincin}% kamar terisi`}>
           <svg viewBox="0 0 60 60" className="size-full -rotate-90 drop-shadow-[0_0_10px_oklch(0.76_0.115_82/0.35)]">
             <circle cx="30" cy="30" r={r} fill="oklch(0.16 0.006 80)" stroke="var(--secondary)" strokeWidth="5" />
             {item.cincin > 0 && (
               <circle cx="30" cy="30" r={r} fill="none" stroke={warnaOkupansi} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${(item.cincin / 100) * keliling} ${keliling}`} />
             )}
           </svg>
-          <span className="absolute inset-0 grid place-items-center text-xs font-bold tabular-nums" style={{ color: warnaOkupansi }}>{item.cincin}%</span>
+          <span className="db-occupancy-value absolute inset-0 grid place-items-center font-bold tabular-nums text-foreground">{item.cincin}%</span>
         </div>
       )}
     </article>
