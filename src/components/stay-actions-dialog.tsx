@@ -158,7 +158,7 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
             </label>
             <label className="block text-sm font-semibold">Tipe kamar tujuan
               <PremiumSelect aria-label="Tipe kamar tujuan" value={typeId} disabled={locked||unavailable} onChange={e=>{setTypeId(e.target.value);setRoomId('');}}>
-                <option value="">Pilih tipe kamar tujuan</option>{destinationTypes.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+                <option value="">Pilih tipe kamar tujuan</option>{destinationTypes.map(t=>{const available=rooms.some(r=>r.active&&r.status==='ready'&&r.id!==stay.room_id&&r.room_type_id===t.id);return <option key={t.id} value={t.id} disabled={!available}>{t.name}{available?'':' — Tidak ada kamar siap'}</option>;})}
               </PremiumSelect>
             </label>
             <label className="block text-sm font-semibold">No. Kamar tujuan
@@ -166,6 +166,7 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
                 <option value="">Pilih nomor kamar tujuan</option>{roomOptions.map(r=><option key={r.id} value={r.id}>{r.room_number} — {roomTypes.find(t=>t.id===r.room_type_id)?.name}</option>)}
               </PremiumSelect>
             </label>
+            {!typeId&&<p className="text-xs text-muted-foreground">Pilih tipe kamar terlebih dahulu jika ingin pindah kamar.</p>}
             {typeId&&roomOptions.length===0&&<p role="status" className="text-sm text-muted-foreground">Tidak ada kamar siap pada tipe ini. Pilih tipe lain atau kosongkan pilihan tipe untuk melanjutkan tanpa pindah kamar.</p>}
             {typeId&&roomOptions.length>0&&!roomId&&<p className="text-sm text-muted-foreground">Pilih nomor kamar untuk melanjutkan pindah kamar.</p>}
             <label className="block text-sm font-semibold">Tambah tamu ({stay.guest_count} saat ini)
