@@ -1,4 +1,4 @@
-import foodBeverage from '@/assets/header-food-beverage.jpg';
+import foodBeverage from '@/assets/header-food-beverage.png';
 import booking from '@/assets/header-booking.jpg';
 import tamu from '@/assets/header-tamu-jaipong.jpg';
 import kamar from '@/assets/header-kamar.jpg';
