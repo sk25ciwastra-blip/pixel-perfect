@@ -382,6 +382,16 @@
 @media (min-width: 1024px) {
   .header-fitur { overflow: visible; }
   .header-fitur > .latar-priangan-foto { top: -70px; }
+  /* F&B uses a portrait-like kitchen scene: reserve the title area and crop only the right panel. */
+  .latar-priangan-foto[data-header-tema="kuliner"] > img {
+    left: auto;
+    right: 0;
+    width: 62%;
+    object-position: 50% 25%;
+  }
+  .latar-priangan-foto[data-header-tema="kuliner"] .selubung-priangan {
+    background: linear-gradient(90deg, var(--background) 0%, var(--background) 34%, color-mix(in oklab, var(--background) 78%, transparent) 43%, color-mix(in oklab, var(--background) 26%, transparent) 70%), linear-gradient(0deg, var(--background), transparent 55%);
+  }
 }
 .latar-priangan-dashboard .selubung-priangan {
   background: linear-gradient(90deg, var(--background), color-mix(in oklab, var(--background) 72%, transparent) 45%, color-mix(in oklab, var(--navy-deep) 52%, transparent)), linear-gradient(0deg, var(--background), transparent 70%);
