@@ -880,7 +880,7 @@ export function FormulirPemesanan({
                 <Bidang label="Jumlah Tamu"><div className={readClass}>{jumlahTamu}</div></Bidang>
                 <Bidang label="Catatan"><div className="ci-guest-history-note" aria-readonly="true"
                   role="status" title={noteText}>{noteText}</div></Bidang>
-                {showQuote && <Bidang label="Permintaan"><textarea aria-label="Permintaan Tamu" maxLength={500} rows={2} value={guestRequest} onChange={event=>{setGuestRequest(event.target.value);setError('');}} className={fieldClass} placeholder="Permintaan tamu (opsional)" /></Bidang>}
+                {showQuote && <Bidang label="Permintaan"><textarea aria-label="Permintaan Tamu" maxLength={100} rows={2} value={guestRequest} onChange={event=>{setGuestRequest(event.target.value);setError('');}} className={fieldClass} placeholder="Permintaan tamu (opsional)" /></Bidang>}
               </div>{matchedGuest && <p className="ci-notice">Tamu terdaftar: <strong>{matchedGuest.full_name}</strong> . Perubahan alamat akan tersimpan saat formulir berhasil disimpan.</p>}</section>
               <section className="ci-pane"><h3><BedDouble />Rincian Menginap</h3><div className="ci-fields">
                 {scheduled && <>
