@@ -169,8 +169,12 @@ export async function generateMasterPrimaryPdf(data:PaymentConfirmation,logoPng:
     d.cell('Alamat Tamu',data.guest.address??'-',x,y+22,left,22);
     d.cell('Jumlah Tamu',data.guests.total+' Orang',x,y+44,left*.53,22);
     d.cell('Tamu Tambahan',data.guests.extra?data.guests.extra+' Orang':'-',x+left*.53,y+44,left*.47,22);
-    // No guest-facing request field in the current schema. NEVER use guests.notes.
-    d.cell('Permintaan Tamu','-',x,y+66,left,22);
+    // Reservation-specific request only; never use guests.notes.
+    const request = clean(data.guestRequest ?? "").trim();
+    const available = left - 12;
+    let display = request;
+    while (display && fonts.bold.widthOfTextAtSize(display + (display === request ? "" : "..."), 6.5) > available) display = display.slice(0,-1);
+    d.cell("Permintaan Tamu", display ? display + (display === request ? "" : "...") : "-",x,y+66,left,22);
     d.cell('Tipe Kamar',data.room.type,rx,y,rightW*.5,22);d.cell('No. Kamar',data.room.number,rx+rightW*.5,y,rightW*.5,22);
     d.cell('Paket',data.package.name,rx,y+22,rightW*.5,22);d.cell('Season',data.season??'-',rx+rightW*.5,y+22,rightW*.5,22);
     const times=confirmationStayDisplayTimes(data.times);
