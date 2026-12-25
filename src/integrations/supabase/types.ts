@@ -3714,6 +3714,29 @@ export type Database = {
         }
         Returns: Json
       }
+      direct_paid_reservation_ready: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      create_direct_paid_reservation: {
+        Args: {
+          _id: string
+          _room: string
+          _package: string
+          _name: string
+          _phone: string
+          _address: string
+          _start: string
+          _end: string
+          _day: string
+          _total: number
+          _guest_count: number
+          _payments: Json
+          _session: string
+          _guest_request?: string
+        }
+        Returns: Json
+      }
       create_reservation_offer: {
         Args: {
           _address: string

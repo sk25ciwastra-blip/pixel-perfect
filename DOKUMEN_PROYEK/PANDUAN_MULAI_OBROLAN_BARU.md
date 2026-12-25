@@ -55,3 +55,7 @@ Baca [Addendum P0 Security](ADDENDUM_P0_SECURITY_20261214.md) dan [manifest terb
 
 ## Persiapan repository Private
 Baca [Addendum aset email dan private repository](ADDENDUM_PRIVATE_REPO_EMAIL_ASSETS_20261214.md). Jangan ubah visibility sebelum uji URL logo publik dan penggantian HTML eksternal selesai.
+
+
+## Addendum 26 Desember — Reservasi langsung
+Baca [Reservasi langsung](ADDENDUM_RESERVASI_LANGSUNG_20261226.md). Owner menyetujui penghapusan alur kartu QRIS dan konfirmasi kedua untuk Reservasi baru. SQL tambahan tetap PENDING; alur baru hanya tersedia setelah pemeriksaan backend berhasil.

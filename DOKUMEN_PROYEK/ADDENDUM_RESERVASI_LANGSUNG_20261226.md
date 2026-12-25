@@ -1,0 +1,5 @@
+# Reservasi langsung — 26 Desember 2026
+Baseline main: PR #526, c7be889958ce71602a28b2cf53b80b61c672f490.
+Owner menyetujui satu form, pembayaran nyata DP/Lunas, langsung Booking dan bukti resmi; tanpa kartu QRIS atau konfirmasi kedua untuk reservasi baru. Kartu dan antrean lama tetap tersedia untuk penyelesaian riwayat lama.
+Migration 0040 hanya menyimpan permintaan di penawaran. Untuk Booking langsung diperlukan kontrak atomik tambahan. SQL berikut **PENDING** (bukan migrasi aktif), tanpa perubahan Cloud/feature flags/printer. Frontend hanya berpindah setelah RPC kesiapan mengonfirmasi akses dan backend; jika belum terpasang, alur lama tetap tersedia. Tidak ada penggunaan kredit Lovable atau Publish.
+Uji lokal: 24 kontrak UI/regresi PASS, PostgreSQL sintetis untuk DP, Lunas gabungan, ACL, rollback, riwayat, dan 0040 PASS; build PASS. CI/merge, sinkron Lovable dan UAT LIVE belum diverifikasi. Langkah berikut: uji lokal/CI, persetujuan aktivasi SQL terpisah dan UAT terkontrol setelah aktivasi.

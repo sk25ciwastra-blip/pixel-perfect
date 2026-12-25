@@ -25,6 +25,7 @@ import {packageStayWindow,isRoomAvailableForSlot,hasBookablePackage,previewWalkI
 import { canPreviewBookingQuote, quoteCheckInWib, type BookingQuoteDraft } from '@/lib/booking-quote';
 import { usePeran } from '@/lib/peran';
 import { supabase } from '@/integrations/supabase/client';
+import type { Database } from '@/integrations/supabase/types';
 import {
   createReservationCombined,
   createTrainingReservationCombined,
@@ -40,6 +41,7 @@ import { formatGuestWhatsAppInput, formatGuestAddress } from '@/lib/guest-entry-
 import { latestGuestFormNote } from '@/lib/guest-form-note';
 import { offerQueryKey, offerWib, offerWibFields, type Offer, type OfferDetail } from '@/lib/reservation-offers';
 
+type DirectArgs = Database['public']['Functions']['create_direct_paid_reservation']['Args'];
 type Mode = 'booking' | 'check_in' | 'offer';
 type DayMode = 'weekday' | 'weekend';
 type MetodePembayaran = 'Cash' | 'QRIS' | 'Transfer';
@@ -54,7 +56,7 @@ function Bidang({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export function FormulirPemesanan({
-  mode,
+  mode: requestedMode,
   initialRoomId = '',
   onClose,
   onSaved,
@@ -70,10 +72,28 @@ export function FormulirPemesanan({
 }) {
   const { posisiKode, masuk } = usePeran();
   const client = useQueryClient();
+  // Read-only feature discovery. Freeze the choice for this form instance;
+  // a missing backend keeps the previous flow, never tries a second payment path.
+  const [directReady, setDirectReady] = useState<boolean | null>(requestedMode === 'check_in' || offer ? false : null);
+  const [directReadError, setDirectReadError] = useState(false);
+  useEffect(() => {
+    if (requestedMode === 'check_in' || offer) return;
+    let active = true;
+    void Promise.resolve(supabase.rpc('direct_paid_reservation_ready')).then(({data,error}) => {
+      if (!active) return;
+      if (error && error.code !== 'PGRST202') { setDirectReadError(true); return; }
+      setDirectReady(data === true);
+    }).catch(() => { if (active) setDirectReadError(true); });
+    return () => { active = false; };
+  }, [requestedMode, offer]);
+  const isDirect = directReady === true && requestedMode !== 'check_in' && !offer;
+  const mode = isDirect ? 'booking' : requestedMode;
   const isOffer = mode === 'offer';
   const scheduled = mode !== 'check_in';
   const initialSlot = offer ? offerWibFields(offer.scheduled_check_in) : null;
   const pending = useRef(false);
+  const directRequest = useRef<{ key: string; payload: DirectArgs } | null>(null);
+  const [directUncertain, setDirectUncertain] = useState(false);
   const offerRequest = useRef<{ key: string; id: string } | null>(null);
   const [paymentVerified, setPaymentVerified] = useState(false);
   const rooms = useTable('rooms');
@@ -284,7 +304,6 @@ export function FormulirPemesanan({
   const paymentTotal = methods.reduce((sum, m) => sum + Math.max(0, Number(nominal[m]) || 0), 0);
 
   const setting = financeSettings.rows[0];
-  const minimumDp = offer?.minimum_dp ?? minimumDpAmount(total, setting);
   const extraGuestOn = typeof window !== 'undefined' && extraGuestAktif(window.location.hostname);
   const showQuote = !offer && canPreviewBookingQuote(scheduled ? 'booking' : mode, posisiKode, masuk);
   const [quoteDp, setQuoteDp] = useState<{
@@ -307,6 +326,7 @@ export function FormulirPemesanan({
     return () => { cancelled = true; };
   }, [showQuote, posisiKode]);
   const quoteMinimumDp = minimumDpAmount(total, quoteDp.setting);
+  const minimumDp = isDirect ? quoteMinimumDp : offer?.minimum_dp ?? minimumDpAmount(total, setting);
   const quoteDraft: BookingQuoteDraft = {
     name: matchedGuest?.full_name ?? name,
     phone: bookingPhoneInput(phone),
@@ -382,7 +402,7 @@ export function FormulirPemesanan({
     !paketUrut.some(pack=>pack.id===packageId);
   // Show a UI-only estimate for a new reservation; use the saved server snapshot
   // for a reservation being verified. Never change the submission payload.
-  const reservationWindow = isOffer && selectedRoom && selectedPackage && slotStartMs !== null &&
+  const reservationWindow = (isOffer || isDirect) && selectedRoom && selectedPackage && slotStartMs !== null &&
     dayModeReady && !selectedRoomUnavailable && !selectedPackageUnavailable
     ? packageStayWindow(selectedPackage, slotStartMs) : null;
   const reservationCheckout = offer ? Date.parse(offer.scheduled_check_out) : reservationWindow?.endMs;
@@ -511,7 +531,7 @@ export function FormulirPemesanan({
     pending.current = true;
     setSaving(true);
     try {
-      const response = await supabase.rpc('create_reservation_offer', { ...data, _id: offerRequest.current.id });
+      const response = await supabase.rpc('create_reservation_offer_with_request', { ...data, _id: offerRequest.current.id });
       if (response.error || !response.data) throw new Error(response.error?.message ?? 'Permintaan reservasi belum dapat disimpan.');
       const item = response.data as unknown as OfferDetail;
       void client.invalidateQueries({ queryKey: offerQueryKey });
@@ -529,13 +549,42 @@ export function FormulirPemesanan({
     }
   }
 
+  async function submitDirect(payload: DirectArgs) {
+    if (pending.current) return;
+    pending.current = true;
+    setSaving(true);
+    try {
+      const {data, error: failure} = await supabase.rpc('create_direct_paid_reservation', payload);
+      if (failure) {
+        // PostgreSQL errors roll back the transaction. Transport or gateway
+        // uncertainty must replay the frozen request, never a new payment.
+        const code = failure.code ?? '';
+        setDirectUncertain(directUncertain || !/^[0-9A-Z]{5}$/.test(code) || code.startsWith('08') || code.startsWith('57'));
+        setError(failure.message);
+        return;
+      }
+      const result = data as {transaction_number?: string} | null;
+      if (!result?.transaction_number) throw new Error('Hasil penyimpanan belum pasti.');
+      setDirectUncertain(false);
+      setSavedNumber(result.transaction_number);
+      void client.invalidateQueries({queryKey: offerQueryKey});
+      void onSaved().catch(() => toast.error('Booking tersimpan. Muat ulang untuk memperbarui tampilan.'));
+    } catch {
+      setDirectUncertain(true);
+      setError('Hasil penyimpanan belum pasti. Coba lagi dengan data yang sama.');
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending.current || limitedQuote) return;
+    if (pending.current || limitedQuote || directReady === null || directReadError) return;
     if(mode==='check_in'&&(!recoveryChecked||recovery||recoveryError)){setError('Periksa hasil transaksi sebelumnya dahulu.');return;}
     setError('');
     if (isOffer) { await saveOffer(); return; }
-    if (dataError || dataLoading) { setError('Data belum siap. Coba lagi sebentar.'); return; }
+    if (isDirect ? (quoteLoading || quoteLoadError || transactions.loading || transactions.error || sessionLoading || sessionError) : (dataError || dataLoading)) { setError('Data belum siap. Coba lagi sebentar.'); return; }
     if (!dayModeReady || slotStartMs===null || selectedRoomUnavailable ||
       selectedPackageUnavailable || !paketUrut.some(pack=>pack.id===packageId)) {
       setError('Season, kamar, atau paket belum tersedia untuk waktu Check-in yang dipilih. Perbarui pilihan.');
@@ -573,9 +622,11 @@ export function FormulirPemesanan({
     if (methods.some(m => !Number.isFinite(Number(nominal[m])) || Number(nominal[m]) <= 0) || paymentTotal > total || !methods.every(m => ['Cash', 'QRIS', 'Transfer'].includes(m))) {
       setError('Setiap nominal metode harus positif dan jumlah pembayaran tidak boleh melebihi total tagihan.'); return;
     }
+    if (isDirect && quoteMinimumDp === null) { setError('Minimum DP resmi belum tersedia.'); return; }
     if (mode === 'booking' && minimumDp !== null && paymentTotal < minimumDp) {
-      const dpBasis = setting?.minimum_dp_mode === 'PERCENTAGE'
-        ? `${Number(setting.minimum_dp_value)}% dari total tagihan`
+      const dpConfig = isDirect ? quoteDp.setting : setting;
+      const dpBasis = dpConfig?.minimum_dp_mode === 'PERCENTAGE'
+        ? `${Number(dpConfig.minimum_dp_value)}% dari total tagihan`
         : 'sesuai pengaturan Owner';
       setError(`DP minimum adalah ${rupiah(minimumDp)} (${dpBasis}).`); return;
     }
@@ -616,6 +667,24 @@ export function FormulirPemesanan({
         pending.current = false;
         setSaving(false);
       }
+      return;
+    }
+
+    if (isDirect) {
+      const canonical = canonicalIndonesianWhatsApp(matchedGuest?.phone ?? phone);
+      if (!canonical || !scheduledCheckIn || !reservationCheckout || !sessionId) {
+        setError('Periksa WhatsApp, jadwal dan sesi kas.'); return;
+      }
+      const payload = {
+        _room: roomId, _package: packageId, _name: normalizedName, _phone: canonical,
+        _address: normalizedAddress, _start: scheduledCheckIn, _end: new Date(reservationCheckout).toISOString(),
+        _day: dayMode, _total: total, _guest_count: jumlahTamu,
+        _payments: methods.map(m => ({method: m, amount: Number(nominal[m])})),
+        _session: sessionId, _guest_request: guestRequest.trim(),
+      };
+      const key = JSON.stringify(payload);
+      if (directRequest.current?.key !== key) directRequest.current = {key, payload: {...payload, _id: crypto.randomUUID()}};
+      await submitDirect(directRequest.current.payload);
       return;
     }
 
@@ -744,13 +813,14 @@ export function FormulirPemesanan({
     }catch(e){setRecoveryError(e instanceof Error?e.message:'Pemeriksaan gagal.');}
     finally{pending.current=false;setSaving(false);}
   }
-  const judul = isOffer ? 'Buat Reservasi' : mode === 'booking' ? 'Verifikasi Pembayaran' : 'Form Check-in Langsung';
+  const judul = isOffer ? 'Buat Reservasi' : mode === 'booking' ? (offer ? 'Verifikasi Pembayaran' : 'Buat Reservasi') : 'Form Check-in Langsung';
 
   async function requestClose() {
     if (saving || pending.current || limitedQuote) return;
+    if (directUncertain) { setError('Periksa hasil penyimpanan dengan data yang sama sebelum menutup formulir.'); return; }
     const dirty = name !== (offer?.guest_name ?? '') ||
       phone !== formatGuestWhatsAppInput(offer?.phone ?? '') ||
-      address !== (offer?.address ?? '') || extraGuests !== '0' ||
+      address !== (offer?.address ?? '') || guestRequest.trim() !== '' || extraGuests !== '0' ||
       roomId !== (offer?.room_id ?? initialRoomId) ||
       packageId !== (offer?.package_id ?? '') ||
       scheduledDate !== (initialSlot?.date ?? '') ||
@@ -782,6 +852,8 @@ export function FormulirPemesanan({
       <Button type="button" variant="outline" disabled={saving} onClick={onClose} className="w-full">Tutup</Button>
     </section>
   </div>;
+  if (directReady === null || directReadError) return <div className="fixed inset-0 z-50 grid place-items-center bg-navy-deep/75 p-4"><section role="dialog" aria-modal="true" className="rounded-xl bg-background p-5 space-y-3"><p role="status">{directReadError ? 'Kesiapan Reservasi gagal diperiksa. Buka kembali formulir.' : 'Memeriksa kesiapan Reservasi…'}</p><Button type="button" onClick={onClose}>Tutup</Button></section></div>;
+  if (directUncertain && directRequest.current) return <div className="fixed inset-0 z-50 grid place-items-center bg-navy-deep/75 p-4"><section role="dialog" aria-modal="true" aria-label="Periksa hasil Reservasi" className="w-full max-w-md rounded-xl bg-background p-5 space-y-3"><h2 className="font-semibold">Periksa Hasil Reservasi</h2><p>Jangan catat pembayaran baru. Sistem akan mengulang permintaan yang sama secara aman.</p>{error && <p role="alert">{error}</p>}<Button type="button" disabled={saving} onClick={() => { if (directRequest.current) void submitDirect(directRequest.current.payload); }}>{saving ? 'Memeriksa…' : 'Periksa Hasil Reservasi'}</Button></section></div>;
   if (savedNumber) return <CheckInBerhasil mode={mode === 'check_in' ? 'check_in' : 'booking'} transactionNumber={savedNumber} onClose={onClose} />;
 
   return (
@@ -808,13 +880,13 @@ export function FormulirPemesanan({
       >
         {!savedNumber ? <div className="ci-header">
           <div className="ci-header-top">
-            <p>{isOffer ? 'OPERASIONAL / PERMINTAAN RESERVASI' : 'OPERASIONAL / TRANSAKSI BARU'}</p>
+            <p>{isOffer || isDirect ? 'OPERASIONAL / PERMINTAAN RESERVASI' : 'OPERASIONAL / TRANSAKSI BARU'}</p>
             {mode === 'check_in' && dayModeReady && <span className="ci-header-season" data-season={dayMode}
               role="status" aria-label="Season berdasarkan tanggal check-in">
               {isNewYearPricing(scheduled ? quoteCheckInWib(scheduledDate, scheduledTime) : clockMs) ? 'TARIF TAHUN BARU' : dayMode.toUpperCase()}
             </span>}
           </div>
-          <div className="ci-header-title"><h2>{isOffer ? 'Buat Reservasi' : mode === 'booking' ? 'Reservasi' : 'Check-in Langsung'}</h2><span className="ci-header-id">{isOffer ? 'Belum mengunci kamar' : 'ID otomatis setelah disimpan'}</span></div>
+          <div className="ci-header-title"><h2>{isOffer || isDirect ? 'Buat Reservasi' : mode === 'booking' ? 'Reservasi' : 'Check-in Langsung'}</h2><span className="ci-header-id">{isOffer ? 'Belum mengunci kamar' : 'ID otomatis setelah disimpan'}</span></div>
         </div> : <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-lg font-bold">{savedNumber && mode === 'check_in' ? 'Check-in Berhasil' : judul}</h2>
           
@@ -880,7 +952,7 @@ export function FormulirPemesanan({
                 <Bidang label="Jumlah Tamu"><div className={readClass}>{jumlahTamu}</div></Bidang>
                 <Bidang label="Catatan"><div className="ci-guest-history-note" aria-readonly="true"
                   role="status" title={noteText}>{noteText}</div></Bidang>
-                {showQuote && <Bidang label="Permintaan"><textarea aria-label="Permintaan Tamu" maxLength={100} rows={2} value={guestRequest} onChange={event=>{setGuestRequest(event.target.value);setError('');}} className={fieldClass} placeholder="Permintaan tamu (opsional)" /></Bidang>}
+                {(isOffer || isDirect) && <Bidang label="Permintaan"><textarea aria-label="Permintaan Tamu" maxLength={100} rows={2} value={guestRequest} onChange={event=>{setGuestRequest(event.target.value);setError('');}} className={fieldClass} placeholder="Permintaan tamu (opsional)" /></Bidang>}
               </div>{matchedGuest && <p className="ci-notice">Tamu terdaftar: <strong>{matchedGuest.full_name}</strong> . Perubahan alamat akan tersimpan saat formulir berhasil disimpan.</p>}</section>
               <section className="ci-pane"><h3><BedDouble />Rincian Menginap</h3><div className="ci-fields">
                 {scheduled && <>
@@ -907,14 +979,14 @@ export function FormulirPemesanan({
                   <option value="" disabled hidden>Pilih paket sesuai waktu</option>
                   {paketUrut.map(pack=><option key={pack.id} value={pack.id}>{pack.name}</option>)}
                 </PremiumSelect></Bidang>
-                {(isOffer || offer) && <Bidang label={offer ? "Jadwal Check-out" : "Estimasi Check-out"}><div className={readClass} aria-readonly="true" aria-live="polite">
+                {(isOffer || isDirect || offer) && <Bidang label={offer ? "Jadwal Check-out" : "Estimasi Check-out"}><div className={readClass} aria-readonly="true" aria-live="polite">
                   {typeof reservationCheckout === 'number' && Number.isFinite(reservationCheckout) ? offerWib.format(new Date(reservationCheckout)) + ' WIB' : '—'}
                 </div></Bidang>}
                 <Bidang label="Harga Kamar"><div className={readClass} aria-readonly="true">
                   {selectedPrice>0&&!selectedRoomUnavailable&&!selectedPackageUnavailable?rupiah(selectedPrice):'—'}
                   {!offer && isNewYearPricing(scheduled ? quoteCheckInWib(scheduledDate, scheduledTime) : clockMs) && <span className="ml-2 text-xs font-medium">Tarif Tahun Baru</span>}
                 </div></Bidang>
-                {mode==='check_in'&&<Bidang label="Tamu Tambahan">
+                {(mode==='check_in'||isDirect)&&<Bidang label="Tamu Tambahan">
                   <div className="ci-extra-guest-input">
                     <input type="number" min={0} max={18} step={1} value={extraGuests}
                       aria-label="Jumlah tamu tambahan" aria-describedby="tarif-tamu-tambahan"
@@ -933,7 +1005,7 @@ export function FormulirPemesanan({
                   Kamar atau paket tidak lagi tersedia untuk waktu ini. Silakan pilih ulang.</p>}
               </section>
               {!isOffer && <><section className="ci-pane"><h3><CreditCard />Pembayaran</h3><p className="ci-method-label">Metode Pembayaran (maks. {featureFlags.combinedPayment && !offer ? '2' : '1'})</p><div className="ci-methods">{(['Cash', 'QRIS', 'Transfer'] as MetodePembayaran[]).map(m => <Button key={m} type="button" variant="outline" aria-pressed={methods.includes(m)} disabled={!methods.includes(m) && methods.length >= 2} onClick={() => toggleMethod(m)}>{m.toUpperCase()}</Button>)}</div>{methods.length === 0 && <p className="ci-notice">Pilih metode pembayaran sesuai transaksi nyata.</p>}<div className="ci-fields">{methods.map(m => <Bidang key={m} label={`Nominal ${m.toUpperCase()}${mode === 'booking' && minimumDp !== null && m === methods[0] ? ` (DP min. ${rupiah(minimumDp)})` : ''}`}><RupiahInput required min={0} max={total > 0 ? total : undefined} value={nominal[m] ?? '0'} readOnly={mode === 'check_in' && methods.length === 1} onChange={value => { if (offer && value !== (nominal[m] ?? '0')) setPaymentVerified(false); setNominal(n => ({ ...n, [m]: value })); }} onFocus={event => event.currentTarget.select()} className={fieldClass} /></Bidang>)}</div>{methods.length > 1 && <p className="ci-notice">{featureFlags.combinedPayment ? 'Dua metode dicatat dalam satu transaksi dengan riwayat pembayaran masing-masing.' : 'Pembayaran gabungan belum diaktifkan.'}</p>}</section>
-              <section className="ci-pane"><h3><FileText />Ringkasan Pembayaran</h3><div className="ci-summary"><Baris k="Harga kamar" v={rupiah(selectedPrice)} /><Baris k={`Tamu tambahan (${extra.tambahan} × ${rupiah(extra.tarif)})`} v={rupiah(extra.total)} /><div className="ci-total"><span>Total Tagihan</span><span>{rupiah(total)}</span></div>{methods.map(m => <Baris key={m} k={`Dibayar ${m.toUpperCase()}`} v={rupiah(Math.max(0, Number(nominal[m]) || 0))} />)}<div className="ci-balance"><span>Sisa Tagihan</span><span>{rupiah(Math.max(0, total - paymentTotal))}</span></div></div>{mode === 'booking' && minimumDp !== null && <p className="ci-notice">Minimum DP {setting?.minimum_dp_mode === 'PERCENTAGE' ? `${Number(setting.minimum_dp_value)}%` : 'Owner'}: {rupiah(minimumDp)}</p>}{extra.tambahan > 0 && !extraGuestOn && <p className="ci-notice text-destructive">Biaya tamu tambahan belum dapat disimpan sistem, menunggu persetujuan Owner.</p>}</section></>}
+              <section className="ci-pane"><h3><FileText />Ringkasan Pembayaran</h3><div className="ci-summary"><Baris k="Harga kamar" v={rupiah(selectedPrice)} /><Baris k={`Tamu tambahan (${extra.tambahan} × ${rupiah(extra.tarif)})`} v={rupiah(extra.total)} /><div className="ci-total"><span>Total Tagihan</span><span>{rupiah(total)}</span></div>{methods.map(m => <Baris key={m} k={`Dibayar ${m.toUpperCase()}`} v={rupiah(Math.max(0, Number(nominal[m]) || 0))} />)}<div className="ci-balance"><span>Sisa Tagihan</span><span>{rupiah(Math.max(0, total - paymentTotal))}</span></div>{isDirect && paymentTotal > 0 && paymentTotal <= total && <Baris k="Status Pembayaran" v={paymentTotal === total ? 'LUNAS' : 'DP'} />}</div>{mode === 'booking' && minimumDp !== null && <p className="ci-notice">Minimum DP {(isDirect ? quoteDp.setting : setting)?.minimum_dp_mode === 'PERCENTAGE' ? `${Number((isDirect ? quoteDp.setting : setting)?.minimum_dp_value)}%` : 'Owner'}: {rupiah(minimumDp)}</p>}{extra.tambahan > 0 && !extraGuestOn && <p className="ci-notice text-destructive">Biaya tamu tambahan belum dapat disimpan sistem, menunggu persetujuan Owner.</p>}</section></>}
             </div>
             {offer && <label className="ci-notice flex items-center gap-2">
               <input type="checkbox" checked={paymentVerified} onChange={event => setPaymentVerified(event.target.checked)} />
@@ -955,7 +1027,7 @@ export function FormulirPemesanan({
                 <p className="ci-reservation-note">Nilai mengikuti tarif dan minimum DP resmi. Jadwal Check-out di atas merupakan estimasi sesuai paket. Reservasi belum mengunci kamar hingga pembayaran diverifikasi.</p>
               </section>
             )}
-            {showQuote && !isOffer && !saving && <BookingQuote
+            {showQuote && !isOffer && !isDirect && !saving && <BookingQuote
               key={JSON.stringify([quoteDraft, roomId, packageId, quoteDayReady, quoteLoading, quoteLoadError])}
               draft={quoteDraft}
               dayReady={quoteDayReady}
@@ -965,11 +1037,11 @@ export function FormulirPemesanan({
             {!isOffer && isTraining && <p className="ci-notice">Training {trainingStatus === 'ACTIVE' ? 'aktif' : 'menunggu validasi'}: transaksi memakai sesi kas Owner/Supervisor yang ditugaskan.</p>}
             {!isOffer && selectedPrice > 0 && <p className="ci-notice">{activeSession ? 'Sesi kas aktif terhubung otomatis ke pembayaran.' : needsAssistedContext ? 'Sesi bantuan belum ditentukan. Buka halaman Keuangan untuk memilih konteks sesi aktif.' : 'Belum ada sesi kas aktif. Buka sesi sebelum mencatat pembayaran.'}</p>}
             {error && <p role="alert" className="ci-notice text-destructive">{error}</p>}
-            <footer className="ci-footer"><p className="ci-reminder"><Info />{isOffer ? 'Kirim rincian harga dan lampiran QRIS resmi secara manual. Nomor TRX belum diterbitkan.' : 'Pastikan paket yang dipilih telah sesuai dengan waktu yang dibutuhkan'}</p><div className={isOffer ? 'ci-footer-actions max-w-full flex-wrap' : 'ci-footer-actions'}><Button type="button" variant="outline" disabled={saving} onClick={requestClose}>Batal</Button><Button type="submit" disabled={saving || (isOffer ? quoteLoading : dataLoading) || !dayModeReady ||
+            <footer className="ci-footer"><p className="ci-reminder"><Info />{isOffer ? 'Kirim rincian harga dan lampiran QRIS resmi secara manual. Nomor TRX belum diterbitkan.' : isDirect ? 'Pastikan pembayaran sudah benar-benar diterima dan data menginap sesuai.' : 'Pastikan paket yang dipilih telah sesuai dengan waktu yang dibutuhkan'}</p><div className={isOffer ? 'ci-footer-actions max-w-full flex-wrap' : 'ci-footer-actions'}><Button type="button" variant="outline" disabled={saving} onClick={requestClose}>Batal</Button><Button type="submit" disabled={saving || (isDirect ? quoteLoading || quoteMinimumDp === null || transactions.loading || sessionLoading : isOffer ? quoteLoading : dataLoading) || !dayModeReady ||
               slotStartMs===null || selectedRoomUnavailable || selectedPackageUnavailable ||
               (!isOffer && methods.length === 0) ||
               (Boolean(offer) && !paymentVerified) ||
-              (!offer && !paketUrut.some(pack=>pack.id===packageId))}>{saving ? 'Menyimpan…' : isOffer ? 'Simpan Reservasi' : offer ? 'Verifikasi Pembayaran & Terbitkan TRX' : mode === 'booking' ? 'Booking' : 'Check-in'}</Button></div></footer>
+              (!offer && !paketUrut.some(pack=>pack.id===packageId))}>{saving ? 'Menyimpan…' : isOffer ? 'Simpan Reservasi' : offer ? 'Verifikasi Pembayaran & Terbitkan TRX' : mode === 'booking' ? 'Simpan Reservasi' : 'Check-in'}</Button></div></footer>
           </form>
         )}
       </div>

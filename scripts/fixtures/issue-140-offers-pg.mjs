@@ -15,7 +15,7 @@ const password = randomUUID();
 const port = Number(process.env.OFFER_TEST_PORT ?? 55431);
 const server = new EmbeddedPostgres({ databaseDir, port, password, user: 'postgres',
   authMethod: 'scram-sha-256', initdbFlags: ['--locale=C', '--encoding=UTF8'],
-  postgresFlags: ['-c', 'listen_addresses=127.0.0.1'], onLog: () => {} });
+  postgresFlags: ['-c', 'listen_addresses=127.0.0.1', '-c', 'unix_socket_directories='], onLog: () => {} });
 await server.initialise();
 await server.start();
 const db = postgres({ host: '127.0.0.1', port, database: 'postgres', username: 'postgres', password, max: 6 });
