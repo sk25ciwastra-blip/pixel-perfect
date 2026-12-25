@@ -1000,3 +1000,10 @@
     min-width: 0;
   }
 }
+
+/* Compact service adjustment header only; other forms retain their typography. */
+.checkin-reference.ci-uppercase.stay-actions-reference .ci-header h2 {font-size:24px;line-height:1.3;font-weight:600;}
+.checkin-reference.ci-uppercase.stay-actions-reference .ci-header-top > p {font-size:11px;}
+.checkin-reference.ci-uppercase.stay-actions-reference .ci-header-id {color:#e6bd70;background:#30281b;border:1px solid #806638;font-size:12px;font-weight:600;}
+.checkin-reference.ci-uppercase.stay-actions-reference .ci-header {padding-right:18px;}
+@media(max-width:420px){.checkin-reference.ci-uppercase.stay-actions-reference .ci-header h2 {font-size:20px;}.checkin-reference.ci-uppercase.stay-actions-reference .ci-header {padding-right:12px;}}

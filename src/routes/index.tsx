@@ -1233,7 +1233,7 @@ function Ringkasan() {
                             <td className="px-1 py-2">
                               <div className="db-room-actions flex justify-center gap-1">
                                   <IkonAksi
-                                    label={!stayActionAllowed ? "Tindakan tidak tersedia" : terisi ? "Tindakan Menginap" : "Tindakan Booking"}
+                                    label={!stayActionAllowed ? "Tindakan tidak tersedia" : terisi ? "Penyesuaian" : "Tindakan Booking"}
                                     disabled={!stayActionAllowed}
                                     kelas={terisi ? "db-room-stay-transfer-action text-gold-krem" : "db-booking-transfer-action text-gold-krem"}
                                     onClick={() => { if (item) setStayActionId(item.id); }}
