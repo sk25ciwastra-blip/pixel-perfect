@@ -27,7 +27,7 @@ export type Offer = {
   reason: string | null;
 };
 
-export type OfferDetail = Offer & { phone: string; address: string };
+export type OfferDetail = Offer & { phone: string; address: string; guest_request?: string | null };
 export type OfferPage = { rows: Offer[]; count: number; failed_count: number | null };
 export const offerQueryKey = ['reservation-offers'] as const;
 
@@ -72,5 +72,15 @@ export async function readOffers(page: number, guest?: string): Promise<OfferPag
 export async function readOffer(id: string): Promise<OfferDetail | null> {
   const { data, error } = await supabase.rpc('read_reservation_offers', { _id: id });
   if (error) throw error;
-  return data as unknown as OfferDetail | null;
+  const offer = data as unknown as OfferDetail | null;
+  if (!offer) return null;
+  return { ...offer, guest_request: await readReservationGuestRequest({ _reservation_id: id }) };
+
+}
+
+export async function readReservationGuestRequest(args: { _reservation_id: string } | { _transaction_id: string }): Promise<string | null> {
+  const { data, error } = await supabase.rpc('read_reservation_guest_request', args);
+  if (error) throw error;
+  const result = data as { guest_request?: string | null } | null;
+  return result?.guest_request ?? null;
 }
