@@ -175,5 +175,13 @@ run().then(result=>document.getElementById('result')!.textContent=result).catch(
     await Promise.race([new Promise(resolve=>browser.once('exit',resolve)),sleep(1500)]);
   }
 } finally {
-  fs.rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:200});
+  // Chromium helpers may still flush their disposable profile after exit.
+  // Preserve all UAT assertions; retry cleanup asynchronously.
+  for (let attempt=0; ; attempt++) {
+    try { fs.rmSync(dir,{recursive:true,force:true,maxRetries:2,retryDelay:100}); break; }
+    catch (error) {
+      if (!['ENOTEMPTY','EBUSY','EPERM'].includes(error.code) || attempt>=19) throw error;
+      await new Promise(resolve=>setTimeout(resolve,500));
+    }
+  }
 }
