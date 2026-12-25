@@ -8,6 +8,7 @@ import { reserveConfirmationWhatsAppWindow } from './payment-confirmation-whatsa
 import { openReceiptPrintWindow, receiptPaymentIds, printReceiptBatch } from './receipt-print';
 import { openPos58OfficialPreview, openPos58OfficialPrint, selectPos58Inbox } from './pos58-official-download';
 import { supabase } from '@/integrations/supabase/client';
+import { readReservationGuestRequest } from "./reservation-offers";
 import { canUseConfirmationPdf } from './payment-confirmation-access';
 
 /** Headless API for Booking success and Detail Transaksi; Stage B owns all buttons/dialogs. */
@@ -37,7 +38,8 @@ export function usePaymentConfirmation() {
         import('./payment-confirmation-pdf'), import('./payment-confirmation-assets'),
       ]);
       const { logoPng, fontBytes } = await loadConfirmationPdfAssets();
-      const bytes = await generatePaymentConfirmationPdf(data, logoPng, fontBytes, forceSummary);
+      const guestRequest = data.origin !== "WALK_IN" && !forceSummary ? await readReservationGuestRequest({ _transaction_id: data.transactionId }) : null;
+      const bytes = await generatePaymentConfirmationPdf({ ...data, guestRequest }, logoPng, fontBytes, forceSummary);
       if (!active.current) throw new Error('Sesi berubah; unduhan dibatalkan.');
       return () => downloadConfirmationBytes(bytes, data, forceSummary);
     },
