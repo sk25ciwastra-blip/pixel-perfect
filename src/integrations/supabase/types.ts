@@ -3937,6 +3937,21 @@ export type Database = {
         }
         Returns: Json
       }
+      manage_stay_actions: {
+        Args: {
+          _add_count: number
+          _confirmation: string
+          _package_id: string
+          _payments: Json
+          _quote: Json
+          _reason: string
+          _request_id: string
+          _session_id: string
+          _target_room_id: string
+          _transaction_id: string
+        }
+        Returns: Json
+      }
       next_expense_number: { Args: Record<PropertyKey, never>; Returns: string }
       next_housekeeping_number: {
         Args: Record<PropertyKey, never>
@@ -4000,6 +4015,15 @@ export type Database = {
           _package_id: string
           _room_id: string
           _session_id: string
+        }
+        Returns: Json
+      }
+      quote_stay_actions: {
+        Args: {
+          _add_count: number
+          _package_id: string
+          _target_room_id: string
+          _transaction_id: string
         }
         Returns: Json
       }
