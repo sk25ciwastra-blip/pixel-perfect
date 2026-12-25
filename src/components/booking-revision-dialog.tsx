@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Info } from 'lucide-react';
 import { PremiumDateTime } from '@/components/premium-date-time';
 import { PremiumSelect } from '@/components/premium-select';
 import { Button } from '@/components/ui/button';
@@ -24,9 +25,9 @@ const displayWib = (iso: string) => new Intl.DateTimeFormat('id-ID', {
   timeZone: 'Asia/Jakarta', dateStyle:'medium', timeStyle:'short'
 }).format(new Date(iso))+' WIB';
 
-export function BookingRevisionDialog({booking, rooms, roomTypes, packages, guestName, now, canOwnerOverride, onClose, onSaved}: {
+export function BookingRevisionDialog({booking, rooms, roomTypes, packages, guestName, now, canOwnerOverride, onClose, onSaved, extraAction}: {
   booking: Booking; rooms: Room[]; roomTypes: RoomType[]; packages: Package[];
-  guestName: string; now: number; canOwnerOverride: boolean; onClose: () => void; onSaved: () => void;
+  guestName: string; now: number; canOwnerOverride: boolean; onClose: () => void; onSaved: () => void; extraAction?: ReactNode;
 }) {
   const originalLocal = localWib(booking.scheduled_check_in);
   const [time,setTime] = useState(originalLocal);
@@ -121,7 +122,6 @@ export function BookingRevisionDialog({booking, rooms, roomTypes, packages, gues
           </PremiumSelect>
         </label>
       </div>
-      {windowClosed&&!canOwnerOverride&&<p className="transfer-room-note">Batas 2 jam perubahan jadwal/paket sudah lewat. Pindah kamar saja masih dapat dilakukan selama Booking aktif.</p>}
       <section className="extra-guest-summary space-y-2" aria-live="polite">
         <h3 className="extra-guest-payment-title">Ringkasan perubahan</h3>
         {!changed ? <p className="text-sm">Pilih jadwal, paket, atau kamar yang berbeda.</p> :
@@ -149,6 +149,8 @@ export function BookingRevisionDialog({booking, rooms, roomTypes, packages, gues
       </label>
       {override&&<section className="extra-guest-summary space-y-2"><h3 className="extra-guest-payment-title">Hak Akses Owner</h3><p className="text-sm">Perubahan melewati batas 2 jam. Verifikasi PIN Owner diperlukan.</p><label className="extra-guest-field-label">PIN Owner<input type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={pin} disabled={busy} onChange={e=>setPin(e.target.value.replace(/\D/g,''))} className={field}/></label></section>}
       <p className="transfer-room-note">Pembayaran sebelumnya tetap tercatat. Jika ada selisih, lunasi melalui alur pembayaran Booking yang berlaku.</p>
+      {extraAction&&!busy&&<div>{extraAction}</div>}
+      {windowClosed&&!canOwnerOverride&&<p className="transfer-room-note flex items-start gap-2 italic"><Info className="mt-0.5 size-4 shrink-0 text-gold-krem" aria-hidden="true"/><span>Perubahan jadwal Booking tidak dapat dilakukan karena telah melewati batas waktu yang ditetapkan. Silakan hubungi Owner untuk tindakan lebih lanjut.</span></p>}
       <div className="extra-guest-footer flex justify-end gap-2">
         <Button type="button" variant="outline" disabled={busy} onClick={onClose} className="extra-guest-cancel">Batal</Button>
         <Button type="button" disabled={!quote||past||blocked||busy||loading||reason.trim().length<10||confirmation!==booking.transaction_number||(override&&!/^\d{6}$/.test(pin))} onClick={()=>void save()} className="extra-guest-primary">{busy?'Menyimpan…':'Simpan Perubahan'}</Button>
