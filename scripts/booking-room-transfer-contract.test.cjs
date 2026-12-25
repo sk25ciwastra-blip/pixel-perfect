@@ -29,7 +29,7 @@ assert.ok(booking.includes("const packagePrices = useTable('package_room_type_pr
 assert.ok(booking.includes('!isTraining'), 'Training excluded from local transfer');
 assert.ok(booking.includes('transferConfirmation !== transferBooking.transaction_number'), 'Require exact ID confirmation');
 assert.ok(booking.includes('transferReason.trim().length < 10'), 'Reason required');
-assert.ok(!booking.includes("rpc('reassign_booking_room'") && revision.includes("rpc('revise_booking'"), 'Booking uses unified audited RPC');
+assert.ok(!booking.includes("rpc('reassign_booking_room'") && revision.includes("rpc(override?'revise_booking_owner':'revise_booking'"), 'Booking uses unified audited RPC');
 assert.ok(booking.includes('transactions.refresh(), rooms.refresh(), payments.refresh()'), 'Reload room assignment, invoice and payments after success');
 assert.ok(!booking.includes('update({room_id:'), 'No raw client-side room mutation');
 assert.ok(booking.includes('Ubah Booking</button>'), 'Booking list exposes action');
@@ -100,3 +100,15 @@ assert.ok(booking.includes('Promise.allSettled([transactions.refresh(), rooms.re
 assert.ok(!popup.includes("rpc('transfer_room_with_charge'") && !popup.includes("rpc('reassign_booking_room'"),
   'Success popup never writes a second transfer or charge');
 console.log('PASS: Booking revision has separate audited path; active-stay transfer remains unchanged');
+
+const ownerSql=read('supabase/pending/20261225_booking_owner_pin.sql');
+assert.ok(booking.includes('canOwnerOverride={canManageBooking&&!isTraining}'));
+assert.ok(revision.includes('const override = canOwnerOverride &&'));
+assert.ok(revision.includes('...(override?{_pin:pin}:{})'));
+assert.ok(ownerSql.includes('b25_owner_checkout_private.require_owner()'));
+assert.ok(ownerSql.includes('b25_owner_checkout_private.verify_pin(actor,_pin)'));
+assert.ok(ownerSql.indexOf('verify_pin(actor,_pin)') < ownerSql.lastIndexOf('RETURN booking_revision_private.revise_owner('));
+assert.ok(ownerSql.includes("IF verdict<>'OK' THEN RETURN"));
+assert.ok(ownerSql.includes('FROM PUBLIC,anon,authenticated,service_role'));
+assert.ok(ownerSql.includes('Kamar bentrok dengan Booking atau hunian aktif'));
+assert.ok(ownerSql.includes("'owner_booking_revision_override'"));
