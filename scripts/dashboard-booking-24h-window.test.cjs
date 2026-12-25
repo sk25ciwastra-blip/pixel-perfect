@@ -72,7 +72,7 @@ test('Dashboard renders each transaction by unique key and guards Check-in until
   assert.match(page,/buatBarisPantauanStatusKamar\(kamarAktif, kamarTerisi, bookingDipantau, roomTypes\.rows\)/);
   assert.match(page,/key=\{\`\$\{room\.id\}:\$\{item\?\.id/);
   assert.match(page,/room\.status !== "ready" \? "Kamar belum READY/);
-  assert.ok(page.includes('label={booking ? bookingCheckInReason || "Check-in Booking" : "Check-in tidak tersedia"}'));
+  assert.ok(page.includes('label={terisi ? "Tamu sudah Check-in" : booking ? bookingCheckInReason || "Check-in Booking" : "Check-in tidak tersedia"}'));
   assert.ok(page.includes('disabled={Boolean(terisi) || !booking || Boolean(bookingCheckInReason)}'));
   assert.ok(page.includes('if (booking) setBookingCheckInId(booking.id)'));
 });
