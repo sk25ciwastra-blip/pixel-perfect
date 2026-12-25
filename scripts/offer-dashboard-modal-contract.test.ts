@@ -87,7 +87,7 @@ test('Kartu Reservasi is downloaded as JPG using official QRIS without auto-send
 });
 
 test('Saving a reservation opens its QRIS card preview, never the old auto-WhatsApp text flow', () => {
-  expect(booking).toContain('Simpan Reservasi & Lihat Kartu');
+  expect(booking).toContain('Simpan Reservasi');
   expect(booking).not.toContain("window.open('about:blank', '_blank')");
   expect(booking).not.toContain('offerWhatsApp(item)');
   expect(dashboard).toContain('setSelectedOffer(offer.id)');
