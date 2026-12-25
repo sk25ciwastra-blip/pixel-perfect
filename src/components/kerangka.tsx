@@ -2,7 +2,7 @@ import { PremiumSelect } from '@/components/premium-select';
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  LayoutGrid, BedDouble, CalendarDays, Receipt, Users, Sparkles, Wallet,
+  LayoutGrid, BedDouble, CalendarDays, Receipt, Users, Sparkles, Wallet, UtensilsCrossed,
   IdCard, Settings, ChartNoAxesCombined, MoreHorizontal, X, FileBarChart, LogOut, type LucideIcon,
 } from "lucide-react";
 import { usePeran } from "@/lib/peran";
@@ -22,12 +22,14 @@ import { SesiKasFinalClosingGate } from "@/components/sesi-kas-final-closing-gat
 import { LoncengNotifikasi } from "@/components/notifikasi-operasional";
 import { AdaptiveMobileHeader, MobileHeaderBrand, HeaderActions, HeaderProfileButton } from "@/components/adaptive-header";
 import { SidebarGroups } from "@/components/sidebar-groups";
+import { canViewFnbPlaceholder } from "@/lib/fnb-placeholder-access";
 import { canViewKinerjaPreview } from "@/lib/kinerja-preview-access";
 import { unregisterWebPushBeforeSignOut } from "@/lib/notifikasi-web-push";
 
 type Menu = { ke: string; label: string; ikon: LucideIcon; ownerSaja?: boolean };
 
 function bolehAksesMenu(ke: string, peran: string, posisiKode: string | null) {
+  if (ke === "/food-beverage") return canViewFnbPlaceholder(peran, posisiKode);
   if (ke === "/kinerja-karyawan") return canViewKinerjaPreview(peran, posisiKode);
   if (peran === "owner") return true;
   // Semua karyawan operasional boleh mengelola password milik sendiri.
@@ -56,6 +58,7 @@ const semuaMenu: Menu[] = [
   { ke: "/transaksi", label: "Transaksi", ikon: Receipt },
   { ke: "/tamu", label: "Tamu", ikon: Users },
   { ke: "/housekeeping", label: "Housekeeping", ikon: Sparkles },
+  { ke: "/food-beverage", label: "Food & Beverage", ikon: UtensilsCrossed },
   { ke: "/keuangan", label: "Keuangan", ikon: Wallet, ownerSaja: true },
   { ke: "/kinerja-karyawan", label: "Kinerja Karyawan", ikon: ChartNoAxesCombined },
   { ke: "/laporan", label: "Laporan", ikon: FileBarChart },
