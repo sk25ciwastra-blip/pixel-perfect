@@ -1,3 +1,4 @@
+import { readReservationGuestRequest } from '@/lib/reservation-offers';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { listReceiptPaymentGroups } from '@/lib/receipt-payment-groups.functions';
@@ -90,6 +91,7 @@ export function DetailTransaksi({
   // Inspector remains read-only even if another page forgets the mode prop.
   const viewOnly = mode === 'read-only' || posisiKode === 'inspector';
   const transaction = transactions.rows.find(item => item.id === transactionId);
+  const guestRequestQuery = useQuery({ queryKey: ['reservation-guest-request', transactionId], queryFn: () => readReservationGuestRequest({ _transaction_id: transactionId }), enabled: !restricted && !!transaction && transaction.status === 'booking' });
   const payments = useTable('payments', !restricted, { column: 'transaction_id', value: transactionId });
   const chargeEvents = useTable('finance_charge_events', !restricted, { column: 'transaction_id', value: transactionId });
   const guests = useTable('guests', !restricted && !!transaction?.guest_id, { column: 'id', value: transaction?.guest_id ?? '' });
@@ -290,6 +292,7 @@ export function DetailTransaksi({
                 <Baris label="Nama">{guest?.full_name ?? 'Tamu'}</Baris>
                 <Baris label="No. HP"><span className="dtx-hp"><span>{guest?.phone ?? '—'}</span><button type="button" className="dtx-hubungi" disabled={!bolehHubungi} aria-label="Hubungi tamu via WhatsApp" title={guest?.phone ? 'Hubungi tamu via WhatsApp' : 'Nomor WhatsApp belum lengkap'} onClick={() => guest?.phone && openWhatsApp(guest.phone, contextualTransactionDraft(transaction, guest.full_name, room?.room_number))}><IkonWhatsApp />Hubungi</button></span></Baris>
                 <Baris label="Alamat">{guest?.address || '—'}</Baris>
+                {transaction.status === "booking" && <Baris label="Permintaan Tamu"><span className="whitespace-pre-wrap break-words">{guestRequestQuery.isError ? "Gagal memuat permintaan" : guestRequestQuery.isLoading ? "Memuat..." : guestRequestQuery.data || "—"}</span></Baris>}
               </Panel>
 
               <Panel judul="Rincian Menginap" ikon={BedDouble} isi>
