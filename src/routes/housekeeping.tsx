@@ -205,15 +205,8 @@ function Halaman() {
   }
 
   return (
-    <Kerangka judul="Housekeeping" tanpaJudul>
+    <Kerangka judul="Housekeeping" keterangan="Kelola pembersihan kamar dan pekerjaan operasional.">
       <div className="hk-v2">
-        <header className="hk-v2-page-header">
-          <div>
-            <h1>Housekeeping</h1>
-            <p>Kelola pembersihan kamar dan pekerjaan operasional.</p>
-          </div>
-        </header>
-
         <nav className="hk-v2-tabs" aria-label="Bagian Housekeeping">
           {sections.map(({ kode, label, Icon }) => <Link
             key={kode} to="/housekeeping" search={{ bagian: kode }}

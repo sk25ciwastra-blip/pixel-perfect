@@ -382,15 +382,15 @@
 @media (min-width: 1024px) {
   .header-fitur { overflow: visible; }
   .header-fitur > .latar-priangan-foto { top: -70px; }
-  /* F&B uses a portrait-like kitchen scene: reserve the title area and crop only the right panel. */
+  /* Match the compact Laporan header for F&B and Housekeeping only. */
+  main:has(.fnb-construction) > div.lg\\:flex,
+  main:has(.hk-v2) > div.lg\\:flex { position:absolute; top:12px; right:24px; padding-top:0; }
+  main:has(.fnb-construction) > .header-fitur,
+  main:has(.hk-v2) > .header-fitur { padding-top:28px; margin-bottom:10px; }
+  main:has(.fnb-construction) > .header-fitur > div:last-child,
+  main:has(.hk-v2) > .header-fitur > div:last-child { padding-bottom:16px; }
   .latar-priangan-foto[data-header-tema="kuliner"] > img {
-    left: auto;
-    right: 0;
-    width: 62%;
-    object-position: 50% 25%;
-  }
-  .latar-priangan-foto[data-header-tema="kuliner"] .selubung-priangan {
-    background: linear-gradient(90deg, var(--background) 0%, var(--background) 34%, color-mix(in oklab, var(--background) 78%, transparent) 43%, color-mix(in oklab, var(--background) 26%, transparent) 70%), linear-gradient(0deg, var(--background), transparent 55%);
+    left:auto; right:0; width:75%; object-position:50% 18%;
   }
 }
 .latar-priangan-dashboard .selubung-priangan {
