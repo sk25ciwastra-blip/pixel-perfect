@@ -4,7 +4,7 @@ import { PremiumSelect } from '@/components/premium-select';
 import { Button } from '@/components/ui/button';
 import { rpc, type Room, type RoomType, type Package } from '@/lib/data-live';
 import { rupiah } from '@/lib/data-contoh';
-import { isBookingRescheduleWindowClosed } from '@/lib/booking-reschedule-window';
+import { BOOKING_RESCHEDULE_LEAD_MS, isBookingRescheduleWindowClosed, isNewBookingCheckInTooNear } from '@/lib/booking-reschedule-window';
 
 type Booking = {
   id: string; transaction_number: string; room_id: string; package_id: string | null;
@@ -44,12 +44,13 @@ export function BookingRevisionDialog({booking, rooms, roomTypes, packages, gues
   const changed = roomId!==booking.room_id || packageId!==booking.package_id || time!==originalLocal;
   const valid = Boolean(roomId && packageId && time) && Number.isFinite(Date.parse(time+'+07:00'));
   const requestedTime = time===originalLocal ? booking.scheduled_check_in : valid ? new Date(time+'+07:00').toISOString() : null;
+  const tooNear = time!==originalLocal && valid && isNewBookingCheckInTooNear(Date.parse(time+'+07:00'),now);
   const key = JSON.stringify([booking.id,roomId,packageId,requestedTime,retry]);
   const quote = calculated?.key===key ? calculated.quote : null;
   useEffect(()=>{
     let alive=true;
     setCalculated(null);setError('');setLoading(false);
-    if(!valid || !changed || !requestedTime) return;
+    if(!valid || !changed || !requestedTime || tooNear) return;
     setLoading(true);
     const timer=window.setTimeout(async ()=>{
       try {
@@ -64,11 +65,14 @@ export function BookingRevisionDialog({booking, rooms, roomTypes, packages, gues
           setCalculated({key,quote:data as Quote});
         } else setError('Rincian tagihan tidak dapat diverifikasi.');
       } catch {
-        if(alive)setError('Gagal memeriksa jadwal dan tarif. Silakan hitung ulang.');
+        if(!alive)return;
+        // Gangguan koneksi: sistem mencoba menghitung lagi sendiri, tanpa tombol manual.
+        if(retry<3) window.setTimeout(()=>{if(alive)setRetry(v=>v+1);},1500);
+        else setError('Koneksi sedang bermasalah. Rincian akan dihitung otomatis setelah pilihan diubah.');
       } finally {if(alive)setLoading(false);}
     },250);
     return ()=>{alive=false;window.clearTimeout(timer);};
-  },[key,valid,changed,requestedTime,booking.id,roomId,packageId]);
+  },[key,valid,changed,requestedTime,tooNear,retry,booking.id,roomId,packageId]);
   async function save(){
     if(!quote || busy || confirmation!==booking.transaction_number || reason.trim().length<10) return;
     setBusy(true);setError('');
@@ -116,6 +120,7 @@ export function BookingRevisionDialog({booking, rooms, roomTypes, packages, gues
       <section className="extra-guest-summary space-y-2" aria-live="polite">
         <h3 className="extra-guest-payment-title">Ringkasan perubahan</h3>
         {!changed ? <p className="text-sm">Pilih jadwal, paket, atau kamar yang berbeda.</p> :
+          tooNear ? <p className="text-sm">Jam Check-in baru paling cepat {displayWib(new Date(now+BOOKING_RESCHEDULE_LEAD_MS).toISOString())} (minimal 2 jam dari sekarang). Pilih jam yang lebih lambat.</p> :
           loading ? <p className="text-sm">Memeriksa ketersediaan kamar dan tarif resmi…</p> :
           quote ? <>
             <div className="grid gap-2 sm:grid-cols-2 text-sm">
@@ -128,8 +133,8 @@ export function BookingRevisionDialog({booking, rooms, roomTypes, packages, gues
                 <div key={label} className={'flex items-center justify-between gap-2 '+(label==='Sisa pembayaran'?'border-t border-current/20 pt-2 font-bold text-base':'')}><dt>{label}</dt><dd className="font-semibold tabular-nums">{rupiah(amount)}</dd></div>)}
             </dl>
             {quote.new_total>quote.tariff&&<p className="text-xs">Harga dipertahankan sesuai pembayaran yang sudah diterima. Tidak ada pengembalian dana otomatis.</p>}
-          </> : <p className="text-sm">Rincian belum terverifikasi.</p>}
-        {error&&<div className="text-sm text-red-700" role="alert">{error}{!busy&&changed&&valid&&<button type="button" className="ml-2 underline font-semibold" onClick={()=>setRetry(v=>v+1)}>Hitung ulang</button>}</div>}
+          </> : error ? null : <p className="text-sm">Menyiapkan rincian…</p>}
+        {error&&!tooNear&&<p className="transfer-room-note" role="alert">{error}</p>}
       </section>
       <label className="extra-guest-field-label">Alasan perubahan
         <textarea value={reason} disabled={busy} rows={2} maxLength={500} onChange={e=>setReason(e.target.value)} placeholder="Alasan perubahan (minimal 10 karakter)" className="extra-guest-input mt-1 w-full p-2 normal-case"/>
