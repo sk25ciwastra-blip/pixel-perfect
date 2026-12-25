@@ -131,10 +131,14 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
         <p>Check-out sebelumnya: {tanggalWaktuKamarWib(saved.old_deadline)}</p>
         <p>Check-out terbaru: {tanggalWaktuKamarWib(saved.new_deadline)}</p>
         <p className="font-semibold">Total tambahan: {rupiah(saved.total)}</p>
-        {saved.total>0&&<p>Metode pembayaran: {first}{second?' + '+second:''}</p>}
+        {saved.total>0&&(second
+          ? <div><p>Pembayaran dua metode:</p><p>{first}: {rupiah(Number(split))}</p><p>{second}: {rupiah(saved.total-Number(split))}</p></div>
+          : <p>Metode pembayaran: {first} · {rupiah(saved.total)}</p>)}
         {saved.total>0&&<div className="flex flex-wrap gap-2">
           <Button variant="outline" disabled={proofBusy} onClick={()=>void downloadProof()}><FileText className="size-4"/>{proofBusy?'Menyiapkan…':'Unduh PDF A5'}</Button>
-          {proofIds.length===1&&saved.payment_ids.length===1?<ReceiptPaymentsButton paymentIds={proofIds} label="Cetak Struk 58 mm"/>:<p className="text-sm">Cetak gabungan POS58 belum tersedia. Gunakan PDF A5; jangan ulangi pembayaran.</p>}
+          {proofIds.length>0&&proofIds.length===saved.payment_ids.length
+            ? <ReceiptPaymentsButton paymentIds={proofIds} label="Cetak Struk 58 mm" oneReceipt/>
+            : <p className="text-sm">Referensi pembayaran belum lengkap. Periksa Detail Transaksi; jangan ulangi pembayaran.</p>}
         </div>}
         {saved.total===0&&<p className="text-sm">Tidak ada pembayaran tambahan baru.</p>}
         {proofMessage&&<p role="status" className="text-sm">{proofMessage}</p>}

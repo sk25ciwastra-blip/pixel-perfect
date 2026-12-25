@@ -31,7 +31,8 @@ const snapshot = z.object({
   served_by: z.object({name: z.unknown().optional()}).nullish(),
   guest_count: z.unknown().optional(),
   verified_charge_details: chargeDetails.optional(),
-  verified_payment_components:z.array(paymentComponent).length(2).optional(),
+  verified_payment_components:z.array(paymentComponent).min(2).max(6).optional(),
+  verified_stay_actions:z.array(chargeDetails).min(2).max(3).optional(),
   verified_room_at_payment: z.object({number:text,type:text}).strict().optional(),
   day_mode: z.unknown().optional(),
   registration_number: text,
@@ -121,21 +122,35 @@ function signPos58Official(input: unknown, terminalId: string, privateKeyPem: st
     throw new Error('Snapshot bukan pembayaran biaya tambahan yang sah.');
   }
   const components=receipt.verified_payment_components;
+  const stay=receipt.verified_stay_actions;
   let history=receipt.payment_history;
   let groupedAmount=receipt.current_payment.amount;
   if(components){
-    const [first,last]=components;
+    const last=components.at(-1)!, before=components.slice(0,-1);
     const current=receipt.current_payment;
-    const earlier=history.filter(p=>p.payment_id===first!.payment_id);
-    if(new Set(components.map(p=>p.payment_id)).size!==2 || new Set(components.map(p=>p.method)).size!==2 ||
-      last!.payment_id!==request.payment_id || last!.method!==current.method || last!.amount!==current.amount ||
-      Date.parse(last!.created_at)!==Date.parse(current.created_at) || earlier.length!==1 ||
-      earlier[0]!.method!==first!.method || earlier[0]!.amount!==first!.amount ||
-      Date.parse(earlier[0]!.created_at)!==Date.parse(first!.created_at) ||
-      (earlier[0]!.charge_kind??null)!==(current.charge_kind??null))throw Error('Komponen pembayaran gabungan tidak cocok dengan snapshot.');
+    const stayKinds=stay?.map(a=>a.kind as string);
+    if(new Set(components.map(p=>p.payment_id)).size!==components.length ||
+      (!stay && (components.length!==2 || new Set(components.map(p=>p.method)).size!==2)) ||
+      last.payment_id!==request.payment_id || last.method!==current.method || last.amount!==current.amount ||
+      Date.parse(last.created_at)!==Date.parse(current.created_at) ||
+      before.some(part=>{
+        const earlier=history.filter(p=>p.payment_id===part.payment_id);
+        return earlier.length!==1 || earlier[0]!.method!==part.method || earlier[0]!.amount!==part.amount ||
+          Date.parse(earlier[0]!.created_at)!==Date.parse(part.created_at) ||
+          (stayKinds ? !stayKinds.includes(earlier[0]!.charge_kind??'') : (earlier[0]!.charge_kind??null)!==(current.charge_kind??null));
+      }))throw Error('Komponen pembayaran gabungan tidak cocok dengan snapshot.');
     groupedAmount=components.reduce((sum,p)=>sum+p.amount,0);
-    history=history.filter(p=>p.payment_id!==first!.payment_id);
+    history=history.filter(p=>!before.some(part=>part.payment_id===p.payment_id));
   }
+  // One confirmation of several stay actions: every action comes from the
+  // verified server record and the action fees must equal the money received.
+  if(stay && (layout || receipt.verified_charge_details || new Set(stay.map(a=>a.kind)).size!==stay.length ||
+      !stay.some(a=>a.kind===receipt.current_payment.charge_kind && a.event_amount>0) ||
+      stay.reduce((sum,a)=>sum+a.event_amount,0)!==groupedAmount ||
+      stay.some(a=>a.kind==='overtime' ||
+        (a.kind==='extra_guest' && a.previous_guest_count+a.added_count!==a.current_guest_count) ||
+        (a.kind==='extend' && (a.event_amount<=0 || Date.parse(a.deadline_after)<=Date.parse(a.deadline_before))))))
+    throw Error('Rincian Tindakan Menginap tidak cocok dengan pembayaran.');
   const event = receipt.verified_charge_details;
   if (event && (event.kind !== receipt.current_payment.charge_kind || event.event_amount < groupedAmount || (components && event.event_amount!==groupedAmount) ||
       (event.kind === 'extra_guest' && event.previous_guest_count + event.added_count !== event.current_guest_count) ||
@@ -151,7 +166,7 @@ function signPos58Official(input: unknown, terminalId: string, privateKeyPem: st
       netPaid > receipt.total_bill || receipt.outstanding_balance !== receipt.total_bill - netPaid) {
     throw new Error('Total pembayaran dan refund snapshot tidak cocok.');
   }
-  if(components && (grossPaid<groupedAmount || groupedAmount>receipt.total_bill || (receipt.current_payment.charge_kind && !event)))throw Error('Total kelompok pembayaran tidak cocok.');
+  if(components && (grossPaid<groupedAmount || groupedAmount>receipt.total_bill || (receipt.current_payment.charge_kind && !event && !stay)))throw Error('Total kelompok pembayaran tidak cocok.');
   const booking = receipt.transaction_type === 'BOOKING';
   const checkIn = booking ? receipt.scheduled_check_in : receipt.actual_check_in;
   const checkOut = receipt.actual_check_out ?? (booking ? receipt.scheduled_check_out : receipt.estimated_check_out);
@@ -189,6 +204,7 @@ function signPos58Official(input: unknown, terminalId: string, privateKeyPem: st
     check_out: checkOut ?? null,
     current_payment: cleanPayment(receipt.current_payment),
     payment_history: history.map(cleanPayment),
+    ...(stay ? {stay_actions:stay} : {}),
     ...(components ? {payment_components:components} : {}),
     total_bill: receipt.total_bill,
     total_paid: netPaid,

@@ -112,10 +112,13 @@ export function DetailTransaksi({
   });
   const [historyBusy,setHistoryBusy]=useState('');
   const [historyNotice,setHistoryNotice]=useState('');
-  async function downloadHistory(paymentId:string,paymentIds:string[]){
+  async function downloadHistory(paymentId:string,paymentIds:string[],stay?:{number:string;batch:Parameters<typeof import('@/lib/stay-actions-proof').downloadStayActionsProof>[2]}){
     if(historyBusy||restricted||viewOnly||!konfirmasi.pdfAvailable)return;
     setHistoryBusy(paymentId);setHistoryNotice('');
-    try{await konfirmasi.downloadPayment(transactionId,paymentIds);setHistoryNotice('PDF pembayaran terpilih disiapkan. Periksa unduhan.');}
+    try{
+      if(stay){const {downloadStayActionsProof}=await import('@/lib/stay-actions-proof');await downloadStayActionsProof(transactionId,stay.number,stay.batch);}
+      else await konfirmasi.downloadPayment(transactionId,paymentIds);
+      setHistoryNotice('PDF pembayaran terpilih disiapkan. Periksa unduhan.');}
     catch(error){setHistoryNotice(error instanceof Error?error.message:'Bukti pembayaran belum tersedia.');}
     finally{setHistoryBusy('');}
   }
@@ -192,7 +195,7 @@ export function DetailTransaksi({
   const paymentGroups=(groupQuery.data??[]).map(g=>{
     const anchor=transactionPayments.find(p=>p.id===g.anchor);
     const parts=g.paymentIds.map(id=>transactionPayments.find(p=>p.id===id));
-    return anchor&&parts.every(p=>!!p) ? {anchor,parts:parts.map(p=>p!),ids:g.paymentIds,total:parts.reduce((sum,p)=>sum+Number(p!.amount),0)} : null;
+    return anchor&&parts.every(p=>!!p) ? {anchor,parts:parts.map(p=>p!),ids:g.paymentIds,stay:g.stay,total:parts.reduce((sum,p)=>sum+Number(p!.amount),0)} : null;
   }).filter(g=>g!==null);
   const groupsReady=transactionPayments.length===0 || (!groupQuery.isError && paymentGroups.reduce((sum,g)=>sum+g.parts.length,0)===transactionPayments.length);
   const jumlahMetodePembayaran = new Set(transactionPayments.map(item => item.method)).size;
@@ -242,10 +245,10 @@ export function DetailTransaksi({
       const chargeKind = p.charge_event_id ? chargeById.get(p.charge_event_id)?.kind : undefined;
       return {
         key: p.id, waktu: p.created_at,
-        judul: chargeKind ? `PEMBAYARAN ${chargeKind === 'extra_guest' ? 'EXTRAGUEST' : detailChargeLabel[chargeKind as DetailChargeKind] ?? 'BIAYA TAMBAHAN'}` :
+        judul: group.stay ? 'PEMBAYARAN TINDAKAN MENGINAP' : chargeKind ? `PEMBAYARAN ${chargeKind === 'extra_guest' ? 'EXTRAGUEST' : detailChargeLabel[chargeKind as DetailChargeKind] ?? 'BIAYA TAMBAHAN'}` :
           p.kind === 'dp' ? 'DOWN PAYMENT (DP)' :
           paymentGroups.length > 1 ? `PEMBAYARAN ${index + 1}` : labelJenisPembayaran[p.kind] ?? p.kind,
-        ikon: CreditCard, metode: group.parts.map(part=>part.method.toUpperCase()).join(' + '), jumlah: group.total, oleh: namaPegawai(p.recorded_by),
+        ikon: CreditCard, metode: [...new Set(group.parts.map(part=>part.method.toUpperCase()))].join(' + '), jumlah: group.total, oleh: namaPegawai(p.recorded_by),
       };
     }),
     ...logs.rows.filter(entry => entry.action === 'owner_booking_completed_historically').map(entry => ({
@@ -362,15 +365,15 @@ export function DetailTransaksi({
                     ? <p className="dtx-riwayat-bayar-kosong">Belum ada pembayaran tercatat.</p>
                     : !groupsReady ? <p className="dtx-riwayat-bayar-kosong">{groupQuery.isError?'Kelompok pembayaran belum terverifikasi.':'Memeriksa kelompok pembayaran…'} {groupQuery.isError&&<button type="button" className="dtx-refresh" onClick={()=>void groupQuery.refetch()}>Coba lagi</button>}</p>
                     : <ol className="dtx-riwayat-bayar-list">
-                        {paymentGroups.map(({anchor:payment,parts,ids,total}, index) => <li key={payment.id}>
+                        {paymentGroups.map(({anchor:payment,parts,ids,total,stay}, index) => <li key={payment.id}>
                           <div className="dtx-riwayat-bayar-utama">
                             <span className="dtx-riwayat-bayar-nomor">{index + 1}</span>
                             <strong className="dtx-riwayat-bayar-metode">{parts.length>1?'Pembayaran Gabungan':payment.method.toUpperCase()}</strong>
                             <strong className="dtx-riwayat-bayar-nominal">{rupiah(total)}</strong>
                           </div>
-                          {parts.length>1&&<div className="ml-7 mt-1 space-y-1">{parts.map(part=><div key={part.id} className="flex justify-between gap-2 text-xs"><span className="font-semibold">{part.method.toUpperCase()}</span><span>{rupiah(Number(part.amount))}</span></div>)}</div>}
+                          {parts.length>1&&<div className="ml-7 mt-1 space-y-1">{[...new Set(parts.map(part=>part.method))].map(method=><div key={method} className="flex justify-between gap-2 text-xs"><span className="font-semibold">{method.toUpperCase()}</span><span>{rupiah(parts.filter(part=>part.method===method).reduce((sum,part)=>sum+Number(part.amount),0))}</span></div>)}</div>}
                           <div className="dtx-riwayat-bayar-meta">
-                            <span>{payment.kind === 'dp' ? 'DP' : payment.charge_event_id && chargeById.has(payment.charge_event_id)
+                            <span>{stay ? 'Pembayaran Tindakan Menginap' : payment.kind === 'dp' ? 'DP' : payment.charge_event_id && chargeById.has(payment.charge_event_id)
                               ? `Pembayaran ${detailChargeLabel[chargeById.get(payment.charge_event_id)?.kind as DetailChargeKind] ?? 'biaya tambahan'}`
                               : 'Pembayaran'}</span>
                             <span aria-hidden="true">·</span>
@@ -378,7 +381,7 @@ export function DetailTransaksi({
                             {namaPegawai(payment.recorded_by) && <span>· Oleh {namaPegawai(payment.recorded_by)}</span>}
                           </div>
                           {!restricted && !viewOnly && konfirmasi.pdfAvailable && <div className="flex flex-wrap items-center gap-2 mt-2">
-                            <button type="button" className="dtx-refresh" disabled={!!historyBusy} onClick={()=>void downloadHistory(payment.id,ids)}><Download size={13}/>{historyBusy===payment.id?'Menyiapkan…':'PDF'}</button>
+                            <button type="button" className="dtx-refresh" disabled={!!historyBusy} onClick={()=>void downloadHistory(payment.id,ids,stay?{number:transaction.transaction_number,batch:stay}:undefined)}><Download size={13}/>{historyBusy===payment.id?'Menyiapkan…':'PDF'}</button>
                             {featureFlags.receipt58mm && <ReceiptPrintButton paymentId={payment.id}/>}
                           </div>}
                         </li>)}

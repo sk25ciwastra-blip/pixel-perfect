@@ -6,11 +6,13 @@ import { featureFlags } from '@/lib/feature-flags';
 import { openReceiptPrintWindow, printReceiptBatch, receiptPaymentIds, printReceiptSelfTest } from '@/lib/receipt-print';
 import { openPos58OfficialPreview, openPos58OfficialPrint, openPos58OfficialCopy, hasPos58PhysicalRequest, selectPos58Inbox } from '@/lib/pos58-official-download';
 
-function ReceiptAction({ paymentIds, transactionNumber, label, allowCopy = false }: {
+function ReceiptAction({ paymentIds, transactionNumber, label, allowCopy = false, oneReceipt = false }: {
   paymentIds?: string[];
   transactionNumber?: string;
   label: string;
   allowCopy?: boolean;
+  /** One confirmation = one official receipt; never the browser print path. */
+  oneReceipt?: boolean;
 }) {
   const askConfirmation = usePremiumConfirmation();
   const [busy, setBusy] = useState(false);
@@ -56,17 +58,18 @@ function ReceiptAction({ paymentIds, transactionNumber, label, allowCopy = false
         const folder = await selectPos58Inbox();
         const ids = transactionNumber ? await receiptPaymentIds(transactionNumber) : paymentIds ?? [];
         if (copy) await openPos58OfficialCopy(ids[0]!, folder, true);
-        else await openPos58OfficialPrint(ids, folder);
+        else await openPos58OfficialPrint(ids, folder, undefined, oneReceipt);
         setNotice(`Paket struk resmi dikirim ke unduhan. Periksa ikon Pendamping POS58 dan hasil fisik. ${canCopy ? 'Jika belum keluar, klik Cetak Struk lalu pilih Ulangi Permintaan.' : 'Jika belum keluar, periksa antrean dan log Pendamping; jangan cetak salinan.'}`);
         return;
       }
       if (import.meta.env['VITE_POS58_OFFICIAL_PREVIEW_ENABLED'] === 'true') {
         const folder = await selectPos58Inbox();
         const ids = transactionNumber ? await receiptPaymentIds(transactionNumber) : paymentIds ?? [];
-        await openPos58OfficialPreview(ids, folder);
+        await openPos58OfficialPreview(ids, folder, undefined, oneReceipt);
         setNotice('Paket dikirim ke folder Pendamping POS58 untuk pratinjau. Status fisik belum terverifikasi.');
         return;
       }
+      if (oneReceipt) throw new Error('Cetak resmi POS58 belum aktif di perangkat ini. Gunakan PDF A5; jangan ulangi pembayaran.');
       // Keep this synchronous with the click, before any lookup or RPC.
       popup = openReceiptPrintWindow();
       const ids = transactionNumber ? await receiptPaymentIds(transactionNumber) : paymentIds ?? [];
@@ -97,8 +100,8 @@ export function ReceiptPrintButton({ paymentId }: { paymentId: string }) {
   return <ReceiptAction paymentIds={[paymentId]} label="Cetak Struk" allowCopy />;
 }
 
-export function ReceiptPaymentsButton({ paymentIds, label = 'Cetak Struk' }: { paymentIds: string[]; label?: string }) {
-  return <ReceiptAction paymentIds={paymentIds} label={label} />;
+export function ReceiptPaymentsButton({ paymentIds, label = 'Cetak Struk', oneReceipt = false }: { paymentIds: string[]; label?: string; oneReceipt?: boolean }) {
+  return <ReceiptAction paymentIds={paymentIds} label={label} oneReceipt={oneReceipt} />;
 }
 
 export function ReceiptHistoryButton({ transactionNumber }: { transactionNumber: string }) {

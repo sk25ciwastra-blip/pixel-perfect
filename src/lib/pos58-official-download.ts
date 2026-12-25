@@ -113,13 +113,16 @@ export function selectPos58Inbox() {
   return selecting;
 }
 
+// One confirmation must never be split into several official receipts.
+const singleReceiptPending='Struk gabungan 58 mm menunggu aktivasi Owner. Gunakan PDF A5; jangan ulangi pembayaran.';
 export async function receiptGroupsForPayments(paymentIds:readonly string[]){
   if(paymentIds.length<1||paymentIds.length>100||new Set(paymentIds).size!==paymentIds.length)throw Error('Pilih pembayaran berbeda untuk bukti resmi.');
   const {listReceiptPaymentGroups}=await import('./receipt-payment-groups.functions');
   return listReceiptPaymentGroups({data:{paymentIds:[...paymentIds]}});
 }
-export async function openPos58OfficialPreview(paymentIds: readonly string[], folder: InboxHandle, expected?: Pos58ExpectedCharge) {
+export async function openPos58OfficialPreview(paymentIds: readonly string[], folder: InboxHandle, expected?: Pos58ExpectedCharge, requireSingle = false) {
   const groups=await receiptGroupsForPayments(paymentIds);
+  if(requireSingle&&groups.length!==1)throw Error(singleReceiptPending);
   const { downloadPos58OfficialPreview } = await import('./pos58-official.functions');
   const packages = await Promise.all(groups.map(async group => {
     const paymentId=group.anchor;
@@ -175,8 +178,9 @@ export async function openPos58OfficialCopy(paymentId: string, folder: InboxHand
   await openPos58OfficialPrint([paymentId], folder);
 }
 
-export async function openPos58OfficialPrint(paymentIds: readonly string[], folder: InboxHandle, expected?: Pos58ExpectedCharge) {
+export async function openPos58OfficialPrint(paymentIds: readonly string[], folder: InboxHandle, expected?: Pos58ExpectedCharge, requireSingle = false) {
   const groups=await receiptGroupsForPayments(paymentIds);
+  if(requireSingle&&groups.length!==1)throw Error(singleReceiptPending);
   const { downloadPos58OfficialPhysical } = await import('./pos58-official.functions');
   const packages = await Promise.all(groups.map(async group => {
     const paymentId=group.anchor;

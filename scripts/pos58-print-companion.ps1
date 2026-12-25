@@ -169,6 +169,37 @@ function Test-OfficialTime($value) {
         [DateTimeOffset]::TryParse($value,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::None,[ref]$parsed)
 }
 
+function Assert-OfficialStayAction($event) {
+    if ($event -isnot [pscustomobject] -or $event.kind -isnot [string] -or -not (Test-OfficialMoney $event.event_amount)) {
+        throw 'Rincian Tindakan Menginap tidak valid.'
+    }
+    $eventFields=@('kind','event_amount')
+    switch -CaseSensitive ($event.kind) {
+        'room_transfer' {
+            $eventFields+=@('source_room','target_room','source_type','target_type')
+            foreach($f in @('source_room','target_room','source_type','target_type')) {
+                if(-not (Test-OfficialText $event.$f)){throw 'Rincian pindah kamar tidak valid.'}
+            }
+        }
+        'extra_guest' {
+            $eventFields+=@('previous_guest_count','added_count','current_guest_count')
+            foreach($f in @('previous_guest_count','added_count','current_guest_count')){
+                if(($event.$f -isnot [int] -and $event.$f -isnot [long]) -or $event.$f -lt 1 -or $event.$f -gt 1000){throw 'Rincian tambah tamu tidak valid.'}
+            }
+            if($event.previous_guest_count+$event.added_count -ne $event.current_guest_count){throw 'Jumlah tamu tidak cocok.'}
+        }
+        'extend' {
+            $eventFields+=@('extend_package','deadline_before','deadline_after')
+            if($event.event_amount -le 0 -or -not (Test-OfficialText $event.extend_package) -or -not (Test-OfficialTime $event.deadline_before) -or
+               -not (Test-OfficialTime $event.deadline_after) -or [DateTimeOffset]::Parse($event.deadline_after) -le [DateTimeOffset]::Parse($event.deadline_before)){
+                throw 'Rincian extend tidak valid.'
+            }
+        }
+        default {throw 'Jenis Tindakan Menginap tidak dikenal.'}
+    }
+    if(@(Compare-Object $eventFields @($event.PSObject.Properties.Name) -CaseSensitive).Count -ne 0){throw 'Skema Tindakan Menginap tidak valid.'}
+}
+
 function Assert-OfficialPreview($data, [switch]$Physical) {
     $expectedSchema = if ($Physical) { 'pos58-official-print-v1' } else { 'pos58-official-preview-v1' }
     $fields = @('schema','terminal_id','receipt_id','payment_id','actor_id','print_request_id','print_no',
@@ -196,6 +227,8 @@ function Assert-OfficialPreview($data, [switch]$Physical) {
     if ($hasChargeDetails) { $fields += 'charge_details' }
     $hasComponents = 'payment_components' -cin @($data.PSObject.Properties.Name)
     if ($hasComponents) { $fields += 'payment_components' }
+    $hasStay = 'stay_actions' -cin @($data.PSObject.Properties.Name)
+    if ($hasStay) { $fields += 'stay_actions' }
     $hasLayout = 'layout' -cin @($data.PSObject.Properties.Name)
     if ($hasLayout) { $fields += 'layout' }
     $optionalCharges = @('room_transfer_charge','extend_charge','overtime_charge')
@@ -289,24 +322,47 @@ function Assert-OfficialPreview($data, [switch]$Physical) {
     }
     if ($hasComponents) {
         $parts=@($data.payment_components)
-        if ($data.payment_components -isnot [array] -or $parts.Count -ne 2) { throw 'Jumlah komponen pembayaran gabungan tidak valid.' }
+        if ($data.payment_components -isnot [array] -or $parts.Count -lt 2 -or $parts.Count -gt 6 -or (-not $hasStay -and $parts.Count -ne 2)) { throw 'Jumlah komponen pembayaran gabungan tidak valid.' }
         $groupTotal=[long]0
+        $componentIds=@()
         foreach($part in $parts) {
             $componentId=[guid]::Empty
             if($part -isnot [pscustomobject] -or @(Compare-Object @('payment_id','method','amount','created_at') @($part.PSObject.Properties.Name) -CaseSensitive).Count -ne 0 -or
                 $part.payment_id -isnot [string] -or -not [guid]::TryParseExact($part.payment_id,'D',[ref]$componentId) -or $componentId -eq [guid]::Empty -or
                 $part.method -cnotin @('Cash','QRIS','Transfer') -or -not (Test-OfficialMoney $part.amount) -or $part.amount -le 0 -or
                 -not (Test-OfficialTime $part.created_at)) { throw 'Komponen pembayaran gabungan tidak valid.' }
+            if($part.payment_id -cin $componentIds){ throw 'Komponen pembayaran gabungan tidak valid.' }
+            $componentIds+=$part.payment_id
             $groupTotal+=[long]$part.amount
         }
-        $last=$parts[1]
-        if($parts[0].payment_id -ceq $last.payment_id -or $parts[0].method -ceq $last.method -or
+        $last=$parts[$parts.Count-1]
+        if((-not $hasStay -and $parts[0].method -ceq $last.method) -or
             $last.payment_id -cne $data.payment_id -or $last.method -cne $data.current_payment.method -or $last.amount -ne $data.current_payment.amount -or
             [DateTimeOffset]::Parse($last.created_at) -ne [DateTimeOffset]::Parse($data.current_payment.created_at) -or
             $groupTotal -gt $data.total_bill -or $groupTotal -gt ([long]$data.total_paid+[long]$data.refund_total) -or
-            ($data.current_payment.charge_kind -and (-not $hasChargeDetails -or $groupTotal -ne $data.charge_details.event_amount))) {
+            (-not $hasStay -and $data.current_payment.charge_kind -and (-not $hasChargeDetails -or $groupTotal -ne $data.charge_details.event_amount))) {
             throw 'Total atau identitas kelompok pembayaran gabungan tidak cocok.'
         }
+    }
+    if ($hasStay) {
+        # One confirmation of several stay actions: one receipt, fees equal the money received.
+        $actions=@($data.stay_actions)
+        if ($data.stay_actions -isnot [array] -or $actions.Count -lt 2 -or $actions.Count -gt 3 -or $hasChargeDetails -or $hasLayout) {
+            throw 'Rincian Tindakan Menginap tidak valid.'
+        }
+        $stayTotal=[long]0
+        $stayKinds=@()
+        $anchorPaid=$false
+        foreach($action in $actions) {
+            Assert-OfficialStayAction $action
+            if($action.kind -cin $stayKinds){ throw 'Rincian Tindakan Menginap tidak valid.' }
+            $stayKinds+=$action.kind
+            $stayTotal+=[long]$action.event_amount
+            if($action.kind -ceq $data.current_payment.charge_kind -and $action.event_amount -gt 0){ $anchorPaid=$true }
+        }
+        $received=[long]$data.current_payment.amount
+        if($hasComponents){ $received=[long](@($data.payment_components)|Measure-Object -Property amount -Sum).Sum }
+        if(-not $anchorPaid -or $stayTotal -ne $received){ throw 'Total Tindakan Menginap tidak cocok dengan pembayaran.' }
     }
     if ($data.payment_history -isnot [array] -or $data.payment_history.Count -gt 20) { throw 'Riwayat pratinjau tidak valid.' }
     foreach ($payment in @($data.current_payment) + $data.payment_history) {
@@ -471,7 +527,74 @@ function Master-Time($value) {
     $t = [DateTimeOffset]::Parse($value,[Globalization.CultureInfo]::InvariantCulture).ToOffset([TimeSpan]::FromHours(7))
     return ($t.ToString("dddd, dd'/'MM'/'yyyy",$culture) + ' ' + $t.ToString('HH.mm') + ' WIB')
 }
+# One receipt for one Tindakan Menginap confirmation. Uses the same master
+# tokens, renderer, margins and feed as every other official receipt.
+function Get-StayReceiptLines($data) {
+    $payment=$data.current_payment
+    $paymentAmount=[long]$payment.amount
+    $parts=@($data.payment_components)
+    if($data.payment_components){$paymentAmount=[long]($parts|Measure-Object -Property amount -Sum).Sum}
+    $display=$data.display_details
+    $move=$null
+    $extend=$null
+    $guest=$null
+    foreach($action in @($data.stay_actions)){
+        if($action.kind -ceq 'room_transfer'){$move=$action}
+        elseif($action.kind -ceq 'extend'){$extend=$action}
+        elseif($action.kind -ceq 'extra_guest'){$guest=$action}
+    }
+    $lines=@('@MASTER1',(Master-Token C 'BUKTI PEMBAYARAN'),(Master-Token C 'TINDAKAN MENGINAP'),(Master-Token C $data.transaction_number),(Master-Token H (Master-Time $payment.created_at)),'S')
+    $lines+=Master-Row 'Nama Tamu' (Master-Display $display.guest_name)
+    $lines+=Master-Row 'Tipe Kamar' $(if($move){$move.target_type}else{$data.room_type})
+    $lines+=Master-Row 'No. Kamar' $(if($move){$move.target_room}else{$data.room})
+    $lines+=Master-Row 'Paket' (Master-Package $data.package_name)
+    if($move){
+        $lines+=Master-Row 'Kamar asal' ([string]$move.source_room+' / '+[string]$move.source_type)
+        $lines+=Master-Row 'Kamar tujuan' ([string]$move.target_room+' / '+[string]$move.target_type)
+    }
+    if($extend){
+        $mins=[long][Math]::Floor(([DateTimeOffset]::Parse($extend.deadline_after)-[DateTimeOffset]::Parse($extend.deadline_before)).TotalMinutes)
+        $lines+=Master-Row 'Paket tambahan' (Master-Package $extend.extend_package)
+        $lines+=Master-Row 'Durasi tambahan' ([string][Math]::Floor($mins/60)+' Jam '+[string]($mins%60)+' Menit')
+    }
+    if($guest){
+        $lines+=Master-Row 'Tamu tambahan' ([string]$guest.added_count+' Orang')
+        $lines+=Master-Row 'Jumlah tamu sekarang' ([string]$guest.current_guest_count+' Orang')
+    }
+    $lines+='S'
+    if($extend){
+        $lines+=(@('D','CO Lama',(Master-Time $extend.deadline_before),'CO Baru',(Master-Time $extend.deadline_after)) -join [char]9)
+    }else{
+        $lines+=(@('D','Check-in',(Master-Time $data.check_in),'Check-out',(Master-Time $data.check_out)) -join [char]9)
+    }
+    $lines+=Master-Token B 'DETAIL PEMBAYARAN'
+    if($move){$lines+=Master-Row 'Biaya Pindah Kamar' (Master-Money $move.event_amount)}
+    if($extend){$lines+=Master-Row 'Biaya Extend' (Master-Money $extend.event_amount)}
+    if($guest){$lines+=Master-Row 'Tamu Tambahan' (Master-Money $guest.event_amount)}
+    $lines+='S'
+    $lines+=Master-Token C 'TOTAL DIBAYAR'
+    $lines+=Master-Token A (Master-Money $paymentAmount)
+    $lines+='S'
+    if($data.payment_components){
+        # The same method used for several actions is one line with its total.
+        $methods=@()
+        foreach($component in $parts){ if($component.method -cnotin $methods){ $methods+=$component.method } }
+        foreach($method in $methods){
+            $methodTotal=[long]0
+            foreach($component in $parts){ if($component.method -ceq $method){ $methodTotal+=[long]$component.amount } }
+            $lines+=Master-Row $method.ToUpperInvariant() (Master-Money $methodTotal)
+        }
+    }else{$lines+=Master-Row 'Metode Bayar' $payment.method.ToUpperInvariant()}
+    $lines+=Master-Row 'Payment Status' 'RECEIVED'
+    $lines+=Master-Row 'Served by' (Master-Display $display.served_by_name)
+    $lines+=Master-Token M ('Print #'+$data.print_no)
+    $lines+='S'
+    $lines+=Master-Token F $(if($data.transaction_type -ceq 'BOOKING'){'Thank you for your booking'}else{'Thank you for your visit'})
+    return $lines
+}
+
 function Get-MasterReceiptLines($data) {
+    if($data.stay_actions){ return (Get-StayReceiptLines $data) }
     $payment=$data.current_payment
     $paymentAmount=[long]$payment.amount
     $parts=@($data.payment_components)

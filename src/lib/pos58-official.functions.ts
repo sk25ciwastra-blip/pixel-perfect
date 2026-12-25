@@ -49,17 +49,24 @@ async function completePos58Receipt(bound: Record<string, unknown>, client: Supa
 async function verifiedReceiptGroup(client:SupabaseClient<Database>, paymentId:string, groupPaymentIds?:string[]) {
   const {resolvePaymentReceiptGroups}=await import('./receipt-payment-groups.server');
   const normalized=paymentId.toLowerCase();
-  const {groups,rows}=await resolvePaymentReceiptGroups(client as unknown as SupabaseClient,[normalized]);
+  const {groups,rows,charges}=await resolvePaymentReceiptGroups(client as unknown as SupabaseClient,[normalized]);
   const group=groups[0];
   if(groups.length!==1||!group||group.anchor!==normalized ||
     (group.paymentIds.length>1 && (!groupPaymentIds || groupPaymentIds.map(id=>id.toLowerCase()).join(',')!==group.paymentIds.join(','))) ||
     (groupPaymentIds && groupPaymentIds.map(id=>id.toLowerCase()).join(',')!==group.paymentIds.join(','))) {
     throw Error('Kelompok pembayaran berubah. Muat ulang aplikasi untuk mencetak satu bukti gabungan.');
   }
-  return group.paymentIds.length>1 ? group.paymentIds.map(id=>{
-    const row=rows.find(p=>p.id===id)!;
-    return {payment_id:row.id,method:row.method,amount:row.amount,created_at:row.created_at};
-  }) : undefined;
+  const members=group.paymentIds.map(id=>rows.find(p=>p.id===id)!);
+  const components=members.length>1 ? members.map(row=>({payment_id:row.id,method:row.method,amount:row.amount,created_at:row.created_at})) : undefined;
+  return {components,stay:group.stay,members,charges};
+}
+
+type VerifiedGroup=Awaited<ReturnType<typeof verifiedReceiptGroup>>;
+async function attachVerifiedGroup(bound:Record<string,unknown>,group:VerifiedGroup) {
+  if(!group.stay)return attachReceiptGroup(bound,group.components);
+  const {withVerifiedPos58StayActions}=await import('./pos58-stay-receipt.server');
+  const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
+  return attachReceiptGroup(await withVerifiedPos58StayActions(bound,group.stay,group.members,group.charges,supabaseAdmin),group.components);
 }
 
 function attachReceiptGroup(bound:Record<string,unknown>,components?:{payment_id:string;method:string;amount:number;created_at:string}[]) {
@@ -137,7 +144,7 @@ export const confirmPos58Physical = createServerFn({ method: 'POST' })
 
 export const downloadPos58OfficialPreview = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .validator(z.object({ paymentId: z.string().uuid(), requestKey: z.string().uuid(), groupPaymentIds:z.array(z.string().uuid()).min(1).max(2).optional(), layout: z.literal('compact_charge').optional() }).strict())
+  .validator(z.object({ paymentId: z.string().uuid(), requestKey: z.string().uuid(), groupPaymentIds:z.array(z.string().uuid()).min(1).max(6).optional(), layout: z.literal('compact_charge').optional() }).strict())
   .handler(async ({ data, context }) => {
     const origin = process.env['POS58_OFFICIAL_PREVIEW_ORIGIN'];
     const key = process.env['POS58_OFFICIAL_PREVIEW_PRIVATE_KEY_PEM'];
@@ -158,7 +165,7 @@ export const downloadPos58OfficialPreview = createServerFn({ method: 'POST' })
         _payment_id: string; _idempotency_key: string; _terminal_id: string;
       }): Promise<{ data: unknown; error: unknown }>;
     };
-    const components=await verifiedReceiptGroup(context.supabase,data.paymentId,data.groupPaymentIds);
+    const group=await verifiedReceiptGroup(context.supabase,data.paymentId,data.groupPaymentIds);
     const result = await client.rpc('prepare_receipt_gdi', {
       _payment_id: data.paymentId,
       _idempotency_key: data.requestKey,
@@ -172,7 +179,7 @@ export const downloadPos58OfficialPreview = createServerFn({ method: 'POST' })
       throw new Error('Binding pembayaran atau operator tidak cocok.');
     }
     const { signPos58OfficialPreview } = await import('./pos58-official-package.server');
-    return { contents: signPos58OfficialPreview(attachReceiptGroup(await completePos58Receipt(bound,context.supabase),components), terminal, key, Date.now(), data.layout) };
+    return { contents: signPos58OfficialPreview(await attachVerifiedGroup(await completePos58Receipt(bound,context.supabase),group), terminal, key, Date.now(), data.layout) };
   });
 
 
@@ -183,7 +190,7 @@ export const downloadPos58OfficialPreview = createServerFn({ method: 'POST' })
  */
 export const downloadPos58OfficialPhysical = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .validator(z.object({ paymentId: z.string().uuid(), requestKey: z.string().uuid(), groupPaymentIds:z.array(z.string().uuid()).min(1).max(2).optional(), layout: z.literal('compact_charge').optional() }).strict())
+  .validator(z.object({ paymentId: z.string().uuid(), requestKey: z.string().uuid(), groupPaymentIds:z.array(z.string().uuid()).min(1).max(6).optional(), layout: z.literal('compact_charge').optional() }).strict())
   .handler(async ({ data, context }) => {
     const origin = process.env['POS58_OFFICIAL_PHYSICAL_ORIGIN'];
     const key = process.env['POS58_OFFICIAL_PHYSICAL_PRIVATE_KEY_PEM'];
@@ -206,7 +213,7 @@ export const downloadPos58OfficialPhysical = createServerFn({ method: 'POST' })
         _payment_id: string; _idempotency_key: string; _terminal_id: string;
       }): Promise<{ data: unknown; error: unknown }>;
     };
-    const components=await verifiedReceiptGroup(context.supabase,data.paymentId,data.groupPaymentIds);
+    const group=await verifiedReceiptGroup(context.supabase,data.paymentId,data.groupPaymentIds);
     const result = await client.rpc('prepare_receipt_gdi', {
       _payment_id: data.paymentId,
       _idempotency_key: data.requestKey,
@@ -219,5 +226,5 @@ export const downloadPos58OfficialPhysical = createServerFn({ method: 'POST' })
     if (bound['payment_id'] !== data.paymentId.toLowerCase() || bound['actor_id'] !== context.userId) {
       throw new Error('Pembayaran atau identitas operator tidak sesuai.');
     }
-    return { contents: signPos58OfficialPhysical(attachReceiptGroup(await completePos58Receipt(bound,context.supabase),components), terminal, signingKey, Date.now(), data.layout) };
+    return { contents: signPos58OfficialPhysical(await attachVerifiedGroup(await completePos58Receipt(bound,context.supabase),group), terminal, signingKey, Date.now(), data.layout) };
   });
