@@ -72,7 +72,9 @@ test('Dashboard renders each transaction by unique key and guards Check-in until
   assert.match(page,/buatBarisPantauanStatusKamar\(kamarAktif, kamarTerisi, bookingDipantau, roomTypes\.rows\)/);
   assert.match(page,/key=\{\`\$\{room\.id\}:\$\{item\?\.id/);
   assert.match(page,/room\.status !== "ready" \? "Kamar belum READY/);
-  assert.match(page,/!terisi && booking && <IkonAksi/);
+  assert.ok(page.includes('label={booking ? bookingCheckInReason || "Check-in Booking" : "Check-in tidak tersedia"}'));
+  assert.ok(page.includes('disabled={!booking || Boolean(bookingCheckInReason)}'));
+  assert.ok(page.includes('if (booking) setBookingCheckInId(booking.id)'));
 });
 
 test('Physically READY room warns about unresolved Booking before walk-in', () => {

@@ -718,13 +718,13 @@
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(1) { width: 4%; }  /* AVS */
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(2) { width: 9%; }  /* Tipe */
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(3) { width: 6%; }  /* No. */
-  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(4) { width: 13%; } /* Nama Tamu: hover shows full name */
+  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(4) { width: 17%; } /* Nama Tamu: hover shows full name */
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(5) { width: 17%; } /* ID Transaksi */
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(6) { width: 7%; }  /* Paket */
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(7) { width: 7%; }  /* CI */
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(8) { width: 7%; }  /* CO */
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(9) { width: 12%; } /* Timer */
-  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(10) { width: 18%; } /* Four actions */
+  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(10) { width: 14%; } /* Three reserved action slots */
 }
 .db-room-status-table .db-room-trx-link {
   white-space: nowrap;

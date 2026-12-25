@@ -31,7 +31,7 @@ const markers=[
   'data-state={avsState}', 'roomType?.name', 'db-room-number',
   'guest.full_name', 'setDetailTransactionId(item.id)', 'kodePaket(packageItem?.name)',
   'item?.started_at', 'item?.ends_at', 'formatTimerKamar(batasTimer ?? null, sekarang)',
-  'onClick={() => void checkOut(item.id)}'
+  'onClick={() => { if (item) void checkOut(item.id); }}'
 ];
 markers.forEach((marker,index)=>{
   assert.ok(cells[index]?.includes(marker), 'Expected '+marker+' in room column '+(index+1));
@@ -44,32 +44,31 @@ for(const state of ['occupied','booking','late','grace','expired','overtime']){
 }
 assert.ok(view.includes('roomAvsPresentation(Boolean(terisi), terisi ? item?.ends_at : null, sekarang, sisa?.status)'), 'Visual AVS follows actual checkout deadline');
 assert.ok(view.includes('!checkoutRoleAllowed') && view.includes('room.status !== "ready"'), 'Booking Check-in access and HK gates unchanged');
-assert.ok(row.includes('onClick={() => void navigate({ to: "/booking"'), 'Booking Check-in opens secured Booking route');
+assert.ok(row.includes('onClick={() => { if (booking) setBookingCheckInId(booking.id); }}'), 'Booking Check-in opens secured local modal');
 assert.ok(row.includes('openWhatsApp(guest.phone'), 'WhatsApp action preserved');
-assert.ok(row.includes('<TambahTamuAction') && row.includes('compactTrigger'),
-  'Tambah Tamu icon is a direct fourth action for both Booking and occupied rooms');
-assert.ok(row.includes('transactionId={item.id}') &&
-  row.includes('guestCount={item.guest_count}') && row.includes('onSuccess={refreshSemua}'),
-  'Icon uses actual transaction, current guest count, and refreshes dashboard');
-assert.ok(row.indexOf('<TambahTamuAction') > row.indexOf('openWhatsApp(guest.phone'),
-  'Guest action appears next to WA before room transfer/check-in/checkout');
+assert.equal((cells[9].match(/<IkonAksi\b/g)||[]).length,5,'Two shared slots and three mutually exclusive final-slot variants');
+assert.ok(row.includes('disabled={!stayActionAllowed}') && row.includes('if (item) setStayActionId(item.id)'), 'Combined action is guarded and uses actual transaction');
+assert.ok(row.includes('disabled={!phoneValid}') && row.includes('disabled={!booking || Boolean(bookingCheckInReason)}'), 'Unavailable actions remain visible and disabled');
+assert.ok(row.indexOf('setStayActionId(item.id)') < row.indexOf('openWhatsApp(guest.phone') && row.indexOf('openWhatsApp(guest.phone') < row.indexOf('void checkOut(item.id)'), 'Combined action, WhatsApp, checkout order');
+assert.ok(view.includes('<StayActionsDialog key={stayActionItem.id} stay={stayActionItem}') && view.includes('onSaved={refreshSemua}'), 'Active stay uses combined dialog and refreshes');
+assert.ok(view.includes('<TambahTamuAction transactionId={stayActionItem.id}') && view.includes('guestCount={stayActionItem.guest_count}'), 'Booking guest action retains transaction and count');
 assert.ok(guestAction.includes('compactTrigger') &&
   guestAction.includes("aria-label={'Tambah Tamu transaksi ' + transactionNumber}"),
   'Compact button retains accessible transaction-specific name');
 assert.ok(guestAction.includes('createPortal(<div') &&
   guestAction.includes('document.body)'), 'Popup remains visible beyond scrollable room table');
-assert.equal(table.split('w-[116px]').length - 1, 1,
-  'Fixed header reserves action width for four buttons');
-assert.equal(bodyTable.split('w-[116px]').length - 1, 1,
+assert.equal(table.split('w-[92px]').length - 1, 1,
+  'Fixed header reserves action width for three buttons');
+assert.equal(bodyTable.split('w-[92px]').length - 1, 1,
   'Scrollable body colgroup matches fixed header');
-assert.ok(css.includes('nth-child(4) { width: 13%; }') &&
-  css.includes('nth-child(10) { width: 18%; }'),
-  'Desktop shares guest name space with four-action column');
+assert.ok(css.includes('nth-child(4) { width: 17%; }') &&
+  css.includes('nth-child(10) { width: 14%; }'),
+  'Desktop shares guest name space with three-action column');
 assert.ok(css.includes('.db-room-status-table .db-room-actions') &&
   css.includes('width: 24px;') && css.includes('flex-wrap: nowrap;'),
-  'Four icons stay compact, on one line with horizontal overflow fallback');
+  'Three icons stay compact, on one line with horizontal overflow fallback');
 
-assert.ok(row.includes('onClick={() => void checkOut(item.id)}'), 'Checkout action preserved');
+assert.ok(row.includes('onClick={() => { if (item) void checkOut(item.id); }}'), 'Checkout action preserved');
 assert.ok(view.includes('db-room-status-table mx-4 mb-0 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-auto overflow-y-hidden') && view.includes('db-room-table-scroll min-h-0 flex-1 overflow-y-auto'), 'Table scroll and fixed panel preserved');
 assert.ok(css.includes('.db-room-status-table .db-room-status-grid {\n  height: auto;'), 'Rows use natural height, never forced to expand');
 assert.ok(!css.includes('.db-room-status-grid[data-few-rooms="true"]'), 'No full-height short-row regression');
