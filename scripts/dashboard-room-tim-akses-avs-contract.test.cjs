@@ -44,11 +44,11 @@ for(const state of ['occupied','booking','late','grace','expired','overtime']){
 }
 assert.ok(view.includes('roomAvsPresentation(Boolean(terisi), terisi ? item?.ends_at : null, sekarang, sisa?.status)'), 'Visual AVS follows actual checkout deadline');
 assert.ok(view.includes('!checkoutRoleAllowed') && view.includes('room.status !== "ready"'), 'Booking Check-in access and HK gates unchanged');
-assert.ok(row.includes('onClick={() => { if (booking) setBookingCheckInId(booking.id); }}'), 'Booking Check-in opens secured local modal');
+assert.ok(row.includes('onClick={() => { if (!terisi && booking && !bookingCheckInReason) setBookingCheckInId(booking.id); }}'), 'Booking Check-in opens secured local modal');
 assert.ok(row.includes('openWhatsApp(guest.phone'), 'WhatsApp action preserved');
-assert.equal((cells[9].match(/<IkonAksi\b/g)||[]).length,5,'Two shared slots and three mutually exclusive final-slot variants');
+assert.equal((cells[9].match(/<IkonAksi\b/g)||[]).length,5,'Four persistent slots and conditional Owner correction');
 assert.ok(row.includes('disabled={!stayActionAllowed}') && row.includes('if (item) setStayActionId(item.id)'), 'Combined action is guarded and uses actual transaction');
-assert.ok(row.includes('disabled={!phoneValid}') && row.includes('disabled={!booking || Boolean(bookingCheckInReason)}'), 'Unavailable actions remain visible and disabled');
+assert.ok(row.includes('disabled={!phoneValid}') && row.includes('disabled={Boolean(terisi) || !booking || Boolean(bookingCheckInReason)}'), 'Unavailable actions remain visible and disabled');
 assert.ok(row.indexOf('setStayActionId(item.id)') < row.indexOf('openWhatsApp(guest.phone') && row.indexOf('openWhatsApp(guest.phone') < row.indexOf('void checkOut(item.id)'), 'Combined action, WhatsApp, checkout order');
 assert.ok(view.includes('<StayActionsDialog key={stayActionItem.id} stay={stayActionItem}') && view.includes('onSaved={refreshSemua}'), 'Active stay uses combined dialog and refreshes');
 assert.ok(view.includes('<TambahTamuAction transactionId={stayActionItem.id}') && view.includes('guestCount={stayActionItem.guest_count}'), 'Booking guest action retains transaction and count');
