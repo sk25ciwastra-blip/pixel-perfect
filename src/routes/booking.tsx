@@ -940,7 +940,7 @@ function judulTanggal(value: string) {
       {revisionBooking && canTransferBooking && revisionCatalogReady && (
         <BookingRevisionDialog key={revisionBooking.id} booking={revisionBooking}
           guestName={guests.rows.find(g=>g.id===revisionBooking.guest_id)?.full_name ?? 'Tamu'}
-          rooms={rooms.rows} roomTypes={roomTypes.rows} packages={packages.rows} now={sekarang}
+          rooms={rooms.rows} roomTypes={roomTypes.rows} packages={packages.rows} now={sekarang} canOwnerOverride={canManageBooking&&!isTraining}
           onClose={()=>setRevisionBookingId('')}
           onSaved={()=>{
             setRevisionBookingId('');
