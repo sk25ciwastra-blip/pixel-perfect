@@ -58,7 +58,7 @@ test('HTML fallback with status 200 is not a font; valid project TTF is recogniz
   expect(isConfirmationFontFile(new Uint8Array())).toBe(false);
   const hook = readFileSync('src/lib/use-payment-confirmation.ts', 'utf8') as string;
   // PDF is the sole operational payment-proof format; optional font fallback remains.
-  expect(hook.match(/generatePaymentConfirmationPdf\(data, logoPng, fontBytes, forceSummary\)/g)).toHaveLength(1);
+  expect(hook.match(/generatePaymentConfirmationPdf\(\{ \.\.\.data, guestRequest \}, logoPng, fontBytes, forceSummary\)/g)).toHaveLength(1);
   expect(hook).not.toContain("import('./payment-confirmation-jpg')");
   expect(hook).toContain('revalidatePaymentConfirmation(data, supabase)');
 });

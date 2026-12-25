@@ -144,7 +144,7 @@ export function buildPaymentConfirmation(input: ConfirmationInput) {
     charges,
   };
 }
-export type PaymentConfirmation = ReturnType<typeof buildPaymentConfirmation>;
+export type PaymentConfirmation = ReturnType<typeof buildPaymentConfirmation> & { guestRequest?: string | null };
 
 /** Resolve labels for both PDF and PDF-derived JPG.
  *  "Not available" is the actual null sentinel of confirmationDate().

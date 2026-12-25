@@ -232,6 +232,7 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
         data: receiptGroups ?? (queryKey[2] ? queryKey[2].split(',').map(id => ({anchor:id,paymentIds:[id]})) : []),
         isError: false, refetch: async () => {},
       }) },
+      '@/lib/reservation-offers': {readReservationGuestRequest: async () => { throw Error('Check-in fixture must not read Booking request'); }},
       '@/lib/receipt-payment-groups.functions': {listReceiptPaymentGroups: async () => []},
       'react/jsx-runtime': { jsx, jsxs: jsx }, 'lucide-react': new Proxy({}, { get: (_, key) => key }),
       react: { useState: value => [value, () => {}], useEffect: () => {} },
