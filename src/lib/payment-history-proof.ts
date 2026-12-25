@@ -27,8 +27,18 @@ export function selectHistoricalPayment(document: PaymentConfirmation, paymentId
   return {title,payment};
 }
 
-export async function generateHistoricalPaymentPdf(data:PaymentConfirmation,paymentId:string,assets:ConfirmationPdfAssets) {
-  const {title,payment}=selectHistoricalPayment(data,paymentId);
+export function selectHistoricalPaymentGroup(data:PaymentConfirmation,selection:string|string[]) {
+  const ids=typeof selection==='string'?[selection]:selection;
+  if(ids.length<1||ids.length>2||new Set(ids).size!==ids.length)throw Error('Kelompok bukti pembayaran tidak valid.');
+  const members=ids.map(id=>selectHistoricalPayment(data,id));
+  const {title,payment}=members[0]!;
+  const payments=members.map(m=>m.payment);
+  if(members.some(m=>m.title!==title || m.payment.chargeEventId!==payment.chargeEventId || m.payment.kind!==payment.kind || m.payment.date!==payment.date || m.payment.servedBy!==payment.servedBy) || new Set(payments.map(p=>p.method)).size!==payments.length)throw Error('Komponen pembayaran tidak cocok.');
+  return {title,payment,payments,total:payments.reduce((sum,p)=>sum+p.amount,0),ids};
+}
+
+export async function generateHistoricalPaymentPdf(data:PaymentConfirmation,paymentId:string|string[],assets:ConfirmationPdfAssets) {
+  const {title,payment,payments,total}=selectHistoricalPaymentGroup(data,paymentId);
   const pdf=await PDFDocument.create();
   pdf.setTitle('Bukti '+title);pdf.setAuthor(data.business.name);
   if(assets.fontBytes)pdf.registerFontkit(fontkit);
@@ -61,13 +71,14 @@ export async function generateHistoricalPaymentPdf(data:PaymentConfirmation,paym
   center('Salinan riwayat pembayaran',10,regular,muted);
   rule();
   field('ID Transaksi',data.transactionNumber);
-  field('Referensi pembayaran',payment.id);
+  if(payments.length===1) field('Referensi pembayaran',payment.id);
   field('Waktu pembayaran',payment.date);
-  field('Metode pembayaran',payment.method.toUpperCase());
+  if(payments.length===1) field('Metode pembayaran',payment.method.toUpperCase());
+  else for(const part of payments) field(part.method.toUpperCase(),confirmationMoney(part.amount));
   field('Dilayani oleh',payment.servedBy??'Belum tersedia');
   rule();
   center('NOMINAL TERCATAT',11,bold,muted);
-  center(confirmationMoney(payment.amount).replace(/\s/g,' '),24,bold,blue);
+  center(confirmationMoney(total).replace(/\s/g,' '),24,bold,blue);
   if(data.totals.refunded>0)center('Ada refund pada transaksi ini.',10,regular,muted);
   center('Bukan ringkasan tagihan atau saldo terkini.',10,regular,muted);
   rule();
@@ -79,8 +90,8 @@ export async function generateHistoricalPaymentPdf(data:PaymentConfirmation,paym
   return pdf.save();
 }
 
-export function saveHistoricalPaymentPdf(bytes:Uint8Array,data:PaymentConfirmation,paymentId:string) {
-  const {payment}=selectHistoricalPayment(data,paymentId);
+export function saveHistoricalPaymentPdf(bytes:Uint8Array,data:PaymentConfirmation,paymentId:string|string[]) {
+  const {payment,ids}=selectHistoricalPaymentGroup(data,paymentId);
   const prefixes:Record<string,string>={extra_guest:'EG',extend:'ET',overtime:'OT',room_transfer:'PINDAHKAMAR'};
   // A historical payment must not claim final settlement when the original
   // balance cannot be proven. Only a clean, unadjusted current ledger can
@@ -92,8 +103,8 @@ export function saveHistoricalPaymentPdf(bytes:Uint8Array,data:PaymentConfirmati
     data.origin==='WALK_IN'?'CI':
     kind==='BOOKING_FULL'?'BO-LUNAS':
     payment.kind==='Deposit (DP)'?'BO-DP':
-    kind==='BOOKING_SETTLEMENT'&&last?.id===paymentId?'BO-PELUNASAN':'BO-SEBAGIAN';
-  const filename=paymentProofFilename(data,prefix,'pdf',[paymentId]);
+    kind==='BOOKING_SETTLEMENT'&&last?.id!==undefined&&ids.includes(last.id)?'BO-PELUNASAN':'BO-SEBAGIAN';
+  const filename=paymentProofFilename(data,prefix,'pdf',ids);
   const url=URL.createObjectURL(new Blob([new Uint8Array(bytes).buffer],{type:'application/pdf'}));
   const anchor=document.createElement('a');anchor.href=url;
   anchor.download=filename;
