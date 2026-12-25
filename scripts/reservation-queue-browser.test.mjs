@@ -28,6 +28,7 @@ const channel = { on: () => channel, subscribe: () => channel };
 export const supabase = {
  channel: () => channel, removeChannel: async () => {},
  rpc: async (name: string, args: {_id?: string; _page?: number}) => {
+  if (name === 'read_reservation_guest_request') return { data: { guest_request: 'Kamar lantai bawah' }, error: null };
   if (name !== 'read_reservation_offers') {
    state.unexpected.push(name); throw new Error('Unexpected operation in fixture: ' + name);
   }
@@ -87,6 +88,7 @@ async function run(){
  await wait(()=>converted.length===1);
  stage = 'close queue after conversion'; await wait(()=>!document.querySelector('[role="dialog"]'));
  check((converted[0] as any).guest_name==='Tamu Simulasi Data Terbaru', 'Stale data passed into confirmation');
+ check((converted[0] as any).guest_request==='Kamar lantai bawah', 'Missing reservation request');
  check(selected.length===0 && state.unexpected.length===0, 'Unexpected action / mutation');
  stage = 'render viewer role'; render(false);
  await new Promise(r=>setTimeout(r,80));
