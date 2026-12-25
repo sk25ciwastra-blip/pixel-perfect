@@ -246,6 +246,13 @@
       "when": 1798198349772,
       "tag": "0034_stay_actions_batch",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798199074025,
+      "tag": "0035_unified_booking_revision",
+      "breakpoints": true
     }
   ]
 }
