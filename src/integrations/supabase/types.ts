@@ -3600,6 +3600,25 @@ export type Database = {
         }
         Returns: undefined
       }
+      create_direct_paid_reservation: {
+        Args: {
+          _address: string
+          _day: string
+          _end: string
+          _guest_count: number
+          _guest_request?: string
+          _id: string
+          _name: string
+          _package: string
+          _payments: Json
+          _phone: string
+          _room: string
+          _session: string
+          _start: string
+          _total: number
+        }
+        Returns: Json
+      }
       create_finance_auto_deposit: {
         Args: { _idempotency_key: string; _session_id: string }
         Returns: string
@@ -3807,6 +3826,10 @@ export type Database = {
       decide_finance_deposit: {
         Args: { _deposit_id: string; _reason?: string; _status: string }
         Returns: undefined
+      }
+      direct_paid_reservation_ready: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
       }
       finance_auto_closing_contract_version: {
         Args: Record<PropertyKey, never>
