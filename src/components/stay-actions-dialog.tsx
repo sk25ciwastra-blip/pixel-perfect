@@ -1,6 +1,6 @@
 import '@/components/check-in-reference.css';
 import { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, FileText, BedDouble, Clock, Info } from 'lucide-react';
+import { CheckCircle2, FileText, BedDouble, Info } from 'lucide-react';
 import { ReceiptPaymentsButton } from '@/components/receipt-actions';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -125,8 +125,8 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
   const proofIds=saved?.payment_ids.filter((id):id is string=>typeof id==='string'&&/^[0-9a-f-]{36}$/i.test(id))??[];
   const locked=Boolean(attempt)||busy;
   return <Dialog open onOpenChange={open=>{if(!open&&!busy&&!attempt)onClose();}}>
-    <DialogContent className={saved?"max-w-2xl max-h-[90dvh] overflow-y-auto":"checkin-reference ci-uppercase stay-actions-reference max-h-[90dvh] overflow-y-auto gap-0 w-[calc(100%_-_1.5rem)]"}>
-      <DialogHeader className={saved?undefined:"ci-header text-left"}><DialogTitle>{saved?'Tindakan Menginap Berhasil':'Tindakan Menginap'}</DialogTitle><DialogDescription className={saved?undefined:"text-[#f5e1b8]"}>{saved?`${stay.transaction_number} · ${guestName} · ${roomName}`:"Sesuaikan kebutuhan menginap tamu."}</DialogDescription></DialogHeader>
+    <DialogContent className={saved?"max-w-2xl max-h-[90dvh] overflow-y-auto":"checkin-reference ci-uppercase stay-actions-reference !max-w-[780px] max-h-[90dvh] overflow-y-auto gap-0 w-[calc(100%_-_1.5rem)]"}>
+      {saved?<DialogHeader><DialogTitle>Tindakan Menginap Berhasil</DialogTitle><DialogDescription>{stay.transaction_number} · {guestName} · {roomName}</DialogDescription></DialogHeader>:<DialogHeader className="ci-header text-left !pr-12 !gap-0 !space-y-0"><div className="ci-header-top"><p>OPERASIONAL / TRANSAKSI MENGINAP</p></div><div className="ci-header-title"><DialogTitle>Tindakan Menginap</DialogTitle><span className="ci-header-id">{stay.transaction_number}</span></div><DialogDescription className="sr-only">Sesuaikan kebutuhan menginap tamu.</DialogDescription></DialogHeader>}
       {saved?<div className="space-y-3">
         <CheckCircle2 className="mx-auto size-12 text-green-600" aria-hidden="true"/>
         {roomId&&<p>Pindah kamar: {roomName} → {rooms.find(r=>r.id===roomId)?.room_number??'Kamar tujuan'} · {rupiah(saved.move_fee)}</p>}
@@ -147,11 +147,10 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
         {saved.total===0&&<p className="text-sm">Tidak ada pembayaran tambahan baru.</p>}
         {proofMessage&&<p role="status" className="text-sm">{proofMessage}</p>}
         <DialogFooter><Button variant="outline" onClick={onDetail}>Lihat Detail</Button><Button onClick={onClose}>Selesai</Button></DialogFooter>
-      </div>:<div className="ci-form space-y-3 normal-case">
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 rounded-lg border border-[#dbc7a8] p-3 text-sm"><div className="col-span-2 sm:col-span-1 min-w-0"><span className="block text-xs font-bold uppercase">ID Transaksi</span><strong className="break-all font-mono">{stay.transaction_number}</strong></div><div><span className="block text-xs font-bold uppercase">Nama Tamu</span><strong className="break-words">{guestName}</strong></div><div><span className="block text-xs font-bold uppercase">No. Kamar</span><strong>{roomName}</strong></div></div>
-        <div className="rounded-lg bg-[#f8e9cd] p-3"><p className="flex items-center gap-2 text-xs font-bold uppercase"><Clock className="size-4 text-[#986a20]"/>Check-out saat ini</p><p className="mt-1 font-bold">{tanggalWaktuKamarWib(stay.ends_at)}</p></div>
+      </div>:<div className="ci-form !p-3 space-y-2 normal-case">
+        <div className="grid grid-cols-2 sm:grid-cols-[1fr_0.6fr_1.4fr] gap-2 rounded-lg border border-[#dbc7a8] px-3 py-2 text-sm"><div className="min-w-0"><span className="block text-xs font-bold uppercase">Nama Tamu</span><strong className="break-words">{guestName}</strong></div><div><span className="block text-xs font-bold uppercase">No. Kamar</span><strong>{roomName}</strong></div><div className="col-span-2 sm:col-span-1 min-w-0 rounded-md border border-[#dbc7a8] bg-[#f8e9cd] px-3 py-1.5"><span className="block text-xs font-bold uppercase">Check-out saat ini</span><strong className="break-words">{tanggalWaktuKamarWib(stay.ends_at)}</strong></div></div>
         <div className="ci-grid">
-          <section className="ci-pane space-y-3">
+          <section className="ci-pane !p-3 space-y-2">
             <h3><BedDouble/>Rincian Menginap</h3>
             <label className="!grid !grid-cols-1 !gap-1 text-sm font-semibold"><span className="uppercase">Extend</span>
               <PremiumSelect aria-label="Extend" value={packageId} disabled={locked||unavailable} onChange={e=>setPackageId(e.target.value)}>
@@ -177,7 +176,7 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
               </PremiumSelect>
             </label>
           </section>
-          <section className="ci-pane space-y-3">
+          <section className="ci-pane !p-3 space-y-2">
             <h3><FileText/>Ringkasan Perubahan</h3>
             {quote?<dl className="space-y-2 text-sm">
               <div className="flex justify-between gap-2"><dt>Checkout baru</dt><dd>{tanggalWaktuKamarWib(quote.new_deadline)}</dd></div>
@@ -204,8 +203,8 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
         </section>}
         {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
         {unavailable&&<div className="flex flex-wrap gap-2">{onLegacyMove?<Button variant="outline" onClick={onLegacyMove}>Pindah Kamar</Button>:<p className="text-sm">Pindah kamar belum tersedia. Hubungi Owner.</p>}<Button variant="outline" onClick={onLegacyExtend}>Extend / Overtime (aturan lama)</Button><TambahTamuAction transactionId={stay.id} transactionNumber={stay.transaction_number} guestCount={stay.guest_count} status={stay.status} onSuccess={onSaved}/></div>}
-        <div className="border-t border-[#dbc7a8] pt-3 space-y-2"><p className="flex items-start gap-2 text-xs italic text-muted-foreground"><Info className="size-4 shrink-0 text-[#986a20]"/>Silakan pilih satu atau beberapa tindakan sesuai kebutuhan menginap tamu.</p>{packageId&&roomId&&<p className="flex items-start gap-2 text-xs italic text-muted-foreground"><Info className="size-4 shrink-0 text-[#986a20]"/>Biaya pindah kamar dibebaskan apabila dilakukan bersamaan dengan Extend.</p>}</div>
-        <DialogFooter className="ci-footer-actions flex-wrap"><Button variant="outline" disabled={busy} onClick={attempt?onDetail:onClose}>{attempt?'Periksa Detail':'Batal'}</Button><Button disabled={busy||unavailable||(!attempt&&(!selected||!quote||invalidPayment||invalidMove||loading))} className="!bg-[var(--checkin-button)] !text-[var(--checkin-ink)]" onClick={()=>void submit()}>{busy?'Memproses…':attempt?'Coba lagi (permintaan sama)':'Simpan Tindakan'}</Button></DialogFooter>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 border-t border-[#dbc7a8] pt-2"><div className="min-w-0 flex-1 space-y-1"><p className="flex items-start gap-2 text-xs italic text-muted-foreground"><Info className="size-4 shrink-0 text-[#986a20]"/>Silakan pilih satu atau beberapa tindakan sesuai kebutuhan menginap tamu.</p>{packageId&&roomId&&<p className="flex items-start gap-2 text-xs italic text-muted-foreground"><Info className="size-4 shrink-0 text-[#986a20]"/>Biaya pindah kamar dibebaskan apabila dilakukan bersamaan dengan Extend.</p>}</div>
+        <DialogFooter className="ci-footer-actions flex-wrap !gap-2"><Button variant="outline" disabled={busy} onClick={attempt?onDetail:onClose}>{attempt?'Periksa Detail':'Batal'}</Button><Button disabled={busy||unavailable||(!attempt&&(!selected||!quote||invalidPayment||invalidMove||loading))} className="!bg-[var(--checkin-button)] !text-[var(--checkin-ink)]" onClick={()=>void submit()}>{busy?'Memproses…':attempt?'Coba lagi (permintaan sama)':'Simpan Tindakan'}</Button></DialogFooter></div>
       </div>}
     </DialogContent>
   </Dialog>;
