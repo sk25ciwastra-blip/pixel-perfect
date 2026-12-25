@@ -487,3 +487,11 @@ button.hk-v3-maintenance-row:focus-visible, .hk-v3-maintenance-field :focus-visi
   .hk-v3-linen-choices button {transition:none;}
   .hk-v3-linen-choices button:hover:not(:disabled) {transform:none;}
 }
+
+/* Match the premium feature navigation on desktop; preserve mobile navigation. */
+@media (min-width:1024px) {
+  .hk-v2-tabs { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; padding:3px 0 5px; }
+  .hk-v2-tabs a { justify-content:center; min-width:0; min-height:38px; padding:0 8px; font-size:12px; border-radius:8px; }
+  .hk-v2-tabs a svg { color:currentColor; flex-shrink:0; }
+  .hk-v2-tabs a[aria-current="page"] { border-color:var(--gold-light); }
+}
