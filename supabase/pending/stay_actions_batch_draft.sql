@@ -110,7 +110,7 @@ BEGIN
       WHERE rt.id=room_record.room_type_id AND rt.active;
     IF selected_group NOT IN ('standard','superior','deluxe') THEN
       RAISE EXCEPTION 'Tarif tipe kamar tidak valid'; END IF;
-    SELECT CASE WHEN stay.day_mode='weekday' THEN pr.weekday_price ELSE pr.weekend_price END
+    SELECT reservation_offer_private.year_end_room_price(package_record.duration_minutes, pr.pricing_group, stay.ends_at, CASE WHEN stay.day_mode='weekday' THEN pr.weekday_price ELSE pr.weekend_price END)
       INTO due FROM public.package_room_type_prices pr
       WHERE pr.package_id=_package_id AND pr.pricing_group=selected_group;
     IF due IS NULL OR due<=0 THEN RAISE EXCEPTION 'Harga Extend resmi tidak tersedia'; END IF;
@@ -525,7 +525,7 @@ BEGIN
  IF _package_id IS NOT NULL THEN
    SELECT * INTO p FROM public.packages WHERE id=_package_id AND active AND duration_minutes>0 AND time_mode IN ('duration','duration_midnight_cap');
    IF NOT FOUND THEN RAISE EXCEPTION 'Paket Extend tidak tersedia'; END IF;
-   SELECT CASE t.day_mode WHEN 'weekday' THEN pr.weekday_price ELSE pr.weekend_price END INTO extend_fee
+   SELECT reservation_offer_private.year_end_room_price(p.duration_minutes, pr.pricing_group, t.ends_at, CASE t.day_mode WHEN 'weekday' THEN pr.weekday_price ELSE pr.weekend_price END) INTO extend_fee
    FROM public.package_room_type_prices pr WHERE pr.package_id=p.id AND pr.pricing_group=target_group;
    IF extend_fee IS NULL OR extend_fee<=0 THEN RAISE EXCEPTION 'Tarif Extend tidak tersedia'; END IF;
    deadline:=t.ends_at+make_interval(mins=>p.duration_minutes);
