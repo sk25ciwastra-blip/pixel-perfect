@@ -2646,6 +2646,7 @@ export type Database = {
           guest_count: number
           guest_id: string
           guest_phone_canonical: string
+          guest_request: string | null
           id: string
           minimum_dp: number
           minimum_dp_mode: string
@@ -2678,6 +2679,7 @@ export type Database = {
           guest_count?: number
           guest_id: string
           guest_phone_canonical: string
+          guest_request?: string | null
           id: string
           minimum_dp: number
           minimum_dp_mode: string
@@ -2709,6 +2711,7 @@ export type Database = {
           guest_count?: number
           guest_id?: string
           guest_phone_canonical?: string
+          guest_request?: string | null
           id?: string
           minimum_dp?: number
           minimum_dp_mode?: string
@@ -3723,6 +3726,19 @@ export type Database = {
         }
         Returns: Json
       }
+      create_reservation_offer_with_request: {
+        Args: {
+          _address: string
+          _guest_request?: string
+          _id: string
+          _name: string
+          _package: string
+          _phone: string
+          _room: string
+          _start: string
+        }
+        Returns: Json
+      }
       create_training_finance_deposit: {
         Args: {
           _amount: number
@@ -4073,6 +4089,10 @@ export type Database = {
       }
       read_payment_confirmation_refunds: {
         Args: { _transaction_id: string }
+        Returns: Json
+      }
+      read_reservation_guest_request: {
+        Args: { _reservation_id?: string; _transaction_id?: string }
         Returns: Json
       }
       read_reservation_offers: {
