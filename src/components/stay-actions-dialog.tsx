@@ -1,5 +1,6 @@
+import '@/components/check-in-reference.css';
 import { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, FileText } from 'lucide-react';
+import { CheckCircle2, FileText, BedDouble, Clock, Info } from 'lucide-react';
 import { ReceiptPaymentsButton } from '@/components/receipt-actions';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -124,8 +125,8 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
   const proofIds=saved?.payment_ids.filter((id):id is string=>typeof id==='string'&&/^[0-9a-f-]{36}$/i.test(id))??[];
   const locked=Boolean(attempt)||busy;
   return <Dialog open onOpenChange={open=>{if(!open&&!busy&&!attempt)onClose();}}>
-    <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
-      <DialogHeader><DialogTitle>{saved?'Tindakan Menginap Berhasil':'Tindakan Menginap'}</DialogTitle><DialogDescription>{stay.transaction_number} · {guestName} · {roomName}</DialogDescription></DialogHeader>
+    <DialogContent className={saved?"max-w-2xl max-h-[90dvh] overflow-y-auto":"checkin-reference ci-uppercase stay-actions-reference max-h-[90dvh] overflow-y-auto gap-0 w-[calc(100%_-_1.5rem)]"}>
+      <DialogHeader className={saved?undefined:"ci-header text-left"}><DialogTitle>{saved?'Tindakan Menginap Berhasil':'Tindakan Menginap'}</DialogTitle><DialogDescription className={saved?undefined:"text-[#f5e1b8]"}>{saved?`${stay.transaction_number} · ${guestName} · ${roomName}`:"Sesuaikan kebutuhan menginap tamu."}</DialogDescription></DialogHeader>
       {saved?<div className="space-y-3">
         <CheckCircle2 className="mx-auto size-12 text-green-600" aria-hidden="true"/>
         {roomId&&<p>Pindah kamar: {roomName} → {rooms.find(r=>r.id===roomId)?.room_number??'Kamar tujuan'} · {rupiah(saved.move_fee)}</p>}
@@ -146,50 +147,50 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
         {saved.total===0&&<p className="text-sm">Tidak ada pembayaran tambahan baru.</p>}
         {proofMessage&&<p role="status" className="text-sm">{proofMessage}</p>}
         <DialogFooter><Button variant="outline" onClick={onDetail}>Lihat Detail</Button><Button onClick={onClose}>Selesai</Button></DialogFooter>
-      </div>:<>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <section className="rounded-xl border p-3 space-y-3">
-            <h3 className="font-bold">Rincian Menginap</h3>
-            <p className="text-sm">Check-out saat ini: {tanggalWaktuKamarWib(stay.ends_at)}</p>
-            <label className="block text-sm font-semibold">Extend
+      </div>:<div className="ci-form space-y-3 normal-case">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 rounded-lg border border-[#dbc7a8] p-3 text-sm"><div className="col-span-2 sm:col-span-1 min-w-0"><span className="block text-xs font-bold uppercase">ID Transaksi</span><strong className="break-all font-mono">{stay.transaction_number}</strong></div><div><span className="block text-xs font-bold uppercase">Nama Tamu</span><strong className="break-words">{guestName}</strong></div><div><span className="block text-xs font-bold uppercase">No. Kamar</span><strong>{roomName}</strong></div></div>
+        <div className="rounded-lg bg-[#f8e9cd] p-3"><p className="flex items-center gap-2 text-xs font-bold uppercase"><Clock className="size-4 text-[#986a20]"/>Check-out saat ini</p><p className="mt-1 font-bold">{tanggalWaktuKamarWib(stay.ends_at)}</p></div>
+        <div className="ci-grid">
+          <section className="ci-pane space-y-3">
+            <h3><BedDouble/>Rincian Menginap</h3>
+            <label className="!grid !grid-cols-1 !gap-1 text-sm font-semibold"><span className="uppercase">Extend</span>
               <PremiumSelect aria-label="Extend" value={packageId} disabled={locked||unavailable} onChange={e=>setPackageId(e.target.value)}>
                 <option value="">Pilih paket Extend</option>{packages.filter(p=>p.active&&p.duration_minutes>0&&['duration','duration_midnight_cap'].includes(p.time_mode??'')).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
               </PremiumSelect>
             </label>
-            <label className="block text-sm font-semibold">Tipe kamar tujuan
+            <label className="!grid !grid-cols-1 !gap-1 text-sm font-semibold"><span className="uppercase">Tipe kamar tujuan</span>
               <PremiumSelect aria-label="Tipe kamar tujuan" value={typeId} disabled={locked||unavailable} onChange={e=>{setTypeId(e.target.value);setRoomId('');}}>
                 <option value="">Pilih tipe kamar tujuan</option>{destinationTypes.map(t=>{const available=rooms.some(r=>r.active&&r.status==='ready'&&r.id!==stay.room_id&&r.room_type_id===t.id);return <option key={t.id} value={t.id} disabled={!available}>{t.name}{available?'':' — Tidak ada kamar siap'}</option>;})}
               </PremiumSelect>
             </label>
-            <label className="block text-sm font-semibold">No. Kamar tujuan
+            <label className="!grid !grid-cols-1 !gap-1 text-sm font-semibold"><span className="uppercase">No. Kamar tujuan</span>
               <PremiumSelect aria-label="No. Kamar tujuan" value={roomId} disabled={locked||unavailable||!typeId||roomOptions.length===0} onChange={e=>setRoomId(e.target.value)}>
                 <option value="">Pilih nomor kamar tujuan</option>{roomOptions.map(r=><option key={r.id} value={r.id}>{r.room_number} — {roomTypes.find(t=>t.id===r.room_type_id)?.name}</option>)}
               </PremiumSelect>
             </label>
-            {!typeId&&<p className="text-xs text-muted-foreground">Pilih tipe kamar terlebih dahulu jika ingin pindah kamar.</p>}
-            {typeId&&roomOptions.length===0&&<p role="status" className="text-sm text-muted-foreground">Tidak ada kamar siap pada tipe ini. Pilih tipe lain atau kosongkan pilihan tipe untuk melanjutkan tanpa pindah kamar.</p>}
-            {typeId&&roomOptions.length>0&&!roomId&&<p className="text-sm text-muted-foreground">Pilih nomor kamar untuk melanjutkan pindah kamar.</p>}
-            <label className="block text-sm font-semibold">Tambah tamu ({stay.guest_count} saat ini)
+            {!typeId&&<p className="text-xs italic text-muted-foreground">Pilih tipe kamar terlebih dahulu jika ingin pindah kamar.</p>}
+            {typeId&&roomOptions.length===0&&<p role="status" className="text-xs italic text-muted-foreground">Tidak ada kamar siap pada tipe ini. Pilih tipe lain atau kosongkan pilihan tipe untuk melanjutkan tanpa pindah kamar.</p>}
+            {typeId&&roomOptions.length>0&&!roomId&&<p className="text-xs italic text-muted-foreground">Pilih nomor kamar untuk melanjutkan pindah kamar.</p>}
+            <label className="!grid !grid-cols-1 !gap-1 text-sm font-semibold"><span className="uppercase">Tambah tamu ({stay.guest_count} saat ini)</span>
               <PremiumSelect aria-label="Tambah tamu" value={added} disabled={locked||unavailable||!allowExtra} onChange={e=>setAdded(e.target.value)}>
                 {Array.from({length:Math.max(1,21-stay.guest_count)},(_,i)=><option key={i} value={i}>{i===0?'Pilih jumlah tamu tambahan':i+' tamu'}</option>)}
               </PremiumSelect>
             </label>
           </section>
-          <section className="rounded-xl border p-3 space-y-3">
-            <h3 className="font-bold">Ringkasan Perubahan</h3>
+          <section className="ci-pane space-y-3">
+            <h3><FileText/>Ringkasan Perubahan</h3>
             {quote?<dl className="space-y-2 text-sm">
               <div className="flex justify-between gap-2"><dt>Checkout baru</dt><dd>{tanggalWaktuKamarWib(quote.new_deadline)}</dd></div>
               <div className="flex justify-between"><dt>Extend</dt><dd>{rupiah(quote.extend_fee)}</dd></div>
               <div className="flex justify-between"><dt>Pindah kamar</dt><dd>{rupiah(quote.move_fee)}</dd></div>
               <div className="flex justify-between"><dt>Tambah tamu</dt><dd>{rupiah(quote.guest_fee)}</dd></div>
-              <div className="flex justify-between border-t pt-2 font-bold"><dt>Total tambahan</dt><dd>{rupiah(due)}</dd></div>
-            </dl>:<p className="text-sm">{loading?'Memeriksa tarif resmi…':'Pilih tindakan untuk melihat rincian.'}</p>}
-            {packageId&&roomId&&<p className="text-sm">Biaya pindah kamar gratis jika bersamaan dengan Extend.</p>}
+              <div className="flex justify-between rounded-lg bg-[#f8e9cd] p-3 font-bold"><dt>Total tambahan</dt><dd>{rupiah(due)}</dd></div>
+            </dl>:<p className="text-sm">{loading?'Memeriksa tarif resmi…':'Rincian biaya akan diperbarui sesuai tindakan yang dipilih.'}</p>}
             {quote&&due>0&&<>
-              <label className="block text-sm font-semibold">Metode pembayaran
+              <label className="!grid !grid-cols-1 !gap-1 text-sm font-semibold"><span className="uppercase">Metode pembayaran</span>
                 <PremiumSelect aria-label="Metode pembayaran" value={first} disabled={locked} onChange={e=>{setFirst(e.target.value as Method|'');setSecond('');setSplit('');}}><option value="">Pilih metode</option>{methods.map(m=><option key={m}>{m}</option>)}</PremiumSelect>
               </label>
-              <label className="block text-sm font-semibold">Metode kedua (opsional)
+              <label className="!grid !grid-cols-1 !gap-1 text-sm font-semibold"><span className="uppercase">Metode kedua (opsional)</span>
                 <PremiumSelect aria-label="Metode kedua" value={second} disabled={locked||!first} onChange={e=>{setSecond(e.target.value as Method|'');setSplit('');}}><option value="">Tidak ada</option>{methods.filter(m=>m!==first).map(m=><option key={m}>{m}</option>)}</PremiumSelect>
               </label>
               {second&&<label className="block text-sm">Nominal {first}<RupiahInput value={split} disabled={locked} onChange={setSplit}/><small>{second}: {rupiah(Math.max(0,due-Number(split)))}</small></label>}
@@ -203,8 +204,9 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
         </section>}
         {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
         {unavailable&&<div className="flex flex-wrap gap-2">{onLegacyMove?<Button variant="outline" onClick={onLegacyMove}>Pindah Kamar</Button>:<p className="text-sm">Pindah kamar belum tersedia. Hubungi Owner.</p>}<Button variant="outline" onClick={onLegacyExtend}>Extend / Overtime (aturan lama)</Button><TambahTamuAction transactionId={stay.id} transactionNumber={stay.transaction_number} guestCount={stay.guest_count} status={stay.status} onSuccess={onSaved}/></div>}
-        <DialogFooter><Button variant="outline" disabled={busy} onClick={attempt?onDetail:onClose}>{attempt?'Periksa Detail':'Batal'}</Button><Button disabled={busy||unavailable||(!attempt&&(!selected||!quote||invalidPayment||invalidMove||loading))} onClick={()=>void submit()}>{busy?'Memproses…':attempt?'Coba lagi (permintaan sama)':'Simpan Tindakan'}</Button></DialogFooter>
-      </>}
+        <div className="border-t border-[#dbc7a8] pt-3 space-y-2"><p className="flex items-start gap-2 text-xs italic text-muted-foreground"><Info className="size-4 shrink-0 text-[#986a20]"/>Silakan pilih satu atau beberapa tindakan sesuai kebutuhan menginap tamu.</p>{packageId&&roomId&&<p className="flex items-start gap-2 text-xs italic text-muted-foreground"><Info className="size-4 shrink-0 text-[#986a20]"/>Biaya pindah kamar dibebaskan apabila dilakukan bersamaan dengan Extend.</p>}</div>
+        <DialogFooter className="ci-footer-actions flex-wrap"><Button variant="outline" disabled={busy} onClick={attempt?onDetail:onClose}>{attempt?'Periksa Detail':'Batal'}</Button><Button disabled={busy||unavailable||(!attempt&&(!selected||!quote||invalidPayment||invalidMove||loading))} className="!bg-[var(--checkin-button)] !text-[var(--checkin-ink)]" onClick={()=>void submit()}>{busy?'Memproses…':attempt?'Coba lagi (permintaan sama)':'Simpan Tindakan'}</Button></DialogFooter>
+      </div>}
     </DialogContent>
   </Dialog>;
 }
