@@ -10,9 +10,13 @@ const popup=read('src/components/pindah-kamar-berhasil.tsx');
 const style=read('src/components/pindah-kamar-reference.css');
 const guestStyle=read('src/components/tambah-tamu-reference.css');
 
-assert.ok(dashboard.includes('label={bookingTransferReason || "Ubah Booking"}'));
-assert.ok(dashboard.includes('pindah: booking.id'), 'Dashboard sends Booking UUID to management modal');
-assert.ok(dashboard.includes('training.is_training || isCheckoutTraining'), 'Training role cannot transfer');
+assert.ok(dashboard.includes('terisi ? "Tindakan Menginap" : "Tindakan Booking"'));
+assert.ok(dashboard.includes('disabled={!stayActionAllowed}'));
+assert.ok(dashboard.includes('!training.is_training && !isCheckoutTraining'));
+assert.ok(dashboard.includes('stayActionItem.status === "booking"'));
+assert.ok(dashboard.includes('disabled={!stayActionItem.scheduled_check_out || Date.parse(stayActionItem.scheduled_check_out)<=sekarang}'));
+assert.ok(dashboard.includes('pindah:stayActionItem.id'), 'Dashboard sends Booking UUID to management modal');
+assert.ok(dashboard.includes('!training.is_training && !isCheckoutTraining'), 'Training role cannot transfer');
 assert.ok(dashboard.includes('db-booking-transfer-action'), 'Distinct button in Booking row');
 assert.ok(!dashboard.includes("rpc('reassign_booking_room'"), 'Dashboard never submits a mutation directly');
 assert.ok(booking.includes('pindah?: string | undefined'), 'Input deep-link is validated as UUID');
