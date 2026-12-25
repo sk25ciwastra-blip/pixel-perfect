@@ -32,7 +32,10 @@ function assertChargePackages(packages: {paymentId: string; contents: string}[],
       throw new Error('Snapshot pembayaran tambahan tidak sesuai. Tidak ada paket yang dikirim.');
     }
     transaction = data.transaction_number;
-    total += payment.amount;
+    const parts=data.payment_components;
+    const groupTotal=Array.isArray(parts)?parts.reduce((sum:number,p:{amount:number})=>sum+p.amount,0):payment.amount;
+    if(!Number.isSafeInteger(groupTotal)||groupTotal<=0)throw Error('Nominal pembayaran gabungan tidak valid.');
+    total += groupTotal;
   }
   if (!Number.isSafeInteger(expected.amount) || expected.amount <= 0 || total !== expected.amount) {
     throw new Error('Nominal snapshot pembayaran tambahan tidak sesuai. Tidak ada paket yang dikirim.');
@@ -110,14 +113,21 @@ export function selectPos58Inbox() {
   return selecting;
 }
 
-export async function openPos58OfficialPreview(paymentIds: readonly string[], folder: InboxHandle, expected?: Pos58ExpectedCharge) {
-  if (paymentIds.length < 1 || paymentIds.length > 2 || new Set(paymentIds).size !== paymentIds.length) {
-    throw new Error('Pilih satu atau dua pembayaran berbeda untuk pratinjau GDI.');
-  }
+// One confirmation must never be split into several official receipts.
+const singleReceiptPending='Struk gabungan 58 mm menunggu aktivasi Owner. Gunakan PDF A5; jangan ulangi pembayaran.';
+export async function receiptGroupsForPayments(paymentIds:readonly string[]){
+  if(paymentIds.length<1||paymentIds.length>100||new Set(paymentIds).size!==paymentIds.length)throw Error('Pilih pembayaran berbeda untuk bukti resmi.');
+  const {listReceiptPaymentGroups}=await import('./receipt-payment-groups.functions');
+  return listReceiptPaymentGroups({data:{paymentIds:[...paymentIds]}});
+}
+export async function openPos58OfficialPreview(paymentIds: readonly string[], folder: InboxHandle, expected?: Pos58ExpectedCharge, requireSingle = false) {
+  const groups=await receiptGroupsForPayments(paymentIds);
+  if(requireSingle&&groups.length!==1)throw Error(singleReceiptPending);
   const { downloadPos58OfficialPreview } = await import('./pos58-official.functions');
-  const packages = await Promise.all(paymentIds.map(async paymentId => {
+  const packages = await Promise.all(groups.map(async group => {
+    const paymentId=group.anchor;
     const requestKey = pos58RequestKey(paymentId);
-    const result = await downloadPos58OfficialPreview({ data: { paymentId, requestKey, ...(expected ? {layout: 'compact_charge' as const} : {}) } });
+    const result = await downloadPos58OfficialPreview({ data: { paymentId, requestKey, groupPaymentIds:group.paymentIds, ...(expected ? {layout: 'compact_charge' as const} : {}) } });
     return { requestKey, paymentId, contents: result.contents };
   }));
   if (expected) assertChargePackages(packages, expected, 'preview');
@@ -161,19 +171,21 @@ export async function openPos58OfficialCopy(paymentId: string, folder: InboxHand
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(paymentId)) {
     throw new Error('ID pembayaran tidak valid.');
   }
-  sessionStorage.setItem(`b25.pos58.physical.${paymentId.toLowerCase()}`, crypto.randomUUID());
+  const groups=await receiptGroupsForPayments([paymentId]);
+  if(groups.length!==1)throw Error('Kelompok pembayaran tidak valid.');
+  sessionStorage.setItem(`b25.pos58.physical.${groups[0]!.anchor.toLowerCase()}`, crypto.randomUUID());
   // If download fails, ordinary Cetak Struk retries this same new key.
   await openPos58OfficialPrint([paymentId], folder);
 }
 
-export async function openPos58OfficialPrint(paymentIds: readonly string[], folder: InboxHandle, expected?: Pos58ExpectedCharge) {
-  if (paymentIds.length < 1 || paymentIds.length > 2 || new Set(paymentIds).size !== paymentIds.length) {
-    throw new Error('Pilih satu atau dua pembayaran berbeda untuk cetak resmi.');
-  }
+export async function openPos58OfficialPrint(paymentIds: readonly string[], folder: InboxHandle, expected?: Pos58ExpectedCharge, requireSingle = false) {
+  const groups=await receiptGroupsForPayments(paymentIds);
+  if(requireSingle&&groups.length!==1)throw Error(singleReceiptPending);
   const { downloadPos58OfficialPhysical } = await import('./pos58-official.functions');
-  const packages = await Promise.all(paymentIds.map(async paymentId => {
+  const packages = await Promise.all(groups.map(async group => {
+    const paymentId=group.anchor;
     const requestKey = pos58PhysicalRequestKey(paymentId);
-    const result = await downloadPos58OfficialPhysical({ data: { paymentId, requestKey, ...(expected ? {layout: 'compact_charge' as const} : {}) } });
+    const result = await downloadPos58OfficialPhysical({ data: { paymentId, requestKey, groupPaymentIds:group.paymentIds, ...(expected ? {layout: 'compact_charge' as const} : {}) } });
     return { requestKey, paymentId, contents: result.contents };
   }));
   if (expected) assertChargePackages(packages, expected, 'physical');

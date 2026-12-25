@@ -14,8 +14,8 @@ assert.ok(dashboard.includes('terisi ? "Tindakan Menginap" : "Tindakan Booking"'
 assert.ok(dashboard.includes('disabled={!stayActionAllowed}'));
 assert.ok(dashboard.includes('!training.is_training && !isCheckoutTraining'));
 assert.ok(dashboard.includes('stayActionItem.status === "booking"'));
-assert.ok(dashboard.includes('disabled={!stayActionItem.scheduled_check_out || Date.parse(stayActionItem.scheduled_check_out)<=sekarang}'));
-assert.ok(dashboard.includes('pindah:stayActionItem.id'), 'Dashboard sends Booking UUID to management modal');
+assert.ok(dashboard.includes('Date.parse(booking.scheduled_check_out)>sekarang'));
+assert.ok(dashboard.includes('<BookingRevisionDialog key={stayActionItem.id} booking={stayActionItem}'), 'Dashboard opens booking revision locally');
 assert.ok(dashboard.includes('!training.is_training && !isCheckoutTraining'), 'Training role cannot transfer');
 assert.ok(dashboard.includes('db-booking-transfer-action'), 'Distinct button in Booking row');
 assert.ok(!dashboard.includes("rpc('reassign_booking_room'"), 'Dashboard never submits a mutation directly');
@@ -39,7 +39,7 @@ assert.ok(dashboard.includes('db-room-stay-transfer-action'), 'Occupied room exp
 assert.ok(booking.includes('Ubah Booking Sebelum Check-in'), 'Check-in popup allows pre-arrival room transfer');
 assert.ok(booking.includes('transferSecondMethod'), 'Paid move supports two payment methods');
 assert.ok(booking.includes('transferRequestKey'), 'Paid move has stable retry idempotency');
-assert.ok(!dashboard.includes("rpc('transfer_room_with_charge'"), 'Dashboard only navigates, never writes money');
+assert.ok(!dashboard.includes("rpc('transfer_room_with_charge'"), 'Dashboard delegates financial writes to secured dialog');
 assert.ok(rpc.includes('SECURITY DEFINER') && rpc.includes("SET search_path TO ''"), 'Function is scoped');
 assert.ok(rpc.includes('public.finance_is_booking_operator(actor)'), 'RBAC server');
 assert.ok(rpc.includes('public.finance_training_is_restricted(actor)'), 'Training protected server');

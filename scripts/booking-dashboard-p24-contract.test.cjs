@@ -11,11 +11,11 @@ const proofTests=read('scripts/payment-confirmation.test.ts');
 
 assert.ok(dashboard.includes('bookingCheckInReason'),'Booking readiness/role guard');
 assert.ok(dashboard.includes('room.status !== "ready"'),'Housekeeping readiness gate');
-assert.ok(dashboard.includes('disabled={!booking || Boolean(bookingCheckInReason)}'));
-assert.ok(dashboard.includes('label={booking ? bookingCheckInReason || "Check-in Booking" : "Check-in tidak tersedia"}'));
+assert.ok(dashboard.includes('disabled={Boolean(terisi) || !booking || Boolean(bookingCheckInReason)}'));
+assert.ok(dashboard.includes('label={terisi ? "Tamu sudah Check-in" : booking ? bookingCheckInReason || "Check-in Booking" : "Check-in tidak tersedia"}'));
 // The Dashboard now opens its dedicated local modal (approved earlier).
 const dashboardModal=read('src/components/dashboard-booking-checkin.tsx');
-assert.ok(dashboard.includes('onClick={() => { if (booking) setBookingCheckInId(booking.id); }}'), 'Booking row opens Dashboard modal');
+assert.ok(dashboard.includes('onClick={() => { if (!terisi && booking && !bookingCheckInReason) setBookingCheckInId(booking.id); }}'), 'Booking row opens Dashboard modal');
 assert.ok(dashboard.includes('<DashboardBookingCheckIn') && dashboard.includes('transactionId={bookingCheckInId}'), 'Selected booking reaches local modal');
 assert.ok(dashboardModal.includes('if (busy || !actionable || !bill || bill.sisa > 0) return;'), 'Dashboard modal blocks check-in until full payment');
 assert.ok(dashboardModal.includes("isTraining ? 'check_in_training_booking' : 'check_in_booking'"), 'Dashboard modal uses secured booking RPC');

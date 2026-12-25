@@ -15,6 +15,8 @@ function load(file, mocks = {}, globals = {}) {
   }).outputText;
   const context = { exports: {}, Buffer, require(name) {
     if (Object.hasOwn(mocks, name)) return mocks[name];
+    if(name==='./receipt-payment-groups.functions')return {listReceiptPaymentGroups:async({data})=>data.paymentIds.map(id=>({anchor:id,paymentIds:[id]}))};
+    if(name==='./receipt-payment-groups.server')return {resolvePaymentReceiptGroups:async(_client,ids)=>({groups:ids.map(id=>({anchor:id,paymentIds:[id]})),rows:[]})};
     return require(name);
   }, ...globals };
   vm.runInNewContext(compiled, context);
@@ -245,6 +247,19 @@ test('Windows accepts a physical package only with its distinct pinned key, with
     assert.throws(() => run('-PackagePath', file, '-VerifyPackageOnly'), /Kunci paket belum dipasang/);
     keyFile('pos58-official-print-public-key.json', printKeys.publicKey);
     assert.match(run('-PackagePath', file, '-VerifyPackageOnly'), /PASS: paket bertanda tangan valid/);
+    // Group authorization uses the same pinned physical key and terminal.
+    const firstId=randomUUID(), at=fixture.receipt_snapshot.current_payment.created_at;
+    const parts=[{payment_id:firstId,method:'QRIS',amount:50000,created_at:at},{payment_id:fixture.payment_id,method:'Cash',amount:30000,created_at:at}];
+    const group={...fixture,receipt_snapshot:{...fixture.receipt_snapshot,
+      current_payment:{...fixture.receipt_snapshot.current_payment,amount:30000},
+      payment_history:[{...parts[0],kind:'payment'}],verified_payment_components:parts}};
+    fs.writeFileSync(file,signature.signPos58OfficialPhysical(group,id,printPem));
+    assert.match(run('-PackagePath',file,'-VerifyPackageOnly'),/PASS: paket bertanda tangan valid/);
+    // One Tindakan Menginap confirmation: several actions, three payments, one package.
+    fs.writeFileSync(file,signature.signPos58OfficialPhysical(stayRequest().request,id,printPem));
+    assert.match(run('-PackagePath',file,'-VerifyPackageOnly'),/PASS: paket bertanda tangan valid/);
+    fs.writeFileSync(file,physical);
+
     assert.throws(() => run('-PackagePath', file, '-VerifyPackageOnly', '-PrintOnce',
       '-EnableOfficialPhysicalPrint'), /tidak boleh digabung/);
     fs.writeFileSync(file, preview);
@@ -594,4 +609,193 @@ test('Windows native GDI height negotiation handles exact, rounded, and fraction
     const actual = execFileSync('powershell.exe', ['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',ps], { encoding:'utf8' }).trim().split(/\s+/).map(Number);
     assert.deepEqual(actual, [0,1,2,1,16]);
   } finally { fs.rmSync(folder,{recursive:true,force:true}); }
+});
+
+test('verified batches group one payment event only; charge events remain distinct',()=>{
+  const {groupReceiptPayments}=load('src/lib/receipt-payment-groups.server.ts');
+  const tx=randomUUID(), actor=randomUUID(), at='2026-12-18T14:23:30.487172Z', event=randomUUID();
+  const mk=(method,amount,charge=null,kind='payment')=>({id:randomUUID(),transaction_id:tx,method,amount,kind,created_at:at,recorded_by:actor,charge_event_id:charge});
+  const q=mk('QRIS',50000),cash=mk('Cash',30000),other=mk('Cash',35000,event),unrelated=mk('Transfer',10000);
+  const rows=[q,cash,other,unrelated];
+  const batches=[{transaction_id:tx,payment_ids:[cash.id,q.id]}];
+  const charges=[{id:event,transaction_id:tx,amount:35000}];
+  const result=groupReceiptPayments(rows,batches,charges);
+  assert.deepEqual(JSON.parse(JSON.stringify(result)),[
+    {anchor:cash.id,paymentIds:[q.id,cash.id]},
+    {anchor:other.id,paymentIds:[other.id]},
+    {anchor:unrelated.id,paymentIds:[unrelated.id]},
+  ]);
+  assert.throws(()=>groupReceiptPayments(rows,[{transaction_id:tx,payment_ids:[q.id,randomUUID()]}],charges),/tidak cocok/);
+  assert.throws(()=>groupReceiptPayments(rows,batches,[{...charges[0],amount:34000}]),/tidak dapat diverifikasi/);
+  assert.equal(groupReceiptPayments([q,cash],[],[]).length,2); // Same timestamp is never proof.
+});
+
+test('one signed receipt carries both verified components and excludes same-batch payment from prior history',()=>{
+  const first=randomUUID(),at='2026-12-05T14:00:00+07:00';
+  const components=[{payment_id:first,method:'QRIS',amount:50000,created_at:at},{payment_id:fixture.payment_id,method:'Cash',amount:30000,created_at:at}];
+  const request={...fixture,receipt_snapshot:{...fixture.receipt_snapshot,
+    current_payment:{...fixture.receipt_snapshot.current_payment,amount:30000},
+    payment_history:[{...components[0],kind:'payment'}],verified_payment_components:components}};
+  const body=unpack(signature.signPos58OfficialPhysical(request,terminal,printPem,0)).payload;
+  assert.deepEqual(body.payment_components,components);
+  assert.deepEqual(body.payment_history,[]);
+  assert.equal(body.total_paid,80000);
+  assert.equal(body.current_payment.amount,30000); // Anchor still bound to actual ledger payment.
+  assert.throws(()=>signature.signPos58OfficialPhysical({...request,receipt_snapshot:{...request.receipt_snapshot,payment_history:[]}},terminal,printPem,0),/tidak cocok/);
+  assert.throws(()=>signature.signPos58OfficialPhysical({...request,receipt_snapshot:{...request.receipt_snapshot,verified_payment_components:[{...components[0],amount:51000},components[1]]}},terminal,printPem,0),/tidak cocok/);
+});
+
+test('browser requests one physical package for a verified two-method batch and retries its anchor key',async()=>{
+  const ids=[randomUUID(),randomUUID()], writes=[],calls=[],map=new Map();
+  const store={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)};
+  const folder={async getFileHandle(name){return{async createWritable(){return{async write(contents){writes.push({name,contents})},async close(){},async abort(){}}}}}};
+  const route=load('src/lib/pos58-official-download.ts',{
+    './receipt-payment-groups.functions':{listReceiptPaymentGroups:async()=>[{anchor:ids[1],paymentIds:ids}]},
+    './pos58-official.functions':{downloadPos58OfficialPhysical:async({data})=>{calls.push(data);return{contents:'signed-group'}}}
+  },{sessionStorage:store,crypto:{randomUUID}});
+  await route.openPos58OfficialPrint(ids,folder);
+  await route.openPos58OfficialPrint([ids[1]],folder);
+  assert.equal(writes.length,2); // Exactly one file per click.
+  assert.equal(calls[0].paymentId,ids[1]);
+  assert.deepEqual(calls[0].groupPaymentIds,ids);
+  assert.equal(calls[0].requestKey,calls[1].requestKey);
+  assert.equal(writes[0].name,writes[1].name);
+});
+
+// ---- One receipt for one Tindakan Menginap confirmation (PR #511) ----
+function stayFixture(){
+  const tx=randomUUID(), actor=randomUUID(), at='2026-12-25T13:00:00.123456Z';
+  const extendEvent=randomUUID(), guestEvent=randomUUID();
+  const mk=(id,method,amount,charge)=>({id,transaction_id:tx,method,amount,kind:'payment',created_at:at,recorded_by:actor,charge_event_id:charge});
+  // Ledger order is time, then UUID; fixed IDs keep the anchor deterministic.
+  const a=mk('00000000-0000-4000-8000-000000000001','Cash',60000,extendEvent);
+  const b=mk('00000000-0000-4000-8000-000000000002','QRIS',40000,extendEvent);
+  const c=mk('00000000-0000-4000-8000-000000000003','QRIS',50000,guestEvent);
+  const charges=[{id:extendEvent,transaction_id:tx,amount:100000,kind:'extend'},{id:guestEvent,transaction_id:tx,amount:50000,kind:'extra_guest'}];
+  const stay={request_id:randomUUID(),transaction_id:tx,payment_ids:[a.id,b.id,c.id],room_id:randomUUID(),target_room_id:randomUUID(),
+    package_id:randomUUID(),add_count:1,guest_count:2,old_deadline:'2026-12-25T15:00:00.000Z',new_deadline:'2026-12-25T17:00:00.000Z',
+    move_fee:0,extend_fee:100000,guest_fee:50000,total:150000};
+  return {tx,actor,at,a,b,c,rows:[a,b,c],charges,stay};
+}
+const stayActions=at=>[
+  {kind:'room_transfer',event_amount:0,source_room:'03',source_type:'Standard',target_room:'11',target_type:'Superior'},
+  {kind:'extend',event_amount:100000,extend_package:'Paket 2 Jam',deadline_before:'2026-12-25T15:00:00.000Z',deadline_after:'2026-12-25T17:00:00.000Z'},
+  {kind:'extra_guest',event_amount:50000,previous_guest_count:2,added_count:1,current_guest_count:3},
+];
+function stayRequest(){
+  const f=stayFixture(), part=p=>({payment_id:p.id,method:p.method,amount:p.amount,created_at:f.at});
+  return {f,request:{...fixture,payment_id:f.c.id,receipt_snapshot:{...fixture.receipt_snapshot,
+    current_payment:{method:'QRIS',amount:50000,kind:'payment',charge_kind:'extra_guest',created_at:f.at},
+    payment_history:[{payment_id:randomUUID(),method:'Cash',amount:80000,kind:'payment',created_at:'2026-12-25T10:00:00Z'},
+      {...part(f.a),kind:'payment',charge_kind:'extend'},{...part(f.b),kind:'payment',charge_kind:'extend'}],
+    total_bill:230000,total_paid:230000,extend_charge:100000,extra_guest_charge:50000,
+    verified_payment_components:[f.a,f.b,f.c].map(part),verified_stay_actions:stayActions(f.at)}}};
+}
+
+test('one confirmation with several stay actions is one receipt group; proof comes only from the batch record',()=>{
+  const {groupReceiptPayments}=load('src/lib/receipt-payment-groups.server.ts');
+  const f=stayFixture();
+  const plain=JSON.parse(JSON.stringify(groupReceiptPayments(f.rows,[],f.charges)));
+  assert.deepEqual(plain.map(g=>g.paymentIds),[[f.a.id,f.b.id],[f.c.id]]); // Before activation: one receipt per charge.
+  const merged=JSON.parse(JSON.stringify(groupReceiptPayments(f.rows,[],f.charges,[f.stay])));
+  assert.equal(merged.length,1);
+  assert.deepEqual(merged[0].paymentIds,[f.a.id,f.b.id,f.c.id]);
+  assert.equal(merged[0].anchor,f.c.id);
+  assert.equal(merged[0].stay.request_id,f.stay.request_id);
+  // A single action keeps its existing receipt format.
+  const single={...f.stay,target_room_id:null,add_count:0,payment_ids:[f.a.id,f.b.id],guest_fee:0,total:100000};
+  assert.deepEqual(JSON.parse(JSON.stringify(groupReceiptPayments(f.rows,[],f.charges,[single]))).map(g=>g.paymentIds),[[f.a.id,f.b.id],[f.c.id]]);
+  // Wrong totals, missing members or foreign payments stop the receipt.
+  assert.throws(()=>groupReceiptPayments(f.rows,[],f.charges,[{...f.stay,total:140000}]),/tidak dapat diverifikasi/);
+  assert.throws(()=>groupReceiptPayments(f.rows,[],f.charges,[{...f.stay,payment_ids:[f.a.id,f.c.id],extend_fee:60000,total:110000}]),/tidak dapat diverifikasi/);
+  assert.throws(()=>groupReceiptPayments(f.rows,[],f.charges,[{...f.stay,payment_ids:[f.a.id,f.b.id,randomUUID()]}]),/tidak dapat diverifikasi/);
+  assert.throws(()=>groupReceiptPayments(f.rows,[],f.charges,[{...f.stay,transaction_id:randomUUID()}]),/tidak dapat diverifikasi/);
+});
+
+test('batch reader output is validated and the pending SQL is read-only, role-checked and unexposed to anon',()=>{
+  const {parseStayActionBatches}=load('src/lib/receipt-payment-groups.server.ts');
+  const f=stayFixture();
+  assert.equal(parseStayActionBatches([f.stay],f.tx)[0].total,150000);
+  assert.throws(()=>parseStayActionBatches([{...f.stay,total:'150000'}],f.tx),/tidak valid/);
+  assert.throws(()=>parseStayActionBatches([f.stay],randomUUID()),/tidak valid/);
+  assert.throws(()=>parseStayActionBatches({},f.tx),/tidak valid/);
+  const sql=fs.readFileSync(path.join(__dirname,'..','supabase/pending/20261225_stay_action_receipt_batches.sql'),'utf8');
+  assert.match(sql,/STABLE SECURITY DEFINER SET search_path TO ''/);
+  assert.match(sql,/public\.can_frontdesk\(actor\)/);
+  assert.match(sql,/REVOKE ALL ON FUNCTION public\.read_stay_action_receipt_batches\(uuid\) FROM PUBLIC, anon;/);
+  assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.read_stay_action_receipt_batches\(uuid\) TO authenticated;/);
+  assert.doesNotMatch(sql.replace(/^--.*$/gm,''),/\b(INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE)\b/i);
+  assert.doesNotMatch(sql,/b\.request\b/); // Reason and confirmation text are never returned.
+  assert.ok(!fs.readdirSync(path.join(__dirname,'..','drizzle/migrations')).some(n=>n.includes('stay_action_receipt')),'Not activated without Owner approval');
+});
+
+test('one signed receipt lists every stay action, both methods and one total; mismatches are refused',()=>{
+  const {f,request}=stayRequest();
+  const body=unpack(signature.signPos58OfficialPhysical(request,terminal,printPem,0)).payload;
+  assert.deepEqual(body.stay_actions,stayActions(f.at));
+  assert.equal(body.payment_components.length,3);
+  assert.equal(body.payment_components.reduce((n,p)=>n+p.amount,0),150000);
+  assert.equal(body.payment_history.length,1); // Same-confirmation payments are not "earlier" payments.
+  assert.equal(body.payment_id,f.c.id);
+  assert.ok(!('charge_details' in body));
+  const snap=request.receipt_snapshot, sign=s=>signature.signPos58OfficialPhysical({...request,receipt_snapshot:s},terminal,printPem,0);
+  assert.throws(()=>sign({...snap,verified_stay_actions:[snap.verified_stay_actions[0],{...snap.verified_stay_actions[1],event_amount:90000},snap.verified_stay_actions[2]]}),/tidak cocok/);
+  assert.throws(()=>sign({...snap,verified_stay_actions:[snap.verified_stay_actions[1],snap.verified_stay_actions[1]]}),/tidak cocok/);
+  assert.throws(()=>sign({...snap,payment_history:snap.payment_history.slice(0,2)}),/tidak cocok/);
+  assert.throws(()=>sign({...snap,verified_payment_components:[snap.verified_payment_components[0],snap.verified_payment_components[0],snap.verified_payment_components[2]]}),/tidak cocok/);
+  assert.throws(()=>signature.signPos58OfficialPhysical(request,terminal,printPem,0,'compact_charge'),/tidak cocok/);
+  // Without the verified batch, three components are never accepted.
+  const {verified_stay_actions:_drop,...noStay}=snap;
+  assert.throws(()=>sign(noStay));
+});
+
+test('stay receipt details: paid actions use exact charge verification, free actions the batch record, fees must agree',async()=>{
+  const f=stayFixture(), probes=[];
+  const details={extend:stayActions(f.at)[1],extra_guest:stayActions(f.at)[2]};
+  const rooms={[f.stay.room_id]:{room_number:'03',room_type_id:'t1'},[f.stay.target_room_id]:{room_number:'11',room_type_id:'t2'}};
+  const types={t1:{name:'Standard'},t2:{name:'Superior'}};
+  const client={from:table=>({select:()=>({eq:(_c,id)=>({maybeSingle:async()=>{
+    const row=(table==='rooms'?rooms:types)[id]; return {data:row?{id,...row}:null,error:null};}})})})};
+  const mod=load('src/lib/pos58-stay-receipt.server.ts',{'./pos58-charge-details.server':{withVerifiedPos58ChargeDetails:async bound=>{
+    probes.push(bound.payment_id);
+    const kind=bound.receipt_snapshot.current_payment.charge_kind;
+    return {...bound,receipt_snapshot:{...bound.receipt_snapshot,verified_charge_details:details[kind]}};
+  }}});
+  const bound={payment_id:f.c.id,transaction_number:'BTRDTRX-TEST-001',receipt_snapshot:{current_payment:{method:'QRIS',amount:50000,charge_kind:'extra_guest'},verified_charge_details:details.extra_guest,total_bill:230000}};
+  const out=await mod.withVerifiedPos58StayActions(bound,f.stay,f.rows,f.charges,client);
+  assert.deepEqual(JSON.parse(JSON.stringify(out.receipt_snapshot.verified_stay_actions)),stayActions(f.at));
+  assert.ok(!('verified_charge_details' in out.receipt_snapshot));
+  assert.equal(out.receipt_snapshot.total_bill,230000);
+  assert.deepEqual(probes,[f.b.id,f.c.id]); // One exact verification per charge event.
+  await assert.rejects(mod.withVerifiedPos58StayActions(bound,{...f.stay,extend_fee:90000,guest_fee:60000},f.rows,f.charges,client),/belum dapat diverifikasi/);
+  await assert.rejects(mod.withVerifiedPos58StayActions(bound,{...f.stay,new_deadline:'2026-12-25T18:00:00.000Z'},f.rows,f.charges,client),/belum dapat diverifikasi/);
+  await assert.rejects(mod.withVerifiedPos58StayActions({...bound,payment_id:f.a.id},f.stay,f.rows,f.charges,client),/belum dapat diverifikasi/);
+});
+
+test('popup print sends exactly one package for one confirmation and refuses to split it',async()=>{
+  const f=stayFixture(), ids=f.stay.payment_ids, writes=[],calls=[],map=new Map();
+  const store={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)};
+  const folder={async getFileHandle(name){return{async createWritable(){return{async write(contents){writes.push({name,contents})},async close(){},async abort(){}}}}}};
+  let groups=[{anchor:ids[2],paymentIds:ids,stay:f.stay}];
+  const route=load('src/lib/pos58-official-download.ts',{
+    './receipt-payment-groups.functions':{listReceiptPaymentGroups:async()=>groups},
+    './pos58-official.functions':{downloadPos58OfficialPhysical:async({data})=>{calls.push(data);return{contents:'signed-stay'}}}
+  },{sessionStorage:store,crypto:{randomUUID}});
+  await route.openPos58OfficialPrint(ids,folder,undefined,true);
+  assert.equal(writes.length,1);
+  assert.equal(calls[0].paymentId,ids[2]);
+  assert.deepEqual(calls[0].groupPaymentIds,ids);
+  // Not yet activated: two charge groups must not become two receipts from the popup.
+  groups=[{anchor:ids[1],paymentIds:ids.slice(0,2)},{anchor:ids[2],paymentIds:[ids[2]]}];
+  await assert.rejects(route.openPos58OfficialPrint(ids,folder,undefined,true),/menunggu aktivasi Owner/);
+  assert.equal(writes.length,1); assert.equal(calls.length,1);
+  const dialog=fs.readFileSync(path.join(__dirname,'..','src/components/stay-actions-dialog.tsx'),'utf8');
+  assert.ok(dialog.includes('<ReceiptPaymentsButton paymentIds={proofIds} label="Cetak Struk 58 mm" oneReceipt/>'));
+  assert.ok(dialog.includes('Unduh PDF A5') && dialog.includes('>Selesai</Button>') && dialog.includes('Tindakan Menginap Berhasil'));
+  assert.ok(!dialog.includes('Cetak gabungan POS58 belum tersedia'));
+  const actions=fs.readFileSync(path.join(__dirname,'..','src/components/receipt-actions.tsx'),'utf8');
+  assert.ok(actions.indexOf("if (oneReceipt) throw new Error('Cetak resmi POS58 belum aktif")<actions.indexOf('popup = openReceiptPrintWindow();'),'No browser print fallback for a combined receipt');
+  const companion=fs.readFileSync(path.join(__dirname,'..','scripts/pos58-print-companion.ps1'),'utf8');
+  assert.ok(companion.includes("(Master-Token C 'TINDAKAN MENGINAP')") && companion.includes('Assert-OfficialStayAction $action'));
+  assert.ok(companion.includes("if($data.stay_actions){ return (Get-StayReceiptLines $data) }"));
 });

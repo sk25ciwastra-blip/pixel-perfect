@@ -96,7 +96,7 @@ test('Booking, check-in, checkout, and AVS decisions are not modified', () => {
   assert.ok(table.includes("disabled={!stayActionAllowed}"));
   assert.ok(table.includes("!training.is_training && !isCheckoutTraining"));
   assert.ok(page.includes('stayActionItem.status === "booking"'));
-  assert.ok(page.includes("disabled={!stayActionItem.scheduled_check_out || Date.parse(stayActionItem.scheduled_check_out)<=sekarang}"));
+  assert.ok(page.includes("Date.parse(booking.scheduled_check_out)>sekarang"));
   assert.match(table, /checkoutDisabled/);
   assert.match(table, /room\.status !== "ready"/);
   assert.match(table, /formatTimerKamar\(batasTimer \?\? null, sekarang\)/);
