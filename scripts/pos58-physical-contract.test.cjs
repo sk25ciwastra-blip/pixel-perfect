@@ -320,6 +320,7 @@ test('payment confirmation print honors physical gate for Receptionist and never
     './payment-confirmation-whatsapp': {},
     './whatsapp-confirmation-template': {renderConfirmationTemplate: () => { throw Error('Print must not invoke WhatsApp template'); }},
     './payment-confirmation-access': {canUseConfirmationPdf: () => true},
+    './reservation-offers': {readReservationGuestRequest: () => { throw Error('Print must not read reservation requests'); }},
     '@/integrations/supabase/client': {supabase:{}},
     './receipt-print': {
       openReceiptPrintWindow: () => { calls.push('browser'); return {closed:false,close(){}}; },
@@ -726,7 +727,7 @@ test('batch reader output is validated and the pending SQL is read-only, role-ch
   assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.read_stay_action_receipt_batches\(uuid\) TO authenticated;/);
   assert.doesNotMatch(sql.replace(/^--.*$/gm,''),/\b(INSERT|UPDATE|DELETE|ALTER|DROP|TRUNCATE)\b/i);
   assert.doesNotMatch(sql,/b\.request\b/); // Reason and confirmation text are never returned.
-  assert.ok(!fs.readdirSync(path.join(__dirname,'..','drizzle/migrations')).some(n=>n.includes('stay_action_receipt')),'Not activated without Owner approval');
+  assert.equal(fs.readFileSync(path.join(__dirname,'..','drizzle/migrations/0038_stay_action_receipt_batches.sql'),'utf8'),sql,'Owner-approved migration must match reviewed SQL');
 });
 
 test('one signed receipt lists every stay action, both methods and one total; mismatches are refused',()=>{
@@ -791,7 +792,7 @@ test('popup print sends exactly one package for one confirmation and refuses to 
   assert.equal(writes.length,1); assert.equal(calls.length,1);
   const dialog=fs.readFileSync(path.join(__dirname,'..','src/components/stay-actions-dialog.tsx'),'utf8');
   assert.ok(dialog.includes('<ReceiptPaymentsButton paymentIds={proofIds} label="Cetak Struk 58 mm" oneReceipt/>'));
-  assert.ok(dialog.includes('Unduh PDF A5') && dialog.includes('>Selesai</Button>') && dialog.includes('Tindakan Menginap Berhasil'));
+  assert.ok(dialog.includes('Unduh PDF A5') && dialog.includes('>Selesai</Button>') && dialog.includes('Penyesuaian Layanan Berhasil'));
   assert.ok(!dialog.includes('Cetak gabungan POS58 belum tersedia'));
   const actions=fs.readFileSync(path.join(__dirname,'..','src/components/receipt-actions.tsx'),'utf8');
   assert.ok(actions.indexOf("if (oneReceipt) throw new Error('Cetak resmi POS58 belum aktif")<actions.indexOf('popup = openReceiptPrintWindow();'),'No browser print fallback for a combined receipt');
