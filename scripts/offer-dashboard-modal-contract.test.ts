@@ -52,8 +52,8 @@ test('Lihat detail leads to verified official Booking flow, never auto converts'
   expect(queue).not.toContain('<textarea aria-label="Pesan rincian reservasi"');
 });
 test('dashboard continues using real room occupancy and housekeeping action indicator', () => {
-  expect(dashboard).toContain('nilai: String(jumlahTerisi)');
-  expect(dashboard).toContain('nilai: indikator.perluTindakan === null ? "—"');
+  expect(dashboard).toContain('nilai: roomReadState === "ready" ? String(jumlahTerisi) : "—"');
+  expect(dashboard).toContain(`nilai: roomReadState !== 'ready' || housekeepingChecklists.loading || indikator.perluTindakan === null ? "—" : String(indikator.perluTindakan)`);
   expect(dashboard).toContain('canQuote ? [');
   expect(dashboard).toContain('label: "Kamar Terisi"');
   expect(dashboard).toContain('label: "Perlu Tindakan"');
