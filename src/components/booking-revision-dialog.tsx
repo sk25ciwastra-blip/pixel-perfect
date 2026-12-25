@@ -24,9 +24,9 @@ const displayWib = (iso: string) => new Intl.DateTimeFormat('id-ID', {
   timeZone: 'Asia/Jakarta', dateStyle:'medium', timeStyle:'short'
 }).format(new Date(iso))+' WIB';
 
-export function BookingRevisionDialog({booking, rooms, roomTypes, packages, guestName, now, onClose, onSaved}: {
+export function BookingRevisionDialog({booking, rooms, roomTypes, packages, guestName, now, canOwnerOverride, onClose, onSaved}: {
   booking: Booking; rooms: Room[]; roomTypes: RoomType[]; packages: Package[];
-  guestName: string; now: number; onClose: () => void; onSaved: () => void;
+  guestName: string; now: number; canOwnerOverride: boolean; onClose: () => void; onSaved: () => void;
 }) {
   const originalLocal = localWib(booking.scheduled_check_in);
   const [time,setTime] = useState(originalLocal);
@@ -40,21 +40,23 @@ export function BookingRevisionDialog({booking, rooms, roomTypes, packages, gues
   const [loading,setLoading] = useState(false);
   const [busy,setBusy] = useState(false);
   const [retry,setRetry] = useState(0);
+  const [pin,setPin] = useState('');
   const windowClosed = isBookingRescheduleWindowClosed(booking.scheduled_check_in,now);
   const changed = roomId!==booking.room_id || packageId!==booking.package_id || time!==originalLocal;
   const valid = Boolean(roomId && packageId && time) && Number.isFinite(Date.parse(time+'+07:00'));
   const requestedTime = time===originalLocal ? booking.scheduled_check_in : valid ? new Date(time+'+07:00').toISOString() : null;
   const tooNear = time!==originalLocal && valid && isNewBookingCheckInTooNear(Date.parse(time+'+07:00'),now);
-  const key = JSON.stringify([booking.id,roomId,packageId,requestedTime,retry]);
+  const override = canOwnerOverride && (tooNear || (windowClosed && (time!==originalLocal || packageId!==booking.package_id)));
+  const key = JSON.stringify([booking.id,roomId,packageId,requestedTime,retry,override]);
   const quote = calculated?.key===key ? calculated.quote : null;
   useEffect(()=>{
     let alive=true;
     setCalculated(null);setError('');setLoading(false);
-    if(!valid || !changed || !requestedTime || tooNear) return;
+    if(!valid || !changed || !requestedTime || (tooNear&&!override)) return;
     setLoading(true);
     const timer=window.setTimeout(async ()=>{
       try {
-        const {data,error:rpcError}=await rpc('revise_booking',{
+        const {data,error:rpcError}=await rpc(override?'revise_booking_owner':'revise_booking',{
           _transaction_id:booking.id,_room_id:roomId,_package_id:packageId,
           _scheduled_check_in:requestedTime,
         });
@@ -72,17 +74,18 @@ export function BookingRevisionDialog({booking, rooms, roomTypes, packages, gues
       } finally {if(alive)setLoading(false);}
     },250);
     return ()=>{alive=false;window.clearTimeout(timer);};
-  },[key,valid,changed,requestedTime,tooNear,retry,booking.id,roomId,packageId]);
+  },[key,valid,changed,requestedTime,tooNear,override,retry,booking.id,roomId,packageId]);
   async function save(){
-    if(!quote || busy || confirmation!==booking.transaction_number || reason.trim().length<10) return;
+    if(!quote || busy || confirmation!==booking.transaction_number || reason.trim().length<10 || (override&&!/^\d{6}$/.test(pin))) return;
     setBusy(true);setError('');
     try{
-      const {error:rpcError}=await rpc('revise_booking',{
+      const {data,error:rpcError}=await rpc(override?'revise_booking_owner':'revise_booking',{
         _transaction_id:booking.id,_room_id:roomId,_package_id:packageId,_scheduled_check_in:requestedTime,
-        _expected:quote,_confirmation:confirmation,_reason:reason.trim()
+        _expected:quote,_confirmation:confirmation,_reason:reason.trim(),...(override?{_pin:pin}:{})
       });
       if(rpcError){setError(rpcError.message);setCalculated(null);return;}
-      onSaved();
+      if(override && data?.ok===false){setPin('');setError(({PIN_INVALID:'PIN Owner salah.',PIN_LOCKED:'PIN terkunci selama 15 menit.',PIN_NOT_SET:'PIN Owner belum dibuat.'} as Record<string,string>)[data.code]??'Verifikasi PIN gagal.');return;}
+      setPin('');onSaved();
     } catch {setError('Hasil simpan belum dapat dipastikan. Tutup dan muat ulang daftar sebelum mencoba lagi.');setCalculated(null);}
     finally{setBusy(false);}
   }
@@ -93,10 +96,10 @@ export function BookingRevisionDialog({booking, rooms, roomTypes, packages, gues
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="extra-guest-field-label">Tanggal & jam Check-in
           <PremiumDateTime type="datetime-local" aria-label="Tanggal & jam Check-in" value={time}
-            disabled={busy||windowClosed} onChange={e=>setTime(e.target.value)} className={field}/>
+            disabled={busy||(windowClosed&&!canOwnerOverride)} onChange={e=>setTime(e.target.value)} className={field}/>
         </label>
         <label className="extra-guest-field-label">Paket
-          <PremiumSelect aria-label="Paket" value={packageId} disabled={busy||windowClosed} onChange={e=>setPackageId(e.target.value)} className={field}>
+          <PremiumSelect aria-label="Paket" value={packageId} disabled={busy||(windowClosed&&!canOwnerOverride)} onChange={e=>setPackageId(e.target.value)} className={field}>
             <option value="">Pilih paket</option>
             {packages.filter(p=>p.active||p.id===booking.package_id).map(p=><option key={p.id} value={p.id} disabled={!p.active}>{p.name}</option>)}
           </PremiumSelect>
@@ -116,11 +119,11 @@ export function BookingRevisionDialog({booking, rooms, roomTypes, packages, gues
           </PremiumSelect>
         </label>
       </div>
-      {windowClosed&&<p className="transfer-room-note">Batas 2 jam perubahan jadwal/paket sudah lewat. Pindah kamar saja masih dapat dilakukan selama Booking aktif.</p>}
+      {windowClosed&&!canOwnerOverride&&<p className="transfer-room-note">Batas 2 jam perubahan jadwal/paket sudah lewat. Pindah kamar saja masih dapat dilakukan selama Booking aktif.</p>}
       <section className="extra-guest-summary space-y-2" aria-live="polite">
         <h3 className="extra-guest-payment-title">Ringkasan perubahan</h3>
         {!changed ? <p className="text-sm">Pilih jadwal, paket, atau kamar yang berbeda.</p> :
-          tooNear ? <p className="text-sm">Jam Check-in baru paling cepat {displayWib(new Date(now+BOOKING_RESCHEDULE_LEAD_MS).toISOString())} (minimal 2 jam dari sekarang). Pilih jam yang lebih lambat.</p> :
+          tooNear&&!override ? <p className="text-sm">Jam Check-in baru paling cepat {displayWib(new Date(now+BOOKING_RESCHEDULE_LEAD_MS).toISOString())} (minimal 2 jam dari sekarang). Pilih jam yang lebih lambat.</p> :
           loading ? <p className="text-sm">Memeriksa ketersediaan kamar dan tarif resmi…</p> :
           quote ? <>
             <div className="grid gap-2 sm:grid-cols-2 text-sm">
@@ -134,7 +137,7 @@ export function BookingRevisionDialog({booking, rooms, roomTypes, packages, gues
             </dl>
             {quote.new_total>quote.tariff&&<p className="text-xs">Harga dipertahankan sesuai pembayaran yang sudah diterima. Tidak ada pengembalian dana otomatis.</p>}
           </> : error ? null : <p className="text-sm">Menyiapkan rincian…</p>}
-        {error&&!tooNear&&<p className="transfer-room-note" role="alert">{error}</p>}
+        {error&&(!tooNear||override)&&<p className="transfer-room-note" role="alert">{error}</p>}
       </section>
       <label className="extra-guest-field-label">Alasan perubahan
         <textarea value={reason} disabled={busy} rows={2} maxLength={500} onChange={e=>setReason(e.target.value)} placeholder="Alasan perubahan (minimal 10 karakter)" className="extra-guest-input mt-1 w-full p-2 normal-case"/>
@@ -142,10 +145,11 @@ export function BookingRevisionDialog({booking, rooms, roomTypes, packages, gues
       <label className="extra-guest-field-label">Konfirmasi nomor transaksi
         <input value={confirmation} disabled={busy} onChange={e=>setConfirmation(e.target.value)} placeholder={booking.transaction_number} autoComplete="off" className={field}/>
       </label>
+      {override&&<section className="extra-guest-summary space-y-2"><h3 className="extra-guest-payment-title">Hak Akses Owner</h3><p className="text-sm">Perubahan melewati batas 2 jam. Verifikasi PIN Owner diperlukan.</p><label className="extra-guest-field-label">PIN Owner<input type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={pin} disabled={busy} onChange={e=>setPin(e.target.value.replace(/\D/g,''))} className={field}/></label></section>}
       <p className="transfer-room-note">Pembayaran sebelumnya tetap tercatat. Jika ada selisih, lunasi melalui alur pembayaran Booking yang berlaku.</p>
       <div className="extra-guest-footer flex justify-end gap-2">
         <Button type="button" variant="outline" disabled={busy} onClick={onClose} className="extra-guest-cancel">Batal</Button>
-        <Button type="button" disabled={!quote||busy||loading||reason.trim().length<10||confirmation!==booking.transaction_number} onClick={()=>void save()} className="extra-guest-primary">{busy?'Menyimpan…':'Simpan Perubahan'}</Button>
+        <Button type="button" disabled={!quote||busy||loading||reason.trim().length<10||confirmation!==booking.transaction_number||(override&&!/^\d{6}$/.test(pin))} onClick={()=>void save()} className="extra-guest-primary">{busy?'Menyimpan…':'Simpan Perubahan'}</Button>
       </div>
     </div>
   </div>;
