@@ -966,7 +966,7 @@ export function FormulirPemesanan({
               slotStartMs===null || selectedRoomUnavailable || selectedPackageUnavailable ||
               (!isOffer && methods.length === 0) ||
               (Boolean(offer) && !paymentVerified) ||
-              (!offer && !paketUrut.some(pack=>pack.id===packageId))}>{saving ? 'Menyimpan…' : isOffer ? 'Simpan Reservasi & Lihat Kartu' : offer ? 'Verifikasi Pembayaran & Terbitkan TRX' : mode === 'booking' ? 'Booking' : 'Check-in'}</Button></div></footer>
+              (!offer && !paketUrut.some(pack=>pack.id===packageId))}>{saving ? 'Menyimpan…' : isOffer ? 'Simpan Reservasi' : offer ? 'Verifikasi Pembayaran & Terbitkan TRX' : mode === 'booking' ? 'Booking' : 'Check-in'}</Button></div></footer>
           </form>
         )}
       </div>
