@@ -102,3 +102,9 @@ assert.match(view,/kk-team-portraits/);
 assert.match(view,/hall-of-fame-podium\.webp/);
 assert.match(view,/hall-of-fame-stage\.webp/);
 assert.match(view,/kk-record-group-title/);
+
+// Staff retain navigation but must never mount the synthetic Owner preview.
+assert.match(route,/if\(peran!=='owner'\)return[^\n]*<UnderConstruction\/>/);
+assert.ok(route.indexOf("if(peran!=='owner')return") < route.indexOf('<KinerjaKaryawanPreview/>'));
+assert.match(route,/UNDER CONSTRUCTION/);
+assert.match(route,/lazy\(\(\)=>import\(/);
