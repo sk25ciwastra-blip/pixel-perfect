@@ -34,7 +34,7 @@ function load(relative, mocks, extras) {
   const out = ts.transpileModule(content.replaceAll('import.meta.env', '__env'), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
-  const context = { exports: {}, require: name => mocks[name] ?? require(name), ...extras };
+  const context = { exports: {}, require: name => mocks[name] ?? (name==='./receipt-payment-groups.functions'?{listReceiptPaymentGroups:async({data})=>data.paymentIds.map(id=>({anchor:id,paymentIds:[id]}))}:name==='./receipt-payment-groups.server'?{resolvePaymentReceiptGroups:async(_client,ids)=>({groups:ids.map(id=>({anchor:id,paymentIds:[id]})),rows:[]})}:require(name)), ...extras };
   vm.runInNewContext(out, context);
   return context.exports;
 }
