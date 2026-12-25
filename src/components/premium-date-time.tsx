@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { DayPicker } from 'react-day-picker';
 import { id as localeId } from 'react-day-picker/locale';
@@ -48,6 +48,7 @@ function validDraft(value:string,type:Kind,min?:string,max?:string,step?:string|
 }
 export function PremiumDateTime({type,value,onChange,required,disabled,readOnly,min,max,step,className,'aria-label':label}:Props){
   const id=useId();
+  const minuteRef=useRef<HTMLInputElement>(null);
   const [open,setOpen]=useState(false);
   const [draftDate,setDraftDate]=useState('');
   const [hour,setHour]=useState('');
@@ -116,10 +117,10 @@ export function PremiumDateTime({type,value,onChange,required,disabled,readOnly,
           <div className="b25-date-preview">{draftDate?displayValue(draftDate,'date'):'Belum ada tanggal dipilih'}</div>
         </>}
         {hasTime&&<div className="b25-time-fields">
-          <label>JAM<input aria-label="Jam" inputMode="numeric" maxLength={2} value={hour}
-            onChange={event=>{setHour(event.target.value.replace(/\D/g,'').slice(0,2));setError('');}}/></label>
+          <label>JAM<input aria-label="Jam" inputMode="numeric" maxLength={2} value={hour} onFocus={event=>event.currentTarget.select()}
+            onChange={event=>{const next=event.target.value.replace(/\D/g,'').slice(0,2);setHour(next);setError('');if(next.length===2&&Number(next)<24){minuteRef.current?.focus();minuteRef.current?.select();}}}/></label>
           <span>:</span>
-          <label>MENIT<input aria-label="Menit" inputMode="numeric" maxLength={2} value={minute}
+          <label>MENIT<input ref={minuteRef} aria-label="Menit" inputMode="numeric" maxLength={2} value={minute}
             onChange={event=>{setMinute(event.target.value.replace(/\D/g,'').slice(0,2));setError('');}}/></label>
         </div>}
         {error&&<p className="b25-date-error" role="alert">{error}</p>}
