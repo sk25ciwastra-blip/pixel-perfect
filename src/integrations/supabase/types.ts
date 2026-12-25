@@ -4310,6 +4310,19 @@ export type Database = {
         }
         Returns: Json
       }
+      revise_booking_owner: {
+        Args: {
+          _confirmation?: string
+          _expected?: Json
+          _package_id: string
+          _pin?: string
+          _reason?: string
+          _room_id: string
+          _scheduled_check_in: string
+          _transaction_id: string
+        }
+        Returns: Json
+      }
       save_dashboard_turnover: {
         Args: { _bonus: number; _standard: number }
         Returns: Json
