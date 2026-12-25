@@ -59,7 +59,7 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
         const result=await rpc('quote_stay_actions',{_transaction_id:stay.id,_package_id:packageId||null,_target_room_id:roomId||null,_add_count:Number(added)});
         if(!active)return;
         if(result.error){
-          const missing=['PGRST202','42883'].includes(result.error.code??'');
+          const missing=['PGRST202','42883'].includes((result.error as {code?:string}).code??'');
           setUnavailable(missing);
           if(selected||missing)setError(missing?'Tindakan gabungan belum diaktifkan. Gunakan tindakan lama di bawah.':result.error.message);
           return;
