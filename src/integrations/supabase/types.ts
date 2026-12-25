@@ -4079,6 +4079,10 @@ export type Database = {
         Args: { _guest?: string; _id?: string; _page?: number }
         Returns: Json
       }
+      read_stay_action_receipt_batches: {
+        Args: { _transaction_id: string }
+        Returns: Json
+      }
       read_visible_finance_deposit_totals: {
         Args: Record<PropertyKey, never>
         Returns: {

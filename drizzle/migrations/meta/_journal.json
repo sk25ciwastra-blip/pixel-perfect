@@ -267,6 +267,13 @@
       "when": 1798201732007,
       "tag": "0037_booking_original_cutoff",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798208533470,
+      "tag": "0038_stay_action_receipt_batches",
+      "breakpoints": true
     }
   ]
 }
