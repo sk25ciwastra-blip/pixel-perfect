@@ -161,7 +161,7 @@ test('direct paid action is a fresh read, not a payment or conversion RPC', () =
   expect(booking).toContain('_payment_verified: paymentVerified');
 });
 test('checkout estimate uses existing package rules and verification uses saved schedule', () => {
-  expect(booking).toContain('const reservationWindow = isOffer');
+  expect(booking).toContain('const reservationWindow = (isOffer || isDirect)');
   expect(booking).toContain('packageStayWindow(selectedPackage, slotStartMs) : null');
   expect(booking).toContain('offer ? Date.parse(offer.scheduled_check_out) : reservationWindow?.endMs');
   expect(booking).toContain('Estimasi Check-out');

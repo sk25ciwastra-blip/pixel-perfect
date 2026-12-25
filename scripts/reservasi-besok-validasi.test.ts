@@ -24,7 +24,7 @@ test('valid reservation cannot be blocked by optional guest suggestions',()=>{
  expect(offer).toContain('if (!quoteDraft.checkIn)');
  expect(offer).toContain('if (!selectedRoom?.active || !selectedRoomType || !selectedPackage?.active || selectedPrice <= 0)');
  expect(offer).toContain("if (!canonicalPhone)");
- expect(offer).toContain("supabase.rpc('create_reservation_offer'");
+ expect(offer).toContain("supabase.rpc('create_reservation_offer_with_request'");
 });
 test('changing date, time, or typed guest fields clears old error',()=>{
  expect(code).toContain("setDayModeDate('');setScheduledDate(event.target.value)");

@@ -1,0 +1,32 @@
+name: B25 Direct Paid Reservation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - src/components/formulir-pemesanan.tsx
+      - src/integrations/supabase/types.ts
+      - supabase/pending/20261226_direct_paid_reservation.sql
+      - scripts/direct-paid-reservation-*
+      - scripts/fixtures/issue-140-offers-pg.mjs
+      - .github/workflows/b25-direct-paid-reservation.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reservation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: bun install --frozen-lockfile
+      - run: bun test scripts/direct-paid-reservation-contract.test.ts scripts/offer-dashboard-modal-contract.test.ts scripts/reservasi-besok-validasi.test.ts
+      - run: npm install --prefix node_modules/.issue-140-tools --no-audit --no-fund embedded-postgres@17.12.0-beta.19
+      - run: node scripts/direct-paid-reservation-pg.test.mjs && node scripts/reservation-guest-request-pg.test.mjs
+      - run: bun run build
+      - run: bunx tsc --noEmit
