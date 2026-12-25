@@ -4,12 +4,13 @@ const {readFileSync}=require('node:fs');
 const read=path=>readFileSync(path,'utf8');
 const dashboard=read('src/routes/index.tsx');
 const booking=read('src/routes/booking.tsx');
+const revision=read('src/components/booking-revision-dialog.tsx');
 const rpc=read('supabase/pending/20261203_booking_room_transfer_same_type.sql');
 const popup=read('src/components/pindah-kamar-berhasil.tsx');
 const style=read('src/components/pindah-kamar-reference.css');
 const guestStyle=read('src/components/tambah-tamu-reference.css');
 
-assert.ok(dashboard.includes('label={bookingTransferReason || "Pindah Kamar Booking"}'));
+assert.ok(dashboard.includes('label={bookingTransferReason || "Ubah Booking"}'));
 assert.ok(dashboard.includes('pindah: booking.id'), 'Dashboard sends Booking UUID to management modal');
 assert.ok(dashboard.includes('training.is_training || isCheckoutTraining'), 'Training role cannot transfer');
 assert.ok(dashboard.includes('db-booking-transfer-action'), 'Distinct button in Booking row');
@@ -17,21 +18,21 @@ assert.ok(!dashboard.includes("rpc('reassign_booking_room'"), 'Dashboard never s
 assert.ok(booking.includes('pindah?: string | undefined'), 'Input deep-link is validated as UUID');
 assert.ok(booking.includes('dashboardMoveOpened.current === bookingToMove'), 'Deep link must open only once');
 assert.ok(booking.includes('openRoomTransfer(tx.id)'), 'Deep link opens explicit modal for Booking or active stay');
-assert.ok(booking.includes("transferBooking.status === 'booking' ? 'Booking' : 'Saat Menginap'"), 'Popup distinguishes Booking from active stay');
+assert.ok(booking.includes('Pindah Kamar Saat Menginap') && booking.includes('<BookingRevisionDialog'), 'Popup distinguishes Booking from active stay');
 assert.ok(booking.includes('eligibleTransferRooms(transferBooking, rooms.rows, transactions.rows, sekarang)'), 'READY rooms and schedule preflight across room types');
 assert.ok(booking.includes('roomTransferQuote({'), 'Owner fee matrix is quoted from official tariff catalog');
 assert.ok(booking.includes("const packagePrices = useTable('package_room_type_prices')"), 'Never guess room tariff');
 assert.ok(booking.includes('!isTraining'), 'Training excluded from local transfer');
 assert.ok(booking.includes('transferConfirmation !== transferBooking.transaction_number'), 'Require exact ID confirmation');
 assert.ok(booking.includes('transferReason.trim().length < 10'), 'Reason required');
-assert.ok(booking.includes("rpc('reassign_booking_room'"), 'Write uses only audited RPC');
+assert.ok(!booking.includes("rpc('reassign_booking_room'") && revision.includes("rpc('revise_booking'"), 'Booking uses unified audited RPC');
 assert.ok(booking.includes('transactions.refresh(), rooms.refresh(), payments.refresh()'), 'Reload room assignment, invoice and payments after success');
 assert.ok(!booking.includes('update({room_id:'), 'No raw client-side room mutation');
-assert.ok(booking.includes('Pindah Kamar</button>')||booking.includes('Pindah Kamar\n'), 'Booking list exposes action');
+assert.ok(booking.includes('Ubah Booking</button>'), 'Booking list exposes action');
 assert.ok(booking.includes('disabled={transferBusy || rooms.loading || transactions.loading || packagePrices.loading}'), 'Loading catalog blocks unsafe target selection');
-assert.ok(booking.includes("rpc('transfer_room_with_charge'"), 'Paid and CHECK-IN transfer uses atomic RPC');
+assert.ok(booking.includes("rpc('transfer_room_with_charge'"), 'CHECK-IN transfer still uses atomic RPC');
 assert.ok(dashboard.includes('db-room-stay-transfer-action'), 'Occupied room exposes transfer action');
-assert.ok(booking.includes('Pindah Kamar Sebelum Check-in'), 'Check-in popup allows pre-arrival room transfer');
+assert.ok(booking.includes('Ubah Booking Sebelum Check-in'), 'Check-in popup allows pre-arrival room transfer');
 assert.ok(booking.includes('transferSecondMethod'), 'Paid move supports two payment methods');
 assert.ok(booking.includes('transferRequestKey'), 'Paid move has stable retry idempotency');
 assert.ok(!dashboard.includes("rpc('transfer_room_with_charge'"), 'Dashboard only navigates, never writes money');
@@ -94,4 +95,4 @@ assert.ok(booking.includes('Promise.allSettled([transactions.refresh(), rooms.re
   'Post-commit readback failure cannot trigger another paid transfer or false failure');
 assert.ok(!popup.includes("rpc('transfer_room_with_charge'") && !popup.includes("rpc('reassign_booking_room'"),
   'Success popup never writes a second transfer or charge');
-console.log('PASS: legacy free same-type Booking RPC remains guarded; new paid/active-stay UI calls separate atomic RPC');
+console.log('PASS: Booking revision has separate audited path; active-stay transfer remains unchanged');

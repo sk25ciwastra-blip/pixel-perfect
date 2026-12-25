@@ -1142,7 +1142,7 @@ function Ringkasan() {
                         // Route the Booking action to its existing settlement/check-in modal.
                         // The room must be READY after Housekeeping; never treat this as walk-in.
                         // A dirty booked room may be changed to another READY room of
-                        // the SAME type before Check-in, without changing the price.
+                        // the selected type before Check-in, using the unified Booking revision.
                         const bookingTransferReason = !terisi && booking
                           ? training.is_training || isCheckoutTraining || !['owner','receptionist','supervisor'].includes(posisiKode ?? '')
                               ? "Role ini tidak memiliki akses Pindah Kamar."
@@ -1256,7 +1256,7 @@ function Ringkasan() {
                                     onSuccess={refreshSemua}
                                   />
                                   {!terisi && booking && <IkonAksi
-                                    label={bookingTransferReason || "Pindah Kamar Booking"}
+                                    label={bookingTransferReason || "Ubah Booking"}
                                     disabled={Boolean(bookingTransferReason)}
                                     kelas="db-booking-transfer-action text-gold-krem"
                                     onClick={() => void navigate({ to: "/booking", search: { bagian: "semua", pindah: booking.id } })}

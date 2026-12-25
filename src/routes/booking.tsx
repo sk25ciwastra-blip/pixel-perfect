@@ -31,13 +31,13 @@ import {
   type CombinedPaymentComponent,
 } from '@/lib/combined-payments';
 import { featureFlags } from '@/lib/feature-flags';
-import { isBookingRescheduleWindowClosed, isNewBookingCheckInTooNear } from '@/lib/booking-reschedule-window';
 import { eligibleTransferRooms, roomTransferQuote, type RoomPricingGroup } from '@/lib/room-transfer-pricing';
 import { choosePaymentMethods, amountAfterPaymentSwitch } from '@/lib/payment-method-choice';
 import { usePaymentConfirmation } from '@/lib/use-payment-confirmation';
 import { DialogCheckInBerhasil } from '@/components/konfirmasi-pembayaran';
 import { rincianPembayaranBooking } from '@/lib/booking-payment-breakdown';
 import { summarizeTransactionPayments, totalVisibleTransactionPayments } from '@/lib/transaksi-payment-summary';
+import { BookingRevisionDialog } from '@/components/booking-revision-dialog';
 import { OwnerBookingHistoricalCorrection } from '@/components/owner-booking-historical-correction';
 import { ManualWhatsAppReminders } from '@/components/pengingat-whatsapp-manual';
 
@@ -126,6 +126,7 @@ function Halaman() {
   const [selectedBookingId, setSelectedBookingId] = useState('');
   const dashboardCheckInOpened = useRef<string | null>(null);
   const dashboardMoveOpened = useRef<string | null>(null);
+  const [revisionBookingId, setRevisionBookingId] = useState('');
   const [transferBookingId, setTransferBookingId] = useState('');
   const [transferTargetRoomId, setTransferTargetRoomId] = useState('');
   const [transferConfirmation, setTransferConfirmation] = useState('');
@@ -148,11 +149,9 @@ const [detailBookingId, setDetailBookingId] = useState('');
   const [message, setMessage] = useState('');
   const [adminBookingId, setAdminBookingId] = useState('');
   const [historicalBookingId, setHistoricalBookingId] = useState('');
-  const [adminAction, setAdminAction] = useState<'cancel' | 'reschedule'>('cancel');
   const [adminConfirmation, setAdminConfirmation] = useState('');
   const [adminReason, setAdminReason] = useState('');
   const [adminFutureAcknowledged, setAdminFutureAcknowledged] = useState(false);
-  const [adminNewCheckIn, setAdminNewCheckIn] = useState('');
   const [adminBusy, setAdminBusy] = useState(false);
   const [adminError, setAdminError] = useState('');
   const [adminResult, setAdminResult] = useState('');
@@ -175,8 +174,9 @@ const {
   // UI-only quote. The locked server RPC recalculates the official charge.
   const canTransferBooking = !readOnly && !isTraining
     && ['owner', 'receptionist', 'supervisor'].includes(posisiKode ?? '');
-  const transferBooking = transactions.rows.find(tx => tx.id === transferBookingId
-    && (tx.status === 'booking' || tx.status === 'check_in'));
+  const revisionBooking = transactions.rows.find(tx => tx.id === revisionBookingId && tx.status === 'booking');
+  const revisionCatalogReady = !rooms.loading && !roomTypes.loading && !packages.loading && !rooms.error && !roomTypes.error && !packages.error;
+  const transferBooking = transactions.rows.find(tx => tx.id === transferBookingId && tx.status === 'check_in');
   const transferSourceRoom = rooms.rows.find(room => room.id === transferBooking?.room_id);
   const transferTargetRoom = rooms.rows.find(room => room.id === transferTargetRoomId);
   const transferOptions = useMemo(
@@ -218,19 +218,15 @@ const {
   const adminBooking = transactions.rows.find((item) => item.id === adminBookingId && item.status === 'booking');
   const adminBookingIsFuture = Boolean(adminBooking?.scheduled_check_in &&
     Date.parse(adminBooking.scheduled_check_in) > sekarang);
-  // UX preflight mirrors the authoritative server cutoff; the RPC rechecks at write time.
-  const adminRescheduleWindowClosed = isBookingRescheduleWindowClosed(adminBooking?.scheduled_check_in, sekarang);
 
   function openAdminBooking(transactionId: string) {
     if (!canManageBooking || adminBusy) return;
     const booking = transactions.rows.find((item) => item.id === transactionId && item.status === 'booking');
     if (!booking) return;
     setAdminBookingId(transactionId);
-    setAdminAction('cancel');
     setAdminConfirmation('');
     setAdminReason('');
     setAdminFutureAcknowledged(false);
-    setAdminNewCheckIn('');
     setAdminError('');
   }
 
@@ -250,43 +246,18 @@ const {
       setAdminError('Alasan wajib antara 10 sampai 500 karakter.');
       return;
     }
-    if (adminAction === 'cancel' && adminBookingIsFuture && !adminFutureAcknowledged) {
+    if (adminBookingIsFuture && !adminFutureAcknowledged) {
       setAdminError('Booking masa depan memerlukan konfirmasi khusus Owner.');
       return;
     }
-    let proposedTime: string | undefined;
-    if (adminAction === 'reschedule') {
-      // Always use a fresh clock before the RPC; never trust stale timer or disabled button.
-      if (isBookingRescheduleWindowClosed(adminBooking.scheduled_check_in, Date.now())) {
-        setAdminError('Batas perubahan jadwal sudah lewat: maksimal 2 jam sebelum Check-in lama.');
-        return;
-      }
-      const candidate = new Date(adminNewCheckIn + '+07:00');
-      if (!adminNewCheckIn || !Number.isFinite(candidate.getTime())) {
-        setAdminError('Isi tanggal dan jam baru dalam WIB.');
-        return;
-      }
-      if (isNewBookingCheckInTooNear(candidate.getTime(), Date.now())) {
-        setAdminError('Jadwal baru harus minimal 2 jam dari waktu sekarang.');
-        return;
-      }
-      proposedTime = candidate.toISOString();
-    }
     setAdminBusy(true);
     setAdminError('');
-    const { data, error } = adminAction === 'cancel'
-      ? await rpc('cancel_booking_owner', {
-          _transaction_id: adminBooking.id,
-          _confirmation: adminConfirmation,
-          _reason: adminReason.trim(),
-          _ack_future: adminFutureAcknowledged,
-        })
-      : await rpc('reschedule_booking_owner', {
-          _transaction_id: adminBooking.id,
-          _confirmation: adminConfirmation,
-          _new_scheduled_check_in: proposedTime,
-          _reason: adminReason.trim(),
-        });
+    const { data, error } = await rpc('cancel_booking_owner', {
+      _transaction_id: adminBooking.id,
+      _confirmation: adminConfirmation,
+      _reason: adminReason.trim(),
+      _ack_future: adminFutureAcknowledged,
+    });
     if (error) {
       setAdminError(error.message);
       setAdminBusy(false);
@@ -296,11 +267,7 @@ const {
       await Promise.all([transactions.refresh(), payments.refresh(), rooms.refresh()]);
       setAdminResult(data === 'ALREADY_CANCELLED'
         ? 'Booking sebelumnya sudah dibatalkan. Tidak ada perubahan keuangan.'
-        : data === 'NO_CHANGE'
-          ? 'Jadwal Booking tidak berubah.'
-          : adminAction === 'cancel'
-            ? 'Booking dibatalkan secara administratif. DP/pelunasan dan riwayat keuangan tetap tersimpan.'
-            : 'Jadwal Booking berhasil diubah dan dicatat dalam audit.');
+        : 'Booking dibatalkan secara administratif. DP/pelunasan dan riwayat keuangan tetap tersimpan.');
       setAdminBookingId('');
     } catch (refreshError) {
       setAdminError(refreshError instanceof Error ? refreshError.message : 'Perubahan tersimpan, tetapi pembaruan daftar gagal.');
@@ -330,6 +297,11 @@ const {
       && (!tx.scheduled_check_in || !tx.scheduled_check_out || Date.parse(tx.scheduled_check_out) <= Date.now()))
       || (tx.status === 'check_in' && (!tx.ends_at || Date.parse(tx.ends_at) <= Date.now()))) return;
     setTransferSuccess(null);
+    if (tx.status === 'booking') {
+      if (!revisionCatalogReady) return;
+      setRevisionBookingId(tx.id);
+      return;
+    }
     setTransferBookingId(tx.id);
     setTransferTargetRoomId('');
     setTransferConfirmation('');
@@ -381,21 +353,14 @@ const {
     setTransferError('');
     const oldRoom = transferSourceRoom?.room_number ?? '—';
     try {
-      // Legacy same-type, no-fee Booking may continue on its audited RPC.
-      const legacy = transferBooking.status === 'booking' && fee === 0
-        && transferSourceRoom?.room_type_id === destination.room_type_id;
-      const {data,error} = legacy
-        ? await rpc('reassign_booking_room', {
-          _transaction_id: transferBooking.id, _target_room_id: transferTargetRoomId,
-          _confirmation: transferConfirmation, _reason: transferReason.trim(),
-        })
-        : await rpc('transfer_room_with_charge', {
-          _transaction_id: transferBooking.id, _target_room_id: transferTargetRoomId,
-          _confirmation: transferConfirmation, _reason: transferReason.trim(),
-          _expected_charge: fee, _payments: paymentsToRecord,
-          _session_id: fee > 0 ? paymentSessionId : null,
-          _request_idempotency_key: transferRequestKey,
-        });
+      // Only in-stay moves use the existing charge-and-payment action.
+      const {data,error} = await rpc('transfer_room_with_charge', {
+        _transaction_id: transferBooking.id, _target_room_id: transferTargetRoomId,
+        _confirmation: transferConfirmation, _reason: transferReason.trim(),
+        _expected_charge: fee, _payments: paymentsToRecord,
+        _session_id: fee > 0 ? paymentSessionId : null,
+        _request_idempotency_key: transferRequestKey,
+      });
       if (error) {
         setTransferError(error.message);
         if (error.message.includes('biaya telah berubah')) void packagePrices.refresh();
@@ -413,7 +378,7 @@ const {
         sourceRoomNumber: oldRoom,
         destinationRoomNumber: destination.room_number,
         charge: fee,
-        mode: transferBooking.status === 'booking' ? 'booking' : 'check_in',
+        mode: 'check_in',
       });
       const updated = await Promise.allSettled([transactions.refresh(), rooms.refresh(), payments.refresh()]);
       if (updated.some(result => result.status === 'rejected')) {
@@ -433,11 +398,11 @@ const {
         || rooms.loading || rooms.error || dashboardMoveOpened.current === bookingToMove) return;
     const tx = transactions.rows.find(item => item.id === bookingToMove
       && (item.status === 'booking' || item.status === 'check_in'));
-    if (!tx) return;
+    if (!tx || (tx.status === 'booking' && !revisionCatalogReady)) return;
     dashboardMoveOpened.current = bookingToMove;
     openRoomTransfer(tx.id);
   }, [bookingToMove, canTransferBooking, transactions.loading, transactions.error,
-      transactions.rows, rooms.loading, rooms.error, openRoomTransfer]);
+      transactions.rows, rooms.loading, rooms.error, revisionCatalogReady, openRoomTransfer]);
 
   function openCheckIn(transactionId: string) {
     const transaction = transactions.rows.find(
@@ -805,17 +770,17 @@ function judulTanggal(value: string) {
                       <button type="button" className="bk-action bk-action-whatsapp" title="Hubungi melalui WhatsApp"
                         aria-label={'Hubungi ' + booking.transaction_number} disabled={!whatsAppReservationRecipient(guest?.phone ?? '')} onClick={hubungi}><Phone className="size-4" aria-hidden="true"/>WhatsApp</button>
                       <button type="button" className="bk-action bk-action-transfer"
-                        disabled={!canTransferBooking || rooms.loading || Boolean(rooms.error) || arrival.kind === 'action' || arrival.kind === 'verify'}
-                        title={canTransferBooking ? 'Pindahkan Booking ke kamar READY bertipe sama' : 'Akses pindah kamar tidak tersedia'}
-                        onClick={() => openRoomTransfer(booking.id)}><ArrowLeftRight className="size-4" aria-hidden="true"/>Pindah Kamar</button>
+                        disabled={!canTransferBooking || !revisionCatalogReady || arrival.kind === 'action' || arrival.kind === 'verify'}
+                        title={canTransferBooking ? 'Ubah tanggal, jam, kamar, tipe atau paket Booking' : 'Akses perubahan Booking tidak tersedia'}
+                        onClick={() => openRoomTransfer(booking.id)}><CalendarDays className="size-4" aria-hidden="true"/>Ubah Booking</button>
                       {arrival.kind !== 'action' && arrival.kind !== 'verify' && <button type="button" className="bk-action bk-action-checkin"
                         disabled={payments.loading || Boolean(payments.error)}
                         title={payments.error ? 'Pembayaran belum dapat diverifikasi' : payments.loading ? 'Memverifikasi pembayaran' : 'Check-in Booking'}
                         onClick={() => openCheckIn(booking.id)}><Circle className="size-3" aria-hidden="true"/>Check-in</button>}
                     </>}
-                    {canManageBooking && booking.status === 'booking' && <button type="button" className="bk-action bk-action-manage" title="Kelola Booking"
-                      aria-label={'Kelola Booking ' + booking.transaction_number}
-                      onClick={() => openAdminBooking(booking.id)}><Settings2 className="size-4" aria-hidden="true"/>Kelola</button>}
+                    {canManageBooking && booking.status === 'booking' && <button type="button" className="bk-action bk-action-manage" title="Batalkan Booking"
+                      aria-label={'Batalkan Booking ' + booking.transaction_number}
+                      onClick={() => openAdminBooking(booking.id)}><Settings2 className="size-4" aria-hidden="true"/>Batalkan</button>}
                     {canManageBooking && booking.status === 'booking' && booking.scheduled_check_out && Date.parse(booking.scheduled_check_out) <= sekarang && <button type="button" className="bk-action bk-action-historical"
                       title="Koreksi historis hanya jika tamu benar-benar sudah Check-out"
                       onClick={() => setHistoricalBookingId(booking.id)}><History className="size-4" aria-hidden="true"/>Selesaikan Historis</button>}
@@ -972,6 +937,19 @@ function judulTanggal(value: string) {
       </section>}
       </div>
 
+      {revisionBooking && canTransferBooking && revisionCatalogReady && (
+        <BookingRevisionDialog key={revisionBooking.id} booking={revisionBooking}
+          guestName={guests.rows.find(g=>g.id===revisionBooking.guest_id)?.full_name ?? 'Tamu'}
+          rooms={rooms.rows} roomTypes={roomTypes.rows} packages={packages.rows} now={sekarang}
+          onClose={()=>setRevisionBookingId('')}
+          onSaved={()=>{
+            setRevisionBookingId('');
+            setAdminResult('Booking berhasil diubah. Pembayaran sebelumnya tetap tercatat.');
+            void Promise.allSettled([transactions.refresh(), rooms.refresh(), payments.refresh()]).then(results=>{
+              if(results.some(r=>r.status==='rejected'))setAdminResult('Booking berhasil diubah. Muat ulang daftar untuk melihat pembaruan.');
+            });
+          }}/>
+      )}
       {transferBooking && canTransferBooking && (
         <div className="fixed inset-0 z-[75] grid place-items-center bg-navy-deep/80 p-4 backdrop-blur-sm">
           <div role="dialog" aria-modal="true" aria-label="Pindah Kamar"
@@ -979,14 +957,14 @@ function judulTanggal(value: string) {
             style={{maxHeight:'90dvh'}}>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="extra-guest-heading">Pindah Kamar {transferBooking.status === 'booking' ? 'Booking' : 'Saat Menginap'}</h2>
+                <h2 className="extra-guest-heading">Pindah Kamar Saat Menginap</h2>
                 <p className="extra-guest-subtitle">{transferBooking.transaction_number} · Kamar {transferSourceRoom?.room_number ?? '—'}</p>
               </div>
               
             </div>
             <p className="transfer-room-note">
               Tujuan wajib READY dan bebas bentrok. Tarif dihitung dari paket dan kategori hari transaksi.
-              Kamar serta pembayaran lama tidak dihapus. {transferBooking.status === 'booking' ? 'Biaya mengikuti aturan sebelum Check-in.' : 'Kamar asal menjadi kotor untuk Housekeeping setelah pindah berhasil.'}
+              Kamar serta pembayaran lama tidak dihapus. Kamar asal menjadi kotor untuk Housekeeping setelah pindah berhasil.
             </p>
             <label className="extra-guest-field-label">Kamar tujuan
               <PremiumSelect aria-label="Kamar tujuan" value={transferTargetRoomId} className="extra-guest-input mt-1 h-11 px-3 normal-case"
@@ -1094,39 +1072,15 @@ function judulTanggal(value: string) {
               <h2 className="text-lg font-bold">Kelola Booking</h2>
               <p className="text-sm text-muted-foreground">Khusus Owner · {adminBooking.transaction_number}</p>
             </div>
-            <fieldset className="grid grid-cols-2 gap-2" disabled={adminBusy}>
-              <label className="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm">
-                <input type="radio" name="booking-owner-action" checked={adminAction === 'cancel'} onChange={() => {setAdminAction('cancel');setAdminError('');}} />
-                Batalkan Booking
-              </label>
-              <label className="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm">
-                <input type="radio" name="booking-owner-action" checked={adminAction === 'reschedule'} onChange={() => {setAdminAction('reschedule');setAdminError('');}} />
-                Ubah Jadwal
-              </label>
-            </fieldset>
-            {adminAction === 'cancel' ? (
-              <div className="rounded-lg border border-amber-500/30 bg-white p-3 text-sm">
-                <strong>Pembatalan administratif saja.</strong> Pembayaran Booking tidak dikembalikan, dan struk, komisi serta catatan kas tetap tersimpan.
-                {adminBookingIsFuture && (
-                  <label className="mt-3 flex cursor-pointer items-start gap-2">
-                    <input type="checkbox" checked={adminFutureAcknowledged} disabled={adminBusy} onChange={(e) => setAdminFutureAcknowledged(e.target.checked)} className="mt-1" />
-                    Saya sebagai Owner menyetujui pembatalan Booking masa depan ini.
-                  </label>
-                )}
-              </div>
-            ) : (
-              <label className="block text-sm">
-                Jadwal Check-in baru (WIB)
-                <PremiumDateTime aria-label="Jadwal Check-in baru (WIB)" type="datetime-local" value={adminNewCheckIn} disabled={adminBusy} onChange={(e) => setAdminNewCheckIn(e.target.value)}
-                  className="mt-1 block h-11 w-full rounded-lg border border-foreground/20 bg-white px-3" />
-                <span className="mt-1 block text-xs text-muted-foreground">Konfirmasi paling lambat 2 jam sebelum jadwal lama. Jadwal baru dihitung otomatis menurut paket; perubahan harga Weekday/Weekend akan ditolak.</span>
-                {adminRescheduleWindowClosed && (
-                  <span role="alert" className="mt-2 block text-xs font-semibold text-red-700">
-                    Batas perubahan jadwal Booking ini sudah lewat. Jadwal tidak dapat diubah.
-                  </span>
-                )}
-              </label>
-            )}
+            <div className="rounded-lg border border-amber-500/30 bg-white p-3 text-sm">
+              <strong>Pembatalan administratif saja.</strong> Pembayaran Booking tidak dikembalikan, dan struk, komisi serta catatan kas tetap tersimpan.
+              {adminBookingIsFuture && (
+                <label className="mt-3 flex cursor-pointer items-start gap-2">
+                  <input type="checkbox" checked={adminFutureAcknowledged} disabled={adminBusy} onChange={(e) => setAdminFutureAcknowledged(e.target.checked)} className="mt-1" />
+                  Saya sebagai Owner menyetujui pembatalan Booking masa depan ini.
+                </label>
+              )}
+            </div>
             <label className="block text-sm">
               Alasan Owner (10–500 karakter)
               <textarea value={adminReason} disabled={adminBusy} maxLength={500} rows={3} onChange={(e) => setAdminReason(e.target.value)}
@@ -1141,9 +1095,9 @@ function judulTanggal(value: string) {
             {adminError && <p role="alert" className="text-sm font-medium text-red-700">{adminError}</p>}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" disabled={adminBusy} onClick={closeAdminBooking}>Tutup tanpa perubahan</Button>
-              <Button type="button" disabled={adminBusy || adminConfirmation !== adminBooking.transaction_number || adminReason.trim().length < 10 || (adminAction === 'cancel' && adminBookingIsFuture && !adminFutureAcknowledged) || (adminAction === 'reschedule' && adminRescheduleWindowClosed)}
+              <Button type="button" disabled={adminBusy || adminConfirmation !== adminBooking.transaction_number || adminReason.trim().length < 10 || (adminBookingIsFuture && !adminFutureAcknowledged)}
                 onClick={() => void applyAdminBooking()}>
-                {adminBusy ? 'Memproses…' : adminAction === 'cancel' ? 'Batalkan Booking' : 'Simpan Jadwal'}
+                {adminBusy ? 'Memproses…' : 'Batalkan Booking'}
               </Button>
             </div>
           </div>
@@ -1204,9 +1158,9 @@ function judulTanggal(value: string) {
             </dl>
 
             {canTransferBooking && (
-              <Button type="button" variant="outline" className="mt-3 w-full" disabled={busy}
+              <Button type="button" variant="outline" className="mt-3 w-full" disabled={busy || !revisionCatalogReady}
                 onClick={() => { closeCheckIn(); openRoomTransfer(selectedBooking.id); }}>
-                <ArrowLeftRight className="mr-2 size-4" /> Pindah Kamar Sebelum Check-in
+                <ArrowLeftRight className="mr-2 size-4" /> Ubah Booking Sebelum Check-in
               </Button>
             )}
             <p className="mt-2 text-xs text-muted-foreground">

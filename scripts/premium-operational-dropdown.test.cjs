@@ -16,6 +16,7 @@ const expected = {
   'src/components/formulir-pemesanan.tsx':3,
   'src/routes/index.tsx':1,
   'src/routes/booking.tsx':4,
+  'src/components/booking-revision-dialog.tsx':3,
   'src/components/finance-expense-mutation.tsx':2,
   'src/components/checkout-time-resolution.tsx':1,
 };
@@ -25,4 +26,4 @@ for (const [path,count] of Object.entries(expected)) {
   assert.equal((source.match(/<\/PremiumSelect>/g)||[]).length,count,path);
   assert.ok(!/<select\s/.test(source), path + ' native dropdown still exposed');
 }
-console.log('PASS: 11 operational dropdown call sites use shared component and validation proxy');
+console.log('PASS: 14 operational dropdown call sites use shared component and validation proxy');
