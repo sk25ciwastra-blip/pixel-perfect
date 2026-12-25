@@ -172,8 +172,10 @@
   .hk-v2-section { padding: 12px; }
   .hk-v2-rooms { display: flex; flex-direction: column; }
   .hk-v2-room-card:nth-child(odd) { border-right: none; }
-  .hk-v2-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 5px; }
-  .hk-v2-tabs a { flex-shrink: 0; }
+  .hk-v2-tabs { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 7px; overflow: visible; padding-bottom: 5px; }
+  .hk-v2-tabs a { grid-column: span 2; min-width: 0; justify-content: center; padding: 7px 4px; font-size: 12px; gap: 5px; }
+  .hk-v2-tabs a:nth-child(n+4) { grid-column: span 3; }
+  .hk-v2-tabs a svg { flex-shrink: 0; }
 }
 @media (max-width: 600px) {
   .hk-v2-section-head h2 { font-size: 19px; }
