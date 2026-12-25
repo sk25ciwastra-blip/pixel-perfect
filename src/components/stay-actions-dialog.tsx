@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { CheckCircle2, FileText } from 'lucide-react';
+import { ReceiptPaymentsButton } from '@/components/receipt-actions';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { PremiumSelect } from '@/components/premium-select';
@@ -50,7 +52,9 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
   const [unavailable,setUnavailable]=useState(false);
   const [busy,setBusy]=useState(false);
   const [attempt,setAttempt]=useState<Record<string,unknown>|null>(null);
-  const [saved,setSaved]=useState<Quote|null>(null);
+  const [saved,setSaved]=useState<SavedQuote|null>(null);
+  const [proofBusy,setProofBusy]=useState(false);
+  const [proofMessage,setProofMessage]=useState('');
   const submitting=useRef(false);
   const selected=Boolean(packageId||roomId||Number(added));
   const allowExtra=typeof window!=='undefined'&&extraGuestAktif(window.location.hostname);
@@ -104,14 +108,36 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
     }catch{setError('Koneksi terputus. Jangan bayar ulang; coba konfirmasi permintaan yang sama.');}
     finally{submitting.current=false;setBusy(false);}
   }
+  async function downloadProof(){
+    if(!saved||proofBusy)return;
+    setProofBusy(true);setProofMessage('');
+    try{
+      const {downloadStayActionsProof}=await import('@/lib/stay-actions-proof');
+      await downloadStayActionsProof(stay.id,stay.transaction_number,saved);
+      setProofMessage('PDF A5 disiapkan. Periksa folder unduhan.');
+    }catch(e){setProofMessage(e instanceof Error?e.message:'PDF belum tersedia. Pembayaran tidak perlu diulang.');}
+    finally{setProofBusy(false);}
+  }
+  const proofIds=saved?.payment_ids.filter((id):id is string=>typeof id==='string'&&/^[0-9a-f-]{36}$/i.test(id))??[];
   const locked=Boolean(attempt)||busy;
   return <Dialog open onOpenChange={open=>{if(!open&&!busy&&!attempt)onClose();}}>
     <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
       <DialogHeader><DialogTitle>{saved?'Tindakan Menginap Berhasil':'Tindakan Menginap'}</DialogTitle><DialogDescription>{stay.transaction_number} · {guestName} · {roomName}</DialogDescription></DialogHeader>
       {saved?<div className="space-y-3">
+        <CheckCircle2 className="mx-auto size-12 text-green-600" aria-hidden="true"/>
+        {roomId&&<p>Pindah kamar: {roomName} → {rooms.find(r=>r.id===roomId)?.room_number??'Kamar tujuan'} · {rupiah(saved.move_fee)}</p>}
+        {packageId&&<p>Extend: {packages.find(p=>p.id===packageId)?.name} · {rupiah(saved.extend_fee)}</p>}
+        {Number(added)>0&&<p>Tambah tamu: {added} · {rupiah(saved.guest_fee)}</p>}
+        <p>Check-out sebelumnya: {tanggalWaktuKamarWib(saved.old_deadline)}</p>
+        <p>Check-out terbaru: {tanggalWaktuKamarWib(saved.new_deadline)}</p>
         <p className="font-semibold">Total tambahan: {rupiah(saved.total)}</p>
-        <p>Check-out: {tanggalWaktuKamarWib(saved.new_deadline)}</p>
-        <p className="text-sm">Perubahan sudah dicatat. Buka detail transaksi untuk memeriksa pembayaran dan bukti yang tersedia.</p>
+        {saved.total>0&&<p>Metode pembayaran: {first}{second?' + '+second:''}</p>}
+        {saved.total>0&&<div className="flex flex-wrap gap-2">
+          <Button variant="outline" disabled={proofBusy} onClick={()=>void downloadProof()}><FileText className="size-4"/>{proofBusy?'Menyiapkan…':'Unduh PDF A5'}</Button>
+          {proofIds.length===1&&saved.payment_ids.length===1?<ReceiptPaymentsButton paymentIds={proofIds} label="Cetak Struk 58 mm"/>:<p className="text-sm">Cetak gabungan POS58 belum tersedia. Gunakan PDF A5; jangan ulangi pembayaran.</p>}
+        </div>}
+        {saved.total===0&&<p className="text-sm">Tidak ada pembayaran tambahan baru.</p>}
+        {proofMessage&&<p role="status" className="text-sm">{proofMessage}</p>}
         <DialogFooter><Button variant="outline" onClick={onDetail}>Lihat Detail</Button><Button onClick={onClose}>Selesai</Button></DialogFooter>
       </div>:<>
         <div className="grid gap-4 sm:grid-cols-2">
