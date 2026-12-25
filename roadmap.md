@@ -332,3 +332,9 @@
 - [x] Bound shared reads and distinguish Dashboard loading/error from real empty.
 - [x] Run isolated regressions and production build; platform typecheck/build OK. Native authorized preview restoration attempted.
 - [ ] Confirm original Owner-reported loading issue in an authenticated browser: native restored session redirects to /auth, so exact runtime cause and authenticated UAT remain blocked.
+
+## Hotfix operasional — 25 Desember 2026
+- [x] BTRDTRX-000397: Cash → QRIS Rp180.000, satu pembayaran; komisi/identitas tetap. Audit administratif dan struk tersimpan dikoreksi atomik. Sesi masih OPEN saat koreksi; FINAL kemudian menyimpan Cash Rp1.065.000 konsisten.
+- [x] Domain utama app.baturaden25.com ditambahkan ke persetujuan alamat Tambah Tamu yang sama dengan hostname terbit lama; izin dan biaya server tetap. Tes alamat 6 PASS, biaya 6 PASS, kontrak Tambah Tamu PASS, integrasi operasional terisolasi 20 PASS; platform build OK. Commit kode e912391.
+- [ ] UAT popup Tambah Tamu pada sesi berwenang (mandiri/gabungan): persiapan sesi browser ditolak; tidak dicoba lagi dan tidak membuat transaksi uji LIVE.
+- [ ] Publish hotfix: menunggu persetujuan Owner; tidak dilakukan.
