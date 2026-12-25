@@ -12,6 +12,12 @@ import { tanggalWaktuKamarWib } from '@/lib/room-status-time';
 type Method = 'Cash' | 'QRIS' | 'Transfer';
 type Stay = { id:string; transaction_number:string; room_id:string; guest_count:number; status:string; ends_at:string|null; demo_archived_at?:string|null };
 type Quote = { old_deadline:string; new_deadline:string; move_fee:number; extend_fee:number; guest_fee:number; total:number; guest_count:number };
+type SavedQuote = Quote & { payment_ids: unknown[]; request_id: string };
+function validSavedQuote(value: unknown): value is SavedQuote {
+  if (!validQuote(value)) return false;
+  const result = value as Partial<SavedQuote>;
+  return Array.isArray(result.payment_ids) && typeof result.request_id === 'string';
+}
 type Props = {
   stay:Stay; guestName:string; roomName:string;
   rooms:Array<{id:string; room_number:string; room_type_id:string; active:boolean; status:string}>;
@@ -91,7 +97,7 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
         setError(result.error.message+' — Periksa detail jika hasil belum pasti. Ulangi hanya dengan permintaan yang sama.');
         return;
       }
-      if(!validQuote(result.data)||!Array.isArray(result.data.payment_ids)||result.data.request_id!==args._request_id){
+      if(!validSavedQuote(result.data)||result.data.request_id!==args['_request_id']){
         setError('Hasil belum dapat dipastikan. Periksa Detail Transaksi; jangan mencatat pembayaran baru.');return;
       }
       setSaved(result.data); void onSaved();
@@ -113,22 +119,22 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
             <h3 className="font-bold">Rincian Menginap</h3>
             <p className="text-sm">Check-out saat ini: {tanggalWaktuKamarWib(stay.ends_at)}</p>
             <label className="block text-sm font-semibold">Extend
-              <PremiumSelect value={packageId} disabled={locked||unavailable} onChange={e=>setPackageId(e.target.value)}>
+              <PremiumSelect aria-label="Extend" value={packageId} disabled={locked||unavailable} onChange={e=>setPackageId(e.target.value)}>
                 <option value="">Tidak diperpanjang</option>{packages.filter(p=>p.active&&p.duration_minutes>0&&['duration','duration_midnight_cap'].includes(p.time_mode??'')).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
               </PremiumSelect>
             </label>
             <label className="block text-sm font-semibold">Tipe kamar tujuan
-              <PremiumSelect value={typeId} disabled={locked||unavailable} onChange={e=>{setTypeId(e.target.value);setRoomId('');}}>
+              <PremiumSelect aria-label="Tipe kamar tujuan" value={typeId} disabled={locked||unavailable} onChange={e=>{setTypeId(e.target.value);setRoomId('');}}>
                 <option value="">Semua tipe</option>{roomTypes.filter(t=>t.active).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
               </PremiumSelect>
             </label>
             <label className="block text-sm font-semibold">No. Kamar tujuan
-              <PremiumSelect value={roomId} disabled={locked||unavailable} onChange={e=>setRoomId(e.target.value)}>
+              <PremiumSelect aria-label="No. Kamar tujuan" value={roomId} disabled={locked||unavailable} onChange={e=>setRoomId(e.target.value)}>
                 <option value="">Tetap di kamar sekarang</option>{roomOptions.map(r=><option key={r.id} value={r.id}>{r.room_number} — {roomTypes.find(t=>t.id===r.room_type_id)?.name}</option>)}
               </PremiumSelect>
             </label>
             <label className="block text-sm font-semibold">Tambah tamu ({stay.guest_count} saat ini)
-              <PremiumSelect value={added} disabled={locked||unavailable||!allowExtra} onChange={e=>setAdded(e.target.value)}>
+              <PremiumSelect aria-label="Tambah tamu" value={added} disabled={locked||unavailable||!allowExtra} onChange={e=>setAdded(e.target.value)}>
                 {Array.from({length:Math.max(1,21-stay.guest_count)},(_,i)=><option key={i} value={i}>{i===0?'Tidak ada tambahan':i+' tamu'}</option>)}
               </PremiumSelect>
             </label>
@@ -145,10 +151,10 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
             {packageId&&roomId&&<p className="text-sm">Biaya pindah kamar gratis jika bersamaan dengan Extend.</p>}
             {quote&&due>0&&<>
               <label className="block text-sm font-semibold">Metode pembayaran
-                <PremiumSelect value={first} disabled={locked} onChange={e=>{setFirst(e.target.value as Method|'');setSecond('');setSplit('');}}><option value="">Pilih metode</option>{methods.map(m=><option key={m}>{m}</option>)}</PremiumSelect>
+                <PremiumSelect aria-label="Metode pembayaran" value={first} disabled={locked} onChange={e=>{setFirst(e.target.value as Method|'');setSecond('');setSplit('');}}><option value="">Pilih metode</option>{methods.map(m=><option key={m}>{m}</option>)}</PremiumSelect>
               </label>
               <label className="block text-sm font-semibold">Metode kedua (opsional)
-                <PremiumSelect value={second} disabled={locked||!first} onChange={e=>{setSecond(e.target.value as Method|'');setSplit('');}}><option value="">Tidak ada</option>{methods.filter(m=>m!==first).map(m=><option key={m}>{m}</option>)}</PremiumSelect>
+                <PremiumSelect aria-label="Metode kedua" value={second} disabled={locked||!first} onChange={e=>{setSecond(e.target.value as Method|'');setSplit('');}}><option value="">Tidak ada</option>{methods.filter(m=>m!==first).map(m=><option key={m}>{m}</option>)}</PremiumSelect>
               </label>
               {second&&<label className="block text-sm">Nominal {first}<RupiahInput value={split} disabled={locked} onChange={setSplit}/><small>{second}: {rupiah(Math.max(0,due-Number(split)))}</small></label>}
               {(!sessionId||sessionError)&&<p role="alert" className="text-sm text-destructive">{sessionError||'Pilih sesi kas aktif.'}</p>}
