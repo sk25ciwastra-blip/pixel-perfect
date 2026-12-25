@@ -9,7 +9,7 @@
   min-height:58px;
 }
 .b25-header-brand { display:flex; align-items:center; justify-content:flex-start; width:100%; max-width:170px; min-width:0; }
-.b25-header-brand-img { display:block; width:100%; max-width:146px; height:auto; }
+.b25-header-brand-img { display:block; width:100%; max-width:132px; height:auto; }
 .b25-header-brand-img > img { display:block; width:100%; height:auto; }
 .b25-header-brand-management { display:flex; align-items:center; justify-content:center; gap:6px; margin-top:3px; color:var(--gold); font-size:7px; font-weight:600; line-height:9px; letter-spacing:2px; }
 .b25-header-brand-management > span { height:1px; width:22px; background:linear-gradient(to right,transparent,var(--gold)); }
