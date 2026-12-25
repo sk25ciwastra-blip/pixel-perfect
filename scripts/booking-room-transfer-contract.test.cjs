@@ -10,7 +10,7 @@ const popup=read('src/components/pindah-kamar-berhasil.tsx');
 const style=read('src/components/pindah-kamar-reference.css');
 const guestStyle=read('src/components/tambah-tamu-reference.css');
 
-assert.ok(dashboard.includes('terisi ? "Tindakan Menginap" : "Tindakan Booking"'));
+assert.ok(dashboard.includes('terisi ? "Penyesuaian" : "Tindakan Booking"'));
 assert.ok(dashboard.includes('disabled={!stayActionAllowed}'));
 assert.ok(dashboard.includes('!training.is_training && !isCheckoutTraining'));
 assert.ok(dashboard.includes('stayActionItem.status === "booking"'));
