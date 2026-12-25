@@ -92,7 +92,11 @@ test('following Booking marks only room-number cell top-right with small blue co
 test('Booking, check-in, checkout, and AVS decisions are not modified', () => {
   assert.match(table, /roomAvsPresentation\(/);
   assert.match(table, /bookingCheckInReason/);
-  assert.match(table, /bookingTransferReason/);
+  assert.match(table, /stayActionAllowed/);
+  assert.ok(table.includes("disabled={!stayActionAllowed}"));
+  assert.ok(table.includes("!training.is_training && !isCheckoutTraining"));
+  assert.ok(page.includes('stayActionItem.status === "booking"'));
+  assert.ok(page.includes("disabled={!stayActionItem.scheduled_check_out || Date.parse(stayActionItem.scheduled_check_out)<=sekarang}"));
   assert.match(table, /checkoutDisabled/);
   assert.match(table, /room\.status !== "ready"/);
   assert.match(table, /formatTimerKamar\(batasTimer \?\? null, sekarang\)/);
