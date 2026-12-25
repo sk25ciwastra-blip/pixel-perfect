@@ -1,3 +1,4 @@
+import '@/components/check-in-reference.css';
 import { useEffect, useRef, useState } from 'react';
 import { CheckCheck, ChevronRight, Copy, CreditCard, Download, FileText, Image as ImageIcon, MessageCircle, XCircle } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -248,26 +249,26 @@ function OfferDialog({ id, owner, canConvert, close, convert }: {
     }
   }
   return <Dialog open onOpenChange={open => { if (!open && !busy) close(); }}>
-    <DialogContent hideCloseButton onInteractOutside={event => event.preventDefault()} onEscapeKeyDown={event => { if (busy) event.preventDefault(); }} className="max-h-[calc(100dvh-2rem)] w-[calc(100%-1.25rem)] max-w-xl overflow-y-auto rounded-[22px] border border-[#deca9f] bg-[#fffaf0] text-[#2c251b] shadow-[0_22px_60px_rgba(22,17,12,.26)]">
-      <div className="rounded-xl bg-[#292119] px-4 py-4 text-[#fff5e5]"><p className="mb-1 text-[10px] font-semibold uppercase tracking-[.16em] text-[#dabc7e]">Baturaden 25 Homestay</p><DialogTitle className="font-serif text-xl">Detail Reservasi</DialogTitle></div>
+    <DialogContent hideCloseButton onInteractOutside={event => event.preventDefault()} onEscapeKeyDown={event => { if (busy) event.preventDefault(); }} className="max-h-[calc(100dvh-2rem)] w-[calc(100%-1.25rem)] max-w-5xl checkin-reference ci-uppercase reservation-detail-reference overflow-y-auto rounded-[22px] border border-[#deca9f] bg-[#fffaf0] text-[#2c251b] shadow-[0_22px_60px_rgba(22,17,12,.26)]">
+      <div className="ci-header"><p>OPERASIONAL / RESERVASI</p><div className="ci-header-title"><DialogTitle>Detail Reservasi</DialogTitle></div></div><div className="ci-form">
       <DialogDescription className="text-[var(--premium-ink)]">Permintaan ini belum mengunci kamar. Kirim rincian harga dan instruksi pembayaran melalui WhatsApp sebelum menandai terkirim.</DialogDescription>
       {detail.isPending && <p role="status">Memuat reservasi…</p>}
       {detail.isError && <p role="alert">Detail reservasi gagal dimuat. <button type="button" className="underline" onClick={() => void detail.refetch()}>Coba lagi</button></p>}
       {detail.isSuccess && !item && <p>Reservasi tidak lagi aktif. Lihat Riwayat Reservasi di Detail Tamu.</p>}
       {item && <>
-        <div className="space-y-3 rounded-xl border border-[#e4d1af] bg-[#fffdf8] p-4 text-sm"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="font-serif text-lg">{item.guest_name}</strong><span className="rounded-full border border-[#dfc48d] bg-[#fff2d5] px-2 py-1 text-[11px] font-semibold">{offerStatus[item.status]}</span></div><p className="text-[#514131]"><span className="mr-2 inline-block rounded-md bg-[#30251b] px-2 py-1 font-bold text-[#f6db9e]">{item.room_number}</span>{item.room_type} · {item.package_name}</p><p className="text-xs text-[#685640]"><Slot offer={item} /></p><div className="grid grid-cols-2 gap-2 border-t border-[#e9d9bb] pt-3"><p><span className="block text-xs text-[#826c50]">Total Tagihan</span><strong>{rupiah(item.total)}</strong></p><p><span className="block text-xs text-[#826c50]">Minimum DP</span><strong>{rupiah(item.minimum_dp)}</strong></p></div></div>
-        <ReservationWhatsAppMessage offer={item} cardReady={Boolean(card?.url)} />
-        <section aria-label="Preview Kartu Reservasi QRIS" className="space-y-2">
+        <div className="ci-grid"><div className="min-w-0 space-y-3"><div className="ci-pane space-y-3 rounded-xl border border-[#e4d1af] bg-[#fffdf8] p-4 text-sm"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="font-serif text-lg">{item.guest_name}</strong><span className="rounded-full border border-[#dfc48d] bg-[#fff2d5] px-2 py-1 text-[11px] font-semibold">{offerStatus[item.status]}</span></div><p className="text-[#514131]"><span className="mr-2 inline-block rounded-md bg-[#30251b] px-2 py-1 font-bold text-[#f6db9e]">{item.room_number}</span>{item.room_type} · {item.package_name}</p><p className="text-xs text-[#685640]"><Slot offer={item} /></p><div className="grid grid-cols-2 gap-2 border-t border-[#e9d9bb] pt-3"><p><span className="block text-xs text-[#826c50]">Total Tagihan</span><strong>{rupiah(item.total)}</strong></p><p><span className="block text-xs text-[#826c50]">Minimum DP</span><strong>{rupiah(item.minimum_dp)}</strong></p></div></div>
+        <ReservationWhatsAppMessage offer={item} cardReady={Boolean(card?.url)} /></div>
+        <section aria-label="Preview Kartu Reservasi QRIS" className="ci-pane space-y-2">
           <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#6f5738]"><ImageIcon aria-hidden="true" className="size-4" /> Kartu Reservasi & Pembayaran</p>
           {card?.error && <div role="alert" className="space-y-2 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">
             <p>{card.error} Kartu belum siap dikirim ke tamu.</p>
             <Button type="button" variant="outline" size="sm" className="border-red-400 bg-white text-red-800 hover:bg-red-100" onClick={() => setCardRetry(value => value + 1)}>Coba Buat Ulang Kartu</Button>
           </div>}
           {!card && <p role="status" className="rounded-xl border border-[#e3cda8] bg-[#fffdf8] p-8 text-center text-sm">Membuat kartu reservasi dengan QRIS resmi…</p>}
-          {card?.url && <img src={card.url} alt={`Kartu reservasi ${item.guest_name}, kamar ${item.room_number}, QRIS Baturaden 25 Homestay`} className="mx-auto max-h-[56vh] w-auto max-w-full rounded-xl border border-[#d9b573] object-contain shadow-[0_8px_25px_rgba(23,17,8,0.18)]" />}
+          {card?.url && <img src={card.url} alt={`Kartu reservasi ${item.guest_name}, kamar ${item.room_number}, QRIS Baturaden 25 Homestay`} className="mx-auto max-h-[38vh] w-auto max-w-full rounded-xl border border-[#d9b573] object-contain shadow-[0_8px_25px_rgba(23,17,8,0.18)]" />}
           <p className="text-xs leading-relaxed text-[#765c3a]">Kartu ini belum menjadi bukti Booking resmi. Data diambil dari reservasi yang tersimpan; pembayaran masih harus diverifikasi.</p>
-        </section>
-        <div className="space-y-3 border-t border-[#e3d0af] pt-4">
+        </section></div>
+        <div className="space-y-2 border-t border-[#e3d0af] pt-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-[#6f5738]">Kirim kartu reservasi & QRIS</p>
           <div className="flex flex-wrap gap-2">
             {card?.url && <Button asChild variant="outline" className="min-h-10 border-[#bf933e] bg-[#f3d590] px-4 text-[#332411] hover:bg-[#e9c270] hover:text-[#332411]"><a href={card.url} download={reservationCardFilename(item)}><Download aria-hidden="true" />Unduh Kartu JPG</a></Button>}
@@ -297,7 +298,7 @@ function OfferDialog({ id, owner, canConvert, close, convert }: {
           </div>}
         </div>
       </>}
-      <div className="flex justify-end border-t border-[#e3d0af] pt-3"><Button type="button" variant="outline" disabled={busy} onClick={close}>Tutup</Button></div>
+      <div className="flex justify-end border-t border-[#e3d0af] pt-3"><Button type="button" variant="outline" disabled={busy} onClick={close}>Tutup</Button></div></div>
     </DialogContent>
   </Dialog>;
 }

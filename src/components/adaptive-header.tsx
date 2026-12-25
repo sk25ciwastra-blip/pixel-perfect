@@ -1,15 +1,12 @@
 import { type ReactNode } from 'react';
 import { Bell, BellRing, ChevronDown } from 'lucide-react';
-import logoHp from '@/assets/logo-baturaden-25.png.asset.json';
+import logoHp from '@/assets/logo-baturaden-25-satu-baris.png.asset.json';
 import './adaptive-header.css';
 
 /** Presentation only. All session, role and notification state stays with existing callers. */
 export function MobileHeaderBrand() {
-  return <div className="b25-header-brand" role="img" aria-label="Baturaden 25 Homestay">
-    <div className="b25-header-brand-img">
-      <img src={logoHp.url} alt="" width={900} height={287} decoding="async" fetchPriority="high" />
-      <div className="b25-header-brand-management" aria-hidden="true"><span />MANAJEMEN<span /></div>
-    </div>
+  return <div className="b25-header-brand">
+    <img className="b25-header-brand-img" src={logoHp.url} alt="Baturaden 25 Homestay" width={1803} height={184} decoding="async" fetchPriority="high" />
   </div>;
 }
 

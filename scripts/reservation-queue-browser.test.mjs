@@ -173,5 +173,5 @@ run().then(result=>document.getElementById('result')!.textContent=result).catch(
     await Promise.race([new Promise(resolve=>browser.once('exit',resolve)),sleep(1500)]);
   }
 } finally {
-  fs.rmSync(dir,{recursive:true,force:true});
+  fs.rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:200});
 }
