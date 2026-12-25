@@ -24,7 +24,7 @@ type Props = {
   roomTypes:Array<{id:string; name:string; active:boolean}>;
   packages:Array<{id:string; name:string; active:boolean; time_mode:string|null; duration_minutes:number}>;
   sessionId:string|null; sessionLoading:boolean; sessionError:string;
-  onClose:()=>void; onSaved:()=>void|Promise<void>; onLegacyMove:()=>void;
+  onClose:()=>void; onSaved:()=>void|Promise<void>; onLegacyMove?:()=>void;
   onLegacyExtend:()=>void; onDetail:()=>void;
 };
 const methods:Method[]=['Cash','QRIS','Transfer'];
@@ -166,7 +166,7 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
           <label className="block text-sm">Konfirmasi ID transaksi<input className="w-full rounded-md border bg-background p-2" value={confirmation} disabled={locked} onChange={e=>setConfirmation(e.target.value)}/></label>
         </section>}
         {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
-        {unavailable&&<div className="flex flex-wrap gap-2"><Button variant="outline" onClick={onLegacyMove}>Pindah Kamar</Button><Button variant="outline" onClick={onLegacyExtend}>Extend / Overtime (aturan lama)</Button><TambahTamuAction transactionId={stay.id} transactionNumber={stay.transaction_number} guestCount={stay.guest_count} status={stay.status} onSuccess={onSaved}/></div>}
+        {unavailable&&<div className="flex flex-wrap gap-2">{onLegacyMove?<Button variant="outline" onClick={onLegacyMove}>Pindah Kamar</Button>:<p className="text-sm">Pindah kamar belum tersedia. Hubungi Owner.</p>}<Button variant="outline" onClick={onLegacyExtend}>Extend / Overtime (aturan lama)</Button><TambahTamuAction transactionId={stay.id} transactionNumber={stay.transaction_number} guestCount={stay.guest_count} status={stay.status} onSuccess={onSaved}/></div>}
         <DialogFooter><Button variant="outline" disabled={busy} onClick={attempt?onDetail:onClose}>{attempt?'Periksa Detail':'Batal'}</Button><Button disabled={busy||unavailable||(!attempt&&(!quote||invalidPayment||invalidMove||loading))} onClick={()=>void submit()}>{busy?'Memproses…':attempt?'Coba lagi (permintaan sama)':'Simpan Tindakan'}</Button></DialogFooter>
       </>}
     </DialogContent>
