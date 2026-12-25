@@ -4,7 +4,7 @@ import { PremiumSelect } from '@/components/premium-select';
 import { Button } from '@/components/ui/button';
 import { rpc, type Room, type RoomType, type Package } from '@/lib/data-live';
 import { rupiah } from '@/lib/data-contoh';
-import { BOOKING_RESCHEDULE_LEAD_MS, isBookingRescheduleWindowClosed, isNewBookingCheckInTooNear } from '@/lib/booking-reschedule-window';
+import { isBookingRescheduleWindowClosed } from '@/lib/booking-reschedule-window';
 
 type Booking = {
   id: string; transaction_number: string; room_id: string; package_id: string | null;
@@ -45,14 +45,16 @@ export function BookingRevisionDialog({booking, rooms, roomTypes, packages, gues
   const changed = roomId!==booking.room_id || packageId!==booking.package_id || time!==originalLocal;
   const valid = Boolean(roomId && packageId && time) && Number.isFinite(Date.parse(time+'+07:00'));
   const requestedTime = time===originalLocal ? booking.scheduled_check_in : valid ? new Date(time+'+07:00').toISOString() : null;
-  const tooNear = time!==originalLocal && valid && isNewBookingCheckInTooNear(Date.parse(time+'+07:00'),now);
-  const override = canOwnerOverride && (tooNear || (windowClosed && (time!==originalLocal || packageId!==booking.package_id)));
+  const past = time!==originalLocal && valid && Date.parse(time+'+07:00')<Math.floor(now/60000)*60000;
+  const scheduleChanged = time!==originalLocal || packageId!==booking.package_id;
+  const blocked = windowClosed && scheduleChanged && !canOwnerOverride;
+  const override = canOwnerOverride && windowClosed && scheduleChanged;
   const key = JSON.stringify([booking.id,roomId,packageId,requestedTime,retry,override]);
   const quote = calculated?.key===key ? calculated.quote : null;
   useEffect(()=>{
     let alive=true;
     setCalculated(null);setError('');setLoading(false);
-    if(!valid || !changed || !requestedTime || (tooNear&&!override)) return;
+    if(!valid || !changed || !requestedTime || past || blocked) return;
     setLoading(true);
     const timer=window.setTimeout(async ()=>{
       try {
@@ -74,9 +76,9 @@ export function BookingRevisionDialog({booking, rooms, roomTypes, packages, gues
       } finally {if(alive)setLoading(false);}
     },250);
     return ()=>{alive=false;window.clearTimeout(timer);};
-  },[key,valid,changed,requestedTime,tooNear,override,retry,booking.id,roomId,packageId]);
+  },[key,valid,changed,requestedTime,past,blocked,override,retry,booking.id,roomId,packageId]);
   async function save(){
-    if(!quote || busy || confirmation!==booking.transaction_number || reason.trim().length<10 || (override&&!/^\d{6}$/.test(pin))) return;
+    if(!quote || past || blocked || busy || confirmation!==booking.transaction_number || reason.trim().length<10 || (override&&!/^\d{6}$/.test(pin))) return;
     setBusy(true);setError('');
     try{
       const {data,error:rpcError}=await rpc(override?'revise_booking_owner':'revise_booking',{
@@ -123,7 +125,7 @@ export function BookingRevisionDialog({booking, rooms, roomTypes, packages, gues
       <section className="extra-guest-summary space-y-2" aria-live="polite">
         <h3 className="extra-guest-payment-title">Ringkasan perubahan</h3>
         {!changed ? <p className="text-sm">Pilih jadwal, paket, atau kamar yang berbeda.</p> :
-          tooNear&&!override ? <p className="text-sm">Jam Check-in baru paling cepat {displayWib(new Date(now+BOOKING_RESCHEDULE_LEAD_MS).toISOString())} (minimal 2 jam dari sekarang). Pilih jam yang lebih lambat.</p> :
+          past ? <p className="text-sm">Jadwal baru tidak boleh berada di masa lampau.</p> : blocked ? <p className="text-sm">Batas perubahan 2 jam sebelum Check-in awal sudah lewat.</p> :
           loading ? <p className="text-sm">Memeriksa ketersediaan kamar dan tarif resmi…</p> :
           quote ? <>
             <div className="grid gap-2 sm:grid-cols-2 text-sm">
@@ -137,7 +139,7 @@ export function BookingRevisionDialog({booking, rooms, roomTypes, packages, gues
             </dl>
             {quote.new_total>quote.tariff&&<p className="text-xs">Harga dipertahankan sesuai pembayaran yang sudah diterima. Tidak ada pengembalian dana otomatis.</p>}
           </> : error ? null : <p className="text-sm">Menyiapkan rincian…</p>}
-        {error&&(!tooNear||override)&&<p className="transfer-room-note" role="alert">{error}</p>}
+        {error&&!past&&!blocked&&<p className="transfer-room-note" role="alert">{error}</p>}
       </section>
       <label className="extra-guest-field-label">Alasan perubahan
         <textarea value={reason} disabled={busy} rows={2} maxLength={500} onChange={e=>setReason(e.target.value)} placeholder="Alasan perubahan (minimal 10 karakter)" className="extra-guest-input mt-1 w-full p-2 normal-case"/>
@@ -149,7 +151,7 @@ export function BookingRevisionDialog({booking, rooms, roomTypes, packages, gues
       <p className="transfer-room-note">Pembayaran sebelumnya tetap tercatat. Jika ada selisih, lunasi melalui alur pembayaran Booking yang berlaku.</p>
       <div className="extra-guest-footer flex justify-end gap-2">
         <Button type="button" variant="outline" disabled={busy} onClick={onClose} className="extra-guest-cancel">Batal</Button>
-        <Button type="button" disabled={!quote||busy||loading||reason.trim().length<10||confirmation!==booking.transaction_number||(override&&!/^\d{6}$/.test(pin))} onClick={()=>void save()} className="extra-guest-primary">{busy?'Menyimpan…':'Simpan Perubahan'}</Button>
+        <Button type="button" disabled={!quote||past||blocked||busy||loading||reason.trim().length<10||confirmation!==booking.transaction_number||(override&&!/^\d{6}$/.test(pin))} onClick={()=>void save()} className="extra-guest-primary">{busy?'Menyimpan…':'Simpan Perubahan'}</Button>
       </div>
     </div>
   </div>;
