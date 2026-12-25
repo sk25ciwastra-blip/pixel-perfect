@@ -11,6 +11,7 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { usePeran } from "../lib/peran";
+import { canViewFnbPlaceholder } from "../lib/fnb-placeholder-access";
 import { canViewKinerjaPreview } from "../lib/kinerja-preview-access";
 import { canAccessSupervisorOperationalPage } from "../lib/supervisor-routes";
 
@@ -183,6 +184,7 @@ function AccessGate({ children }: { children: ReactNode }) {
   const publicPage = isLoginPage || isPasswordRecoveryPage;
 
   function bolehAksesHalaman(pathname: string) {
+    if (pathname === '/food-beverage') return canViewFnbPlaceholder(peran, posisiKode);
     if (pathname === '/kinerja-karyawan') return canViewKinerjaPreview(peran, posisiKode);
     if (peran === 'owner') return true;
     // Hanya Pengaturan pribadi dan Keamanan dapat dibuka staf.
