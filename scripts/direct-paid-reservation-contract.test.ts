@@ -34,3 +34,14 @@ test('SQL delegates official writers, verifies real terms and does not modify pa
   expect(sql).toContain('prior.actor is distinct from auth.uid()');
   expect(sql).toContain('prior.fingerprint is distinct from fingerprint');
 });
+
+// The backend activation must preserve the reviewed migration byte-for-byte.
+test('registered 0041 matches the reviewed SQL and generated RPC contract',()=>{
+  const active=readFileSync('drizzle/migrations/0041_direct_paid_reservation.sql','utf8');
+  expect(active).toBe(sql);
+  const journal=JSON.parse(readFileSync('drizzle/migrations/meta/_journal.json','utf8'));
+  expect(journal.entries.filter((entry:{idx:number;tag:string})=>entry.idx===41 && entry.tag==='0041_direct_paid_reservation')).toHaveLength(1);
+  const types=readFileSync('src/integrations/supabase/types.ts','utf8');
+  expect(types).toContain('direct_paid_reservation_ready:');
+  expect(types).toContain('create_direct_paid_reservation:');
+});
