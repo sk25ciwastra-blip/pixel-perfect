@@ -1,0 +1,36 @@
+name: B25 Unified Booking Revision (Staging)
+on:
+  pull_request:
+    paths:
+      - 'src/components/booking-revision-dialog.tsx'
+      - 'supabase/pending/20261225_unified_booking_revision.sql'
+      - 'scripts/booking-revision-*.sql'
+      - '.github/workflows/b25-booking-revision.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-booking-revision:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Start disposable PostgreSQL (no production access)
+        run: |
+          docker run --rm -d --name b25_booking_revision -e POSTGRES_PASSWORD=synthetic-only postgres:17
+          for i in {1..60}; do
+            if docker exec b25_booking_revision pg_isready -U postgres >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec b25_booking_revision pg_isready -U postgres
+      - name: Load synthetic fixtures and pending revision
+        run: |
+          set -euo pipefail
+          for file in scripts/room-transfer-atomic-fixture.sql supabase/pending/20261206_room_transfer_owner_fee_atomic_DRAFT.sql scripts/booking-revision-fixture.sql supabase/pending/20261225_unified_booking_revision.sql scripts/booking-revision-assertions.sql; do
+            docker exec -i b25_booking_revision psql -X -U postgres -v ON_ERROR_STOP=1 < "$file"
+          done
+      - name: Clean isolated database
+        if: always()
+        run: docker rm -f b25_booking_revision || true
