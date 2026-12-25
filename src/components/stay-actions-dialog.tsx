@@ -58,7 +58,9 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
   const submitting=useRef(false);
   const selected=Boolean(packageId||roomId||Number(added));
   const allowExtra=typeof window!=='undefined'&&extraGuestAktif(window.location.hostname);
-  const roomOptions=rooms.filter(r=>r.active&&r.status==='ready'&&r.id!==stay.room_id&&(!typeId||r.room_type_id===typeId));
+  const roomTypeOrder=['standard','superior a','superior b','deluxe'];
+  const destinationTypes=roomTypes.filter(t=>t.active&&roomTypeOrder.includes(t.name.trim().toLowerCase())).sort((a,b)=>roomTypeOrder.indexOf(a.name.trim().toLowerCase())-roomTypeOrder.indexOf(b.name.trim().toLowerCase()));
+  const roomOptions=rooms.filter(r=>r.active&&r.status==='ready'&&r.id!==stay.room_id&&Boolean(typeId)&&r.room_type_id===typeId);
   const requestInputs={_transaction_id:stay.id,_package_id:packageId||null,_target_room_id:roomId||null,_add_count:Number(added)};
   useEffect(()=>{
     if(attempt||saved) return;
@@ -84,9 +86,10 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
   },[stay.id,packageId,roomId,added,selected,attempt,saved]);
   const due=quote?.total??0;
   const invalidPayment=due>0&&(!first||!sessionId||sessionLoading||Boolean(sessionError)|| (second!==''&&(second===first||!Number.isSafeInteger(Number(split))||Number(split)<=0||Number(split)>=due)));
-  const invalidMove=Boolean(roomId&&(confirmation!==stay.transaction_number||reason.trim().length<10||reason.trim().length>500));
+  const incompleteMove=Boolean(typeId&&!roomOptions.some(r=>r.id===roomId));
+  const invalidMove=incompleteMove||Boolean(roomId&&(confirmation!==stay.transaction_number||reason.trim().length<10||reason.trim().length>500));
   async function submit(){
-    if(submitting.current||saved||(!attempt&&(!quote||loading||invalidPayment||invalidMove)))return;
+    if(submitting.current||saved||(!attempt&&(!selected||!quote||loading||invalidPayment||invalidMove)))return;
     let args=attempt;
     if(!args&&quote){
       const payments=due===0?[]:second?[{method:first,amount:Number(split)},{method:second,amount:due-Number(split)}]:[{method:first,amount:due}];
@@ -150,22 +153,25 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
             <p className="text-sm">Check-out saat ini: {tanggalWaktuKamarWib(stay.ends_at)}</p>
             <label className="block text-sm font-semibold">Extend
               <PremiumSelect aria-label="Extend" value={packageId} disabled={locked||unavailable} onChange={e=>setPackageId(e.target.value)}>
-                <option value="">Tidak diperpanjang</option>{packages.filter(p=>p.active&&p.duration_minutes>0&&['duration','duration_midnight_cap'].includes(p.time_mode??'')).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+                <option value="">Pilih paket Extend</option>{packages.filter(p=>p.active&&p.duration_minutes>0&&['duration','duration_midnight_cap'].includes(p.time_mode??'')).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
               </PremiumSelect>
             </label>
             <label className="block text-sm font-semibold">Tipe kamar tujuan
               <PremiumSelect aria-label="Tipe kamar tujuan" value={typeId} disabled={locked||unavailable} onChange={e=>{setTypeId(e.target.value);setRoomId('');}}>
-                <option value="">Semua tipe</option>{roomTypes.filter(t=>t.active).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+                <option value="">Pilih tipe kamar tujuan</option>{destinationTypes.map(t=>{const available=rooms.some(r=>r.active&&r.status==='ready'&&r.id!==stay.room_id&&r.room_type_id===t.id);return <option key={t.id} value={t.id} disabled={!available}>{t.name}{available?'':' — Tidak ada kamar siap'}</option>;})}
               </PremiumSelect>
             </label>
             <label className="block text-sm font-semibold">No. Kamar tujuan
-              <PremiumSelect aria-label="No. Kamar tujuan" value={roomId} disabled={locked||unavailable} onChange={e=>setRoomId(e.target.value)}>
-                <option value="">Tetap di kamar sekarang</option>{roomOptions.map(r=><option key={r.id} value={r.id}>{r.room_number} — {roomTypes.find(t=>t.id===r.room_type_id)?.name}</option>)}
+              <PremiumSelect aria-label="No. Kamar tujuan" value={roomId} disabled={locked||unavailable||!typeId||roomOptions.length===0} onChange={e=>setRoomId(e.target.value)}>
+                <option value="">Pilih nomor kamar tujuan</option>{roomOptions.map(r=><option key={r.id} value={r.id}>{r.room_number} — {roomTypes.find(t=>t.id===r.room_type_id)?.name}</option>)}
               </PremiumSelect>
             </label>
+            {!typeId&&<p className="text-xs text-muted-foreground">Pilih tipe kamar terlebih dahulu jika ingin pindah kamar.</p>}
+            {typeId&&roomOptions.length===0&&<p role="status" className="text-sm text-muted-foreground">Tidak ada kamar siap pada tipe ini. Pilih tipe lain atau kosongkan pilihan tipe untuk melanjutkan tanpa pindah kamar.</p>}
+            {typeId&&roomOptions.length>0&&!roomId&&<p className="text-sm text-muted-foreground">Pilih nomor kamar untuk melanjutkan pindah kamar.</p>}
             <label className="block text-sm font-semibold">Tambah tamu ({stay.guest_count} saat ini)
               <PremiumSelect aria-label="Tambah tamu" value={added} disabled={locked||unavailable||!allowExtra} onChange={e=>setAdded(e.target.value)}>
-                {Array.from({length:Math.max(1,21-stay.guest_count)},(_,i)=><option key={i} value={i}>{i===0?'Tidak ada tambahan':i+' tamu'}</option>)}
+                {Array.from({length:Math.max(1,21-stay.guest_count)},(_,i)=><option key={i} value={i}>{i===0?'Pilih jumlah tamu tambahan':i+' tamu'}</option>)}
               </PremiumSelect>
             </label>
           </section>
@@ -197,7 +203,7 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
         </section>}
         {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
         {unavailable&&<div className="flex flex-wrap gap-2">{onLegacyMove?<Button variant="outline" onClick={onLegacyMove}>Pindah Kamar</Button>:<p className="text-sm">Pindah kamar belum tersedia. Hubungi Owner.</p>}<Button variant="outline" onClick={onLegacyExtend}>Extend / Overtime (aturan lama)</Button><TambahTamuAction transactionId={stay.id} transactionNumber={stay.transaction_number} guestCount={stay.guest_count} status={stay.status} onSuccess={onSaved}/></div>}
-        <DialogFooter><Button variant="outline" disabled={busy} onClick={attempt?onDetail:onClose}>{attempt?'Periksa Detail':'Batal'}</Button><Button disabled={busy||unavailable||(!attempt&&(!quote||invalidPayment||invalidMove||loading))} onClick={()=>void submit()}>{busy?'Memproses…':attempt?'Coba lagi (permintaan sama)':'Simpan Tindakan'}</Button></DialogFooter>
+        <DialogFooter><Button variant="outline" disabled={busy} onClick={attempt?onDetail:onClose}>{attempt?'Periksa Detail':'Batal'}</Button><Button disabled={busy||unavailable||(!attempt&&(!selected||!quote||invalidPayment||invalidMove||loading))} onClick={()=>void submit()}>{busy?'Memproses…':attempt?'Coba lagi (permintaan sama)':'Simpan Tindakan'}</Button></DialogFooter>
       </>}
     </DialogContent>
   </Dialog>;
