@@ -61,8 +61,8 @@ test('Original Check-in, WhatsApp, transfer, Owner management and historical act
   assert.match(cards,/setHistoricalBookingId\(booking\.id\)/);
   assert.match(cards,/arrival\.kind === 'action' \|\| arrival\.kind === 'verify'/);
   assert.match(cards,/disabled=\{payments\.loading \|\| Boolean\(payments\.error\)\}/);
-  for(const label of ['WhatsApp','Pindah Kamar','Check-in','Kelola','Selesaikan Historis','Detail'])assert.ok(cards.includes(label),'Lost action '+label);
-  assert.match(booking,/Pindah Kamar Sebelum Check-in/);
+  for(const label of ['WhatsApp','Ubah Booking','Check-in','Batalkan','Selesaikan Historis','Detail'])assert.ok(cards.includes(label),'Lost action '+label);
+  assert.match(booking,/Ubah Booking Sebelum Check-in/);
   assert.match(booking,/OwnerBookingHistoricalCorrection/);
   assert.match(booking,/recordTransactionPaymentCombined/);
   assert.match(booking,/rincianPembayaranBooking/);
