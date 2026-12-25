@@ -206,7 +206,7 @@ export async function generateMasterPrimaryPdf(data:PaymentConfirmation,logoPng:
   }catch(e){if(e instanceof MasterOverflow)return null;throw e;}
 }
 export type SupplementMasterSpec={
-  code:'EG'|'ET'|'OT'|'PK';title:string;section:string;
+  code:'EG'|'ET'|'OT'|'PK'|'TM';title:string;section:string;
   details:[string,string][];times?:[string,string][];
   costs:[string,number][];history:History[];chargeTotal:number;
   room?:{type:string;number:string};
