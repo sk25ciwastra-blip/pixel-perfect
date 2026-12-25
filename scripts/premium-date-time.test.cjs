@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {spawnSync}=require('node:child_process');const {pathToFileURL}=require('node:url');
-const expected={'src/components/form-karyawan.tsx':1,'src/components/formulir-pemesanan.tsx':2,'src/components/keuangan-ringkasan-grafik.tsx':1,'src/components/riwayat-pengeluaran-keuangan.tsx':1,'src/routes/booking.tsx':2,'src/components/owner-booking-historical-correction.tsx':2};
+const expected={'src/components/form-karyawan.tsx':1,'src/components/formulir-pemesanan.tsx':2,'src/components/keuangan-ringkasan-grafik.tsx':1,'src/components/riwayat-pengeluaran-keuangan.tsx':1,'src/routes/booking.tsx':1,'src/components/booking-revision-dialog.tsx':1,'src/components/owner-booking-historical-correction.tsx':2};
 for(const [file,count] of Object.entries(expected)) assert.equal((fs.readFileSync(file,'utf8').match(/<PremiumDateTime\b/g)||[]).length,count,file);
 const remaining=fs.readdirSync('src',{recursive:true}).filter(p=>p.endsWith('.tsx')&&p!=='components/premium-date-time.tsx'&&/<input\b[^>]*\btype=["'](?:date|time|datetime-local)["']/.test(fs.readFileSync(path.join('src',p),'utf8')));
 assert.deepEqual(remaining,[]);
