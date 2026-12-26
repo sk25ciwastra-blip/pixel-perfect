@@ -302,6 +302,13 @@
       "when": 1798266265188,
       "tag": "0042_fnb_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798266568269,
+      "tag": "0043_fnb_photo_read_staff_only",
+      "breakpoints": true
     }
   ]
 }
