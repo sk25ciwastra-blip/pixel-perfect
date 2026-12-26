@@ -10,6 +10,7 @@ on:
       - 'supabase/pending/pos58_live_compatibility_REVIEW.sql'
       - 'supabase/rollback/pos58_live_compatibility_REVIEW_rollback.sql'
       - 'scripts/pos58-live-compatibility.test.cjs'
+      - 'scripts/fixtures/pos58-live-issuer.sql'
       - 'src/lib/pos58-official-package.server.ts'
       - 'src/lib/pos58-official.functions.ts'
       - 'src/lib/pos58-official-download.ts'
