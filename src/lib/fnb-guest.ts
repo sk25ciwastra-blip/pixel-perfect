@@ -13,8 +13,8 @@ export async function signedPhoto(bucket:string,path:string){
  return data.signedUrl;
 }
 export type GuestMenu={id:string;name:string;category:string;description:string;price:number;revision:string;status:'AVAILABLE'|'SOLD_OUT';photo_path:string|null};
-export type GuestCatalog={room_number:string;accepting_orders:boolean;eta_minutes:number|null;qris_path:string|null;menu:GuestMenu[]};
+export type GuestCatalog={room_number:string;accepting_orders:boolean;cash_on_delivery?:boolean;eta_minutes:number|null;qris_path:string|null;menu:GuestMenu[]};
 export type GuestStatus='WAITING_PAYMENT'|'RECEIVED'|'PREPARING'|'READY'|'COMPLETE'|'CANCELLED';
-export type GuestOrder={id:string;request_id:string;status:GuestStatus;total:number;items:{name:string;price:number;quantity:number}[];note:string;method:'CASH'|'QRIS';proof_path:string|null;proof_received:boolean;feedback:string|null;created_at:string};
+export type GuestOrder={id:string;request_id:string;status:GuestStatus;transaction_number?:string|null;paid?:boolean;total:number;items:{name:string;price:number;quantity:number}[];note:string;method:'CASH'|'QRIS';proof_path:string|null;proof_received:boolean;feedback:string|null;created_at:string};
 export type GuestStaffDetail={id:string;method:'CASH'|'QRIS';proof_path:string|null;feedback:string|null};
 export type GuestStaffContext={rooms:{id:string;room_number:string}[];stays:{id:string;room_id:string;room_number:string;guest_name:string;access_expires:string|null}[];settings:{accepting_orders:boolean;eta_minutes:number|null;qris_path:string|null};guest_orders:GuestStaffDetail[]};
