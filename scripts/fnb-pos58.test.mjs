@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {generateKeyPairSync,randomUUID,verify} from 'node:crypto';
+import {signFnbReceipt,validateFnbReceipt} from '../src/lib/fnb-pos58-package.server.ts';
+const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+const id=randomUUID(),kitchen=randomUUID(),actor=randomUUID(),request=randomUUID(),terminal='A'.repeat(43)+'=';
+const raw={id,kitchen_receipt_id:kitchen,order_id:randomUUID(),transaction_number:'BTRDFNB-000001',room_number:'09',items:[{name:'Nasi Goreng',price:12000,quantity:2}],total:24000,payment_method:'QRIS',paid_at:'2026-12-26T10:00:00Z',paid_by_name:'Petugas fixture',note:'Tanpa cabai',actor_id:actor,print_request_id:request,terminal_id:terminal,print_no:1,kind:'PAYMENT'};
+const decode=(packet)=>{const [marker,b,s]=packet.split('.');assert.equal(marker,'B25POS58P1');assert.ok(verify('RSA-SHA256',Buffer.from(b,'base64'),publicKey,Buffer.from(s,'base64')));return JSON.parse(Buffer.from(b,'base64').toString('utf8'));};
+const p=decode(signFnbReceipt(raw,terminal,actor,request,'PAYMENT',privateKey,1000));
+assert.equal(p.payment_id,id);assert.equal(p.note,'');assert.equal(p.layout,'fnb_order');assert.equal(p.expires_at_ms,301000);assert.equal(p.total,24000);
+const k=decode(signFnbReceipt({...raw,kind:'KITCHEN'},terminal,actor,request,'KITCHEN',privateKey,1000));
+assert.equal(k.payment_id,kitchen);assert.equal(k.note,'Tanpa cabai');assert.equal(k.kind,'KITCHEN');
+assert.throws(()=>validateFnbReceipt({...raw,total:1}));
+assert.throws(()=>validateFnbReceipt({...raw,items:[{name:'bad\tname',price:12000,quantity:2}]}));
+assert.throws(()=>signFnbReceipt(raw,terminal,randomUUID(),request,'PAYMENT',privateKey));
+assert.throws(()=>signFnbReceipt(raw,terminal,actor,request,'KITCHEN',privateKey));
+console.log('PASS: signed immutable F&B snapshots, separate kitchen identity, amount and actor binding; no Homestay receipt fields');

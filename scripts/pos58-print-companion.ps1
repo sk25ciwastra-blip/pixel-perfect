@@ -200,7 +200,36 @@ function Assert-OfficialStayAction($event) {
     if(@(Compare-Object $eventFields @($event.PSObject.Properties.Name) -CaseSensitive).Count -ne 0){throw 'Skema Tindakan Menginap tidak valid.'}
 }
 
+# F&B uses the verified physical envelope and the same replay journal, never a Homestay payment layout.
+function Assert-FnbOfficial($data,[switch]$Physical) {
+    $fields=@('schema','layout','terminal_id','receipt_id','payment_id','actor_id','print_request_id','print_no','kind','transaction_number','room','paid_at','paid_by_name','method','items','total','note','expires_at_ms')
+    if (-not $Physical -or $data.schema -cne 'pos58-official-print-v1' -or $data.terminal_id -cne $terminalId -or
+        @(Compare-Object $fields @($data.PSObject.Properties.Name) -CaseSensitive).Count -ne 0) { throw 'Skema struk F&B tidak valid.' }
+    foreach ($field in 'receipt_id','payment_id','actor_id','print_request_id') {
+        $id=[guid]::Empty
+        if ($data.$field -isnot [string] -or -not [guid]::TryParseExact($data.$field,'D',[ref]$id) -or $id -eq [guid]::Empty) { throw 'ID F&B tidak valid.' }
+    }
+    if ($data.receipt_id -cne $data.payment_id -or ($data.print_no -isnot [int] -and $data.print_no -isnot [long]) -or $data.print_no -lt 1 -or $data.print_no -gt 9999 -or
+        $data.kind -cnotin @('PAYMENT','KITCHEN') -or $data.method -cnotin @('CASH','QRIS') -or $data.transaction_number -cnotmatch '^BTRDFNB-\d{6,}$' -or
+        -not (Test-OfficialTime $data.paid_at)) { throw 'Rincian struk F&B tidak valid.' }
+    foreach ($field in 'room','paid_by_name') {
+        if ($data.$field -isnot [string] -or [string]::IsNullOrWhiteSpace($data.$field) -or $data.$field.Length -gt 120 -or $data.$field -cmatch '[\p{C}\p{Zl}\p{Zp}<>]') { throw 'Teks F&B tidak valid.' }
+    }
+    if ($data.note -isnot [string] -or $data.note.Length -gt 500 -or $data.note -cmatch '[\p{C}\p{Zl}\p{Zp}<>]' -or ($data.kind -ceq 'PAYMENT' -and $data.note -ne '')) { throw 'Catatan F&B tidak valid.' }
+    if ($data.items -isnot [array] -or $data.items.Count -lt 1 -or $data.items.Count -gt 50) { throw 'Menu F&B tidak valid.' }
+    [long]$sum=0
+    foreach ($item in $data.items) {
+        if ($item -isnot [pscustomobject] -or @(Compare-Object @('name','price','quantity') @($item.PSObject.Properties.Name) -CaseSensitive).Count -ne 0 -or
+            $item.name -isnot [string] -or [string]::IsNullOrWhiteSpace($item.name) -or $item.name.Length -gt 120 -or $item.name -cmatch '[\p{C}\p{Zl}\p{Zp}<>]' -or
+            ($item.price -isnot [int] -and $item.price -isnot [long]) -or $item.price -lt 0 -or $item.price -gt 100000000 -or
+            ($item.quantity -isnot [int] -and $item.quantity -isnot [long]) -or $item.quantity -lt 1 -or $item.quantity -gt 99) { throw 'Baris menu F&B tidak valid.' }
+        $sum += [long]$item.price * $item.quantity
+    }
+    if (($data.total -isnot [int] -and $data.total -isnot [long]) -or $data.total -le 0 -or $data.total -ne $sum) { throw 'Total F&B tidak cocok.' }
+}
+
 function Assert-OfficialPreview($data, [switch]$Physical) {
+    if ($data.layout -ceq 'fnb_order') { Assert-FnbOfficial $data -Physical:$Physical; return }
     $expectedSchema = if ($Physical) { 'pos58-official-print-v1' } else { 'pos58-official-preview-v1' }
     $fields = @('schema','terminal_id','receipt_id','payment_id','actor_id','print_request_id','print_no',
         'transaction_number','registration_number','payment_reference','transaction_type','room','room_type',
@@ -593,7 +622,25 @@ function Get-StayReceiptLines($data) {
     return $lines
 }
 
+function Get-FnbReceiptLines($data) {
+    $kitchen=$data.kind -ceq 'KITCHEN'
+    $title=if($kitchen){'TIKET DAPUR - BUKAN STRUK'}else{'BUKTI PEMBAYARAN'}
+    $lines=@('@MASTER1',(Master-Token C 'DAPUR BATURADEN'),(Master-Token C $title),(Master-Token C $data.transaction_number),(Master-Token H (Master-Time $data.paid_at)),'S')
+    $lines+=Master-Row 'No. Kamar saat bayar' $data.room
+    $lines+=Master-Token B 'RINCIAN PESANAN'
+    foreach($item in $data.items){
+        if($kitchen){$lines+=Master-Row 'Jumlah' ([string]$item.quantity+' x '+$item.name)}
+        else{$lines+=Master-Row ([string]$item.quantity+' x '+$item.name) (Master-Money ([long]$item.price*$item.quantity))}
+    }
+    if($kitchen){if($data.note){$lines+=Master-Row 'Catatan' $data.note};$lines+=Master-Token M 'Verifikasi kamar sebelum antar'}
+    else{$lines+='S';$lines+=Master-Token C 'TOTAL DIBAYAR';$lines+=Master-Token A (Master-Money $data.total);$lines+=Master-Row 'Metode Bayar' $data.method;$lines+=Master-Row 'Status' 'LUNAS'}
+    $lines+=Master-Row 'Petugas' $data.paid_by_name
+    $lines+=Master-Token M ('Print #'+$data.print_no)
+    return $lines
+}
+
 function Get-MasterReceiptLines($data) {
+    if($data.layout -ceq 'fnb_order'){ return (Get-FnbReceiptLines $data) }
     if($data.stay_actions){ return (Get-StayReceiptLines $data) }
     $payment=$data.current_payment
     $paymentAmount=[long]$payment.amount

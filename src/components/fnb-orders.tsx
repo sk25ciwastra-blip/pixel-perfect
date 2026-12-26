@@ -2,6 +2,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {usePremiumConfirmation} from '@/components/premium-confirmation';
 import {PremiumSelect} from '@/components/premium-select';
 import {fnbCall,type GuestStaffContext,type GuestStaffDetail} from '@/lib/fnb-guest';
+import {FnbReceiptActions} from '@/components/fnb-receipts';
 import {FnbGuestPhoto} from '@/components/fnb-guest-photo';
 import {rpc} from '@/lib/data-live';
 
@@ -130,7 +131,7 @@ export function FnbOrders(){
     {o.note&&<p className="text-sm break-words">Catatan: {o.note}</p>}
     {guestDetail(o.id)&&<div className="rounded-lg border border-[var(--premium-line)] p-3 text-sm"><strong>Pesanan QR kamar · {guestDetail(o.id)?.method}</strong>{guestDetail(o.id)?.method==='QRIS'&&(guestDetail(o.id)?.proof_path?<FnbGuestPhoto bucket="fnb-guest-proofs" path={guestDetail(o.id)?.proof_path??null} alt="Bukti bayar QRIS dari tamu – periksa uang masuk" className="mt-2 max-h-80 max-w-full object-contain"/>:<p>Bukti pembayaran belum diunggah.</p>)}{guestDetail(o.id)?.feedback&&<p>Kritik/saran: {guestDetail(o.id)?.feedback}</p>}</div>}
     <p className="font-semibold">Total {money(o.total)} {o.payment_method&&'· '+o.payment_method}</p>
-    {o.paid_at&&<p className="text-xs">Dibayar {time(o.paid_at)} WIB</p>}
+    {o.paid_at&&<><p className="text-xs">Dibayar {time(o.paid_at)} WIB</p><FnbReceiptActions orderId={o.id}/></>}
     {o.status==='WAITING_PAYMENT'&&<div className="space-y-2">
      {payment?.id===o.id?<div className="space-y-2 rounded-lg border border-[var(--premium-line)] p-3">
       <p className="text-sm">Pastikan uang diterima oleh Dapur Baturaden. QRIS diperiksa manual, bukan verifikasi otomatis.</p>

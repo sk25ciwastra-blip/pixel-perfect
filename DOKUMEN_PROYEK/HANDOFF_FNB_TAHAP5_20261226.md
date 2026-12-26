@@ -1,0 +1,5 @@
+# F&B tahap 5 — checkpoint 26 Desember 2026
+Baseline: PR #531–#534 telah merged; tahap 3 dan 4 memiliki migrasi native 0044/0045. Dashboard konsep B (#534) dipertahankan. Jangan ubah header mobile yang disetujui Owner.
+Keputusan Owner: catat omzet dan kas F&B, TANPA komisi F&B, TANPA closing F&B, laporan harian WIB. Kas/QRIS, pengeluaran, rekening F&B terpisah dari Homestay. QRIS tetap verifikasi manual. Nomor BTRDFNB khusus saat pembayaran diterima. Koreksi pengeluaran dengan pembalik audit, bukan hapus. Refund penjualan belum memiliki kebijakan; jangan ubah.
+Tahap 5: pending SQL review-only (bukan migrasi native), UI Penjualan, read-only ringkasan Owner, data bukti immutable. Cetak fisik POS58 harus melalui signer/companion yang sama dengan layout baru dan gate terpisah; tidak mengubah driver atau keamanan replay. Jangan aktifkan backend, flag, publish, atau melakukan transaksi LIVE tanpa izin khusus Owner.
+Status: branch review, belum merge/CI/UAT. Lanjutkan pengujian PostgreSQL sintetis dan build. Cetak fisik perlu verifikasi peralatan.
