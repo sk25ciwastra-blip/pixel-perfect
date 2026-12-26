@@ -1,6 +1,8 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {usePremiumConfirmation} from '@/components/premium-confirmation';
 import {PremiumSelect} from '@/components/premium-select';
+import {fnbCall,type GuestStaffContext,type GuestStaffDetail} from '@/lib/fnb-guest';
+import {FnbGuestPhoto} from '@/components/fnb-guest-photo';
 import {rpc} from '@/lib/data-live';
 
 type Stay={id:string;room_id:string;room_number:string;guest_name:string;transaction_number:string};
@@ -27,6 +29,7 @@ function message(e:unknown){return e instanceof Error?e.message:'Tindakan belum 
 export function FnbOrders(){
  const confirm=usePremiumConfirmation();
  const [ctx,setCtx]=useState<Context|null>(null);
+ const [guestDetails,setGuestDetails]=useState<GuestStaffDetail[]>([]);
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
  const [stayId,setStayId]=useState('');
@@ -40,7 +43,9 @@ export function FnbOrders(){
  const inFlight=useRef(false), generation=useRef(0), alive=useRef(true);
  const refresh=useCallback(async()=>{
   const sequence=++generation.current;
-  try{const data=await call<Context>('fnb_order_context');if(alive.current&&sequence===generation.current){setCtx(data);setError('');}}
+  try{const data=await call<Context>('fnb_order_context');if(alive.current&&sequence===generation.current){setCtx(data);setError('');
+    try{const guest=await fnbCall<GuestStaffContext>('fnb_guest_staff_context');if(alive.current&&sequence===generation.current)setGuestDetails(guest.guest_orders);}
+    catch{if(alive.current&&sequence===generation.current)setGuestDetails([]);}}}
   catch(e){if(alive.current&&sequence===generation.current){setCtx(null);setError(message(e));}}
  },[]);
  useEffect(()=>{alive.current=true;void refresh();const timer=window.setInterval(()=>{if(!inFlight.current)void refresh();},15000);return()=>{alive.current=false;generation.current++;window.clearInterval(timer);};},[refresh]);
@@ -50,6 +55,7 @@ export function FnbOrders(){
  const total=selected.reduce((sum,m)=>sum+m.price*(quantities[m.id]??0),0);
  const orders=ctx?.orders??[];
  useEffect(()=>{if(pending&&ctx?.orders.some(o=>o.own_request_id===pending._request_id)){setPending(null);setQuantities({});setNote('');setStayId('');setView('payment');setNotice('Pesanan sebelumnya telah tersimpan.');}},[ctx,pending]);
+ const guestDetail=(id:string)=>guestDetails.find(g=>g.id===id);
  const waiting=orders.filter(o=>o.status==='WAITING_PAYMENT');
  const kitchen=orders.filter(o=>['RECEIVED','PREPARING','READY'].includes(o.status));
  const history=orders.filter(o=>['COMPLETE','CANCELLED'].includes(o.status));
@@ -122,6 +128,7 @@ export function FnbOrders(){
     {o.current_room!==o.room_number&&<p role="status" className="text-sm font-semibold">{o.current_room?'Kamar pindah dari '+o.room_number+'. Verifikasi lokasi pengantaran.':'Tamu tidak lagi check-in. Koordinasikan dengan petugas.'}</p>}
     <ul className="space-y-1 text-sm">{o.items.map((m,i)=><li key={i} className="flex justify-between gap-2"><span>{m.quantity} × {m.name}</span><span>{money(m.price*m.quantity)}</span></li>)}</ul>
     {o.note&&<p className="text-sm break-words">Catatan: {o.note}</p>}
+    {guestDetail(o.id)&&<div className="rounded-lg border border-[var(--premium-line)] p-3 text-sm"><strong>Pesanan QR kamar · {guestDetail(o.id)?.method}</strong>{guestDetail(o.id)?.method==='QRIS'&&(guestDetail(o.id)?.proof_path?<FnbGuestPhoto bucket="fnb-guest-proofs" path={guestDetail(o.id)?.proof_path??null} alt="Bukti bayar QRIS dari tamu – periksa uang masuk" className="mt-2 max-h-80 max-w-full object-contain"/>:<p>Bukti pembayaran belum diunggah.</p>)}{guestDetail(o.id)?.feedback&&<p>Kritik/saran: {guestDetail(o.id)?.feedback}</p>}</div>}
     <p className="font-semibold">Total {money(o.total)} {o.payment_method&&'· '+o.payment_method}</p>
     {o.paid_at&&<p className="text-xs">Dibayar {time(o.paid_at)} WIB</p>}
     {o.status==='WAITING_PAYMENT'&&<div className="space-y-2">
@@ -130,7 +137,7 @@ export function FnbOrders(){
       <PremiumSelect aria-label="Metode pembayaran F&B" value={payment.method} disabled={busy} onChange={e=>setPayment({...payment,method:e.target.value,confirmed:false})}><option value="">Pilih metode</option><option value="CASH">CASH</option><option value="QRIS">QRIS</option></PremiumSelect>
       <label className="block text-sm">Nominal diterima (Rp)<input className={field} inputMode="numeric" value={payment.amount} disabled={busy} onChange={e=>setPayment({...payment,amount:e.target.value.replace(/[^0-9]/g,''),confirmed:false})}/></label>
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={payment.confirmed} disabled={busy} onChange={e=>setPayment({...payment,confirmed:e.target.checked})}/>Saya telah memeriksa pembayaran F&B benar-benar diterima.</label>
-      <button className={primary} disabled={busy||!payment.confirmed||!payment.method||Number(payment.amount)!==o.total||!o.current_room||o.current_room!==o.room_number} onClick={()=>advance(o,'RECEIVED',payment.method,Number(payment.amount))}>Konfirmasi pembayaran</button>
+      <button className={primary} disabled={busy||!payment.confirmed||!payment.method||(!!guestDetail(o.id)&&payment.method!==guestDetail(o.id)?.method)||(guestDetail(o.id)?.method==='QRIS'&&!guestDetail(o.id)?.proof_path)||Number(payment.amount)!==o.total||!o.current_room||o.current_room!==o.room_number} onClick={()=>advance(o,'RECEIVED',payment.method,Number(payment.amount))}>Konfirmasi pembayaran</button>
       <button className={button+' ml-2'} disabled={busy} onClick={()=>setPayment(null)}>Batal</button>
      </div>:<button className={primary} disabled={busy||o.current_room!==o.room_number} onClick={()=>setPayment({id:o.id,method:'',amount:'',confirmed:false})}>Catat pembayaran</button>}
      {!payment&&<button className={button+' ml-2'} disabled={busy} onClick={async()=>{if(await confirm({title:'Batalkan pesanan?',description:'Pesanan belum dibayar akan dibatalkan dan dicatat dalam riwayat.',confirmLabel:'Batalkan pesanan',cancelLabel:'Kembali',danger:true})!==null)advance(o,'CANCELLED');}}>Batalkan pesanan</button>}

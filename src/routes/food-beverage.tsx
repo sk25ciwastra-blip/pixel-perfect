@@ -3,6 +3,7 @@ import {useState} from 'react';
 import {UtensilsCrossed, Wallet, ClipboardList, Clock3, CircleCheck} from 'lucide-react';
 import '@/components/food-beverage.css';
 import {Kerangka} from '@/components/kerangka';
+import {FnbGuestAdmin} from '@/components/fnb-guest-admin';
 import {FnbOrders} from '@/components/fnb-orders';
 import {FnbCatalog} from '@/components/fnb-catalog';
 import {meta} from '@/lib/meta';
@@ -14,7 +15,7 @@ export const Route=createFileRoute('/food-beverage')({
   validateSearch:(search:Record<string,unknown>)=>({order:search['order']===1||search['order']==='1'?1:undefined}),
   component:HalamanFnb,
 });
-const tabs=['Ringkasan','Pesanan','Daftar Menu','Penjualan','Pengaturan'] as const;
+const tabs=['Ringkasan','Pesanan','Daftar Menu','QR Kamar','Penjualan','Pengaturan'] as const;
 type Tab=typeof tabs[number];
 function HalamanFnb(){
   const {masuk,peran,posisiKode,training,nama}=usePeran();
@@ -23,7 +24,7 @@ function HalamanFnb(){
   if(!masuk||!canViewFnbPlaceholder(peran,posisiKode))return null;
   const owner=canManageFnbCatalog(peran);
   const stock=canChangeFnbStock(peran,posisiKode,training.is_training);
-  const allowed=tabs.filter(t=>owner||(t!=='Penjualan'&&t!=='Pengaturan'&&(t!=='Pesanan'||stock)&&(posisiKode!=='housekeeping'||t==='Daftar Menu')));
+  const allowed=tabs.filter(t=>owner||(t!=='Penjualan'&&t!=='Pengaturan'&&((t!=='Pesanan'&&t!=='QR Kamar')||stock)&&(posisiKode!=='housekeeping'||t==='Daftar Menu')));
   const current=allowed.includes(tab)?tab:allowed[0]??'Daftar Menu';
   return <Kerangka judul="Food & Beverage" keterangan="Kelola katalog makanan dan minuman Baturaden 25 Homestay.">
     <section className="fnb-halaman">
@@ -43,7 +44,7 @@ function HalamanFnb(){
           ]:[{label:'Total Pesanan',icon:ClipboardList},{label:'Menunggu Diproses',icon:Clock3},{label:'Pesanan Selesai',icon:CircleCheck}]).map(({label,icon:Icon})=><div key={label} className="fnb-kpi"><Icon aria-hidden="true"/><div><p>{label}</p><strong>—</strong><span>Belum aktif</span></div></div>)}</div>
           {stock&&<button type="button" onClick={()=>setTab('Pesanan')} className="fnb-buka mr-2">Buka Pesanan</button>}
           <button type="button" onClick={()=>setTab('Daftar Menu')} className="fnb-buka">Buka Daftar Menu</button>
-        </>:current==='Pesanan'&&stock?<FnbOrders key={peran+':'+posisiKode+':'+nama}/>:current==='Daftar Menu'?<FnbCatalog key={peran+':'+posisiKode+':'+nama} owner={owner} stock={stock}/>:<p className="fnb-belum">Fitur ini belum diaktifkan untuk operasional.</p>}
+        </>:current==='Pesanan'&&stock?<FnbOrders key={peran+':'+posisiKode+':'+nama}/>:current==='QR Kamar'&&stock?<FnbGuestAdmin key={peran+':'+posisiKode+':'+nama} owner={owner}/>:current==='Daftar Menu'?<FnbCatalog key={peran+':'+posisiKode+':'+nama} owner={owner} stock={stock}/>:<p className="fnb-belum">Fitur ini belum diaktifkan untuk operasional.</p>}
       </section>
     </section>
   </Kerangka>;

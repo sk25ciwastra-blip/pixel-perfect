@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import {readFile,mkdtemp,rm} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {randomUUID} from 'node:crypto';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import postgres from 'postgres';
+
+const require=createRequire(import.meta.url);
+const runtime=resolve('node_modules/.fnb-test-tools');
+const external=process.env.FNB_TEST_PORT;
+const EmbeddedPostgres=external?null:(await import(pathToFileURL(require.resolve('embedded-postgres',{paths:[runtime]})).href)).default;
+const directory=external?null:await mkdtemp(resolve(runtime,'fnb-orders-pg-'));
+const password=external?'':randomUUID(), port=external?Number(external):55485;
+const server=external?null:new EmbeddedPostgres({databaseDir:directory,port,password,user:'postgres',authMethod:'scram-sha-256',initdbFlags:['--locale=C','--encoding=UTF8'],postgresFlags:['-c','listen_addresses=127.0.0.1','-c','unix_socket_directories='],onLog:()=>{}});
+let sql;
+try{
+ if(server){await server.initialise();await server.start();}
+ sql=postgres({host:'127.0.0.1',port,database:'postgres',username:process.env.FNB_TEST_USER??'postgres',password,max:1});
+ await sql.unsafe(`
+ create role anon; create role authenticated; create schema auth; create schema storage;
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+ grant usage on schema auth,storage to anon,authenticated;
+ create type public.app_role as enum('owner','employee');
+ create type public.employee_position as enum('receptionist','supervisor','housekeeping','investor');
+ create table public.user_roles(user_id uuid,role app_role);
+ create table public.employees(user_id uuid,position employee_position,active boolean,name text default 'Petugas');
+ create table public.finance_training_assignments(trainee_user_id uuid,status text,starts_on date default current_date,created_at timestamptz default now());
+ create function public.has_role(actor uuid,wanted app_role) returns boolean language sql stable security definer set search_path=public as $$select exists(select 1 from user_roles where user_id=actor and role=wanted)$$;
+ create function public.has_employee_position(actor uuid,positions employee_position[]) returns boolean language sql stable security definer set search_path=public as $$select public.has_role(actor,'employee') and exists(select 1 from employees where user_id=actor and active and position=any(positions))$$;
+ create function public.finance_training_is_restricted(actor uuid) returns boolean language sql stable security definer set search_path=public as $$select coalesce((select status<>'PASSED' from finance_training_assignments where trainee_user_id=actor order by starts_on desc,created_at desc limit 1),false)$$;
+ revoke all on function public.finance_training_is_restricted(uuid) from public,anon,authenticated;
+ create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+ create table storage.objects(id uuid default gen_random_uuid(),bucket_id text,name text);
+ alter table storage.objects enable row level security;
+ grant select,insert,update,delete on storage.objects to authenticated,anon;
+ `);
+ await sql.unsafe(await readFile('drizzle/migrations/0042_fnb_catalog.sql','utf8'));
+ await sql.unsafe(`
+ create table public.rooms(id uuid primary key,room_number text,active boolean);
+ create table public.guests(id uuid primary key,full_name text);
+ create type public.transaction_status as enum('booking','check_in','check_out','cancelled');
+ create table public.transactions(id uuid primary key,room_id uuid references public.rooms(id),guest_id uuid references public.guests(id),status public.transaction_status,started_at timestamptz,checked_out_at timestamptz,demo_archived_at timestamptz,transaction_number text);
+ `);
+ await sql.unsafe(await readFile('supabase/pending/20261226_fnb_internal_orders_REVIEW_ONLY.sql','utf8'));
+ await sql.unsafe(await readFile('supabase/pending/20261226_fnb_guest_ordering_REVIEW_ONLY.sql','utf8'));
+ const actors={owner:randomUUID(),receptionist:randomUUID(),supervisor:randomUUID(),housekeeping:randomUUID(),trainee:randomUUID(),inactive:randomUUID(),investor:randomUUID(),stranger:randomUUID()};
+ for(const [key,id] of Object.entries(actors)){
+  if(key==='stranger')continue;
+  await sql`insert into public.user_roles values(${id},${key==='owner'?'owner':'employee'})`;
+  if(key!=='owner')await sql`insert into public.employees(user_id,position,active) values(${id},${['trainee','inactive'].includes(key)?'receptionist':key},${key!=='inactive'})`;
+ }
+ await sql`insert into public.finance_training_assignments(trainee_user_id,status) values(${actors.trainee},'ACTIVE')`;
+ const as=(actor,run,role='authenticated')=>sql.begin(async tx=>{
+  await tx.unsafe('set local role '+role);
+  await tx`select set_config('request.jwt.claim.sub',${actor??''},true)`;
+  return run(tx);
+ });
+ const room=randomUUID(),guest=randomUUID(),stay=randomUUID(),booking=randomUUID(),archived=randomUUID();
+ await sql`insert into public.rooms values(${room},'09',true)`;
+ await sql`insert into public.guests values(${guest},'Fixture')`;
+ await sql`insert into public.transactions values(${stay},${room},${guest},'check_in',now(),null,null,'fixture-1'),(${booking},${room},${guest},'booking',null,null,null,'fixture-2'),(${archived},${room},${guest},'check_in',now(),null,now(),'fixture-3')`;
+ const cat=await as(actors.owner,async tx=>(await tx`select public.fnb_save_category(null,null,'Makanan') as id`)[0].id);
+ const item=await as(actors.owner,async tx=>(await tx`select public.fnb_save_item(null,null,${cat},'Menu fixture','',12000,'AVAILABLE',null) as id`)[0].id);
+ const anon=run=>as(null,run,'anon');
+ const callCatalog=()=>anon(async tx=>(await tx`select public.fnb_guest_catalog(${room}) as data`)[0].data);
+ const initial=await callCatalog();assert.equal(initial.room_number,'09');assert.equal(initial.accepting_orders,false);assert.equal(initial.menu[0].name,'Menu fixture');
+ assert.equal(JSON.stringify(initial).includes('Fixture'),false);assert.equal(JSON.stringify(initial).includes(stay),false);
+ await assert.rejects(()=>anon(tx=>tx`select public.fnb_guest_staff_context()`),/permission denied/i);
+ await assert.rejects(()=>anon(tx=>tx`select public.fnb_order_context()`),/permission denied/i);
+ await assert.rejects(()=>anon(tx=>tx`select * from b25_fnb_private.guest_access`),/permission denied/i);
+ await assert.rejects(()=>anon(tx=>tx`select * from b25_fnb_private.orders`),/permission denied/i);
+ await assert.rejects(()=>as(actors.housekeeping,tx=>tx`select public.fnb_guest_issue_access(${stay},false)`),/Akses ditolak/);
+ await assert.rejects(()=>as(actors.trainee,tx=>tx`select public.fnb_guest_issue_access(${stay},false)`),/Akses ditolak/);
+ await assert.rejects(()=>as(actors.receptionist,tx=>tx`select public.fnb_guest_issue_access(${booking},false)`),/tidak aktif/);
+ await assert.rejects(()=>as(actors.receptionist,tx=>tx`select public.fnb_guest_save_settings(true,20,null)`),/Akses ditolak/);
+ const qris=randomUUID()+'.png';
+ await as(actors.owner,tx=>tx`insert into storage.objects(bucket_id,name) values('fnb-guest-assets',${qris})`);
+ await as(actors.owner,tx=>tx`select public.fnb_guest_save_settings(true,20,${qris})`);
+ assert.equal((await callCatalog()).qris_path,qris);
+ assert.equal((await anon(tx=>tx`select name from storage.objects where bucket_id='fnb-guest-assets'`)).length,1);
+ const issue=()=>as(actors.receptionist,async tx=>(await tx`select public.fnb_guest_issue_access(${stay},false) as data`)[0].data);
+ const one=await issue(),two=await issue();assert.match(two.code,/^[A-F0-9]{12}$/);assert.notEqual(one.code,two.code);
+ const guestOrders=(code,roomId=room)=>anon(async tx=>(await tx`select public.fnb_guest_orders(${roomId},${code}) as data`)[0].data);
+ await assert.rejects(()=>guestOrders(one.code),/Kode akses/);
+ await assert.rejects(()=>guestOrders(two.code,randomUUID()),/Kode akses/);
+ assert.deepEqual(await guestOrders(two.code),[]);
+ const line={id:item,revision:initial.menu[0].revision,quantity:2,price:12000};
+ const key=randomUUID();
+ const create=(code,key,lines=[line],total=24000,method='QRIS')=>anon(async tx=>(await tx`select public.fnb_guest_create(${room},${code},${key},${tx.json(lines)},'fixture',${total},${method}) as id`)[0].id);
+ await assert.rejects(()=>create(one.code,key),/Kode akses/);
+ await assert.rejects(()=>create(two.code,key,[{...line,price:1}],2),/Menu atau harga berubah/);
+ await assert.rejects(()=>create(two.code,key,[line],1),/Total pesanan berubah/);
+ const id=await create(two.code,key);assert.equal(await create(two.code,key),id);
+ await assert.rejects(()=>create(two.code,key,[{...line,quantity:3}],36000),/ID pesanan/);
+ const read=async()=> (await guestOrders(two.code)).find(o=>o.id===id);
+ let o=await read();assert.equal(o.status,'WAITING_PAYMENT');assert.equal(o.method,'QRIS');assert.ok(o.proof_path);assert.equal(o.proof_received,false);
+ const staff=()=>as(actors.receptionist,async tx=>(await tx`select public.fnb_order_context() as data`)[0].data);
+ const staffOrder=async()=> (await staff()).orders.find(o=>o.id===id);
+ const advance=(obj,state,method=null,amount=null)=>as(actors.receptionist,tx=>tx`select public.fnb_order_advance(${obj.id},${obj.revision},${state},${method},${amount})`);
+ await assert.rejects(async()=>advance(await staffOrder(),'RECEIVED','QRIS',24000),/Bukti pembayaran/);
+ await assert.rejects(async()=>advance(await staffOrder(),'RECEIVED','CASH',24000),/Metode pembayaran/);
+ await assert.rejects(()=>anon(tx=>tx`insert into storage.objects(bucket_id,name) values('fnb-guest-proofs',${randomUUID()})`),/row-level security/i);
+ await anon(tx=>tx`insert into storage.objects(bucket_id,name) values('fnb-guest-proofs',${o.proof_path})`);
+ assert.equal((await anon(tx=>tx`select name from storage.objects where bucket_id='fnb-guest-proofs'`)).length,0);
+ assert.equal((await as(actors.receptionist,tx=>tx`select name from storage.objects where bucket_id='fnb-guest-proofs'`)).length,1);
+ assert.equal((await read()).proof_received,true);assert.equal((await read()).proof_path,null);
+ await assert.rejects(()=>as(actors.owner,tx=>tx`select public.fnb_guest_save_settings(true,20,null)`),/Selesaikan pesanan/);
+ await advance(await staffOrder(),'RECEIVED','QRIS',24000);
+ for(const state of ['PREPARING','READY','COMPLETE'])await advance(await staffOrder(),state);
+ assert.equal((await read()).status,'COMPLETE');
+ await anon(tx=>tx`select public.fnb_guest_feedback(${room},${two.code},${id},'Terima kasih')`);
+ assert.equal((await read()).feedback,'Terima kasih');
+ await assert.rejects(()=>anon(tx=>tx`select public.fnb_guest_feedback(${room},${two.code},${id},'lagi')`),/sekali/);
+ const cashId=await create(two.code,randomUUID(),[line],24000,'CASH');
+ assert.equal((await guestOrders(two.code)).find(x=>x.id===cashId).proof_path,null);
+ await sql`update public.transactions set status='check_out',checked_out_at=now() where id=${stay}`;
+ await assert.rejects(()=>guestOrders(two.code),/Kode akses/);
+ assert.equal((await callCatalog()).room_number,'09');
+ console.log('PASS: public catalog; permanent QR, rotated/expired stay access, no guest data, role restrictions, payment proof isolation, exact payment, duplicate request, tracking and feedback');
+}finally{
+ if(sql)await sql.end();
+ if(server){await server.stop();await rm(directory,{recursive:true,force:true});}
+}
