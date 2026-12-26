@@ -32,10 +32,10 @@ $id2=[guid]::NewGuid().ToString('D')
 $v2=[pscustomobject]@{schema='pos58-official-print-v1';layout='fnb_service_v2';terminal_id=$terminalId;receipt_id=$id2;payment_id=$id2;actor_id=[guid]::NewGuid().ToString('D');print_request_id=$id2;print_no=1;kind='DELIVERY';transaction_number='BTRDFNB-000001';room='09';issued_at='2026-12-27T10:00:00Z';served_by='Angga';guest_name='Gavin';method='CASH';paid=$false;items=@([pscustomobject]@{name='Nasi Goreng';price=12000;quantity=2});total=24000;note='Sambal dipisah';expires_at_ms=123456}
 Assert-OfficialPreview $v2 -Physical
 $lines=@(Get-MasterReceiptLines $v2)
-if($lines[0] -cne '@FNB2' -or ($lines -join ' ') -notmatch 'BELUM LUNAS' -or ($lines -join ' ') -notmatch 'Terima Kasih' -or ($lines -join ' ') -notmatch 'Gavin' -or ($lines -join ' ') -notmatch 'Sambal dipisah'){throw 'Compact delivery layout missing'}
+if($lines[0] -cne '@FNB2' -or ($lines -join ' ') -notmatch 'BELUM LUNAS' -or ($lines -join ' ') -notmatch 'Terima kasih' -or ($lines -join ' ') -notmatch 'Gavin' -or ($lines -join ' ') -notmatch 'Sambal dipisah'){throw 'Compact delivery layout missing'}
 $v2.kind='KITCHEN';Assert-OfficialPreview $v2 -Physical
 $lines=@(Get-MasterReceiptLines $v2)
-if(($lines -join ' ') -notmatch 'TIKET DAPUR' -or ($lines -join ' ') -match 'TOTAL|BELUM LUNAS'){throw 'Compact kitchen layout invalid'}
+if(($lines -join ' ') -notmatch 'TIKET ORDERAN' -or ($lines -join ' ') -match 'TOTAL|BELUM LUNAS'){throw 'Compact kitchen layout invalid'}
 $v2.method='QRIS';$failed=$false
 try{Assert-OfficialPreview $v2 -Physical}catch{$failed=$true}
 if(-not $failed){throw 'Unpaid QRIS ticket accepted'}
@@ -47,11 +47,50 @@ $source=$rendererAst.Find({param($x) $x -is [System.Management.Automation.Langua
 if(-not $source){throw 'Renderer C# source missing'}
 Add-Type -AssemblyName System.Drawing
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition $source.Value
-$v2.kind='DELIVERY';$v2.method='CASH';$v2.paid=$false
+# Exact Owner-approved sample: compare token order and report native PNG hashes, no printer.
+$v2.guest_name='Tamu Contoh'
+$v2.items=@([pscustomobject]@{name='Nasi Goreng';price=12000;quantity=2},[pscustomobject]@{name='Es Teh';price=4000;quantity=2})
+$v2.total=32000
+$tab=[char]9
+$proofs=@(
+ [pscustomobject]@{Name='dapur';Kind='KITCHEN';Method='CASH';Paid=$false;Time='2026-12-27T04:30:00Z';Height=413;Approved='9286748201d370a12651dd2a5afd9a28b8fffba2665986af2df3cedb0d4e2df0'},
+ [pscustomobject]@{Name='pengantaran-cash';Kind='DELIVERY';Method='CASH';Paid=$false;Time='2026-12-27T04:45:00Z';Height=692;Approved='4330d685d164e880ae6c84f78743619a9855f209d5538f4c87043e73229e54cb'},
+ [pscustomobject]@{Name='pengantaran-qris';Kind='DELIVERY';Method='QRIS';Paid=$true;Time='2026-12-27T04:45:00Z';Height=665;Approved='4774a46660656e130a7a20bdee0040321b3fb4bae4aaf5caee9b34f2f84eea29'}
+)
+foreach($p in $proofs){
+ $v2.kind=$p.Kind;$v2.method=$p.Method;$v2.paid=$p.Paid;$v2.issued_at=$p.Time
+ Assert-OfficialPreview $v2 -Physical
+ $lines=@(Get-MasterReceiptLines $v2)
+ $title=if($p.Kind -ceq 'KITCHEN'){'TIKET ORDERAN'}else{'STRUK PEMBAYARAN'}
+ $time=if($p.Kind -ceq 'KITCHEN'){'11.30 WIB'}else{'11.45 WIB'}
+ $expected=@('@FNB2',("X"+$tab+$title),("C"+$tab+'BTRDFNB-000001'),(@('V','Minggu, 27/12/2026',$time)-join $tab),'S',(@('R','Nama','Tamu Contoh')-join $tab),(@('R','No. Kamar','09')-join $tab),'S')
+ if($p.Kind -ceq 'KITCHEN'){
+   $expected+=@((@('J','No.','Pesanan','Qty')-join $tab),'S',(@('J','1','Nasi Goreng','2')-join $tab),(@('J','2','Es Teh','2')-join $tab),'S',("M"+$tab+'Catatan: Sambal dipisah'))
+ }else{
+   $status=if($p.Paid){'LUNAS'}else{'BELUM LUNAS'}
+   $expected+=@((@('J','No.','Pesanan','Qty','Harga','Total')-join $tab),'S',(@('J','1','Nasi Goreng','2','12.000','24.000')-join $tab),(@('J','2','Es Teh','2','4.000','8.000')-join $tab),'S',("T"+$tab+'Total Pembayaran'),("A"+$tab+'Rp32.000'),(@('R','Metode Bayar',$p.Method)-join $tab),(@('R','Status',$status)-join $tab))
+   if(-not $p.Paid){$expected+=("M"+$tab+'Bayar saat diantar')}
+   $expected+=@(("M"+$tab+'Catatan: Sambal dipisah'),'S',("F"+$tab+'Terima kasih'),("T"+$tab+'Selamat menikmati!'))
+ }
+ if(($lines -join "`n") -cne ($expected -join "`n")){throw "Approved token order mismatch: $($p.Name)"}
+ $png=Join-Path ([IO.Path]::GetTempPath()) ('fnb-approved-'+[guid]::NewGuid()+'.png')
+ try{
+   [Pos58GdiDemo]::RenderMasterPhysicalLayoutImage('unused-for-fnb',$png,[string[]]$lines,'')
+   $img=[System.Drawing.Image]::FromFile($png)
+   try{
+     if($img.Width -ne 352 -or [Math]::Abs($img.Height-$p.Height) -gt 30){throw "Unexpected compact bitmap: $($img.Width)x$($img.Height)"}
+     Write-Host "PASS: F&B approved $($p.Name) bitmap $($img.Width)x$($img.Height)"
+   }finally{$img.Dispose()}
+   $hash=(Get-FileHash -Algorithm SHA256 -LiteralPath $png).Hash.ToLowerInvariant()
+   # Exact PNG match is independently reviewed; future OS/font updates can differ.
+   Write-Host "APPROVED-PROOF $($p.Name) SHA256=$hash EXPECTED=$($p.Approved) MATCH=$($hash -ceq $p.Approved)"
+ }finally{Remove-Item -LiteralPath $png -ErrorAction SilentlyContinue}
+}
+# Long names and item quantities exercise wrapped table cells without truncating source tokens.
+$v2.items=@([pscustomobject]@{name='Nasi Goreng Spesial dengan Telur dan Tambahan Ayam';price=10000;quantity=99})
+$v2.total=990000;$v2.kind='DELIVERY';$v2.method='QRIS';$v2.paid=$true
+Assert-OfficialPreview $v2 -Physical
 $lines=@(Get-MasterReceiptLines $v2)
-$png=Join-Path ([IO.Path]::GetTempPath()) ('fnb-compact-'+[guid]::NewGuid()+'.png')
-try{
- [Pos58GdiDemo]::RenderMasterPhysicalLayoutImage('unused-for-fnb',$png,[string[]]$lines,'')
- $img=[System.Drawing.Image]::FromFile($png)
- try{if($img.Width -ne 352 -or $img.Height -lt 160 -or $img.Height -gt 850){throw "Unexpected compact bitmap: $($img.Width)x$($img.Height)"};Write-Host "PASS: F&B physical layout bitmap $($img.Width)x$($img.Height), no printer"}finally{$img.Dispose()}
-}finally{Remove-Item -LiteralPath $png -ErrorAction SilentlyContinue}
+if($lines -cnotcontains (@('J','1','Nasi Goreng Spesial dengan Telur dan Tambahan Ayam','99','10.000','990.000')-join $tab)){throw 'Long item data altered'}
+$png=Join-Path ([IO.Path]::GetTempPath()) ('fnb-long-'+[guid]::NewGuid()+'.png')
+try{[Pos58GdiDemo]::RenderMasterPhysicalLayoutImage('unused-for-fnb',$png,[string[]]$lines,'');Write-Host 'PASS: long menu name and large quantity render'}finally{Remove-Item -LiteralPath $png -ErrorAction SilentlyContinue}
