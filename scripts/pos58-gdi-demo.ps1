@@ -585,17 +585,17 @@ $logoPath = if ($FullReceipt -or $OfficialPreview -or $OfficialPrint -or $Offici
     Join-Path (Split-Path -Parent $PSScriptRoot) 'src/assets/receipt-thermal-logo-monochrome.png'
 } else { '' }
 if ($OfficialPrintPreflight) {
-    if (-not $ReceiptLines -or $ReceiptLines.Count -gt 48) { throw 'Jumlah baris preflight tidak valid.' }
+    if (-not $ReceiptLines -or ($ReceiptLines.Count -gt 48 -and -not ($ReceiptLines.Count -le 80 -and $ReceiptLines[0] -ceq '@MASTER1' -and $ReceiptLines[1] -ceq ('C'+[char]9+'DAPUR BATURADEN')))) { throw 'Jumlah baris preflight tidak valid.' }
     [Pos58GdiDemo]::RunOfficialPrintPreflight($logoPath, $ReceiptLines, $CopyLabel)
     return
 }
 if ($OfficialPreview) {
-    if (-not $ReceiptLines -or $ReceiptLines.Count -gt 48) { throw 'Jumlah baris pratinjau tidak valid.' }
+    if (-not $ReceiptLines -or ($ReceiptLines.Count -gt 48 -and -not ($ReceiptLines.Count -le 80 -and $ReceiptLines[0] -ceq '@MASTER1' -and $ReceiptLines[1] -ceq ('C'+[char]9+'DAPUR BATURADEN')))) { throw 'Jumlah baris pratinjau tidak valid.' }
     [Pos58GdiDemo]::RunOfficialPreview($logoPath, $PreviewPath, $ReceiptLines, $CopyLabel)
     return
 }
 if ($OfficialPrint) {
-    if (-not $ReceiptLines -or $ReceiptLines.Count -gt 48) { throw 'Jumlah baris cetak resmi tidak valid.' }
+    if (-not $ReceiptLines -or ($ReceiptLines.Count -gt 48 -and -not ($ReceiptLines.Count -le 80 -and $ReceiptLines[0] -ceq '@MASTER1' -and $ReceiptLines[1] -ceq ('C'+[char]9+'DAPUR BATURADEN')))) { throw 'Jumlah baris cetak resmi tidak valid.' }
     [Pos58GdiDemo]::RunOfficialPrint($logoPath, $ReceiptLines, $CopyLabel, $RequestId)
     return
 }
