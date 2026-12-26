@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {fnbCall,money,errorMessage} from '@/lib/fnb-guest';
+import {PremiumDateTime} from '@/components/premium-date-time';
 import {usePremiumConfirmation} from '@/components/premium-confirmation';
 import {FnbReceiptActions} from '@/components/fnb-receipts';
 type Sale={order_id:string;number:string;room:string;total:number;method:'CASH'|'QRIS';paid_at:string;actor_name:string};
@@ -34,7 +35,7 @@ export function FnbFinance({owner,summary=false}:{owner:boolean;summary?:boolean
  const cashBack=report?sum(report.reversals.filter(e=>e.method==='CASH'),e=>e.amount):0;
  const bankBack=report?sum(report.reversals.filter(e=>e.method==='TRANSFER'),e=>e.amount):0;
  return <section className="space-y-4 min-w-0">
-  <div className="flex flex-wrap items-end justify-between gap-3"><div><h3 className="font-semibold">Dapur Baturaden — Laporan Harian</h3><p className="text-sm text-muted-foreground">Tanggal pembayaran dan pencatatan WIB · terpisah dari sesi kas Homestay.</p></div><label className="text-sm">Tanggal<input type="date" className={field} value={date} max={today()} disabled={busy||!!pending} onChange={e=>{if(e.target.value)setDate(e.target.value);}}/></label><button className={btn} disabled={busy||loading||!!pending} onClick={()=>setVersion(v=>v+1)}>Muat ulang</button></div>
+  <div className="flex flex-wrap items-end justify-between gap-3"><div><h3 className="font-semibold">Dapur Baturaden — Laporan Harian</h3><p className="text-sm text-muted-foreground">Tanggal pembayaran dan pencatatan WIB · terpisah dari sesi kas Homestay.</p></div><label className="text-sm">Tanggal<PremiumDateTime type="date" aria-label="Tanggal laporan F&B WIB" className={field} value={date} max={today()} disabled={busy||!!pending} onChange={e=>{if(e.target.value)setDate(e.target.value);}}/></label><button className={btn} disabled={busy||loading||!!pending} onClick={()=>setVersion(v=>v+1)}>Muat ulang</button></div>
   {error&&<p role="alert" className="rounded-lg border border-red-500/40 p-3 text-sm">{error}</p>}
   {loading?<p role="status">Memuat laporan F&B…</p>:!report?<p>Data belum dapat diverifikasi. Tidak menampilkan angka perkiraan.</p>:<>
    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{[['Omzet F&B',cash+qris],['CASH diterima',cash],['QRIS diterima',qris],['Pengeluaran cash',cashOut],['Pengeluaran transfer',bankOut],['Pembalik pengeluaran',cashBack+bankBack],['Arus cash bersih tercatat',cash-cashOut+cashBack],['Penerimaan dikurangi pengeluaran tercatat',cash+qris-cashOut-bankOut+cashBack+bankBack]].map(([label,value])=><div key={label} className="rounded-xl border border-[var(--premium-line)] p-3"><p className="text-xs">{label}</p><strong className="break-words">{money(Number(value))}</strong></div>)}</div>
