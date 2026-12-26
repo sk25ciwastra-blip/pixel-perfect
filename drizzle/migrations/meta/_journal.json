@@ -330,6 +330,13 @@
       "when": 1798303266739,
       "tag": "0046_fnb_finance_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798323414829,
+      "tag": "0047_fnb_service_autoprint",
+      "breakpoints": true
     }
   ]
 }

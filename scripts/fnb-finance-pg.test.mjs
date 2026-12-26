@@ -108,7 +108,14 @@ try{
  assert.ok((await recep(tx=>tx`select public.fnb_finance_day('2026-12-26') as d`))[0].d.sales.some(s=>s.order_id===id));
 
  // v2 service migration, isolated synthetic fixture only.
- await sql.unsafe(await readFile('supabase/pending/20261227_fnb_service_autoprint_REVIEW_ONLY.sql','utf8'));
+ const reviewed=await readFile('supabase/pending/20261227_fnb_service_autoprint_REVIEW_ONLY.sql','utf8');
+ const native=await readFile('drizzle/migrations/0047_fnb_service_autoprint.sql','utf8');
+ const journal=JSON.parse(await readFile('drizzle/migrations/meta/_journal.json','utf8'));
+ const idx=journal.entries.findIndex(e=>e.tag==='0047_fnb_service_autoprint');
+ assert.ok(idx>0);assert.equal(journal.entries[idx-1].tag,'0046_fnb_finance_receipts');
+ assert.ok(journal.entries[idx].when>journal.entries[idx-1].when);
+ assert.equal(native,reviewed.replace(/^begin;$/m,"set local lock_timeout = '5s';").replace(/^commit;\n/m,''));
+ await sql.begin(async tx=>tx.unsafe(native));
  const code=(await owner(tx=>tx`select public.fnb_guest_issue_access(${stay},false) as d`))[0].d.code;
  await sql`insert into storage.objects(bucket_id,name) values('fnb-guest-assets','fixture-qris.png')`;
  await owner(tx=>tx`select public.fnb_guest_save_settings(true,15,'fixture-qris.png')`);
