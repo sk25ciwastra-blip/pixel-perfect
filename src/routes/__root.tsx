@@ -181,7 +181,8 @@ function AccessGate({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const isLoginPage = location.pathname === '/auth';
   const isPasswordRecoveryPage = location.pathname === '/reset-password';
-  const publicPage = isLoginPage || isPasswordRecoveryPage;
+  const isFnbGuestPage = location.pathname === '/pesan-dapur';
+  const publicPage = isLoginPage || isPasswordRecoveryPage || isFnbGuestPage;
 
   function bolehAksesHalaman(pathname: string) {
     if (pathname === '/food-beverage') return canViewFnbPlaceholder(peran, posisiKode);
@@ -242,7 +243,7 @@ function AccessGate({ children }: { children: ReactNode }) {
     !bolehAksesHalaman(location.pathname);
 
   useEffect(() => {
-    if (!siap) return;
+    if (!siap || isFnbGuestPage) return;
 
     if (!masuk && !publicPage) {
       void navigate({ to: '/auth', replace: true });
@@ -256,9 +257,12 @@ function AccessGate({ children }: { children: ReactNode }) {
     masuk,
     publicPage,
     isLoginPage,
+    isFnbGuestPage,
     aksesDitolak,
     navigate,
   ]);
+
+  if (isFnbGuestPage) return <>{children}</>;
 
   if (!siap) {
     return <div className="min-h-screen bg-background" />;
