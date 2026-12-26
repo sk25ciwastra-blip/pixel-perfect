@@ -1,0 +1,25 @@
+name: B25 Smart Room Allocation
+on:
+  pull_request:
+    paths:
+      - 'src/lib/smart-room-allocation.ts'
+      - 'src/lib/use-smart-room-schedule.ts'
+      - 'src/lib/booking-slot-availability.ts'
+      - 'src/components/formulir-pemesanan.tsx'
+      - 'src/routes/index.tsx'
+      - 'scripts/smart-room-allocation.test.ts'
+      - '.github/workflows/b25-smart-room-allocation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smart-room-allocation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun test scripts/smart-room-allocation.test.ts scripts/booking-slot-availability-p28.test.ts scripts/walkin-limited-duration-contract.test.ts
+      - run: bunx tsc --noEmit
+      - run: bun run build
