@@ -3973,7 +3973,30 @@ export type Database = {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
       }
+      fnb_bank_active: {
+        Args: { _active: boolean; _id: string }
+        Returns: string
+      }
+      fnb_bank_add: {
+        Args: { _label: string; _number: string }
+        Returns: string
+      }
       fnb_catalog_list: { Args: Record<PropertyKey, never>; Returns: Json }
+      fnb_expense_add: {
+        Args: {
+          _amount: number
+          _bank: string
+          _description: string
+          _method: string
+          _request: string
+        }
+        Returns: string
+      }
+      fnb_expense_reverse: {
+        Args: { _id: string; _reason: string }
+        Returns: string
+      }
+      fnb_finance_day: { Args: { _date: string }; Returns: Json }
       fnb_guest_catalog: { Args: { _room: string }; Returns: Json }
       fnb_guest_create: {
         Args: {
@@ -4034,6 +4057,16 @@ export type Database = {
         }
         Returns: string
       }
+      fnb_prepare_receipt: {
+        Args: {
+          _kind: string
+          _order: string
+          _request: string
+          _terminal: string
+        }
+        Returns: Json
+      }
+      fnb_receipt_data: { Args: { _order: string }; Returns: Json }
       fnb_save_category: {
         Args: { _id: string; _name: string; _revision: string }
         Returns: string
