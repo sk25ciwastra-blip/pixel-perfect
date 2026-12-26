@@ -151,7 +151,7 @@ public static class Pos58GdiDemo
         // Owner-supplied Dapur Baturaden logo; trimmed to actual ink and rasterized at native size.
         using(var dapurBytes=fnb?new System.IO.MemoryStream(Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAQgAAAB0CAMAAABOv1zDAAAABlBMVEX///8AAABVwtN+AAAD/0lEQVR42u2b27bbIAxE0f//dFe7EluXkcBpHBnQvNQHMIw25mKctpYseinbx0Mw7E6ChLLdPIJD25kEGWU7KhBPA7EZiSNoAGIjHjZskJJt8rccAIkzIdvnb0HQviDggIA8sp2mcmjsItvq7SCGle21QBSIAlEgCkS6ikOB+JBEts+nkMh2+RQS2R5/iYIBaXtisCSavMh29/VQu9kYxMeVPlHdZxznhvdMOW66w/2VpWeG+I75SAwN+GurxcjQeaD6wV1bOKddU/qxXQEx8eLaj05lBUXn3mR0O1oyMIkXanq4mPPBRz54cNq8HBpeHgMKqJDJmY+DH0vIwS+THcd3SZCT3C+RHcU3UbQREjJ7zm11j0SjLgl9z3pvo2IJ8Vjw9DlfLS6gsG8LeI5E6cvoFVgvvsFiU+s1MqIY34/D6j8M6MyBbFRkO/0FCO9ggU8Oi4NgawHeUK+7WjggLAqJYXUSct/AwjUY1gZhdpJsqYy2mcsJv18Qzsg2m0ECoci2+hQS2UbTSNBq5zDfQZHtMZnEVv9dI0YRfv1cUgGKrRT9Rj/b2y8xuJuorVAEm6itSMh4t0URb6O2QeEEvBuKKNyNSPQj3QTFYITrgyiVSqVSqVQqlfZQtLFHv38Tfx7XoAhsRCdDH+Ll/MzsNRGGpNJ4pjgYaeCHGzLhLNxUTYoIRoqytFN0eMVyz2ZBE8arDulM0/555aAyDEJEbTrjKOKAaD6Is6P+/dtvIuo0GNJhXIJhtVs0piT3OALCkEAgnBMJ2MvaIgIB7wT9zu4gUbscLWdlsrkbQMhJ4n9AgF/0mhrB8+6CaN8CoTn4IDrT0p0g+DAPQNANIJTZz0GY+5oxay7FXHk0Ty4IknWbLDgNsTJwbUPrHgxoBASaWsZAmAnSrCSoAswITayDILRZE/jtIJp6Is4n1QdhuvC9gHdcOt/19cBy9kaDQwOuGeSZk4+wXTIpBqGNAc+uS3eyRA18AMLsR/w4gl0SZ6ij1wtKGwMh04ZAYHsGhOo/vEL7myd3kyQMQBC2mA9CxeTudj4F0caa4CGNgCBZJQCBbgJXJjZtHAwOUj3pVEuYC5gGwbAh7N/eadkets3SIvLklbCpp1OnsG7CKeneJxNEUVSVjYinGeSsImWANcKfRa+fWX2oHRsQgQbOUpZ21AQH0QsJdYV64kqlUqlUKpVKpVKpNJ3+vg8e10fK+zWWHZuuLnGa9z46JTqoNE2CnSKZ93maGBp84ZcH+s2cPwhw8oZpBY8+9KEvAkEWxMTPg5gjEBMI4igTH/POJfDxoQOCBU+mkjVAeIE5XwhR2BODUIvFkXgGpj9Z6cmSnxnPDMJ+oZEfrdwja4qquEN/ABSpD0lVRcsjAAAAAElFTkSuQmCC")):null)
         using(var logo=fnb?Image.FromStream(dapurBytes):Image.FromFile(logoPath))
-        using(var thermalLogo=RenderThermalLogo(logo,264))
+        using(var thermalLogo=RenderThermalLogo(logo,fnb?210:264))
         using(var regular=new Font("Arial",7.6f))
         using(var bold=new Font("Arial",7.6f,FontStyle.Bold))
         using(var headline=new Font("Arial",9.5f,FontStyle.Bold))
@@ -163,6 +163,11 @@ public static class Pos58GdiDemo
         using(var dateTight=new Font("Arial",5.8f))
         using(var italic=new Font("Arial",7.5f,FontStyle.Italic))
         using(var emph=new Font("Arial",7.2f,FontStyle.Italic|FontStyle.Bold))
+        using(var fnbTable=new Font("Arial",6.5f))
+        using(var fnbHead=new Font("Arial",6.4f,FontStyle.Bold))
+        using(var fnbLeft=(StringFormat)StringFormat.GenericTypographic.Clone())
+        using(var fnbCenter=(StringFormat)StringFormat.GenericTypographic.Clone())
+        using(var fnbRight=(StringFormat)StringFormat.GenericTypographic.Clone())
         using(var mb=CreateReceiptBitmap(1,1))
         using(var measure=Graphics.FromImage(mb))
         using(var centered=new StringFormat{Alignment=StringAlignment.Center})
@@ -170,6 +175,7 @@ public static class Pos58GdiDemo
         using(var words=(StringFormat)StringFormat.GenericTypographic.Clone())
         {
             words.FormatFlags|=StringFormatFlags.MeasureTrailingSpaces;
+            fnbCenter.Alignment=StringAlignment.Center; fnbRight.Alignment=StringAlignment.Far;
             var paint=new List<Action<Graphics>>();
             float y=6;
             paint.Add(g=>g.DrawImageUnscaled(thermalLogo,(width-thermalLogo.Width)/2,6));
@@ -235,14 +241,48 @@ public static class Pos58GdiDemo
                 }
                 y+=lineHeight;
             };
-            if(!fnb)line("Jl. Baturaden Raya No. 25",small,centered);
+            if(!fnb)line("Jl. Baturaden Raya No. 25",small,centered); else line("Jl. Baturaden Raya No. 25 Bandung",dateCompact,centered);
             if(!physicalPrint)line("PRATINJAU - BELUM DICETAK",small,centered);
             if(!String.IsNullOrEmpty(copyLabel))line(copyLabel,bold,centered);
-            separator();
+            if(!fnb)separator();
             for(int i=1;i<details.Length;i++){
                 string[] fields=details[i].Split('\t');
                 string kind=fields[0],value=fields.Length>1?fields[1]:"";
                 switch(kind){
+                    case "X": {
+                        if(!fnb || fields.Length!=2)throw new InvalidOperationException("F&B boxed title invalid.");
+                        float xh=(float)Math.Ceiling(measure.MeasureString(value,headline,width-24,centered).Height)+6;
+                        var xr=new RectangleF(6,y+1,width-13,xh);
+                        var xt=new RectangleF(12,y+3,width-24,xh-3);
+                        string xval=value;
+                        paint.Add(g=>{g.DrawRectangle(Pens.Black,xr.X,xr.Y,xr.Width,xr.Height);g.DrawString(xval,headline,Brushes.Black,xt,centered);});
+                        y+=xh+6;break;
+                    }
+                    case "V": {
+                        if(!fnb || fields.Length!=3)throw new InvalidOperationException("Date/time row invalid.");
+                        string dval=fields[1], tval=fields[2];
+                        float vh=(float)Math.Ceiling(Math.Max(measure.MeasureString(dval,dateCompact,218).Height,measure.MeasureString(tval,dateCompact,100,right).Height))+3;
+                        float tw=(float)Math.Ceiling(measure.MeasureString(tval,dateCompact).Width);
+                        float dx=width-6-tw-17, dy=y+Math.Max(2,(vh-13)/2);
+                        var vd=new RectangleF(6,y,dx-9,vh); var vt=new RectangleF(dx+15,y,width-6-(dx+15),vh);
+                        paint.Add(g=>{g.DrawString(dval,dateCompact,Brushes.Black,vd);g.DrawString(tval,dateCompact,Brushes.Black,vt,right);g.DrawEllipse(Pens.Black,dx,dy,12,12);g.DrawLine(Pens.Black,dx+6,dy+2,dx+6,dy+6);g.DrawLine(Pens.Black,dx+6,dy+6,dx+10,dy+8);});
+                        y+=vh;break;
+                    }
+                    case "J": {
+                        if(!fnb || (fields.Length!=4 && fields.Length!=6))throw new InvalidOperationException("F&B table row invalid.");
+                        bool jhead=fields[1]=="No.";
+                        Font jf=jhead?fnbHead:fnbTable;
+                        float[] jw=fields.Length==4?new float[]{38,248,54}:new float[]{38,112,36,77,77};
+                        string[] jtext=new string[jw.Length]; RectangleF[] jr=new RectangleF[jw.Length]; StringFormat[] jfms=new StringFormat[jw.Length];
+                        float jh=0,jx=6;
+                        for(int j=0;j<jw.Length;j++){
+                          jtext[j]=fields[j+1];jfms[j]=(j==0||j==2)?fnbCenter:j==1?fnbLeft:fnbRight;
+                          jh=Math.Max(jh,(float)Math.Ceiling(measure.MeasureString(jtext[j],jf,(int)jw[j],jfms[j]).Height)+1);
+                        }
+                        for(int j=0;j<jw.Length;j++){jr[j]=new RectangleF(jx,y,jw[j],jh);jx+=jw[j];}
+                        paint.Add(g=>{for(int j=0;j<jr.Length;j++)g.DrawString(jtext[j],jf,Brushes.Black,jr[j],jfms[j]);});
+                        y+=jh;break;
+                    }
                     case "R":if(fields.Length!=3)throw new InvalidOperationException("Master row invalid.");row(value,fields[2]);break;
                     case "S":
                         if(i==4 || (i==5 && details[4].StartsWith("H\t",StringComparison.Ordinal)) ||
@@ -280,7 +320,7 @@ public static class Pos58GdiDemo
                         separator();break;
                     case "F":
                         if(fnb){
-                            line("Kritik & Saran",small,centered);line("hello@baturaden25.com",small,centered);
+                            line("Kritik & saran",small,centered);line("Hello@baturaden25.com",small,centered);
                             line(value,bold,centered);
                         }else{
                             line(value,bold,centered);line("Kritik & Saran:",italic,centered);
