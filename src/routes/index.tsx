@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Info,
+  UtensilsCrossed,
   History,
   CreditCard,
   ArrowUpRight,
@@ -57,6 +58,7 @@ import { TambahTamuAction } from "@/components/tambah-tamu-action";
 import { BookingRevisionDialog } from "@/components/booking-revision-dialog";
 import { StayActionsDialog } from "@/components/stay-actions-dialog";
 import { usePeran } from "@/lib/peran";
+import {canChangeFnbStock} from "@/lib/fnb-placeholder-access";
 import { useSmartRoomSchedule } from "@/lib/use-smart-room-schedule";
 import { roomGapBeforeNextBooking } from "@/lib/smart-room-allocation";
 import { rupiah } from "@/lib/data-contoh";
@@ -944,6 +946,7 @@ function Ringkasan() {
                   <TombolAksi ikon={LogIn} judul="CHECK-IN" utama rapat={canQuote} onClick={() => setModal("check_in")} />
                   {canQuote && <TombolAksi ikon={CalendarPlus} judul="RESERVASI" rapat onClick={() => setModal("offer")} />}
                   <TombolAksi ikon={ReceiptText} judul="EXPENSE" rapat={canQuote} onClick={() => setModal("pengeluaran")} />
+                  {canChangeFnbStock(peran,posisiKode,training.is_training)&&<TombolAksi ikon={UtensilsCrossed} judul="ORDER" rapat={canQuote} onClick={()=>void navigate({to:"/food-beverage",search:{order:1}})} />}
                 </div>
               ) : (
                 <div className="mt-4 grid grid-cols-2 gap-2.5">
