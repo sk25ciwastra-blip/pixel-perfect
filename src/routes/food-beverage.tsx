@@ -40,9 +40,7 @@ function HalamanFnb(){
       <section className="fnb-panel">
         <h3>{current}</h3>
         {current==='Ringkasan'?<>
-          <div className="fnb-ringkasan">{(owner?[
-            {label:'Pendapatan',icon:Wallet},{label:'Total Pesanan',icon:ClipboardList},{label:'Menunggu Diproses',icon:Clock3},{label:'Pesanan Selesai',icon:CircleCheck}
-          ]:[{label:'Total Pesanan',icon:ClipboardList},{label:'Menunggu Diproses',icon:Clock3},{label:'Pesanan Selesai',icon:CircleCheck}]).map(({label,icon:Icon})=><div key={label} className="fnb-kpi"><Icon aria-hidden="true"/><div><p>{label}</p><strong>—</strong><span>Belum aktif</span></div></div>)}</div>
+          {stock&&<FnbFinance owner={owner} summary key={peran+':'+posisiKode+':'+nama}/>}
           {stock&&<button type="button" onClick={()=>setTab('Penjualan')} className="fnb-buka mr-2">Buka Penjualan</button>}
           {stock&&<button type="button" onClick={()=>setTab('Pesanan')} className="fnb-buka mr-2">Buka Pesanan</button>}
           <button type="button" onClick={()=>setTab('Daftar Menu')} className="fnb-buka">Buka Daftar Menu</button>
