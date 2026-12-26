@@ -123,4 +123,25 @@ create function public.fnb_service_ticket_data(_order uuid,_kind text) returns j
 create function public.fnb_prepare_service_ticket(_order uuid,_kind text,_request uuid,_terminal text,_copy boolean) returns jsonb language sql security invoker set search_path='' as $$select b25_fnb_private.prepare_service_ticket(_order,_kind,_request,_terminal,_copy)$$;
 revoke all on function b25_fnb_private.capture_service_ticket(),b25_fnb_private.service_tickets_for_order(uuid),b25_fnb_private.service_ticket_data(uuid,text),b25_fnb_private.prepare_service_ticket(uuid,text,uuid,text,boolean),public.fnb_service_tickets(uuid),public.fnb_service_ticket_data(uuid,text),public.fnb_prepare_service_ticket(uuid,text,uuid,text,boolean) from public,anon,authenticated;
 grant execute on function b25_fnb_private.service_tickets_for_order(uuid),b25_fnb_private.service_ticket_data(uuid,text),b25_fnb_private.prepare_service_ticket(uuid,text,uuid,text,boolean),public.fnb_service_tickets(uuid),public.fnb_service_ticket_data(uuid,text),public.fnb_prepare_service_ticket(uuid,text,uuid,text,boolean) to authenticated;
+create or replace function b25_fnb_private.guest_catalog(_room uuid) returns jsonb language plpgsql stable security definer set search_path='' as $
+declare number text;
+begin
+ select room_number into number from public.rooms where id=_room and active;
+ if not found then raise exception 'QR kamar tidak tersedia'; end if;
+ return jsonb_build_object('room_number',number,'cash_on_delivery',true,
+ 'accepting_orders',coalesce((select accepting_orders from b25_fnb_private.guest_settings where singleton),false),
+ 'eta_minutes',(select eta_minutes from b25_fnb_private.guest_settings where singleton),
+ 'qris_path',(select qris_path from b25_fnb_private.guest_settings where singleton),
+ 'menu',coalesce((select jsonb_agg(jsonb_build_object('id',m.id,'name',m.name,'category',c.name,'description',m.description,'price',m.price,'revision',m.revision,'status',m.status,'photo_path',m.photo_path) order by c.name,m.name,m.id)
+ from public.fnb_menu_items m join public.fnb_categories c on c.id=m.category_id where m.status in ('AVAILABLE','SOLD_OUT')),'[]'::jsonb));
+end $;
+create or replace function b25_fnb_private.guest_orders(_room uuid,_code text) returns jsonb language plpgsql stable security definer set search_path='' as $
+declare access_id uuid;
+begin
+ access_id:=b25_fnb_private.guest_access_id(_room,_code);
+ if access_id is null then raise exception 'Kode akses tidak valid atau sesi menginap berakhir'; end if;
+ return coalesce((select jsonb_agg(jsonb_build_object('id',o.id,'request_id',o.request_id,'status',o.status,'transaction_number',o.service_number,'paid',o.paid_at is not null,'total',o.total,'items',o.items,'note',o.note,'method',o.requested_method,'created_at',o.created_at,'proof_path',case when o.status='WAITING_PAYMENT' and not exists(select 1 from storage.objects x where x.bucket_id='fnb-guest-proofs' and x.name=o.proof_path) then o.proof_path else null end,'proof_received',exists(select 1 from storage.objects x where x.bucket_id='fnb-guest-proofs' and x.name=o.proof_path),'feedback',o.guest_feedback) order by o.created_at desc,o.id)
+ from b25_fnb_private.orders o where o.guest_access_id=access_id),'[]'::jsonb);
+end $;
+
 commit;
