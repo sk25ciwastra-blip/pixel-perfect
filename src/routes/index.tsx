@@ -942,7 +942,7 @@ function Ringkasan() {
             <section className="panel-mewah min-w-0 p-4" aria-labelledby="judul-aksi-cepat">
               <h2 id="judul-aksi-cepat" className="flex items-center gap-3 text-sm font-semibold tracking-[0.2em] text-gold"><BellRing className="size-5" strokeWidth={1.6} aria-hidden="true" />AKSI CEPAT<span className="h-px flex-1 bg-gradient-to-r from-gold/50 to-transparent" aria-hidden="true" /></h2>
               {bolehAksiTransaksi ? (
-                <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-2.5">
+                <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-2.5">
                   <TombolAksi ikon={LogIn} judul="CHECK-IN" utama rapat={canQuote} onClick={() => setModal("check_in")} />
                   {canQuote && <TombolAksi ikon={CalendarPlus} judul="RESERVASI" rapat onClick={() => setModal("offer")} />}
                   <TombolAksi ikon={ReceiptText} judul="EXPENSE" rapat={canQuote} onClick={() => setModal("pengeluaran")} />
@@ -963,20 +963,10 @@ function Ringkasan() {
             </section>
             {canQuote ? (
               <div className="db-stay-kpis">
-                <div className="db-stay-mini-stack">
-                  <OfferQueue compact selected={selectedOffer} select={setSelectedOffer}
+                <div className="db-stay-mini-stack !grid-rows-1">
+                  {canChangeFnbStock(peran,posisiKode,training.is_training) ? <DashboardFnbSummary /> : <OfferQueue compact selected={selectedOffer} select={setSelectedOffer}
                     owner={posisiKode === "owner"} conversionAllowed={!training.is_training}
-                    convert={offer => { setSelectedOffer(null); setConvertOffer(offer); }} />
-                  <article className="db-mini-action panel-mewah" aria-label="Kamar perlu tindakan">
-                    <span className="db-mini-icon" aria-hidden="true"><Info /></span>
-                    <div className="db-mini-content">
-                      <div className="db-mini-heading">
-                        <h2>Perlu Tindakan</h2>
-                        <strong className="tabular-nums">{roomReadState !== 'ready' || housekeepingChecklists.loading || indikator.perluTindakan === null ? '—' : indikator.perluTindakan}</strong>
-                      </div>
-                      <p>kamar butuh perhatian</p>
-                    </div>
-                  </article>
+                    convert={offer => { setSelectedOffer(null); setConvertOffer(offer); }} />}
                 </div>
                 <article className="db-stay-activity panel-mewah" aria-label="Aktivitas sewa hari ini">
                   <header><BarChart3 aria-hidden="true" /><h2>Aktivitas Sewa Hari Ini</h2></header>
@@ -2156,4 +2146,26 @@ function salamWaktu(jam: string) {
   if (j >= 11 && j < 15) return "Selamat siang";
   if (j >= 15 && j < 18) return "Selamat sore";
   return "Selamat malam";
+}
+
+function DashboardFnbSummary() {
+  const summary = useQuery({
+    queryKey: ["dashboard-fnb-summary"],
+    queryFn: async () => {
+      const {data,error} = await rpc("fnb_order_context");
+      if(error || !data || !Array.isArray((data as {orders?: unknown}).orders)) throw new Error("Pesanan belum tersedia");
+      const orders = (data as {orders: {status: string}[]}).orders;
+      return ["WAITING_PAYMENT","RECEIVED","PREPARING","READY"].map(status => orders.filter(order => order.status === status).length);
+    },
+    refetchInterval: 15000,
+    retry: false,
+  });
+  return <article className="panel-mewah min-w-0 rounded-xl border-gold/30 p-3" aria-label="Dapur Baturaden">
+    <h2 className="flex items-center gap-2 text-sm font-semibold text-gold"><UtensilsCrossed className="size-4 shrink-0" aria-hidden="true"/>Dapur Baturaden</h2>
+    <div className="mt-2 space-y-1">
+      {["Menunggu bayar","Diterima dapur","Sedang disiapkan","Siap diantar"].map((label,i)=><div key={label} className="flex items-center justify-between gap-2 text-xs"><span>{label}</span><strong className="tabular-nums text-gold">{summary.isError ? "—" : summary.data?.[i] ?? "—"}</strong></div>)}
+    </div>
+    {summary.isError && <p role="status" className="mt-1 text-xs text-muted-foreground">Data belum tersedia.</p>}
+    <Link to="/food-beverage" search={{order:1}} className="mt-2 block rounded-md border border-gold/30 px-2 py-1 text-center text-xs font-semibold text-gold">Lihat Pesanan</Link>
+  </article>;
 }
