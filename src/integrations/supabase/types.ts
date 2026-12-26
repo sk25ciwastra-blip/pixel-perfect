@@ -3974,6 +3974,28 @@ export type Database = {
         Returns: boolean
       }
       fnb_catalog_list: { Args: Record<PropertyKey, never>; Returns: Json }
+      fnb_order_advance: {
+        Args: {
+          _amount: number
+          _id: string
+          _method: string
+          _next: string
+          _revision: string
+        }
+        Returns: string
+      }
+      fnb_order_context: { Args: Record<PropertyKey, never>; Returns: Json }
+      fnb_order_create: {
+        Args: {
+          _items: Json
+          _note: string
+          _request_id: string
+          _room_id: string
+          _total: number
+          _transaction_id: string
+        }
+        Returns: string
+      }
       fnb_save_category: {
         Args: { _id: string; _name: string; _revision: string }
         Returns: string
