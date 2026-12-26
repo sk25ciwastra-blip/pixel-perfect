@@ -14,6 +14,7 @@ import { rupiah } from '@/lib/data-contoh';
 import { meta } from '@/lib/meta';
 import { useSesiKasKonteks } from '@/lib/sesi-kas';
 import { KeuanganArus } from '@/components/keuangan-arus';
+import {FnbFinance} from '@/components/fnb-finance';
 import { KeuanganRingkasanGrafik } from '@/components/keuangan-ringkasan-grafik';
 import { RiwayatPengeluaranKeuangan } from '@/components/riwayat-pengeluaran-keuangan';
 import { RiwayatSetoranKeuangan } from '@/components/riwayat-setoran-keuangan';
@@ -923,6 +924,7 @@ function HalamanKeuangan() {
               </>}
           </Panel>
           <KeuanganRingkasanGrafik isTraining={isTraining}/>
+          {isOwner&&<Panel judul="F&B" sub="Laporan harian Dapur Baturaden"><FnbFinance owner summary/></Panel>}
         </div>
       )}
       {tab === 'Kinerja Karyawan' && <p role="status">Membuka Kinerja Karyawan…</p>}
