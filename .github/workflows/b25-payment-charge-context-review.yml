@@ -7,6 +7,7 @@ on:
       - 'drizzle/migrations/0024_payment_confirmation_staff_names.sql'
       - 'drizzle/migrations/meta/_journal.json'
       - 'scripts/payment-confirmation-charge-context-sql.test.cjs'
+      - 'supabase/owner-activation/01_receipt_0023_0024_REVIEW_ONLY.sql'
       - '.github/workflows/b25-payment-charge-context-review.yml'
   workflow_dispatch:
 permissions:
