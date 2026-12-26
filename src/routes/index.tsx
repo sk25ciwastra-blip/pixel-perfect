@@ -57,6 +57,8 @@ import { TambahTamuAction } from "@/components/tambah-tamu-action";
 import { BookingRevisionDialog } from "@/components/booking-revision-dialog";
 import { StayActionsDialog } from "@/components/stay-actions-dialog";
 import { usePeran } from "@/lib/peran";
+import { useSmartRoomSchedule } from "@/lib/use-smart-room-schedule";
+import { roomGapBeforeNextBooking } from "@/lib/smart-room-allocation";
 import { rupiah } from "@/lib/data-contoh";
 import { readPresentation } from "@/lib/read-lifecycle";
 import { useTable, useTransaksiOperasional } from "@/lib/data-live";
@@ -247,6 +249,8 @@ function Ringkasan() {
     error: checkoutSessionError,
   } = useSesiKasKonteks();
 
+  const smartSchedule = useSmartRoomSchedule(masuk && !training.is_training && !isCheckoutTraining &&
+    !checkoutSessionLoading && ["owner","receptionist","supervisor"].includes(posisiKode ?? ""), posisiKode ?? "");
   const kamar = rooms.rows;
   const transaksi = transactions.rows;
 
@@ -1115,6 +1119,9 @@ function Ringkasan() {
 <tbody className="divide-y divide-gold/10">
                       {statusKamarBaris.map(({ room, roomType, terisi, booking, bookingBerikutnya }) => {
                         const item = terisi?.transaksi ?? booking;
+                        const gap = roomGapBeforeNextBooking(room, smartSchedule.rows, sekarang,
+                          smartSchedule.complete && !rooms.loading && !rooms.error);
+                        const gapForRow = gap && (gap.projected ? Boolean(terisi) : booking?.id === gap.bookingId) ? gap : null;
                         const guest = terisi?.guest ?? guests.rows.find((guestItem) => guestItem.id === booking?.guest_id);
                         const sisa = terisi ? formatSisaWaktu(item?.ends_at ?? null, sekarang) : booking?.scheduled_check_in && booking?.scheduled_check_out ? formatStatusBooking(booking.scheduled_check_in, booking.scheduled_check_out, sekarang) : null;
                         // AVS visual only: 15 minutes after CO is yellow grace.
@@ -1227,6 +1234,9 @@ function Ringkasan() {
                                     {formatTimerKamar(batasTimer ?? null, sekarang)}
                                   </span>
                                   <span className="db-room-timer-label">{labelTimerStatus}</span>
+                                  {gapForRow && <span className="db-room-timer-label" title={`Booking berikutnya: ${tanggalWaktuKamarWib(new Date(gapForRow.nextBookingMs).toISOString())}`}>
+                                    {gapForRow.projected ? "Est. slot" : "Slot"} {Math.floor(gapForRow.minutes / 60)}j {gapForRow.minutes % 60}m
+                                  </span>}
                                 </div>
                               ) : <span className="text-muted-foreground">—</span>}
                             </td>

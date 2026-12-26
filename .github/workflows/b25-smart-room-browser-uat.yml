@@ -1,0 +1,48 @@
+name: B25 Smart Room Allocation Browser UAT
+on:
+  pull_request:
+    paths:
+      - 'qa/smart-room-uat/**'
+      - 'scripts/smart-room-allocation-browser.mjs'
+      - 'src/lib/smart-room-allocation.ts'
+      - 'src/lib/use-smart-room-schedule.ts'
+      - 'src/components/formulir-pemesanan.tsx'
+      - '.github/workflows/b25-smart-room-browser-uat.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: |
+          mkdir -p /tmp/b25-playwright
+          npm install --prefix /tmp/b25-playwright --no-save --package-lock=false --ignore-scripts playwright@1.56.1
+          /tmp/b25-playwright/node_modules/.bin/playwright install --with-deps chromium
+      - name: Build and serve isolated actual form (all backend calls mocked)
+        run: |
+          cp qa/smart-room-uat/index.html.fixture qa/smart-room-uat/index.html
+          bunx vite build --config qa/smart-room-uat/vite.config.mjs
+          python3 -m http.server 4191 --bind 127.0.0.1 --directory /tmp/b25-smart-uat/build > /tmp/b25-smart-room-browser.log 2>&1 &
+      - name: Test selection, limited preview, role isolation, realtime and missing data
+        env:
+          B25_PLAYWRIGHT_MODULE: /tmp/b25-playwright/node_modules/playwright/index.mjs
+        run: node scripts/smart-room-allocation-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smart-room-synthetic-uat
+          path: |
+            test-results/smart-room-uat/
+            /tmp/b25-smart-room-browser.log
+          if-no-files-found: warn
+          retention-days: 7

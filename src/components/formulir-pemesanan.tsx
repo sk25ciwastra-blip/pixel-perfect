@@ -22,6 +22,8 @@ import { readLimitedRecovery, rememberLimitedRecovery, clearLimitedRecovery, typ
 import { BookingQuote } from '@/components/booking-quote';
 import { KelurahanAddressInput } from '@/components/kelurahan-address-input';
 import {packageStayWindow,isRoomAvailableForSlot,hasBookablePackage,previewWalkInBeforeBooking,type BookablePackage,type RoomBlock} from '@/lib/booking-slot-availability';
+import { rankRoomOptions } from '@/lib/smart-room-allocation';
+import { useSmartRoomSchedule } from '@/lib/use-smart-room-schedule';
 import { canPreviewBookingQuote, quoteCheckInWib, type BookingQuoteDraft } from '@/lib/booking-quote';
 import { usePeran } from '@/lib/peran';
 import { supabase } from '@/integrations/supabase/client';
@@ -70,7 +72,7 @@ export function FormulirPemesanan({
   offer?: OfferDetail;
   onOfferSaved?: (item: OfferDetail) => void;
 }) {
-  const { posisiKode, masuk } = usePeran();
+  const { posisiKode, masuk, training } = usePeran();
   const client = useQueryClient();
   // Read-only feature discovery. Freeze the choice for this form instance;
   // a missing backend keeps the previous flow, never tries a second payment path.
@@ -372,7 +374,13 @@ export function FormulirPemesanan({
   // Empty reservation date must never count as an already verified season.
   const dayModeReady=Boolean(operatingDate)&&dayModeDate===operatingDate;
   const typedPackages=paketTerurut(packages.rows) as BookablePackage[];
-  const scheduledTransactions=transactions.rows as (RoomBlock & {id:string})[];
+  const adviceEnabled = masuk && !offer && !isTraining && !training.is_training && !sessionLoading &&
+    ['owner','receptionist','supervisor'].includes(posisiKode ?? '');
+  const adviceSchedule = useSmartRoomSchedule(adviceEnabled, posisiKode ?? '');
+  // When the counted active schedule is complete, use it for the existing
+  // availability preview. Otherwise preserve the legacy manual workflow.
+  const scheduledTransactions=adviceSchedule.complete ? adviceSchedule.rows :
+    transactions.rows as (RoomBlock & {id:string})[];
   const limitedEnabled=limitedReady&&!scheduled&&!offer&&!isTraining;
   const availableRooms=rooms.rows.filter(room=>room.active&&
     (offer?.room_id===room.id || (dayModeReady && (limitedEnabled
@@ -380,8 +388,18 @@ export function FormulirPemesanan({
       : hasBookablePackage(room,typedPackages,slotStartMs,scheduled,scheduledTransactions,priceForRoomType)))));
   const [typeChoice, setTypeChoice] = useState('');
   const activeTypeId = typeChoice || selectedRoom?.room_type_id || '';
-  const roomsOfType=availableRooms.filter(room=>room.room_type_id===activeTypeId)
+  const eligibleRoomsOfType=availableRooms.filter(room=>room.room_type_id===activeTypeId)
     .sort((a,b)=>a.room_number.localeCompare(b.room_number,'id',{numeric:true}));
+  const recommendations = rankRoomOptions(eligibleRoomsOfType, adviceSchedule.rows, activeTypeId,
+    typedPackages, packageId, slotStartMs ?? NaN, scheduled,
+    adviceSchedule.complete && dayModeReady &&
+      [rooms,roomTypes,packages,packagePrices,transactions].every(source=>!source.loading&&!source.error),
+    limitedEnabled, priceForRoomType, Date.now());
+  const recommendedRoom = recommendations[0];
+  const roomsOfType = [
+    ...recommendations.map(row=>row.room),
+    ...eligibleRoomsOfType.filter(room=>!recommendations.some(row=>row.room.id===room.id)),
+  ];
   const typesWithRooms=tipeKamarTerurut(roomTypes.rows.filter(t=>
     availableRooms.some(r=>r.room_type_id===t.id)));
   const paketUrut=typedPackages.filter(pack=>{
@@ -408,6 +426,8 @@ export function FormulirPemesanan({
   const reservationCheckout = offer ? Date.parse(offer.scheduled_check_out) : reservationWindow?.endMs;
   useEffect(()=>{
     if(saving||savedNumber||limitedQuote||pending.current||offer||!dayModeReady||slotStartMs===null)return;
+    // Do not erase a selected room during the advisory schedule refresh.
+    if(adviceEnabled && !adviceSchedule.complete)return;
     if(roomId&&!availableRooms.some(room=>room.id===roomId)){
       setRoomId('');setPackageId('');setTypeChoice('');
     }else if(packageId&&!paketUrut.some(pack=>pack.id===packageId)){
@@ -415,7 +435,7 @@ export function FormulirPemesanan({
     }
   // Eligibility derived from server-refreshed inventory, transactions and season.
   },[saving,savedNumber,limitedQuote,limitedEnabled,offer,dayModeReady,slotStartMs,roomId,packageId,
-     rooms.rows,transactions.rows,packages.rows,packagePrices.rows,roomTypes.rows,dayMode]);
+     rooms.rows,transactions.rows,adviceSchedule.rows,adviceSchedule.complete,packages.rows,packagePrices.rows,roomTypes.rows,dayMode]);
 
   const dataLoading =
     rooms.loading || roomTypes.loading || packages.loading || packagePrices.loading ||
@@ -971,7 +991,7 @@ export function FormulirPemesanan({
                   value={roomId} onChange={event=>handleRoomChange(event.target.value)}
                   data-placeholder={!roomId} className={`${fieldClass} ci-operational-select`}>
                   <option value="" disabled hidden>Pilih nomor kamar tersedia</option>
-                  {roomsOfType.map(room=><option key={room.id} value={room.id}>Kamar {room.room_number}</option>)}
+                  {roomsOfType.map(room=><option key={room.id} value={room.id}>Kamar {room.room_number}{recommendedRoom?.room.id===room.id ? (recommendedRoom.limited ? ' · Rekomendasi (waktu terbatas)' : packageId ? ' · Rekomendasi' : ' · Rekomendasi sementara') : ''}</option>)}
                 </PremiumSelect></Bidang>
                 <Bidang label="Pilih Paket"><PremiumSelect aria-label="Pilih Paket" required disabled={!selectedRoomType?.pricing_group||Boolean(offer)||!dayModeReady||slotStartMs===null}
                   value={packageId} onChange={event=>handlePackageChange(event.target.value)}
@@ -996,6 +1016,7 @@ export function FormulirPemesanan({
                   </div>
                 </Bidang>}
               </div>
+              {recommendedRoom && !packageId && <p role="status" className="ci-notice">Rekomendasi sementara; pilih paket untuk memeriksa durasi menginap.</p>}
               {walkinPreview?.kind==='limited'&&<p role="status" className="ci-notice">Kamar memiliki Booking berikutnya. Durasi tersedia sekitar {Math.floor((walkinPreview.window.endMs-walkinPreview.window.startMs)/60000)} menit. Batas Check-out dan harga akan diverifikasi sebelum persetujuan tamu.</p>}
               {dayModeReady&&slotStartMs!==null&&availableRooms.length===0&&!offer&&
                 <p role="status" className="ci-notice">Tidak ada kamar dan paket yang cocok pada waktu ini.
