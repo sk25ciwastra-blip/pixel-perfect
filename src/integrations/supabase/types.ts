@@ -3974,6 +3974,44 @@ export type Database = {
         Returns: boolean
       }
       fnb_catalog_list: { Args: Record<PropertyKey, never>; Returns: Json }
+      fnb_guest_catalog: { Args: { _room: string }; Returns: Json }
+      fnb_guest_create: {
+        Args: {
+          _code: string
+          _items: Json
+          _method: string
+          _note: string
+          _request_id: string
+          _room: string
+          _total: number
+        }
+        Returns: string
+      }
+      fnb_guest_feedback: {
+        Args: {
+          _code: string
+          _feedback: string
+          _order: string
+          _room: string
+        }
+        Returns: boolean
+      }
+      fnb_guest_issue_access: {
+        Args: { _revoke: boolean; _transaction: string }
+        Returns: Json
+      }
+      fnb_guest_orders: {
+        Args: { _code: string; _room: string }
+        Returns: Json
+      }
+      fnb_guest_save_settings: {
+        Args: { _eta: number; _open: boolean; _qris_path: string }
+        Returns: boolean
+      }
+      fnb_guest_staff_context: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       fnb_order_advance: {
         Args: {
           _amount: number
