@@ -654,28 +654,41 @@ function Get-FnbReceiptLines($data) {
 
 function Get-FnbServiceReceiptLines($data) {
     $kitchen=$data.kind -ceq 'KITCHEN'
-    $title=if($kitchen){'TIKET DAPUR'}else{'STRUK PENGANTARAN'}
-    $lines=@('@FNB2',(Master-Token C $data.transaction_number),(Master-Token T $title),'S')
-    $lines+=Master-Row $data.guest_name ('KAMAR '+$data.room)
-    $lines+=Master-Token H (Master-Time $data.issued_at)
-    $lines+=Master-Token M ('Served by: '+$data.served_by)
+    $title=if($kitchen){'TIKET ORDERAN'}else{'STRUK PEMBAYARAN'}
+    $tab=[char]9
+    $t=[DateTimeOffset]::Parse($data.issued_at,[Globalization.CultureInfo]::InvariantCulture).ToOffset([TimeSpan]::FromHours(7))
+    $date=$t.ToString("dddd, dd'/'MM'/'yyyy",$culture)
+    $clock=$t.ToString('HH.mm')+' WIB'
+    $lines=@('@FNB2',(Master-Token X $title),(Master-Token C $data.transaction_number),(@('V',$date,$clock) -join $tab),'S')
+    $lines+=Master-Row 'Nama' $data.guest_name
+    $lines+=Master-Row 'No. Kamar' $data.room
     $lines+='S'
+    $number=0
     if($kitchen){
-        $lines+=('I'+[char]9+'DESKRIPSI'+[char]9+'QTY'+[char]9+'')
-        foreach($item in $data.items){$lines+=('I'+[char]9+$item.name+[char]9+$item.quantity+[char]9+'')}
-        if($data.note){$lines+=Master-Token M ('Catatan: '+$data.note)}
-        $lines+=Master-Token T 'Siapkan pesanan'
+        $lines+=(@('J','No.','Pesanan','Qty') -join $tab)
+        $lines+='S'
+        foreach($item in $data.items){$number++;$lines+=(@('J',$number,$item.name,$item.quantity) -join $tab)}
+        if($data.note){$lines+='S';$lines+=Master-Token M ('Catatan: '+$data.note)}
     }else{
-        $lines+=('I'+[char]9+'DESKRIPSI'+[char]9+'QTY'+[char]9+'HARGA')
-        foreach($item in $data.items){$lines+=('I'+[char]9+$item.name+[char]9+$item.quantity+[char]9+(([long]$item.price*$item.quantity).ToString('N0',[Globalization.CultureInfo]::GetCultureInfo('id-ID'))))}
+        $lines+=(@('J','No.','Pesanan','Qty','Harga','Total') -join $tab)
         $lines+='S'
-        $lines+=Master-Row 'TOTAL' (Master-Money $data.total)
+        foreach($item in $data.items){
+            $number++
+            $unit=([long]$item.price).ToString('N0',$culture)
+            $subtotal=([long]$item.price*$item.quantity).ToString('N0',$culture)
+            $lines+=(@('J',$number,$item.name,$item.quantity,$unit,$subtotal) -join $tab)
+        }
+        $lines+='S'
+        $lines+=Master-Token T 'Total Pembayaran'
+        $lines+=Master-Token A (Master-Money $data.total)
+        $lines+=Master-Row 'Metode Bayar' $data.method
         $status=if($data.paid){'LUNAS'}else{'BELUM LUNAS'}
-        $lines+=Master-Row $data.method $status
-        if(-not $data.paid){$lines+=Master-Token M 'Tagih saat diantar'}
+        $lines+=Master-Row 'Status' $status
+        if(-not $data.paid){$lines+=Master-Token M 'Bayar saat diantar'}
         if($data.note){$lines+=Master-Token M ('Catatan: '+$data.note)}
         $lines+='S'
-        $lines+=Master-Token F 'Terima Kasih & Selamat Menikmati!'
+        $lines+=Master-Token F 'Terima kasih'
+        $lines+=Master-Token T 'Selamat menikmati!'
     }
     return $lines
 }
