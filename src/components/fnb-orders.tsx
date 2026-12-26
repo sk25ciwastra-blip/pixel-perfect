@@ -1,0 +1,145 @@
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {usePremiumConfirmation} from '@/components/premium-confirmation';
+import {PremiumSelect} from '@/components/premium-select';
+import {rpc} from '@/lib/data-live';
+
+type Stay={id:string;room_id:string;room_number:string;guest_name:string;transaction_number:string};
+type Menu={id:string;name:string;category:string;price:number;revision:string};
+type Status='WAITING_PAYMENT'|'RECEIVED'|'PREPARING'|'READY'|'COMPLETE'|'CANCELLED';
+type Order={id:string;own_request_id:string|null;revision:string;room_number:string;current_room:string|null;guest_name:string;note:string;items:{name:string;price:number;quantity:number}[];total:number;status:Status;payment_method:'CASH'|'QRIS'|null;paid_at:string|null;created_at:string;events:{status:Status;actor_name:string;occurred_at:string}[]};
+type Context={stays:Stay[];menu:Menu[];orders:Order[]};
+type Request={_request_id:string;_transaction_id:string;_room_id:string;_items:{id:string;revision:string;quantity:number;price:number}[];_note:string;_total:number};
+const labels:Record<Status,string>={WAITING_PAYMENT:'Menunggu pembayaran',RECEIVED:'Diterima dapur',PREPARING:'Sedang disiapkan',READY:'Siap diantar',COMPLETE:'Selesai',CANCELLED:'Dibatalkan'};
+const next:Partial<Record<Status,Status>>={RECEIVED:'PREPARING',PREPARING:'READY',READY:'COMPLETE'};
+const money=(n:number)=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
+const time=(t:string)=>new Date(t).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'short',timeStyle:'short'});
+const field='w-full min-w-0 rounded-md border border-[var(--premium-line)] bg-[var(--premium-surface)] px-3 py-2 text-sm';
+const button='rounded-lg border border-[var(--premium-line)] bg-[var(--premium-surface)] px-3 py-2 text-sm font-semibold disabled:opacity-50';
+const primary='fnb-buka disabled:opacity-50';
+async function call<T>(name:string,args?:Record<string,unknown>):Promise<T>{
+ const {data,error}=await rpc(name,args);
+ if(error)throw new Error(error.message);
+ if(data==null)throw new Error('Data F&B belum dapat dimuat.');
+ return data as T;
+}
+function message(e:unknown){return e instanceof Error?e.message:'Tindakan belum dapat diselesaikan.';}
+
+export function FnbOrders(){
+ const confirm=usePremiumConfirmation();
+ const [ctx,setCtx]=useState<Context|null>(null);
+ const [error,setError]=useState('');
+ const [notice,setNotice]=useState('');
+ const [stayId,setStayId]=useState('');
+ const [quantities,setQuantities]=useState<Record<string,number>>({});
+ const [note,setNote]=useState('');
+ const [search,setSearch]=useState('');
+ const [busy,setBusy]=useState(false);
+ const [pending,setPending]=useState<Request|null>(null);
+ const [payment,setPayment]=useState<{id:string;method:string;amount:string;confirmed:boolean}|null>(null);
+ const [view,setView]=useState<'new'|'payment'|'kitchen'|'history'>('new');
+ const inFlight=useRef(false), generation=useRef(0), alive=useRef(true);
+ const refresh=useCallback(async()=>{
+  const sequence=++generation.current;
+  try{const data=await call<Context>('fnb_order_context');if(alive.current&&sequence===generation.current){setCtx(data);setError('');}}
+  catch(e){if(alive.current&&sequence===generation.current){setCtx(null);setError(message(e));}}
+ },[]);
+ useEffect(()=>{alive.current=true;void refresh();const timer=window.setInterval(()=>{if(!inFlight.current)void refresh();},15000);return()=>{alive.current=false;generation.current++;window.clearInterval(timer);};},[refresh]);
+ const stay=ctx?.stays.find(s=>s.id===stayId);
+ const selected=(ctx?.menu??[]).filter(m=>(quantities[m.id]??0)>0);
+ const stale=Object.keys(quantities).some(id=>(quantities[id]??0)>0&&!ctx?.menu.some(m=>m.id===id));
+ const total=selected.reduce((sum,m)=>sum+m.price*(quantities[m.id]??0),0);
+ const orders=ctx?.orders??[];
+ useEffect(()=>{if(pending&&ctx?.orders.some(o=>o.own_request_id===pending._request_id)){setPending(null);setQuantities({});setNote('');setStayId('');setView('payment');setNotice('Pesanan sebelumnya telah tersimpan.');}},[ctx,pending]);
+ const waiting=orders.filter(o=>o.status==='WAITING_PAYMENT');
+ const kitchen=orders.filter(o=>['RECEIVED','PREPARING','READY'].includes(o.status));
+ const history=orders.filter(o=>['COMPLETE','CANCELLED'].includes(o.status));
+ async function run(action:()=>Promise<void>){
+  if(inFlight.current)return;
+  inFlight.current=true;setBusy(true);setNotice('');setError('');
+  try{await action();}
+  catch(e){setError(message(e));}
+  finally{inFlight.current=false;if(alive.current)setBusy(false);}
+ }
+ function create(){
+  if(inFlight.current||!ctx||(!pending&&(!stay||stale||!selected.length||selected.length>50)))return;
+  const request:Request=pending??{_request_id:crypto.randomUUID(),_transaction_id:stay!.id,_room_id:stay!.room_id,
+   _items:selected.map(m=>({id:m.id,revision:m.revision,quantity:quantities[m.id]??0,price:m.price})).sort((a,b)=>a.id.localeCompare(b.id)),_note:note.trim(),_total:total};
+  setPending(request);
+  void run(async()=>{
+   try{await call<string>('fnb_order_create',request);}catch(e){
+    if (/^(Pesanan tidak valid|Pilih 1–50 jenis menu|Kamar atau status menginap berubah|Menu ganda atau tidak valid|Jumlah\/harga menu tidak valid|Menu atau harga berubah|Total pesanan berubah|Akses ditolak)/.test(message(e))){setPending(null);await refresh();}
+    throw e;
+   }
+   setPending(null);setQuantities({});setNote('');setStayId('');setView('payment');setNotice('Pesanan tersimpan. Konfirmasi pembayaran sebelum masuk antrean dapur.');await refresh();
+  });
+ }
+ function advance(o:Order,status:Status,method:string|null=null,amount:number|null=null){
+  void run(async()=>{try{
+    await call<string>('fnb_order_advance',{_id:o.id,_revision:o.revision,_next:status,_method:method,_amount:amount});
+    setPayment(null);setNotice('Status pesanan diperbarui.');
+   } finally {await refresh();}});
+ }
+ const switchView=(v:typeof view)=>{setView(v);setPayment(null);};
+ if(!ctx)return <div className="space-y-3"><p role="status">{error?'Pesanan F&B belum dapat diakses. Backend mungkin belum diaktifkan atau koneksi terputus.':'Memuat pesanan F&B…'}</p>{error&&<p role="alert" className="text-sm">{error}</p>}<button className={button} onClick={()=>void refresh()}>Muat ulang</button></div>;
+ return <div className="space-y-4 min-w-0">
+  <div className="flex flex-wrap gap-2" aria-label="Alur pesanan">
+   {([['new','Order baru'],['payment','Menunggu bayar ('+waiting.length+')'],['kitchen','Antrean dapur ('+kitchen.length+')'],['history','Riwayat']] as const).map(([v,label])=><button key={v} type="button" aria-pressed={view===v} className={view===v?primary:button} disabled={busy||!!pending} onClick={()=>switchView(v)}>{label}</button>)}
+   <button className={button} disabled={busy} onClick={()=>void refresh()}>Muat ulang</button>
+  </div>
+  {error&&<p role="alert" className="rounded-lg border border-red-500/40 p-3 text-sm">{error}</p>}
+  {notice&&<p role="status" className="rounded-lg border border-green-600/40 p-3 text-sm">{notice}</p>}
+  {view==='new'?<div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+   <section className="space-y-3">
+    <h4 className="font-semibold">Tamu menginap</h4>
+    <PremiumSelect aria-label="Kamar dan tamu menginap" className={field} value={stayId} disabled={busy||!!pending} onChange={e=>setStayId(e.target.value)}>
+     <option value="">Pilih kamar</option>{ctx.stays.map(s=><option key={s.id} value={s.id}>{`Kamar ${s.room_number} · ${s.guest_name} · ${s.transaction_number}`}</option>)}
+    </PremiumSelect>
+    {!ctx.stays.length&&<p className="text-sm">Tidak ada tamu yang sedang check-in.</p>}
+    <label className="block text-sm">Cari menu<input className={field} value={search} onChange={e=>setSearch(e.target.value)}/></label>
+    <div className="max-h-96 space-y-2 overflow-y-auto">
+    {ctx.menu.filter(m=>(m.name+' '+m.category).toLowerCase().includes(search.toLowerCase())).map(m=><div key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--premium-line)] p-3">
+      <div className="min-w-0"><strong className="break-words">{m.name}</strong><p className="text-xs">{m.category} · {money(m.price)}</p></div>
+      <label className="flex items-center gap-2 text-xs">Jumlah<input type="number" min={0} max={99} step={1} aria-label={'Jumlah '+m.name} className={field+' !w-20'} disabled={busy||!!pending} value={quantities[m.id]??0} onChange={e=>{const n=Number(e.target.value);if(Number.isInteger(n)&&n>=0&&n<=99)setQuantities(q=>({...q,[m.id]:n}));}}/></label>
+     </div>)}
+     {!ctx.menu.length&&<p className="text-sm">Belum ada menu tersedia.</p>}
+    </div>
+   </section>
+   <section className="space-y-3 rounded-xl border border-[var(--premium-line)] p-4">
+    <h4 className="font-semibold">Ringkasan pesanan</h4>
+    {selected.map(m=><div key={m.id} className="flex justify-between gap-2 text-sm"><span>{quantities[m.id]} × {m.name}</span><b>{money(m.price*(quantities[m.id]??0))}</b></div>)}
+    {stale&&<p role="alert">Menu berubah atau habis. Kosongkan pilihan dan pilih ulang.</p>}
+    <label className="block text-sm">Catatan pesanan<textarea className={field} maxLength={500} rows={3} value={note} disabled={busy||!!pending} onChange={e=>setNote(e.target.value)}/></label>
+    <div className="flex justify-between border-t border-[var(--premium-line)] pt-3 font-semibold"><span>Total</span><span>{money(pending?pending._total:total)}</span></div>
+    {pending&&<p className="text-sm">Hasil pengiriman belum pasti. Ulangi pengiriman yang sama agar tidak ada pesanan ganda. Jika belum tersimpan, coba lagi dengan ID yang sama.</p>}
+    <button className={primary} disabled={busy||(!pending&&(!stay||stale||!selected.length||selected.length>50))} onClick={create}>{busy?'Menyimpan…':pending?'Ulangi pengiriman':'Simpan pesanan'}</button>
+    {!pending&&<button className={button+' ml-2'} disabled={busy} onClick={()=>{setQuantities({});setNote('');}}>Kosongkan</button>}
+    {pending&&<button className={button+' ml-2'} disabled={busy} onClick={()=>{setView('payment');}}>Periksa daftar pesanan</button>}
+   </section>
+  </div>:<div className="space-y-3">
+   {pending&&<div className="space-y-2"><p className="text-sm">Pengiriman sebelumnya belum terkonfirmasi. Jangan membuat pesanan pengganti.</p><button className={button} onClick={()=>setView('new')}>Kembali ke pengiriman</button></div>}
+   {(view==='payment'?waiting:view==='kitchen'?kitchen:history).map(o=><article key={o.id} className="space-y-3 rounded-xl border border-[var(--premium-line)] p-4">
+    <header className="flex flex-wrap justify-between gap-2"><div><h4 className="font-semibold">Kamar {o.current_room??o.room_number} · {o.guest_name}</h4><p className="text-xs">{o.id.slice(0,8).toUpperCase()} · {time(o.created_at)} WIB</p></div><strong>{labels[o.status]}</strong></header>
+    {o.current_room!==o.room_number&&<p role="status" className="text-sm font-semibold">{o.current_room?'Kamar pindah dari '+o.room_number+'. Verifikasi lokasi pengantaran.':'Tamu tidak lagi check-in. Koordinasikan dengan petugas.'}</p>}
+    <ul className="space-y-1 text-sm">{o.items.map((m,i)=><li key={i} className="flex justify-between gap-2"><span>{m.quantity} × {m.name}</span><span>{money(m.price*m.quantity)}</span></li>)}</ul>
+    {o.note&&<p className="text-sm break-words">Catatan: {o.note}</p>}
+    <p className="font-semibold">Total {money(o.total)} {o.payment_method&&'· '+o.payment_method}</p>
+    {o.paid_at&&<p className="text-xs">Dibayar {time(o.paid_at)} WIB</p>}
+    {o.status==='WAITING_PAYMENT'&&<div className="space-y-2">
+     {payment?.id===o.id?<div className="space-y-2 rounded-lg border border-[var(--premium-line)] p-3">
+      <p className="text-sm">Pastikan uang diterima oleh Dapur Baturaden. QRIS diperiksa manual, bukan verifikasi otomatis.</p>
+      <PremiumSelect aria-label="Metode pembayaran F&B" value={payment.method} disabled={busy} onChange={e=>setPayment({...payment,method:e.target.value,confirmed:false})}><option value="">Pilih metode</option><option value="CASH">CASH</option><option value="QRIS">QRIS</option></PremiumSelect>
+      <label className="block text-sm">Nominal diterima (Rp)<input className={field} inputMode="numeric" value={payment.amount} disabled={busy} onChange={e=>setPayment({...payment,amount:e.target.value.replace(/[^0-9]/g,''),confirmed:false})}/></label>
+      <label className="flex gap-2 text-sm"><input type="checkbox" checked={payment.confirmed} disabled={busy} onChange={e=>setPayment({...payment,confirmed:e.target.checked})}/>Saya telah memeriksa pembayaran F&B benar-benar diterima.</label>
+      <button className={primary} disabled={busy||!payment.confirmed||!payment.method||Number(payment.amount)!==o.total||!o.current_room||o.current_room!==o.room_number} onClick={()=>advance(o,'RECEIVED',payment.method,Number(payment.amount))}>Konfirmasi pembayaran</button>
+      <button className={button+' ml-2'} disabled={busy} onClick={()=>setPayment(null)}>Batal</button>
+     </div>:<button className={primary} disabled={busy||o.current_room!==o.room_number} onClick={()=>setPayment({id:o.id,method:'',amount:'',confirmed:false})}>Catat pembayaran</button>}
+     {!payment&&<button className={button+' ml-2'} disabled={busy} onClick={async()=>{if(await confirm({title:'Batalkan pesanan?',description:'Pesanan belum dibayar akan dibatalkan dan dicatat dalam riwayat.',confirmLabel:'Batalkan pesanan',cancelLabel:'Kembali',danger:true})!==null)advance(o,'CANCELLED');}}>Batalkan pesanan</button>}
+    </div>}
+    {next[o.status]&&<button className={primary} disabled={busy} onClick={()=>advance(o,next[o.status]!)}>{labels[next[o.status]!]}</button>}
+    <details className="text-sm"><summary>Riwayat dan petugas</summary><ol className="mt-2 space-y-1">{o.events.map((e,i)=><li key={i}>{labels[e.status]} · {e.actor_name} · {time(e.occurred_at)} WIB</li>)}</ol></details>
+   </article>)}
+   {!(view==='payment'?waiting:view==='kitchen'?kitchen:history).length&&<p className="text-sm">Belum ada pesanan pada bagian ini.</p>}
+   {view==='history'&&<p className="text-xs">Menampilkan hingga 100 pesanan selesai atau dibatalkan terbaru.</p>}
+  </div>}
+ </div>;
+}
