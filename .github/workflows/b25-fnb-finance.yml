@@ -6,6 +6,10 @@ on:
       - src/components/fnb-finance.tsx
       - src/components/fnb-receipts.tsx
       - src/components/fnb-orders.tsx
+      - src/components/fnb-service-tickets.tsx
+      - src/routes/pesan-dapur.tsx
+      - src/lib/fnb-guest.ts
+      - supabase/pending/20261227_fnb_service_autoprint_REVIEW_ONLY.sql
       - src/routes/food-beverage.tsx
       - src/routes/keuangan.tsx
       - supabase/pending/20261226_fnb_finance_receipts_REVIEW_ONLY.sql

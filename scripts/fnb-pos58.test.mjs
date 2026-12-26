@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {generateKeyPairSync,randomUUID,verify} from 'node:crypto';
-import {signFnbReceipt,validateFnbReceipt} from '../src/lib/fnb-pos58-package.server.ts';
+import {signFnbReceipt,validateFnbReceipt,signFnbServiceTicket,validateFnbServiceTicket} from '../src/lib/fnb-pos58-package.server.ts';
 const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:2048});
 const id=randomUUID(),kitchen=randomUUID(),actor=randomUUID(),request=randomUUID(),terminal='A'.repeat(43)+'=';
 const raw={id,kitchen_receipt_id:kitchen,order_id:randomUUID(),transaction_number:'BTRDFNB-000001',room_number:'09',items:[{name:'Nasi Goreng',price:12000,quantity:2}],total:24000,payment_method:'QRIS',paid_at:'2026-12-26T10:00:00Z',paid_by_name:'Petugas fixture',note:'Tanpa cabai',actor_id:actor,print_request_id:request,terminal_id:terminal,print_no:1,kind:'PAYMENT'};
@@ -14,3 +14,13 @@ assert.throws(()=>validateFnbReceipt({...raw,items:[{name:'bad\tname',price:1200
 assert.throws(()=>signFnbReceipt(raw,terminal,randomUUID(),request,'PAYMENT',privateKey));
 assert.throws(()=>signFnbReceipt(raw,terminal,actor,request,'KITCHEN',privateKey));
 console.log('PASS: signed immutable F&B snapshots, separate kitchen identity, amount and actor binding; no Homestay receipt fields');
+
+const ticket=randomUUID();
+const v2={ticket_id:ticket,order_id:randomUUID(),kind:'DELIVERY',transaction_number:'BTRDFNB-000001',room:'09',guest_name:'Gavin',served_by:'Angga',issued_at:'2026-12-27T10:00:00Z',method:'CASH',paid:false,note:'Sambal dipisah',items:raw.items,total:24000,actor_id:actor,print_request_id:ticket,terminal_id:terminal,print_no:1};
+const delivery=decode(signFnbServiceTicket(v2,terminal,actor,ticket,'DELIVERY',privateKey,1000));
+assert.equal(delivery.layout,'fnb_service_v2');assert.equal(delivery.paid,false);assert.equal(delivery.guest_name,'Gavin');assert.equal(delivery.note,'Sambal dipisah');
+assert.throws(()=>validateFnbServiceTicket({...v2,method:'QRIS'}));
+assert.throws(()=>signFnbServiceTicket({...v2,print_no:2},terminal,actor,ticket,'DELIVERY',privateKey));
+const cp=randomUUID();assert.equal(decode(signFnbServiceTicket({...v2,print_no:2,print_request_id:cp},terminal,actor,cp,'DELIVERY',privateKey)).print_no,2);
+assert.throws(()=>signFnbServiceTicket(v2,terminal,randomUUID(),ticket,'DELIVERY',privateKey));
+console.log('PASS: v2 immutable stage ticket, COD vs QRIS, original/copy binding, signature and actor checks');

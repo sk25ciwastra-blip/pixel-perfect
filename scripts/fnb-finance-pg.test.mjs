@@ -106,6 +106,49 @@ try{
  assert.ok((await recep(tx=>tx`select public.fnb_finance_day('2026-12-25') as d`))[0].d.sales.some(s=>s.order_id===id));
  await sql`update b25_fnb_private.sales set paid_at='2026-12-25 17:00:00+00' where order_id=${id}`;
  assert.ok((await recep(tx=>tx`select public.fnb_finance_day('2026-12-26') as d`))[0].d.sales.some(s=>s.order_id===id));
+
+ // v2 service migration, isolated synthetic fixture only.
+ await sql.unsafe(await readFile('supabase/pending/20261227_fnb_service_autoprint_REVIEW_ONLY.sql','utf8'));
+ const code=(await owner(tx=>tx`select public.fnb_guest_issue_access(${stay},false) as d`))[0].d.code;
+ await sql`insert into storage.objects(bucket_id,name) values('fnb-guest-assets','fixture-qris.png')`;
+ await owner(tx=>tx`select public.fnb_guest_save_settings(true,15,'fixture-qris.png')`);
+ const guestCreate=async method=>(await as(null,tx=>tx`select public.fnb_guest_create(${room},${code},${randomUUID()},${tx.json([line])},'Sambal pisah',24000,${method}) as id`,'anon'))[0].id;
+ const cod=await guestCreate('CASH'), qr=await guestCreate('QRIS');
+ const advance=async(id,status,method=null,amount=null)=>{const o=await order(id);return recep(tx=>tx`select public.fnb_order_advance(${id},${o.revision},${status},${method},${amount}::bigint)`);};
+ const tickets=async(id)=>(await recep(tx=>tx`select public.fnb_service_tickets(${id}) as d`))[0].d;
+ const snapshot=async(id,k)=>(await recep(tx=>tx`select public.fnb_service_ticket_data(${id},${k}) as d`))[0].d;
+ const prepare=async(id,k,key,copy=false)=>(await recep(tx=>tx`select public.fnb_prepare_service_ticket(${id},${k},${key},${terminal},${copy}) as d`))[0].d;
+ await assert.rejects(()=>advance(qr,'RECEIVED','QRIS',24000),/Bukti pembayaran/);
+ await advance(cod,'RECEIVED','CASH');
+ assert.equal((await order(cod)).paid_at,null);
+ assert.equal((await tickets(cod)).length,1);
+ assert.ok(!(await report()).sales.some(x=>x.order_id===cod));
+ const kt=await snapshot(cod,'KITCHEN');assert.equal(kt.guest_name,'Fixture');assert.equal(kt.paid,false);
+ assert.match(kt.transaction_number,/^BTRDFNB-\d{6,}$/);
+ await assert.rejects(()=>prepare(cod,'KITCHEN',randomUUID(),true),/Urutan/);
+ assert.equal((await prepare(cod,'KITCHEN',kt.ticket_id)).print_no,1);
+ assert.equal((await prepare(cod,'KITCHEN',kt.ticket_id)).print_no,1);
+ assert.equal((await prepare(cod,'KITCHEN',randomUUID(),true)).print_no,2);
+ await assert.rejects(()=>as(actors.housekeeping,tx=>tx`select public.fnb_service_ticket_data(${cod},'KITCHEN')`),/Akses ditolak/);
+ await assert.rejects(()=>as(null,tx=>tx`select public.fnb_service_ticket_data(${cod},'KITCHEN')`,'anon'),/permission denied/i);
+ await advance(cod,'PREPARING');await advance(cod,'READY');
+ const dt=await snapshot(cod,'DELIVERY');assert.equal(dt.transaction_number,kt.transaction_number);assert.notEqual(dt.ticket_id,kt.ticket_id);
+ assert.equal(dt.paid,false);assert.equal(dt.note,'Sambal pisah');
+ await assert.rejects(()=>advance(cod,'COMPLETE'),/Konfirmasi uang/);
+ await assert.rejects(()=>advance(cod,'COMPLETE','CASH',1),/Konfirmasi uang/);
+ await advance(cod,'COMPLETE','CASH',24000);
+ assert.equal((await report()).sales.filter(x=>x.order_id===cod).length,1);
+ assert.equal((await report()).sales.find(x=>x.order_id===cod).number,kt.transaction_number);
+ assert.equal((await snapshot(cod,'DELIVERY')).paid,false); // historical delivery ticket is immutable
+ const proof=(await sql`select proof_path from b25_fnb_private.orders where id=${qr}`)[0].proof_path;
+ await sql`insert into storage.objects(bucket_id,name) values('fnb-guest-proofs',${proof})`;
+ await advance(qr,'RECEIVED','QRIS',24000);
+ assert.equal((await snapshot(qr,'KITCHEN')).paid,true);
+ await advance(qr,'PREPARING');await advance(qr,'READY');
+ assert.equal((await snapshot(qr,'DELIVERY')).paid,true);await advance(qr,'COMPLETE');
+ assert.equal((await report()).sales.filter(x=>x.order_id===qr).length,1);
+ assert.equal((await sql`select count(*)::int n from public.transactions`)[0].n,3);
+ console.log('PASS: COD sale only on actual receipt, QRIS guard, same transaction number across tickets, immutable states, stable first print, copy and ACL');
  console.log('PASS: paid backfill, new payment once, unpaid excluded, independent ledger, WIB midnight, role restrictions, idempotent expenses/reversal, bank masking, separate print streams');
 }finally{
  if(sql)await sql.end();

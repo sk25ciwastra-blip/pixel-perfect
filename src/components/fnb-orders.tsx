@@ -3,6 +3,7 @@ import {usePremiumConfirmation} from '@/components/premium-confirmation';
 import {PremiumSelect} from '@/components/premium-select';
 import {fnbCall,type GuestStaffContext,type GuestStaffDetail} from '@/lib/fnb-guest';
 import {FnbReceiptActions} from '@/components/fnb-receipts';
+import {FnbServiceTickets,autoServiceTicket,fetchServiceTickets} from '@/components/fnb-service-tickets';
 import {FnbGuestPhoto} from '@/components/fnb-guest-photo';
 import {rpc} from '@/lib/data-live';
 
@@ -31,6 +32,7 @@ export function FnbOrders(){
  const confirm=usePremiumConfirmation();
  const [ctx,setCtx]=useState<Context|null>(null);
  const [guestDetails,setGuestDetails]=useState<GuestStaffDetail[]>([]);
+ const [serviceReady,setServiceReady]=useState(false);
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
  const [stayId,setStayId]=useState('');
@@ -46,7 +48,9 @@ export function FnbOrders(){
   const sequence=++generation.current;
   try{const data=await call<Context>('fnb_order_context');if(alive.current&&sequence===generation.current){setCtx(data);setError('');
     try{const guest=await fnbCall<GuestStaffContext>('fnb_guest_staff_context');if(alive.current&&sequence===generation.current)setGuestDetails(guest.guest_orders);}
-    catch{if(alive.current&&sequence===generation.current)setGuestDetails([]);}}}
+    catch{if(alive.current&&sequence===generation.current)setGuestDetails([]);}
+    try{await fetchServiceTickets('00000000-0000-0000-0000-000000000000');if(alive.current&&sequence===generation.current)setServiceReady(true);}
+    catch{if(alive.current&&sequence===generation.current)setServiceReady(false);}}}
   catch(e){if(alive.current&&sequence===generation.current){setCtx(null);setError(message(e));}}
  },[]);
  useEffect(()=>{alive.current=true;void refresh();const timer=window.setInterval(()=>{if(!inFlight.current)void refresh();},15000);return()=>{alive.current=false;generation.current++;window.clearInterval(timer);};},[refresh]);
@@ -84,6 +88,10 @@ export function FnbOrders(){
   void run(async()=>{try{
     await call<string>('fnb_order_advance',{_id:o.id,_revision:o.revision,_next:status,_method:method,_amount:amount});
     setPayment(null);setNotice('Status pesanan diperbarui.');
+    if(serviceReady&&(status==='RECEIVED'||status==='READY')){
+     try{setNotice('Status pesanan diperbarui. '+await autoServiceTicket(o.id,status==='RECEIVED'?'KITCHEN':'DELIVERY'));}
+     catch(e){setNotice('Status sudah tersimpan. Cetak belum terkonfirmasi. Periksa tiket di antrean, jangan ulangi pembayaran.');setError(message(e));}
+    }
    } finally {await refresh();}});
  }
  const switchView=(v:typeof view)=>{setView(v);setPayment(null);};
@@ -131,8 +139,11 @@ export function FnbOrders(){
     {o.note&&<p className="text-sm break-words">Catatan: {o.note}</p>}
     {guestDetail(o.id)&&<div className="rounded-lg border border-[var(--premium-line)] p-3 text-sm"><strong>Pesanan QR kamar · {guestDetail(o.id)?.method}</strong>{guestDetail(o.id)?.method==='QRIS'&&(guestDetail(o.id)?.proof_path?<FnbGuestPhoto bucket="fnb-guest-proofs" path={guestDetail(o.id)?.proof_path??null} alt="Bukti bayar QRIS dari tamu – periksa uang masuk" className="mt-2 max-h-80 max-w-full object-contain"/>:<p>Bukti pembayaran belum diunggah.</p>)}{guestDetail(o.id)?.feedback&&<p>Kritik/saran: {guestDetail(o.id)?.feedback}</p>}</div>}
     <p className="font-semibold">Total {money(o.total)} {o.payment_method&&'· '+o.payment_method}</p>
+    {serviceReady&&o.status!=='WAITING_PAYMENT'&&o.status!=='CANCELLED'&&<FnbServiceTickets orderId={o.id} revision={o.revision}/>}
+    {o.payment_method==='CASH'&&!o.paid_at&&<p className="text-sm font-semibold">CASH · BELUM LUNAS — tagih {money(o.total)} saat diantar</p>}
     {o.paid_at&&<><p className="text-xs">Dibayar {time(o.paid_at)} WIB</p><FnbReceiptActions orderId={o.id}/></>}
     {o.status==='WAITING_PAYMENT'&&<div className="space-y-2">
+     {serviceReady&&guestDetail(o.id)?.method==='CASH'&&<button className={primary} disabled={busy||!o.current_room||o.current_room!==o.room_number} onClick={async()=>{if(await confirm({title:'Terima pesanan CASH?',description:'Pesanan masuk dapur tanpa mencatat pembayaran. Tagih '+money(o.total)+' saat diantar.',confirmLabel:'Terima pesanan',cancelLabel:'Batal'})!==null)advance(o,'RECEIVED','CASH',null);}}>Terima CASH — bayar saat diantar</button>}
      {payment?.id===o.id?<div className="space-y-2 rounded-lg border border-[var(--premium-line)] p-3">
       <p className="text-sm">Pastikan uang diterima oleh Dapur Baturaden. QRIS diperiksa manual, bukan verifikasi otomatis.</p>
       <PremiumSelect aria-label="Metode pembayaran F&B" value={payment.method} disabled={busy} onChange={e=>setPayment({...payment,method:e.target.value,confirmed:false})}><option value="">Pilih metode</option><option value="CASH">CASH</option><option value="QRIS">QRIS</option></PremiumSelect>
@@ -143,7 +154,11 @@ export function FnbOrders(){
      </div>:<button className={primary} disabled={busy||o.current_room!==o.room_number} onClick={()=>setPayment({id:o.id,method:'',amount:'',confirmed:false})}>Catat pembayaran</button>}
      {!payment&&<button className={button+' ml-2'} disabled={busy} onClick={async()=>{if(await confirm({title:'Batalkan pesanan?',description:'Pesanan belum dibayar akan dibatalkan dan dicatat dalam riwayat.',confirmLabel:'Batalkan pesanan',cancelLabel:'Kembali',danger:true})!==null)advance(o,'CANCELLED');}}>Batalkan pesanan</button>}
     </div>}
-    {next[o.status]&&<button className={primary} disabled={busy} onClick={()=>advance(o,next[o.status]!)}>{labels[next[o.status]!]}</button>}
+    {next[o.status]&&<button className={primary} disabled={busy} onClick={async()=>{
+     if(o.status==='READY'&&o.payment_method==='CASH'&&!o.paid_at){
+      if(await confirm({title:'Konfirmasi CASH diterima?',description:'Pastikan uang '+money(o.total)+' benar-benar diterima. Baru setelah ini omzet F&B dicatat.',confirmLabel:'CASH diterima & Selesai',cancelLabel:'Batal'})!==null)advance(o,'COMPLETE','CASH',o.total);
+     }else advance(o,next[o.status]!);
+    }}>{o.status==='READY'&&!o.paid_at?'Konfirmasi CASH & Selesai':labels[next[o.status]!]}</button>}
     <details className="text-sm"><summary>Riwayat dan petugas</summary><ol className="mt-2 space-y-1">{o.events.map((e,i)=><li key={i}>{labels[e.status]} · {e.actor_name} · {time(e.occurred_at)} WIB</li>)}</ol></details>
    </article>)}
    {!(view==='payment'?waiting:view==='kitchen'?kitchen:history).length&&<p className="text-sm">Belum ada pesanan pada bagian ini.</p>}

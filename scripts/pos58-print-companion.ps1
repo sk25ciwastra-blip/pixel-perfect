@@ -228,7 +228,20 @@ function Assert-FnbOfficial($data,[switch]$Physical) {
     if (($data.total -isnot [int] -and $data.total -isnot [long]) -or $data.total -le 0 -or $data.total -ne $sum) { throw 'Total F&B tidak cocok.' }
 }
 
+# New v2 compact stage ticket. Validate the signed schema before adapting shared legacy checks.
+function Assert-FnbServiceOfficial($data,[switch]$Physical) {
+    $fields=@('schema','layout','terminal_id','receipt_id','payment_id','actor_id','print_request_id','print_no','kind','transaction_number','room','issued_at','served_by','guest_name','method','paid','items','total','note','expires_at_ms')
+    if (-not $Physical -or $data.layout -cne 'fnb_service_v2' -or
+        @(Compare-Object $fields @($data.PSObject.Properties.Name) -CaseSensitive).Count -ne 0 -or
+        $data.kind -cnotin @('KITCHEN','DELIVERY') -or $data.paid -isnot [bool] -or (-not $data.paid -and $data.method -cne 'CASH') -or
+        ($data.print_no -eq 1) -ne ($data.receipt_id -ceq $data.print_request_id)) {throw 'Skema tiket F&B tidak valid.'}
+    if ($data.guest_name -isnot [string] -or [string]::IsNullOrWhiteSpace($data.guest_name) -or $data.guest_name.Length -gt 120 -or $data.guest_name -cmatch '[\p{C}\p{Zl}\p{Zp}<>]') {throw 'Nama tamu F&B tidak valid.'}
+    $legacy=[pscustomobject]@{schema=$data.schema;layout='fnb_order';terminal_id=$data.terminal_id;receipt_id=$data.receipt_id;payment_id=$data.payment_id;actor_id=$data.actor_id;print_request_id=$data.print_request_id;print_no=$data.print_no;kind='KITCHEN';transaction_number=$data.transaction_number;room=$data.room;paid_at=$data.issued_at;paid_by_name=$data.served_by;method=$data.method;items=$data.items;total=$data.total;note=$data.note;expires_at_ms=$data.expires_at_ms}
+    Assert-FnbOfficial $legacy -Physical:$Physical
+}
+
 function Assert-OfficialPreview($data, [switch]$Physical) {
+    if ($data.layout -ceq 'fnb_service_v2') { Assert-FnbServiceOfficial $data -Physical:$Physical; return }
     if ($data.layout -ceq 'fnb_order') { Assert-FnbOfficial $data -Physical:$Physical; return }
     $expectedSchema = if ($Physical) { 'pos58-official-print-v1' } else { 'pos58-official-preview-v1' }
     $fields = @('schema','terminal_id','receipt_id','payment_id','actor_id','print_request_id','print_no',
@@ -639,7 +652,36 @@ function Get-FnbReceiptLines($data) {
     return $lines
 }
 
+function Get-FnbServiceReceiptLines($data) {
+    $kitchen=$data.kind -ceq 'KITCHEN'
+    $title=if($kitchen){'TIKET DAPUR'}else{'STRUK PENGANTARAN'}
+    $lines=@('@FNB2',(Master-Token C $data.transaction_number),(Master-Token T $title),'S')
+    $lines+=Master-Row $data.guest_name ('KAMAR '+$data.room)
+    $lines+=Master-Token H (Master-Time $data.issued_at)
+    $lines+=Master-Token M ('Served by: '+$data.served_by)
+    $lines+='S'
+    if($kitchen){
+        $lines+=('I'+[char]9+'DESKRIPSI'+[char]9+'QTY'+[char]9+'')
+        foreach($item in $data.items){$lines+=('I'+[char]9+$item.name+[char]9+$item.quantity+[char]9+'')}
+        if($data.note){$lines+=Master-Token M ('Catatan: '+$data.note)}
+        $lines+=Master-Token T 'Siapkan pesanan'
+    }else{
+        $lines+=('I'+[char]9+'DESKRIPSI'+[char]9+'QTY'+[char]9+'HARGA')
+        foreach($item in $data.items){$lines+=('I'+[char]9+$item.name+[char]9+$item.quantity+[char]9+(([long]$item.price*$item.quantity).ToString('N0',[Globalization.CultureInfo]::GetCultureInfo('id-ID'))))}
+        $lines+='S'
+        $lines+=Master-Row 'TOTAL' (Master-Money $data.total)
+        $status=if($data.paid){'LUNAS'}else{'BELUM LUNAS'}
+        $lines+=Master-Row $data.method $status
+        if(-not $data.paid){$lines+=Master-Token M 'Tagih saat diantar'}
+        if($data.note){$lines+=Master-Token M ('Catatan: '+$data.note)}
+        $lines+='S'
+        $lines+=Master-Token F 'Terima Kasih & Selamat Menikmati!'
+    }
+    return $lines
+}
+
 function Get-MasterReceiptLines($data) {
+    if($data.layout -ceq 'fnb_service_v2'){ return (Get-FnbServiceReceiptLines $data) }
     if($data.layout -ceq 'fnb_order'){ return (Get-FnbReceiptLines $data) }
     if($data.stay_actions){ return (Get-StayReceiptLines $data) }
     $payment=$data.current_payment
