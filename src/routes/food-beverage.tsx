@@ -1,26 +1,38 @@
 import {createFileRoute} from '@tanstack/react-router';
-import constructionSign from '@/assets/Under-Construction-PNG-Image-File.png';
+import {useState} from 'react';
 import {Kerangka} from '@/components/kerangka';
+import {FnbCatalog} from '@/components/fnb-catalog';
 import {meta} from '@/lib/meta';
 import {usePeran} from '@/lib/peran';
-import {canViewFnbPlaceholder} from '@/lib/fnb-placeholder-access';
+import {canViewFnbPlaceholder,canManageFnbCatalog,canChangeFnbStock} from '@/lib/fnb-placeholder-access';
 
 export const Route=createFileRoute('/food-beverage')({
-  head:()=>meta('Food & Beverage','Dapur Baturaden — fitur sedang dalam pengembangan.'),
+  head:()=>meta('Food & Beverage','Dapur Baturaden — Food & Beverage Management.'),
   component:HalamanFnb,
 });
-
-function UnderConstruction(){
-  return <section aria-labelledby="fnb-construction-title" className="fnb-construction mx-auto flex min-h-[clamp(320px,calc(100dvh-320px),720px)] w-full max-w-5xl flex-col items-center justify-center gap-3 px-4 py-8 text-center text-[#f5f2eb] lg:min-h-[clamp(360px,calc(100dvh-300px),900px)]">
-    <img src={constructionSign} alt="UNDER CONSTRUCTION" className="h-auto w-64 max-w-full object-contain sm:w-80 lg:w-[360px]" />
-    <h2 id="fnb-construction-title" className="text-base font-semibold text-[#e7d4ac] sm:text-lg">Fitur Sedang Dalam Pengembangan</h2>
-    <p className="max-w-2xl text-sm leading-relaxed text-[#c5c0b7]">Kami sedang mempersiapkan fitur Food & Beverage Dapur Baturaden untuk memberikan pengalaman yang lebih baik.</p>
-    <p className="text-xs text-[#a8a298]">Terima kasih atas kesabaran Anda.</p>
-  </section>;
-}
-
+const tabs=['Overview','Pesanan','Daftar Menu','Penjualan','Pengaturan'] as const;
+type Tab=typeof tabs[number];
 function HalamanFnb(){
-  const {masuk,peran,posisiKode}=usePeran();
+  const {masuk,peran,posisiKode,training,nama}=usePeran();
+  const [tab,setTab]=useState<Tab>('Overview');
   if(!masuk||!canViewFnbPlaceholder(peran,posisiKode))return null;
-  return <Kerangka judul="Food & Beverage" keterangan="Dapur Baturaden — fitur sedang dalam pengembangan."><UnderConstruction/></Kerangka>;
+  const owner=canManageFnbCatalog(peran);
+  const stock=canChangeFnbStock(peran,posisiKode,training.is_training);
+  const allowed=tabs.filter(t=>owner||(t!=='Penjualan'&&t!=='Pengaturan'&&(posisiKode!=='housekeeping'||t==='Daftar Menu')));
+  const current=allowed.includes(tab)?tab:allowed[0]??'Daftar Menu';
+  return <Kerangka judul="Food & Beverage" keterangan="Dapur Baturaden — Food & Beverage Management">
+    <section className="mx-auto w-full max-w-6xl space-y-4 p-3 sm:p-5">
+      <header className="rounded-xl border border-[#b99b60]/40 bg-[#24211c] p-5 text-[#f5f2eb]">
+        <h2 className="text-2xl font-semibold">Dapur Baturaden</h2>
+        <p className="mt-2 text-sm text-[#d4c9b6]">Persiapan katalog · transaksi belum aktif</p>
+      </header>
+      <nav aria-label="Navigasi F&B" className="flex flex-wrap gap-2">
+        {allowed.map(t=><button key={t} type="button" aria-current={current===t?'page':undefined} onClick={()=>setTab(t)} className={'rounded-lg border px-4 py-2 text-sm font-medium '+(current===t?'border-[#b99b60] bg-[#24211c] text-[#f5f2eb]':'border-[#b99b60]/30 bg-[#f8f5ee] text-[#24211c]')}>{t}</button>)}
+      </nav>
+      <section className="panel-mewah rounded-xl border border-[#b99b60]/30 bg-[#f8f5ee] p-4 text-[#24211c] sm:p-5">
+        <h3 className="text-lg font-semibold">{current}</h3>
+        {current==='Overview'?<><div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">{(owner?['Pendapatan','Total Pesanan','Menunggu Diproses','Pesanan Selesai']:['Total Pesanan','Menunggu Diproses','Pesanan Selesai']).map(label=><div key={label} className="rounded-lg border border-[#b99b60]/30 p-3"><p className="text-xs">{label}</p><p className="mt-2 text-xl font-semibold">—</p><p className="text-xs">Belum aktif</p></div>)}</div><button type="button" onClick={()=>setTab('Daftar Menu')} className="mt-4 rounded-lg bg-[#24211c] px-4 py-2 text-sm text-white">Buka Daftar Menu</button></>:current==='Daftar Menu'?<FnbCatalog key={peran+':'+posisiKode+':'+nama} owner={owner} stock={stock}/>:<p className="mt-2 text-sm">Fitur ini belum diaktifkan untuk operasional.</p>}
+      </section>
+    </section>
+  </Kerangka>;
 }
