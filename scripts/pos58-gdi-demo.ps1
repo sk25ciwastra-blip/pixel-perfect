@@ -147,7 +147,10 @@ public static class Pos58GdiDemo
     private static Bitmap RenderMasterReceipt(string logoPath,string[] details,string copyLabel,bool physicalPrint)
     {
         const int width=352;
-        using(var logo=Image.FromFile(logoPath))
+        bool fnb=details.Length>0 && details[0]=="@FNB2";
+        // Owner-supplied Dapur Baturaden logo; trimmed to actual ink and rasterized at native size.
+        using(var dapurBytes=fnb?new System.IO.MemoryStream(Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAQgAAAB0CAMAAABOv1zDAAAABlBMVEX///8AAABVwtN+AAAD/0lEQVR42u2b27bbIAxE0f//dFe7EluXkcBpHBnQvNQHMIw25mKctpYseinbx0Mw7E6ChLLdPIJD25kEGWU7KhBPA7EZiSNoAGIjHjZskJJt8rccAIkzIdvnb0HQviDggIA8sp2mcmjsItvq7SCGle21QBSIAlEgCkS6ikOB+JBEts+nkMh2+RQS2R5/iYIBaXtisCSavMh29/VQu9kYxMeVPlHdZxznhvdMOW66w/2VpWeG+I75SAwN+GurxcjQeaD6wV1bOKddU/qxXQEx8eLaj05lBUXn3mR0O1oyMIkXanq4mPPBRz54cNq8HBpeHgMKqJDJmY+DH0vIwS+THcd3SZCT3C+RHcU3UbQREjJ7zm11j0SjLgl9z3pvo2IJ8Vjw9DlfLS6gsG8LeI5E6cvoFVgvvsFiU+s1MqIY34/D6j8M6MyBbFRkO/0FCO9ggU8Oi4NgawHeUK+7WjggLAqJYXUSct/AwjUY1gZhdpJsqYy2mcsJv18Qzsg2m0ECoci2+hQS2UbTSNBq5zDfQZHtMZnEVv9dI0YRfv1cUgGKrRT9Rj/b2y8xuJuorVAEm6itSMh4t0URb6O2QeEEvBuKKNyNSPQj3QTFYITrgyiVSqVSqVQqlfZQtLFHv38Tfx7XoAhsRCdDH+Ll/MzsNRGGpNJ4pjgYaeCHGzLhLNxUTYoIRoqytFN0eMVyz2ZBE8arDulM0/555aAyDEJEbTrjKOKAaD6Is6P+/dtvIuo0GNJhXIJhtVs0piT3OALCkEAgnBMJ2MvaIgIB7wT9zu4gUbscLWdlsrkbQMhJ4n9AgF/0mhrB8+6CaN8CoTn4IDrT0p0g+DAPQNANIJTZz0GY+5oxay7FXHk0Ty4IknWbLDgNsTJwbUPrHgxoBASaWsZAmAnSrCSoAswITayDILRZE/jtIJp6Is4n1QdhuvC9gHdcOt/19cBy9kaDQwOuGeSZk4+wXTIpBqGNAc+uS3eyRA18AMLsR/w4gl0SZ6ij1wtKGwMh04ZAYHsGhOo/vEL7myd3kyQMQBC2mA9CxeTudj4F0caa4CGNgCBZJQCBbgJXJjZtHAwOUj3pVEuYC5gGwbAh7N/eadkets3SIvLklbCpp1OnsG7CKeneJxNEUVSVjYinGeSsImWANcKfRa+fWX2oHRsQgQbOUpZ21AQH0QsJdYV64kqlUqlUKpVKpVKpNJ3+vg8e10fK+zWWHZuuLnGa9z46JTqoNE2CnSKZ93maGBp84ZcH+s2cPwhw8oZpBY8+9KEvAkEWxMTPg5gjEBMI4igTH/POJfDxoQOCBU+mkjVAeIE5XwhR2BODUIvFkXgGpj9Z6cmSnxnPDMJ+oZEfrdwja4qquEN/ABSpD0lVRcsjAAAAAElFTkSuQmCC")):null)
+        using(var logo=fnb?Image.FromStream(dapurBytes):Image.FromFile(logoPath))
         using(var thermalLogo=RenderThermalLogo(logo,264))
         using(var regular=new Font("Arial",7.6f))
         using(var bold=new Font("Arial",7.6f,FontStyle.Bold))
@@ -232,7 +235,7 @@ public static class Pos58GdiDemo
                 }
                 y+=lineHeight;
             };
-            line("Jl. Baturaden Raya No. 25",small,centered);
+            if(!fnb)line("Jl. Baturaden Raya No. 25",small,centered);
             if(!physicalPrint)line("PRATINJAU - BELUM DICETAK",small,centered);
             if(!String.IsNullOrEmpty(copyLabel))line(copyLabel,bold,centered);
             separator();
@@ -250,7 +253,18 @@ public static class Pos58GdiDemo
                             y+=5;
                         }else separator();
                         break;
-                    case "C":line(value,i==3?codeFont:i<=2?headline:bold,centered);break;
+                    case "C":line(value,fnb?codeFont:(i==3?codeFont:i<=2?headline:bold),centered);break;
+                    case "I":
+                        if(!fnb || fields.Length!=4)throw new InvalidOperationException("F&B item row invalid.");
+                        Font itemFont=fields[1]=="DESKRIPSI" && fields[2]=="QTY"?bold:regular;
+                        float nameWidth=String.IsNullOrEmpty(fields[3])?286:190, qtyWidth=38, priceWidth=width-12-nameWidth-qtyWidth;
+                        float ih=(float)Math.Ceiling(Math.Max(measure.MeasureString(fields[1],itemFont,(int)nameWidth).Height,
+                          Math.Max(measure.MeasureString(fields[2],itemFont,(int)qtyWidth,centered).Height,
+                          String.IsNullOrEmpty(fields[3])?0:measure.MeasureString(fields[3],itemFont,(int)priceWidth,right).Height)))+1;
+                        var ni=new RectangleF(6,y,nameWidth,ih);var qi=new RectangleF(6+nameWidth,y,qtyWidth,ih);
+                        var pi=new RectangleF(6+nameWidth+qtyWidth,y,priceWidth,ih);
+                        string name=fields[1],qty=fields[2],price=fields[3];
+                        paint.Add(g=>{g.DrawString(name,itemFont,Brushes.Black,ni);g.DrawString(qty,itemFont,Brushes.Black,qi,centered);if(price.Length>0)g.DrawString(price,itemFont,Brushes.Black,pi,right);});y+=ih;break;
                     case "H":line(value,issuedFont,centered);break;
                     case "T":line(value,bold,centered);break;
                     case "D":if(fields.Length!=5)throw new InvalidOperationException("Master time row invalid.");timePair(value,fields[2],fields[3],fields[4]);break;
@@ -265,8 +279,13 @@ public static class Pos58GdiDemo
                         // Older companion may still emit N; render only a divider.
                         separator();break;
                     case "F":
-                        line(value,bold,centered);line("Kritik & Saran:",italic,centered);
-                        line("hello@baturaden25.com",italic,centered);break;
+                        if(fnb){
+                            line("Kritik & Saran",small,centered);line("hello@baturaden25.com",small,centered);
+                            line(value,bold,centered);
+                        }else{
+                            line(value,bold,centered);line("Kritik & Saran:",italic,centered);
+                            line("hello@baturaden25.com",italic,centered);
+                        }break;
                     default:throw new InvalidOperationException("Master layout token invalid.");
                 }
             }
@@ -300,7 +319,7 @@ public static class Pos58GdiDemo
 
     private static Bitmap RenderReceipt(string logoPath, string[] details, string copyLabel, bool officialPreview, bool physicalPrint)
     {
-        if (officialPreview && details.Length>0 && details[0]=="@MASTER1")
+        if (officialPreview && details.Length>0 && (details[0]=="@MASTER1" || details[0]=="@FNB2"))
             return RenderMasterReceipt(logoPath,details,copyLabel,physicalPrint);
         const int width = 352;
         using (var logo = Image.FromFile(logoPath))
@@ -585,17 +604,17 @@ $logoPath = if ($FullReceipt -or $OfficialPreview -or $OfficialPrint -or $Offici
     Join-Path (Split-Path -Parent $PSScriptRoot) 'src/assets/receipt-thermal-logo-monochrome.png'
 } else { '' }
 if ($OfficialPrintPreflight) {
-    if (-not $ReceiptLines -or ($ReceiptLines.Count -gt 48 -and -not ($ReceiptLines.Count -le 80 -and $ReceiptLines[0] -ceq '@MASTER1' -and $ReceiptLines[1] -ceq ('C'+[char]9+'DAPUR BATURADEN')))) { throw 'Jumlah baris preflight tidak valid.' }
+    if (-not $ReceiptLines -or ($ReceiptLines.Count -gt 48 -and -not ($ReceiptLines.Count -le 80 -and ($ReceiptLines[0] -ceq '@FNB2' -or ($ReceiptLines[0] -ceq '@MASTER1' -and $ReceiptLines[1] -ceq ('C'+[char]9+'DAPUR BATURADEN')))))) { throw 'Jumlah baris preflight tidak valid.' }
     [Pos58GdiDemo]::RunOfficialPrintPreflight($logoPath, $ReceiptLines, $CopyLabel)
     return
 }
 if ($OfficialPreview) {
-    if (-not $ReceiptLines -or ($ReceiptLines.Count -gt 48 -and -not ($ReceiptLines.Count -le 80 -and $ReceiptLines[0] -ceq '@MASTER1' -and $ReceiptLines[1] -ceq ('C'+[char]9+'DAPUR BATURADEN')))) { throw 'Jumlah baris pratinjau tidak valid.' }
+    if (-not $ReceiptLines -or ($ReceiptLines.Count -gt 48 -and -not ($ReceiptLines.Count -le 80 -and ($ReceiptLines[0] -ceq '@FNB2' -or ($ReceiptLines[0] -ceq '@MASTER1' -and $ReceiptLines[1] -ceq ('C'+[char]9+'DAPUR BATURADEN')))))) { throw 'Jumlah baris pratinjau tidak valid.' }
     [Pos58GdiDemo]::RunOfficialPreview($logoPath, $PreviewPath, $ReceiptLines, $CopyLabel)
     return
 }
 if ($OfficialPrint) {
-    if (-not $ReceiptLines -or ($ReceiptLines.Count -gt 48 -and -not ($ReceiptLines.Count -le 80 -and $ReceiptLines[0] -ceq '@MASTER1' -and $ReceiptLines[1] -ceq ('C'+[char]9+'DAPUR BATURADEN')))) { throw 'Jumlah baris cetak resmi tidak valid.' }
+    if (-not $ReceiptLines -or ($ReceiptLines.Count -gt 48 -and -not ($ReceiptLines.Count -le 80 -and ($ReceiptLines[0] -ceq '@FNB2' -or ($ReceiptLines[0] -ceq '@MASTER1' -and $ReceiptLines[1] -ceq ('C'+[char]9+'DAPUR BATURADEN')))))) { throw 'Jumlah baris cetak resmi tidak valid.' }
     [Pos58GdiDemo]::RunOfficialPrint($logoPath, $ReceiptLines, $CopyLabel, $RequestId)
     return
 }
