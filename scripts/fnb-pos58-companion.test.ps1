@@ -40,3 +40,18 @@ $v2.method='QRIS';$failed=$false
 try{Assert-OfficialPreview $v2 -Physical}catch{$failed=$true}
 if(-not $failed){throw 'Unpaid QRIS ticket accepted'}
 Write-Host 'PASS: compact service layout and COD/QRIS validation, no actual printing'
+
+# Compile exact production C# renderer and render an image only; no PrintDocument.
+$rendererAst=[System.Management.Automation.Language.Parser]::ParseFile($renderer,[ref]$tokens,[ref]$errors)
+$source=$rendererAst.Find({param($x) $x -is [System.Management.Automation.Language.StringConstantExpressionAst] -and $x.Value.Contains('public static class Pos58GdiDemo')},$true)
+if(-not $source){throw 'Renderer C# source missing'}
+Add-Type -AssemblyName System.Drawing
+Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition $source.Value
+$v2.kind='DELIVERY';$v2.method='CASH';$v2.paid=$false
+$lines=@(Get-MasterReceiptLines $v2)
+$png=Join-Path ([IO.Path]::GetTempPath()) ('fnb-compact-'+[guid]::NewGuid()+'.png')
+try{
+ [Pos58GdiDemo]::RenderMasterPhysicalLayoutImage('unused-for-fnb',$png,[string[]]$lines,'')
+ $img=[System.Drawing.Image]::FromFile($png)
+ try{if($img.Width -ne 352 -or $img.Height -lt 160 -or $img.Height -gt 850){throw "Unexpected compact bitmap: $($img.Width)x$($img.Height)"};Write-Host "PASS: F&B physical layout bitmap $($img.Width)x$($img.Height), no printer"}finally{$img.Dispose()}
+}finally{Remove-Item -LiteralPath $png -ErrorAction SilentlyContinue}
