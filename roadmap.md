@@ -338,3 +338,7 @@
 - [x] Domain utama app.baturaden25.com ditambahkan ke persetujuan alamat Tambah Tamu yang sama dengan hostname terbit lama; izin dan biaya server tetap. Tes alamat 6 PASS, biaya 6 PASS, kontrak Tambah Tamu PASS, integrasi operasional terisolasi 20 PASS; platform build OK. Commit kode e912391.
 - [ ] UAT popup Tambah Tamu pada sesi berwenang (mandiri/gabungan): persiapan sesi browser ditolak; tidak dicoba lagi dan tidak membuat transaksi uji LIVE.
 - [ ] Publish hotfix: menunggu persetujuan Owner; tidak dilakukan.
+
+## Form operasional padat — 26 Desember 2026
+- [x] Terapkan kepadatan Reservasi pada Check-in Langsung dan Pengeluaran, tanpa mengubah fungsi.
+- [x] Form asli dibuka, dua metode pembayaran/isian serta konfirmasi keluar diperiksa. Ukuran salinan tampilan asli lulus pada 1280×768, 1582×900 dan HP 320/393px tanpa luber; desktop tanpa gulir, HP kecil tetap dapat digulir. 11 tes formulir dan tes kestabilan pilihan Pengeluaran PASS; build OK. Tanpa penyimpanan atau publikasi.

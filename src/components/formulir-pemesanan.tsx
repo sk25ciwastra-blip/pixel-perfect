@@ -876,7 +876,7 @@ export function FormulirPemesanan({
         role="dialog"
         aria-modal="true"
         aria-label={judul}
-        className={`max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-2xl border border-gold/20 bg-background p-5 shadow-lembut ${!savedNumber && (isOffer || isDirect) ? 'ci-reservation-compact' : ''} ${savedNumber ? 'max-w-sm' : isOffer ? 'checkin-reference ci-uppercase ci-offer border-[#c7aa75] bg-[#fffaf0] text-[#2a2119] shadow-[0_24px_65px_rgba(15,12,9,0.3)]' : 'checkin-reference ci-uppercase'}`}
+        className={`max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-2xl border border-gold/20 bg-background p-5 shadow-lembut ${!savedNumber ? (isOffer || isDirect ? 'ci-reservation-compact' : mode === 'check_in' ? 'ci-checkin-compact' : '') : ''} ${savedNumber ? 'max-w-sm' : isOffer ? 'checkin-reference ci-uppercase ci-offer border-[#c7aa75] bg-[#fffaf0] text-[#2a2119] shadow-[0_24px_65px_rgba(15,12,9,0.3)]' : 'checkin-reference ci-uppercase'}`}
       >
         {!savedNumber ? <div className="ci-header">
           <div className="ci-header-top">

@@ -1008,47 +1008,88 @@
 .checkin-reference.ci-uppercase.stay-actions-reference .ci-header {padding-right:18px;}
 @media(max-width:420px){.checkin-reference.ci-uppercase.stay-actions-reference .ci-header h2 {font-size:20px;}.checkin-reference.ci-uppercase.stay-actions-reference .ci-header {padding-right:12px;}}
 
-/* Reservation-only density: keep check-in dimensions and all controls intact. */
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-header {min-height:70px;padding:8px 28px 10px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-header h2 {font-size:26px;line-height:30px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-header-title {margin-top:3px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-form {padding:10px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-grid {gap:10px;align-items:start;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-pane {padding:8px 12px 10px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-pane h3 {min-height:32px;margin-bottom:6px;padding-bottom:6px;font-size:20px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-pane h3 svg {width:30px;height:30px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-pane h3::after {left:42px;height:3px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-pane .ci-fields {gap:5px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-pane label.ci-operational-field {grid-template-columns:140px minmax(0,1fr);gap:8px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-pane label.ci-operational-field > .ci-operational-label {font-size:13.5px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-pane label.ci-operational-field :is(input,select,textarea) {height:36px;min-height:36px;font-size:14px;padding-inline:10px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-pane label.ci-operational-field textarea {height:48px;min-height:48px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-pane label.ci-operational-field > div[aria-readonly] {min-height:36px;font-size:14px;padding-block:6px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-pane .ci-guest-history-note {min-height:48px;max-height:80px;padding:6px 10px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-pane .ci-kelurahan-input-wrap input {min-height:36px;height:36px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-pane label.ci-operational-field .ci-extra-guest-input input {padding-right:150px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-extra-guest-unit {font-size:12px;right:10px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-methods {margin:6px 0 8px;gap:8px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-methods button {height:36px;min-height:36px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-method-label {font-size:12px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-summary > div {padding:3px 8px;font-size:13px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-summary :is(.ci-total,.ci-balance) {font-size:16px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-notice {margin-top:6px;line-height:1.35;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-footer {margin-top:8px;padding:8px 0 0;gap:10px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-footer-actions button {min-height:40px;font-size:13px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-reservation-summary {margin-top:8px;padding:8px 12px;}
-.checkin-reference.ci-uppercase.ci-reservation-compact .ci-reservation-note {margin-top:6px;padding-top:6px;}
+/* Scoped reservation/check-in density: all controls and operational rules stay intact. */
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-header {min-height:70px;padding:8px 28px 10px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-header h2 {font-size:26px;line-height:30px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-header-title {margin-top:3px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-form {padding:10px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-grid {gap:10px;align-items:start;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-pane {padding:8px 12px 10px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-pane h3 {min-height:32px;margin-bottom:6px;padding-bottom:6px;font-size:20px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-pane h3 svg {width:30px;height:30px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-pane h3::after {left:42px;height:3px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-pane .ci-fields {gap:5px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-pane label.ci-operational-field {grid-template-columns:140px minmax(0,1fr);gap:8px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-pane label.ci-operational-field > .ci-operational-label {font-size:13.5px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-pane label.ci-operational-field :is(input,select,textarea) {height:36px;min-height:36px;font-size:14px;padding-inline:10px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-pane label.ci-operational-field textarea {height:48px;min-height:48px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-pane label.ci-operational-field > div[aria-readonly] {min-height:36px;font-size:14px;padding-block:6px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-pane .ci-guest-history-note {min-height:48px;max-height:80px;padding:6px 10px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-pane .ci-kelurahan-input-wrap input {min-height:36px;height:36px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-pane label.ci-operational-field .ci-extra-guest-input input {padding-right:150px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-extra-guest-unit {font-size:12px;right:10px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-methods {margin:6px 0 8px;gap:8px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-methods button {height:36px;min-height:36px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-method-label {font-size:12px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-summary > div {padding:3px 8px;font-size:13px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-summary :is(.ci-total,.ci-balance) {font-size:16px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-notice {margin-top:6px;line-height:1.35;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-footer {margin-top:8px;padding:8px 0 0;gap:10px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-footer-actions button {min-height:40px;font-size:13px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-reservation-summary {margin-top:8px;padding:8px 12px;}
+.checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-reservation-note {margin-top:6px;padding-top:6px;}
 @media(min-width:701px) {
-  .checkin-reference.ci-uppercase.ci-reservation-compact .ci-grid > .ci-pane:nth-child(3) .ci-fields {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
-  .checkin-reference.ci-uppercase.ci-reservation-compact .ci-grid > .ci-pane:nth-child(3) label.ci-operational-field {grid-template-columns:minmax(0,1fr);gap:4px;}
-  .checkin-reference.ci-uppercase.ci-reservation-compact .ci-grid > .ci-pane:nth-child(2) .ci-fields {grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px;}
-  .checkin-reference.ci-uppercase.ci-reservation-compact .ci-grid > .ci-pane:nth-child(2) .ci-fields > label.ci-operational-field {grid-template-columns:minmax(0,1fr);gap:4px;}
+  .checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-grid > .ci-pane:nth-child(3) .ci-fields {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  .checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-grid > .ci-pane:nth-child(3) label.ci-operational-field {grid-template-columns:minmax(0,1fr);gap:4px;}
+  .checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-grid > .ci-pane:nth-child(2) .ci-fields {grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px;}
+  .checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-grid > .ci-pane:nth-child(2) .ci-fields > label.ci-operational-field {grid-template-columns:minmax(0,1fr);gap:4px;}
 }
 @media(max-width:700px) {
-  .checkin-reference.ci-uppercase.ci-reservation-compact .ci-form {padding:10px;}
-  .checkin-reference.ci-uppercase.ci-reservation-compact .ci-pane label.ci-operational-field {grid-template-columns:110px minmax(0,1fr);gap:6px;}
-  .checkin-reference.ci-uppercase.ci-reservation-compact .ci-pane label.ci-operational-field :is(input,select,textarea) {font-size:16px;}
-  .checkin-reference.ci-uppercase.ci-reservation-compact .ci-footer {flex-direction:column;align-items:stretch;}
-  .checkin-reference.ci-uppercase.ci-reservation-compact .ci-footer-actions {width:100%;margin-left:0;}
-  .checkin-reference.ci-uppercase.ci-reservation-compact .ci-footer-actions button {flex:1;min-width:0;white-space:normal;height:auto;}
+  .checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-form {padding:10px;}
+  .checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-pane label.ci-operational-field {grid-template-columns:110px minmax(0,1fr);gap:6px;}
+  .checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-pane label.ci-operational-field :is(input,select,textarea) {font-size:16px;}
+  .checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-footer {flex-direction:column;align-items:stretch;}
+  .checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-footer-actions {width:100%;margin-left:0;}
+  .checkin-reference.ci-uppercase:is(.ci-reservation-compact,.ci-checkin-compact) .ci-footer-actions button {flex:1;min-width:0;white-space:normal;height:auto;}
+}
+
+/* Cash-expense density follows the approved reservation form. */
+.checkin-reference.expense-reference .ci-header {min-height:70px;padding:8px 28px 10px;}
+.checkin-reference.expense-reference .ci-header h2 {font-size:26px;line-height:30px;}
+.checkin-reference.expense-reference .ci-header-title {margin-top:3px;}
+.checkin-reference.expense-reference .ci-form {padding:10px;}
+.checkin-reference.expense-reference .ci-grid {gap:10px;align-items:stretch;}
+.checkin-reference.expense-reference .ci-pane {padding:8px 12px 10px;}
+.checkin-reference.expense-reference .ci-pane h3 {min-height:32px;margin-bottom:6px;padding-bottom:6px;font-size:20px;}
+.checkin-reference.expense-reference .ci-pane h3::after {height:3px;}
+.checkin-reference.expense-reference .ci-pane .ci-fields {gap:5px;}
+.checkin-reference.expense-reference .ci-pane label.ci-operational-field {grid-template-columns:140px minmax(0,1fr);gap:8px;}
+.checkin-reference.expense-reference .ci-pane label.ci-operational-field > .ci-operational-label {font-size:13.5px;}
+.checkin-reference.expense-reference .ci-pane label.ci-operational-field :is(input,select) {height:36px;min-height:36px;font-size:14px;padding-inline:10px;}
+.checkin-reference.expense-reference .ci-pane label.ci-operational-field > div[aria-readonly] {height:auto;min-height:36px;font-size:14px;padding-block:6px;}
+.checkin-reference.expense-reference :is(.expense-session,.expense-summary) {gap:12px;}
+.checkin-reference.expense-reference :is(.expense-session,.expense-summary) h3 {margin:0;}
+.checkin-reference.expense-reference .expense-session {grid-template-columns:150px minmax(0,1fr);}
+.checkin-reference.expense-reference .expense-summary {grid-template-columns:260px minmax(0,1fr);}
+.checkin-reference.expense-reference .expense-session .ci-fields,
+.checkin-reference.expense-reference .expense-summary .ci-summary {padding-left:12px;}
+.checkin-reference.expense-reference .expense-payment .ci-fields {margin-top:0;}
+.checkin-reference.expense-reference .expense-summary .ci-total {min-height:38px;padding:6px 10px;font-size:18px;}
+.checkin-reference.expense-reference .ci-notice {margin-top:6px;line-height:1.35;}
+.checkin-reference.expense-reference .ci-footer {margin-top:8px;padding:8px 0 0;gap:10px;}
+.checkin-reference.expense-reference .ci-footer-actions button {min-height:40px;height:40px;font-size:13px;}
+@media(max-width:700px) {
+  .checkin-reference.expense-reference .ci-header {padding-inline:18px;}
+  .checkin-reference.expense-reference :is(.expense-session,.expense-summary) {grid-template-columns:minmax(0,1fr);gap:6px;}
+  .checkin-reference.expense-reference .expense-session .ci-fields,
+  .checkin-reference.expense-reference .expense-summary .ci-summary {padding-left:0;}
+  .checkin-reference.expense-reference .ci-pane label.ci-operational-field {grid-template-columns:110px minmax(0,1fr);gap:6px;}
+  .checkin-reference.expense-reference .ci-pane label.ci-operational-field :is(input,select) {font-size:16px;}
+  .checkin-reference.expense-reference .ci-footer {flex-direction:column;align-items:stretch;}
+  .checkin-reference.expense-reference .ci-footer-actions {margin-left:0;}
+  .checkin-reference.expense-reference .ci-footer-actions button {white-space:normal;height:auto;}
+}
+@media(max-width:360px) {
+  .checkin-reference.ci-uppercase.ci-checkin-compact .ci-pane label.ci-operational-field:has(.ci-extra-guest-input) {grid-template-columns:minmax(0,1fr);gap:4px;}
+  .checkin-reference.expense-reference .ci-pane label.ci-operational-field {grid-template-columns:minmax(0,1fr);gap:4px;}
 }
