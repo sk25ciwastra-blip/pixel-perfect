@@ -25,7 +25,12 @@ jobs:
           $source=$ast.Find({param($n) $n -is [System.Management.Automation.Language.StringConstantExpressionAst] -and $n.Value.Contains('public static class Pos58GdiDemo')},$true)
           if(-not $source){throw 'Renderer missing'}
           Add-Type -AssemblyName System.Drawing
-          Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition $source.Value
+          # Preview-only candidate column allocation: production renderer remains unchanged.
+          $before='float nameWidth=String.IsNullOrEmpty(fields[3])?286:190, qtyWidth=38, priceWidth=width-12-nameWidth-qtyWidth;'
+          $after='float nameWidth=String.IsNullOrEmpty(fields[3])?270:174, qtyWidth=54, priceWidth=width-12-nameWidth-qtyWidth;'
+          if(-not $source.Value.Contains($before)){throw 'Expected column definition missing'}
+          $candidate=$source.Value.Replace($before,$after)
+          Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition $candidate
           $out=Join-Path $PWD 'preview-outputs'
           New-Item -ItemType Directory -Path $out -Force | Out-Null
           $tab=[char]9
@@ -37,12 +42,14 @@ jobs:
               (Row 'Nama' 'Tamu Contoh'),(Row 'No. Kamar' '09'),(Row 'Served by' 'Angga'),'S')
             if($kitchen){
               $lines+=Item 'DESKRIPSI' 'QTY' ''
+              $lines+='S'
               $lines+=Item 'Nasi Goreng' '2' ''
               $lines+=Item 'Es Teh' '2' ''
               $lines+='S'
               $lines+=Token M 'Catatan: Sambal dipisah'
             }else{
               $lines+=Item 'DESKRIPSI' 'QTY' 'HARGA'
+              $lines+='S'
               $lines+=Item 'Nasi Goreng' '2' '24.000'
               $lines+=Item 'Es Teh' '2' '8.000'
               $lines+='S'
@@ -52,7 +59,8 @@ jobs:
               if($paid){$lines+=Row 'Status' 'LUNAS'}else{$lines+=Row 'Status' 'BELUM LUNAS';$lines+=Token M 'Bayar saat diantar'}
               $lines+=Token M 'Catatan: Sambal dipisah'
               $lines+='S'
-              $lines+=Token F 'Terima kasih & Selamat menikmati!'
+              $lines+=Token F 'Terima kasih'
+              $lines+=Token T 'Selamat menikmati!'
             }
             $png=Join-Path $out ($name+'.png')
             [Pos58GdiDemo]::RenderMasterPhysicalLayoutImage('unused-for-fnb',$png,[string[]]$lines,'')
