@@ -425,8 +425,9 @@ export function FormulirPemesanan({
     ? packageStayWindow(selectedPackage, slotStartMs) : null;
   const reservationCheckout = offer ? Date.parse(offer.scheduled_check_out) : reservationWindow?.endMs;
   useEffect(()=>{
-    if(saving||savedNumber||limitedQuote||pending.current||offer||!dayModeReady||slotStartMs===null||
-      (adviceEnabled && !adviceSchedule.complete))return;
+    if(saving||savedNumber||limitedQuote||pending.current||offer||!dayModeReady||slotStartMs===null)return;
+    // Do not erase a selected room during the advisory schedule refresh.
+    if(adviceEnabled && !adviceSchedule.complete)return;
     if(roomId&&!availableRooms.some(room=>room.id===roomId)){
       setRoomId('');setPackageId('');setTypeChoice('');
     }else if(packageId&&!paketUrut.some(pack=>pack.id===packageId)){
