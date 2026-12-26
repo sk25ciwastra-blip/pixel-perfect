@@ -25,35 +25,82 @@ jobs:
           $source=$ast.Find({param($n) $n -is [System.Management.Automation.Language.StringConstantExpressionAst] -and $n.Value.Contains('public static class Pos58GdiDemo')},$true)
           if(-not $source){throw 'Renderer missing'}
           Add-Type -AssemblyName System.Drawing
-          # Preview-only candidate column allocation: production renderer remains unchanged.
-          $before='float nameWidth=String.IsNullOrEmpty(fields[3])?286:190, qtyWidth=38, priceWidth=width-12-nameWidth-qtyWidth;'
-          $after='float nameWidth=String.IsNullOrEmpty(fields[3])?270:174, qtyWidth=54, priceWidth=width-12-nameWidth-qtyWidth;'
-          if(-not $source.Value.Contains($before)){throw 'Expected column definition missing'}
-          $candidate=$source.Value.Replace($before,$after)
+          # Review-only copy, never write to production renderer.
+          $candidate=$source.Value
+          $pairs=@(
+            @('using(var thermalLogo=RenderThermalLogo(logo,264))','using(var thermalLogo=RenderThermalLogo(logo,fnb?210:264))'),
+            @('using(var mb=CreateReceiptBitmap(1,1))','using(var fnbTable=new Font("Arial",6.5f)) using(var fnbHead=new Font("Arial",6.4f,FontStyle.Bold)) using(var mb=CreateReceiptBitmap(1,1))'),
+            @('if(!fnb)line("Jl. Baturaden Raya No. 25",small,centered);','if(!fnb)line("Jl. Baturaden Raya No. 25",small,centered); else line("Jl. Baturaden Raya No. 25 Bandung",dateCompact,centered);'),
+            @('line("Kritik & Saran",small,centered);line("hello@baturaden25.com",small,centered);','line("Kritik & saran",small,centered);line("Hello@baturaden25.com",small,centered);')
+          )
+          foreach($pair in $pairs){if(-not $candidate.Contains($pair[0])){throw "Missing renderer anchor: $($pair[0])"};$candidate=$candidate.Replace($pair[0],$pair[1])}
+          $anchor="separator();`n            for(int i=1;i<details.Length;i++)"
+          $candidate=$candidate.Replace("`r`n","`n")
+          if(-not $candidate.Contains($anchor)){throw 'Separator anchor missing'}
+          $candidate=$candidate.Replace($anchor,"if(!fnb)separator();`n            for(int i=1;i<details.Length;i++)")
+          $extra=@'
+                    case "X": {
+                        float xh=(float)Math.Ceiling(measure.MeasureString(value,headline,width-24,centered).Height)+6;
+                        var xr=new RectangleF(6,y+1,width-13,xh);
+                        var xt=new RectangleF(12,y+3,width-24,xh-3);
+                        string xval=value;
+                        paint.Add(g=>{g.DrawRectangle(Pens.Black,xr.X,xr.Y,xr.Width,xr.Height);g.DrawString(xval,headline,Brushes.Black,xt,centered);});
+                        y+=xh+6;break;
+                    }
+                    case "V": {
+                        if(fields.Length!=3)throw new InvalidOperationException("Date/time row invalid.");
+                        string dval=fields[1], tval=fields[2];
+                        float vh=(float)Math.Ceiling(Math.Max(measure.MeasureString(dval,dateCompact,218).Height,measure.MeasureString(tval,dateCompact,100,right).Height))+3;
+                        float tw=(float)Math.Ceiling(measure.MeasureString(tval,dateCompact).Width);
+                        float dx=width-6-tw-17, dy=y+Math.Max(2,(vh-13)/2);
+                        var vd=new RectangleF(6,y,dx-9,vh); var vt=new RectangleF(dx+15,y,width-6-(dx+15),vh);
+                        paint.Add(g=>{g.DrawString(dval,dateCompact,Brushes.Black,vd);g.DrawString(tval,dateCompact,Brushes.Black,vt,right);g.DrawEllipse(Pens.Black,dx,dy,12,12);g.DrawLine(Pens.Black,dx+6,dy+2,dx+6,dy+6);g.DrawLine(Pens.Black,dx+6,dy+6,dx+10,dy+8);});
+                        y+=vh;break;
+                    }
+                    case "J": {
+                        if(!fnb || (fields.Length!=4 && fields.Length!=6))throw new InvalidOperationException("F&B table row invalid.");
+                        bool jhead=fields[1]=="No.";
+                        Font jf=jhead?fnbHead:fnbTable;
+                        float[] jw=fields.Length==4?new float[]{34,252,54}:new float[]{33,111,40,78,78};
+                        string[] jtext=new string[jw.Length]; RectangleF[] jr=new RectangleF[jw.Length]; StringFormat[] jfms=new StringFormat[jw.Length];
+                        float jh=0,jx=6;
+                        for(int j=0;j<jw.Length;j++){
+                          jtext[j]=fields[j+1];jfms[j]=(j==0||j==2)?centered:j==1?StringFormat.GenericDefault:right;
+                          jh=Math.Max(jh,(float)Math.Ceiling(measure.MeasureString(jtext[j],jf,(int)jw[j],jfms[j]).Height)+1);
+                        }
+                        for(int j=0;j<jw.Length;j++){jr[j]=new RectangleF(jx,y,jw[j],jh);jx+=jw[j];}
+                        paint.Add(g=>{for(int j=0;j<jr.Length;j++)g.DrawString(jtext[j],jf,Brushes.Black,jr[j],jfms[j]);});
+                        y+=jh;break;
+                    }
+          '@
+          $anchor='                    case "R":if(fields.Length!=3)'
+          if(-not $candidate.Contains($anchor)){throw 'Token anchor missing'}
+          $candidate=$candidate.Replace($anchor,$extra+"`n"+$anchor)
           Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition $candidate
           $out=Join-Path $PWD 'preview-outputs'
           New-Item -ItemType Directory -Path $out -Force | Out-Null
           $tab=[char]9
           function Token($kind,$value){return "$kind$tab$value"}
           function Row($label,$value){return "R$tab$label$tab$value"}
-          function Item($name,$qty,$price){return "I$tab$name$tab$qty$tab$price"}
+          function TicketRow($no,$name,$qty){return "J$tab$no$tab$name$tab$qty"}
+          function PayRow($no,$name,$qty,$price,$total){return "J$tab$no$tab$name$tab$qty$tab$price$tab$total"}
           function Proof($name,$title,$time,$kitchen,$method,$paid){
-            $lines=@('@FNB2',(Token T $title),(Token C 'BTRDFNB-000001'),(Token H ("Minggu, 27/12/2026 "+$time+" WIB")),'S',
-              (Row 'Nama' 'Tamu Contoh'),(Row 'No. Kamar' '09'),(Row 'Served by' 'Angga'),'S')
+            $lines=@('@FNB2',(Token X $title),(Token C 'BTRDFNB-000001'),("V"+$tab+"Minggu, 27/12/2026"+$tab+$time+" WIB"),'S',
+              (Row 'Nama' 'Tamu Contoh'),(Row 'No. Kamar' '09'),'S')
             if($kitchen){
-              $lines+=Item 'DESKRIPSI' 'QTY' ''
+              $lines+=TicketRow 'No.' 'Pesanan' 'Qty'
               $lines+='S'
-              $lines+=Item 'Nasi Goreng' '2' ''
-              $lines+=Item 'Es Teh' '2' ''
+              $lines+=TicketRow '1' 'Nasi Goreng' '2'
+              $lines+=TicketRow '2' 'Es Teh' '2'
               $lines+='S'
               $lines+=Token M 'Catatan: Sambal dipisah'
             }else{
-              $lines+=Item 'DESKRIPSI' 'QTY' 'HARGA'
+              $lines+=PayRow 'No.' 'Pesanan' 'Qty' 'Harga' 'Total'
               $lines+='S'
-              $lines+=Item 'Nasi Goreng' '2' '24.000'
-              $lines+=Item 'Es Teh' '2' '8.000'
+              $lines+=PayRow '1' 'Nasi Goreng' '2' '12.000' '24.000'
+              $lines+=PayRow '2' 'Es Teh' '2' '4.000' '8.000'
               $lines+='S'
-              $lines+=Token T 'TOTAL'
+              $lines+=Token T 'Total Pembayaran'
               $lines+=Token A 'Rp32.000'
               $lines+=Row 'Metode Bayar' $method
               if($paid){$lines+=Row 'Status' 'LUNAS'}else{$lines+=Row 'Status' 'BELUM LUNAS';$lines+=Token M 'Bayar saat diantar'}
@@ -73,9 +120,9 @@ jobs:
             for($i=0;$i -lt $b64.Length;$i+=400){Write-Host ("FNBPNG:"+$name+":"+$b64.Substring($i,[Math]::Min(400,$b64.Length-$i)))}
             [IO.File]::WriteAllLines((Join-Path $out ($name+'.txt')),[string[]]$lines)
           }
-          Proof 'dapur' 'TIKET DAPUR' '11.30' $true '' $false
-          Proof 'pengantaran-cash' 'STRUK PENGANTARAN' '11.45' $false 'CASH' $false
-          Proof 'pengantaran-qris' 'STRUK PENGANTARAN' '11.45' $false 'QRIS' $true
+          Proof 'dapur' 'TIKET ORDERAN' '11.30' $true '' $false
+          Proof 'pengantaran-cash' 'STRUK PEMBAYARAN' '11.45' $false 'CASH' $false
+          Proof 'pengantaran-qris' 'STRUK PEMBAYARAN' '11.45' $false 'QRIS' $true
       - uses: actions/upload-artifact@v4
         with:
           name: fnb-native-gdi-design-proofs
