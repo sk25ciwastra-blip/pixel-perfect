@@ -3,6 +3,7 @@ import { ImageOff, RefreshCw, Plus, Pencil, UtensilsCrossed } from 'lucide-react
 import { rpc } from '@/lib/data-live';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
+import { PremiumSelect } from '@/components/premium-select';
 
 type Status = 'AVAILABLE' | 'SOLD_OUT' | 'INACTIVE';
 type Category = {id:string; name:string; revision:string};
@@ -147,9 +148,9 @@ export function FnbCatalog({owner,stock}:{owner:boolean;stock:boolean}){
      <h4 className="font-semibold">{draft.id?'Ubah Menu':'Tambah Menu'}</h4>
      <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
        <label className="text-sm font-medium">Nama Menu<input className={field} required maxLength={120} value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label>
-       <label className="text-sm font-medium">Kategori<select className={field} required value={draft.category_id} onChange={e=>setDraft({...draft,category_id:e.target.value})}><option value="">Pilih kategori</option>{catalog.categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+       <label className="text-sm font-medium">Kategori<PremiumSelect aria-label="Kategori menu" required value={draft.category_id} onChange={e=>setDraft({...draft,category_id:e.target.value})}><option value="">Pilih kategori</option>{catalog.categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</PremiumSelect></label>
        <label className="text-sm font-medium">Harga Jual (Rp)<input className={field} required inputMode="numeric" pattern="[0-9]+" value={draft.price} onChange={e=>setDraft({...draft,price:e.target.value})}/></label>
-       <label className="text-sm font-medium">Status<select className={field} value={draft.status} onChange={e=>setDraft({...draft,status:e.target.value as Status})}>{Object.entries(statuses).map(([s,label])=><option key={s} value={s}>{label}</option>)}</select></label>
+       <label className="text-sm font-medium">Status<PremiumSelect aria-label="Status menu" value={draft.status} onChange={e=>setDraft({...draft,status:e.target.value as Status})}>{Object.entries(statuses).map(([s,label])=><option key={s} value={s}>{label}</option>)}</PremiumSelect></label>
        <label className="text-sm font-medium sm:col-span-2">Deskripsi<textarea className={field} rows={3} maxLength={600} value={draft.description} onChange={e=>setDraft({...draft,description:e.target.value})}/></label>
        <label className="text-sm font-medium sm:col-span-2">Foto Produk<input className={field} type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setFile(e.target.files?.[0]??null)}/><span className="text-xs font-normal text-[#736b5e]">JPG, PNG, WebP · Maks. 2 MB</span></label>
        {draft.photo_path&&<div className="max-w-40"><MenuImage path={draft.photo_path} name={draft.name}/><Button type="button" variant="outline" size="sm" onClick={()=>{setDraft({...draft,photo_path:null});setFile(null);}}>Lepas Foto</Button></div>}
@@ -158,8 +159,8 @@ export function FnbCatalog({owner,stock}:{owner:boolean;stock:boolean}){
    </form>}
    <div className="grid gap-2 sm:grid-cols-3">
      <input aria-label="Cari menu" placeholder="Cari menu…" className={field} value={search} onChange={e=>setSearch(e.target.value)}/>
-     <select aria-label="Filter kategori" value={category} className={field} onChange={e=>setCategory(e.target.value)}><option value="">Semua Kategori</option>{catalog.categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
-     <select aria-label="Filter status" value={filter} className={field} onChange={e=>setFilter(e.target.value as Status|'')}><option value="">Semua Status</option>{Object.entries(statuses).filter(([s])=>s!=='INACTIVE'||(canManage&&!preview)).map(([s,label])=><option key={s} value={s}>{label}</option>)}</select>
+     <PremiumSelect aria-label="Filter kategori" value={category} onChange={e=>setCategory(e.target.value)}><option value="">Semua Kategori</option>{catalog.categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</PremiumSelect>
+     <PremiumSelect aria-label="Filter status" value={filter} onChange={e=>setFilter(e.target.value as Status|'')}><option value="">Semua Status</option>{Object.entries(statuses).filter(([s])=>s!=='INACTIVE'||(canManage&&!preview)).map(([s,label])=><option key={s} value={s}>{label}</option>)}</PremiumSelect>
    </div>
    {preview&&<p className="text-sm font-medium">Pratinjau pelanggan — pemesanan belum aktif.</p>}
    {!visible.length?<div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-[#b99b60]/40 p-8 text-center text-[#736b5e]"><UtensilsCrossed className="size-7"/><p>{catalog.items.length?'Tidak ada menu yang sesuai filter.':'Belum ada menu.'}</p></div>:
