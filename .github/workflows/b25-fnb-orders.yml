@@ -1,0 +1,31 @@
+name: B25 F&B Internal Orders
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - src/routes/food-beverage.tsx
+      - src/components/fnb-orders.tsx
+      - src/lib/fnb-placeholder-access.ts
+      - supabase/pending/20261226_fnb_internal_orders_REVIEW_ONLY.sql
+      - scripts/fnb-orders-*
+      - .github/workflows/b25-fnb-orders.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fnb:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: bun install --frozen-lockfile
+      - run: npm install --prefix node_modules/.fnb-test-tools --no-audit --no-fund embedded-postgres@17.12.0-beta.19
+      - run: node scripts/fnb-orders-pg.test.mjs
+      - run: bunx tsc --noEmit
+      - run: bun run build
