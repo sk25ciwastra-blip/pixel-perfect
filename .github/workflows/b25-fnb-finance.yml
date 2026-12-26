@@ -10,6 +10,10 @@ on:
       - src/routes/keuangan.tsx
       - supabase/pending/20261226_fnb_finance_receipts_REVIEW_ONLY.sql
       - scripts/fnb-finance-pg.test.mjs
+      - scripts/fnb-pos58*
+      - src/lib/fnb-pos58*
+      - scripts/pos58-print-companion.ps1
+      - scripts/pos58-gdi-demo.ps1
       - .github/workflows/b25-fnb-finance.yml
   workflow_dispatch:
 permissions:
@@ -29,5 +33,15 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: npm install --prefix node_modules/.fnb-test-tools --no-audit --no-fund embedded-postgres@17.12.0-beta.19
       - run: node scripts/fnb-finance-pg.test.mjs
+      - run: node --experimental-strip-types scripts/fnb-pos58.test.mjs
       - run: bunx tsc --noEmit
       - run: bun run build
+  companion:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: ./scripts/fnb-pos58-companion.test.ps1
+        shell: powershell
