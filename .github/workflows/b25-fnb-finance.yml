@@ -1,0 +1,33 @@
+name: B25 F&B Stage 5 Finance
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - src/components/fnb-finance.tsx
+      - src/components/fnb-receipts.tsx
+      - src/components/fnb-orders.tsx
+      - src/routes/food-beverage.tsx
+      - src/routes/keuangan.tsx
+      - supabase/pending/20261226_fnb_finance_receipts_REVIEW_ONLY.sql
+      - scripts/fnb-finance-pg.test.mjs
+      - .github/workflows/b25-fnb-finance.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  finance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: bun install --frozen-lockfile
+      - run: npm install --prefix node_modules/.fnb-test-tools --no-audit --no-fund embedded-postgres@17.12.0-beta.19
+      - run: node scripts/fnb-finance-pg.test.mjs
+      - run: bunx tsc --noEmit
+      - run: bun run build
