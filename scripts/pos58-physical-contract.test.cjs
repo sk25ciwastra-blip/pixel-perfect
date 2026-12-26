@@ -181,6 +181,51 @@ test('a deliberate confirmed copy uses one fresh key; ordinary retry keeps it ev
   assert.equal(requested[1].requestKey, copyKey);
   assert(requested.every(r => r.paymentId === paymentId));
 });
+test('transaction-wide copies rotate one key per official group, preserve grouping and retry keys', async () => {
+  const keys=new Map(),requested=[],names=[];
+  const store={getItem:key=>keys.get(key),setItem:(key,value)=>keys.set(key,value)};
+  const anchor=randomUUID(),component=randomUUID(),other=randomUUID();
+  let fail=false;
+  const download=load('src/lib/pos58-official-download.ts',{
+    './receipt-payment-groups.functions':{listReceiptPaymentGroups:async({data})=>{
+      const ids=data.paymentIds;
+      return [
+        ...(ids.includes(anchor)||ids.includes(component)?[{anchor,paymentIds:[anchor,component]}]:[]),
+        ...(ids.includes(other)?[{anchor:other,paymentIds:[other]}]:[]),
+      ];
+    }},
+    './pos58-official.functions':{downloadPos58OfficialPhysical:async({data})=>{
+      requested.push(data);
+      if(fail)throw Error('uncertain');
+      return {contents:'signed-fixture'};
+    }},
+  },{sessionStorage:store,crypto:{randomUUID},window:{}});
+  const folder={async getFileHandle(name){names.push(name);return {async createWritable(){return {async write(){},async close(){},async abort(){}};}};}};
+  assert.equal(await download.hasPos58PhysicalRequests([component]),false);
+  await download.openPos58OfficialPrint([component],folder,undefined,true);
+  assert.equal(await download.hasPos58PhysicalRequests([anchor,component]),true);
+  assert.equal(await download.hasPos58PhysicalRequests([component,other]),true);
+  assert.equal(requested.length,1);
+  assert.equal(requested[0].paymentId,anchor);
+  assert.equal(requested[0].groupPaymentIds.join(','),[anchor,component].join(','));
+  const first=requested[0].requestKey;
+  await assert.rejects(download.openPos58OfficialCopies([anchor,component,other],folder,true,undefined,true),/gabungan/);
+  assert.equal(download.pos58PhysicalRequestKey(anchor,store),first);
+  await assert.rejects(download.openPos58OfficialCopies([anchor,component,other],folder,false),/Konfirmasi/);
+  for(let i=0;i<3;i++) await download.openPos58OfficialCopies([anchor,component,other],folder,true);
+  assert.equal(requested.length,7);
+  assert.equal(new Set(requested.map(r=>r.requestKey)).size,7);
+  assert.equal(new Set(names).size,7);
+  assert.equal(requested.filter(r=>r.paymentId===component).length,0);
+  assert.equal(requested.filter(r=>r.paymentId===anchor).length,4);
+  fail=true;
+  await assert.rejects(download.openPos58OfficialCopies([component,other],folder,true),/uncertain/);
+  const retryKeys=requested.slice(-2).map(r=>r.requestKey).join(',');
+  fail=false;
+  await download.openPos58OfficialPrint([component,other],folder);
+  assert.equal(requested.slice(-2).map(r=>r.requestKey).join(','),retryKeys);
+});
+
 test('single payment print button retries same request or explicitly confirms a new copy', async () => {
   const paymentId = randomUUID(), calls = [], answers = [];
   let existing = false;
@@ -193,12 +238,12 @@ test('single payment print button retries same request or explicitly confirms a 
     '@/components/ui/button':{Button},
     '@/components/premium-confirmation':{usePremiumConfirmation:()=>async()=>answers.shift() ?? null},
     '@/lib/feature-flags':{featureFlags:{receipt58mm:true}},
-    '@/lib/receipt-print':{},
+    '@/lib/receipt-print':{receiptPaymentIds:async()=>[paymentId]},
     '@/lib/pos58-official-download':{
-      hasPos58PhysicalRequest:()=>existing,
+      hasPos58PhysicalRequests:async()=>existing,
       selectPos58Inbox:async()=>({}),
       openPos58OfficialPrint:async ids=>{existing=true; calls.push(['retry',ids[0]]);},
-      openPos58OfficialCopy:async(id,folder,ok)=>calls.push(['copy',id,ok]),
+      openPos58OfficialCopies:async(ids,folder,ok)=>calls.push(['copy',ids[0],ok]),
     },
   }, {__env:{VITE_POS58_OFFICIAL_PHYSICAL_ENABLED:'true'}});
   const element = components.ReceiptPrintButton({paymentId});
@@ -217,7 +262,16 @@ test('single payment print button retries same request or explicitly confirms a 
   answers.push('alternative',''); await click();
   assert.deepEqual(calls,[['retry',paymentId],['retry',paymentId],['copy',paymentId,true]]);
   const batch=components.ReceiptTransactionButton({transactionNumber:'FIXTURE'});
-  assert.equal(batch.type(batch.props).props.children.filter(c=>c?.type===Button).length,1);
+  const batchButtons=batch.type(batch.props).props.children.filter(c=>c?.type===Button);
+  assert.equal(batchButtons.length,1);
+  // The transaction-level button must offer actual copies, not silently reuse
+  // the request created by the payment-level button.
+  for(let i=0;i<3;i++){
+    answers.push('alternative','');
+    batchButtons[0].props.onClick();await new Promise(setImmediate);
+  }
+  assert.equal(calls.filter(c=>c[0]==='copy').length,4);
+  assert.deepEqual(calls.slice(-3),Array.from({length:3},()=>['copy',paymentId,true]));
 });
 test('Windows accepts a physical package only with its distinct pinned key, without printing', {
   skip: process.platform !== 'win32',
