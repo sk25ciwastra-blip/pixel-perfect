@@ -2,8 +2,8 @@ import {blocks,complete,channels,inc} from './state';
 const ok=(data:any)=>Promise.resolve({data,error:null});
 export const supabase={
  auth:{
-   getUser:()=>ok({user:{id:'synthetic-actor'}}),
-   onAuthStateChange:(cb:any)=>{queueMicrotask(()=>cb('INITIAL_SESSION',{user:{id:'synthetic-actor'}}));return {data:{subscription:{unsubscribe(){}}}};}
+   getUser:()=>ok({user:{id:'00000000-0000-4000-8000-000000000001'}}),
+   onAuthStateChange:(cb:any)=>{queueMicrotask(()=>cb('INITIAL_SESSION',{user:{id:'00000000-0000-4000-8000-000000000001'}}));return {data:{subscription:{unsubscribe(){}}}};}
  },
  rpc:(name:string)=>{if(name==='get_booking_quote_minimum_dp')return ok([{minimum_dp_mode:'PERCENTAGE',minimum_dp_value:50}]);
    if(name==='direct_paid_reservation_ready')return ok(true);
