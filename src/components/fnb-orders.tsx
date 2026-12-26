@@ -61,7 +61,7 @@ export function FnbOrders(){
   finally{inFlight.current=false;if(alive.current)setBusy(false);}
  }
  function create(){
-  if(!ctx||(!pending&&(!stay||stale||!selected.length||selected.length>50)))return;
+  if(inFlight.current||!ctx||(!pending&&(!stay||stale||!selected.length||selected.length>50)))return;
   const request:Request=pending??{_request_id:crypto.randomUUID(),_transaction_id:stay!.id,_room_id:stay!.room_id,
    _items:selected.map(m=>({id:m.id,revision:m.revision,quantity:quantities[m.id]??0,price:m.price})).sort((a,b)=>a.id.localeCompare(b.id)),_note:note.trim(),_total:total};
   setPending(request);
