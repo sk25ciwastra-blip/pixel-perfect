@@ -1,0 +1,75 @@
+name: B25 F&B exact GDI design proof (review only)
+on:
+  push:
+    branches:
+      - codex/pos58-fnb-layout-review-only-20261227
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-preview:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Render native 203 DPI proof (image only)
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $renderer=Join-Path $PWD 'scripts/pos58-gdi-demo.ps1'
+          $tokens=$null; $errors=$null
+          $ast=[System.Management.Automation.Language.Parser]::ParseFile($renderer,[ref]$tokens,[ref]$errors)
+          if($errors.Count){throw ($errors|Out-String)}
+          $source=$ast.Find({param($n) $n -is [System.Management.Automation.Language.StringConstantExpressionAst] -and $n.Value.Contains('public static class Pos58GdiDemo')},$true)
+          if(-not $source){throw 'Renderer missing'}
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition $source.Value
+          $out=Join-Path $PWD 'preview-outputs'
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          $tab=[char]9
+          function Token($kind,$value){return "$kind$tab$value"}
+          function Row($label,$value){return "R$tab$label$tab$value"}
+          function Item($name,$qty,$price){return "I$tab$name$tab$qty$tab$price"}
+          function Proof($name,$title,$time,$kitchen,$method,$paid){
+            $lines=@('@FNB2',(Token T $title),(Token C 'BTRDFNB-000001'),(Token H ("Minggu, 27/12/2026 "+$time+" WIB")),'S',
+              (Row 'Nama' 'Tamu Contoh'),(Row 'No. Kamar' '09'),(Row 'Served by' 'Angga'),'S')
+            if($kitchen){
+              $lines+=Item 'DESKRIPSI' 'QTY' ''
+              $lines+=Item 'Nasi Goreng' '2' ''
+              $lines+=Item 'Es Teh' '2' ''
+              $lines+='S'
+              $lines+=Token M 'Catatan: Sambal dipisah'
+            }else{
+              $lines+=Item 'DESKRIPSI' 'QTY' 'HARGA'
+              $lines+=Item 'Nasi Goreng' '2' '24.000'
+              $lines+=Item 'Es Teh' '2' '8.000'
+              $lines+='S'
+              $lines+=Token T 'TOTAL'
+              $lines+=Token A 'Rp32.000'
+              $lines+=Row 'Metode Bayar' $method
+              if($paid){$lines+=Row 'Status' 'LUNAS'}else{$lines+=Row 'Status' 'BELUM LUNAS';$lines+=Token M 'Bayar saat diantar'}
+              $lines+=Token M 'Catatan: Sambal dipisah'
+              $lines+='S'
+              $lines+=Token F 'Terima kasih & Selamat menikmati!'
+            }
+            $png=Join-Path $out ($name+'.png')
+            [Pos58GdiDemo]::RenderMasterPhysicalLayoutImage('unused-for-fnb',$png,[string[]]$lines,'')
+            $img=[System.Drawing.Image]::FromFile($png)
+            try{
+              if($img.Width -ne 352 -or $img.Height -gt 1100){throw 'Unexpected dimensions'}
+              Write-Host ("PROOF "+$name+" "+$img.Width+"x"+$img.Height+" DPI "+$img.HorizontalResolution)
+            }finally{$img.Dispose()}
+            $b64=[Convert]::ToBase64String([IO.File]::ReadAllBytes($png))
+            for($i=0;$i -lt $b64.Length;$i+=400){Write-Host ("FNBPNG:"+$name+":"+$b64.Substring($i,[Math]::Min(400,$b64.Length-$i)))}
+            [IO.File]::WriteAllLines((Join-Path $out ($name+'.txt')),[string[]]$lines)
+          }
+          Proof 'dapur' 'TIKET DAPUR' '11.30' $true '' $false
+          Proof 'pengantaran-cash' 'STRUK PENGANTARAN' '11.45' $false 'CASH' $false
+          Proof 'pengantaran-qris' 'STRUK PENGANTARAN' '11.45' $false 'QRIS' $true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fnb-native-gdi-design-proofs
+          path: preview-outputs/
+          retention-days: 7
