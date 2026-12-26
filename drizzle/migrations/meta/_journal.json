@@ -295,6 +295,13 @@
       "when": 1798242610719,
       "tag": "0041_direct_paid_reservation",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798266265188,
+      "tag": "0042_fnb_catalog",
+      "breakpoints": true
     }
   ]
 }

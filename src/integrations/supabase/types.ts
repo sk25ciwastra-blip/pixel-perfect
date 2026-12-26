@@ -1360,6 +1360,79 @@ export type Database = {
           },
         ]
       }
+      fnb_categories: {
+        Row: {
+          id: string
+          name: string
+          revision: string
+          updated_at: string
+          updated_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          name: string
+          revision?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          revision?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: []
+      }
+      fnb_menu_items: {
+        Row: {
+          category_id: string
+          description: string
+          id: string
+          name: string
+          photo_path: string | null
+          price: number
+          revision: string
+          status: string
+          updated_at: string
+          updated_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_id: string
+          description?: string
+          id?: string
+          name: string
+          photo_path?: string | null
+          price: number
+          revision?: string
+          status?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Update: {
+          category_id?: string
+          description?: string
+          id?: string
+          name?: string
+          photo_path?: string | null
+          price?: number
+          revision?: string
+          status?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fnb_menu_items_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "fnb_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       guest_notes: {
         Row: {
           author_id: string | null
@@ -3899,6 +3972,28 @@ export type Database = {
       finance_training_session_is_valid: {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
+      }
+      fnb_catalog_list: { Args: Record<PropertyKey, never>; Returns: Json }
+      fnb_save_category: {
+        Args: { _id: string; _name: string; _revision: string }
+        Returns: string
+      }
+      fnb_save_item: {
+        Args: {
+          _category_id: string
+          _description: string
+          _id: string
+          _name: string
+          _photo_path: string
+          _price: number
+          _revision: string
+          _status: string
+        }
+        Returns: string
+      }
+      fnb_set_availability: {
+        Args: { _id: string; _revision: string; _status: string }
+        Returns: string
       }
       get_booking_quote_minimum_dp: {
         Args: Record<PropertyKey, never>
