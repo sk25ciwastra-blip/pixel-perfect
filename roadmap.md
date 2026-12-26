@@ -342,3 +342,7 @@
 ## Form operasional padat — 26 Desember 2026
 - [x] Terapkan kepadatan Reservasi pada Check-in Langsung dan Pengeluaran, tanpa mengubah fungsi.
 - [x] Form asli dibuka, dua metode pembayaran/isian serta konfirmasi keluar diperiksa. Ukuran salinan tampilan asli lulus pada 1280×768, 1582×900 dan HP 320/393px tanpa luber; desktop tanpa gulir, HP kecil tetap dapat digulir. 11 tes formulir dan tes kestabilan pilihan Pengeluaran PASS; build OK. Tanpa penyimpanan atau publikasi.
+
+## Food & Beverage — tampilan Tim & Akses, 26 Desember 2026
+- [x] Panel warm white–emas berelief, teks/kolom lebih jelas, sisi konten mengikuti Kerangka tanpa pembatas lebar tambahan; hanya tampilan F&B.
+- [x] Browser sesi Owner: Ringkasan dan Daftar Menu terbuka, desktop 1280×1800 serta HP 393/320 tanpa luber; build OK. Tidak menyimpan katalog, mengubah Cloud atau Publish.
