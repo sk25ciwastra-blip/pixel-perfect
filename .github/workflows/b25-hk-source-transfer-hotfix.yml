@@ -4,6 +4,8 @@ on:
     paths:
       - 'supabase/pending/20261213_housekeeping_source_room_transfer_HOTFIX_REVIEW_ONLY.sql'
       - 'scripts/hk-source-transfer-*.sql'
+      - 'supabase/pending/20261210_housekeeping_sprei_72h_checklist_REVIEW_ONLY.sql'
+      - 'scripts/fixtures/hk-live-legacy-functions.sql'
       - '.github/workflows/b25-hk-source-transfer-hotfix.yml'
   workflow_dispatch:
 jobs:
@@ -36,3 +38,10 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 --single-transaction -f supabase/pending/20261213_housekeeping_source_room_transfer_HOTFIX_REVIEW_ONLY.sql
       - name: Verify actual RPC behavior
         run: psql -X -v ON_ERROR_STOP=1 -f scripts/hk-source-transfer-assertions.sql
+      - name: Install exact linen candidate after source transfer
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f scripts/hk-source-transfer-linen-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/fixtures/hk-live-legacy-functions.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/pending/20261210_housekeeping_sprei_72h_checklist_REVIEW_ONLY.sql
+      - name: Joint source transfer and linen runtime, gate OFF after test
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/hk-source-transfer-linen-assertions.sql
