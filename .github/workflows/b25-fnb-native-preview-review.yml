@@ -29,11 +29,14 @@ jobs:
           $candidate=$source.Value
           $pairs=@(
             @('using(var thermalLogo=RenderThermalLogo(logo,264))','using(var thermalLogo=RenderThermalLogo(logo,fnb?210:264))'),
-            @('using(var mb=CreateReceiptBitmap(1,1))','using(var fnbTable=new Font("Arial",6.5f)) using(var fnbHead=new Font("Arial",6.4f,FontStyle.Bold)) using(var mb=CreateReceiptBitmap(1,1))'),
+            @('using(var mb=CreateReceiptBitmap(1,1))','using(var fnbTable=new Font("Arial",6.5f)) using(var fnbHead=new Font("Arial",6.4f,FontStyle.Bold)) using(var fnbLeft=(StringFormat)StringFormat.GenericTypographic.Clone()) using(var fnbCenter=(StringFormat)StringFormat.GenericTypographic.Clone()) using(var fnbRight=(StringFormat)StringFormat.GenericTypographic.Clone()) using(var mb=CreateReceiptBitmap(1,1))'),
             @('if(!fnb)line("Jl. Baturaden Raya No. 25",small,centered);','if(!fnb)line("Jl. Baturaden Raya No. 25",small,centered); else line("Jl. Baturaden Raya No. 25 Bandung",dateCompact,centered);'),
             @('line("Kritik & Saran",small,centered);line("hello@baturaden25.com",small,centered);','line("Kritik & saran",small,centered);line("Hello@baturaden25.com",small,centered);')
           )
           foreach($pair in $pairs){if(-not $candidate.Contains($pair[0])){throw "Missing renderer anchor: $($pair[0])"};$candidate=$candidate.Replace($pair[0],$pair[1])}
+          $anchor='words.FormatFlags|=StringFormatFlags.MeasureTrailingSpaces;'
+          if(-not $candidate.Contains($anchor)){throw 'Format anchor missing'}
+          $candidate=$candidate.Replace($anchor,$anchor+' fnbCenter.Alignment=StringAlignment.Center; fnbRight.Alignment=StringAlignment.Far;')
           $anchor="separator();`n            for(int i=1;i<details.Length;i++)"
           $candidate=$candidate.Replace("`r`n","`n")
           if(-not $candidate.Contains($anchor)){throw 'Separator anchor missing'}
@@ -61,11 +64,11 @@ jobs:
                         if(!fnb || (fields.Length!=4 && fields.Length!=6))throw new InvalidOperationException("F&B table row invalid.");
                         bool jhead=fields[1]=="No.";
                         Font jf=jhead?fnbHead:fnbTable;
-                        float[] jw=fields.Length==4?new float[]{34,252,54}:new float[]{33,111,40,78,78};
+                        float[] jw=fields.Length==4?new float[]{38,248,54}:new float[]{38,112,36,77,77};
                         string[] jtext=new string[jw.Length]; RectangleF[] jr=new RectangleF[jw.Length]; StringFormat[] jfms=new StringFormat[jw.Length];
                         float jh=0,jx=6;
                         for(int j=0;j<jw.Length;j++){
-                          jtext[j]=fields[j+1];jfms[j]=(j==0||j==2)?centered:j==1?StringFormat.GenericDefault:right;
+                          jtext[j]=fields[j+1];jfms[j]=(j==0||j==2)?fnbCenter:j==1?fnbLeft:fnbRight;
                           jh=Math.Max(jh,(float)Math.Ceiling(measure.MeasureString(jtext[j],jf,(int)jw[j],jfms[j]).Height)+1);
                         }
                         for(int j=0;j<jw.Length;j++){jr[j]=new RectangleF(jx,y,jw[j],jh);jx+=jw[j];}
