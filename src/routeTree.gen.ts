@@ -30,6 +30,7 @@ import { Route as PengaturanMetodePembayaranRouteImport } from './routes/pengatu
 import { Route as PengaturanProfilHomestayRouteImport } from './routes/pengaturan-profil-homestay'
 import { Route as PengaturanRekeningOwnerRouteImport } from './routes/pengaturan-rekening-owner'
 import { Route as PengaturanTemplateWhatsappRouteImport } from './routes/pengaturan-template-whatsapp'
+import { Route as PesanDapurRouteImport } from './routes/pesan-dapur'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as TamuRouteImport } from './routes/tamu'
 import { Route as TipeKamarRouteImport } from './routes/tipe-kamar'
@@ -147,6 +148,11 @@ const PengaturanTemplateWhatsappRoute =
     path: '/pengaturan-template-whatsapp',
     getParentRoute: () => rootRouteImport,
   } as any)
+const PesanDapurRoute = PesanDapurRouteImport.update({
+  id: '/pesan-dapur',
+  path: '/pesan-dapur',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
@@ -206,6 +212,7 @@ export interface FileRoutesByFullPath {
   '/pengaturan-profil-homestay': typeof PengaturanProfilHomestayRoute
   '/pengaturan-rekening-owner': typeof PengaturanRekeningOwnerRoute
   '/pengaturan-template-whatsapp': typeof PengaturanTemplateWhatsappRoute
+  '/pesan-dapur': typeof PesanDapurRoute
   '/reset-password': typeof ResetPasswordRoute
   '/tamu': typeof TamuRoute
   '/tipe-kamar': typeof TipeKamarRoute
@@ -236,6 +243,7 @@ export interface FileRoutesByTo {
   '/pengaturan-profil-homestay': typeof PengaturanProfilHomestayRoute
   '/pengaturan-rekening-owner': typeof PengaturanRekeningOwnerRoute
   '/pengaturan-template-whatsapp': typeof PengaturanTemplateWhatsappRoute
+  '/pesan-dapur': typeof PesanDapurRoute
   '/reset-password': typeof ResetPasswordRoute
   '/tamu': typeof TamuRoute
   '/tipe-kamar': typeof TipeKamarRoute
@@ -267,6 +275,7 @@ export interface FileRoutesById {
   '/pengaturan-profil-homestay': typeof PengaturanProfilHomestayRoute
   '/pengaturan-rekening-owner': typeof PengaturanRekeningOwnerRoute
   '/pengaturan-template-whatsapp': typeof PengaturanTemplateWhatsappRoute
+  '/pesan-dapur': typeof PesanDapurRoute
   '/reset-password': typeof ResetPasswordRoute
   '/tamu': typeof TamuRoute
   '/tipe-kamar': typeof TipeKamarRoute
@@ -299,6 +308,7 @@ export interface FileRouteTypes {
     | '/pengaturan-profil-homestay'
     | '/pengaturan-rekening-owner'
     | '/pengaturan-template-whatsapp'
+    | '/pesan-dapur'
     | '/reset-password'
     | '/tamu'
     | '/tipe-kamar'
@@ -329,6 +339,7 @@ export interface FileRouteTypes {
     | '/pengaturan-profil-homestay'
     | '/pengaturan-rekening-owner'
     | '/pengaturan-template-whatsapp'
+    | '/pesan-dapur'
     | '/reset-password'
     | '/tamu'
     | '/tipe-kamar'
@@ -359,6 +370,7 @@ export interface FileRouteTypes {
     | '/pengaturan-profil-homestay'
     | '/pengaturan-rekening-owner'
     | '/pengaturan-template-whatsapp'
+    | '/pesan-dapur'
     | '/reset-password'
     | '/tamu'
     | '/tipe-kamar'
@@ -390,6 +402,7 @@ export interface RootRouteChildren {
   PengaturanProfilHomestayRoute: typeof PengaturanProfilHomestayRoute
   PengaturanRekeningOwnerRoute: typeof PengaturanRekeningOwnerRoute
   PengaturanTemplateWhatsappRoute: typeof PengaturanTemplateWhatsappRoute
+  PesanDapurRoute: typeof PesanDapurRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   TamuRoute: typeof TamuRoute
   TipeKamarRoute: typeof TipeKamarRoute
@@ -548,6 +561,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PengaturanTemplateWhatsappRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pesan-dapur': {
+      id: '/pesan-dapur'
+      path: '/pesan-dapur'
+      fullPath: '/pesan-dapur'
+      preLoaderRoute: typeof PesanDapurRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
@@ -622,6 +642,7 @@ const rootRouteChildren: RootRouteChildren = {
   PengaturanProfilHomestayRoute: PengaturanProfilHomestayRoute,
   PengaturanRekeningOwnerRoute: PengaturanRekeningOwnerRoute,
   PengaturanTemplateWhatsappRoute: PengaturanTemplateWhatsappRoute,
+  PesanDapurRoute: PesanDapurRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   TamuRoute: TamuRoute,
   TipeKamarRoute: TipeKamarRoute,
