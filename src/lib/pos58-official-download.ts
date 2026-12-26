@@ -164,23 +164,47 @@ export function pos58PhysicalRequestKey(paymentId: string, storage: Pick<Storage
   return key;
 }
 
-// Explicit copies are separate from retries. The Windows journal still
-// enforces the signed receipt ordinal and prevents duplicate submissions.
-export async function openPos58OfficialCopy(paymentId: string, folder: InboxHandle, confirmed: boolean) {
+type ReceiptGroups = Awaited<ReturnType<typeof receiptGroupsForPayments>>;
+
+async function physicalReceiptGroups(paymentIds: readonly string[], requireSingle: boolean) {
+  const groups=await receiptGroupsForPayments(paymentIds);
+  if(requireSingle&&groups.length!==1)throw Error(singleReceiptPending);
+  if(!groups.length)throw Error('Kelompok pembayaran tidak tersedia.');
+  return groups;
+}
+
+// Check canonical anchors, not the caller's raw payment IDs. A split payment
+// can refer to the same signed receipt from different entry points.
+export async function hasPos58PhysicalRequests(paymentIds: readonly string[], requireSingle = false) {
+  const groups=await physicalReceiptGroups(paymentIds,requireSingle);
+  return groups.some(group=>hasPos58PhysicalRequest(group.anchor));
+}
+
+// Explicit copies are separate from retries. Issue one new request per
+// canonical receipt group, never one per payment component. A failed delivery
+// leaves the new keys available for the next ordinary retry.
+export async function openPos58OfficialCopies(paymentIds: readonly string[], folder: InboxHandle, confirmed: boolean, expected?: Pos58ExpectedCharge, requireSingle = false) {
   if (!confirmed) throw new Error('Konfirmasi hasil fisik dan antrean sebelum mencetak salinan.');
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(paymentId)) {
-    throw new Error('ID pembayaran tidak valid.');
+  const groups=await physicalReceiptGroups(paymentIds,requireSingle);
+  const anchors=groups.map(group=>group.anchor.toLowerCase());
+  if(new Set(anchors).size!==anchors.length || anchors.some(id=>! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))) {
+    throw Error('ID kelompok pembayaran tidak valid.');
   }
-  const groups=await receiptGroupsForPayments([paymentId]);
-  if(groups.length!==1)throw Error('Kelompok pembayaran tidak valid.');
-  sessionStorage.setItem(`b25.pos58.physical.${groups[0]!.anchor.toLowerCase()}`, crypto.randomUUID());
-  // If download fails, ordinary Cetak Struk retries this same new key.
-  await openPos58OfficialPrint([paymentId], folder);
+  for(const anchor of anchors) sessionStorage.setItem('b25.pos58.physical.'+anchor,crypto.randomUUID());
+  await downloadPhysicalGroups(groups,folder,expected);
+}
+
+// Compatibility for existing single-payment callers.
+export async function openPos58OfficialCopy(paymentId: string, folder: InboxHandle, confirmed: boolean) {
+  return openPos58OfficialCopies([paymentId],folder,confirmed,undefined,true);
 }
 
 export async function openPos58OfficialPrint(paymentIds: readonly string[], folder: InboxHandle, expected?: Pos58ExpectedCharge, requireSingle = false) {
-  const groups=await receiptGroupsForPayments(paymentIds);
-  if(requireSingle&&groups.length!==1)throw Error(singleReceiptPending);
+  const groups=await physicalReceiptGroups(paymentIds,requireSingle);
+  await downloadPhysicalGroups(groups,folder,expected);
+}
+
+async function downloadPhysicalGroups(groups: ReceiptGroups,folder: InboxHandle,expected?: Pos58ExpectedCharge) {
   const { downloadPos58OfficialPhysical } = await import('./pos58-official.functions');
   const packages = await Promise.all(groups.map(async group => {
     const paymentId=group.anchor;

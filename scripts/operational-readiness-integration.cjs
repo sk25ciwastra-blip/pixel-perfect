@@ -34,6 +34,7 @@ function saveHarness(overrides = {}) {
   const calls = [], messages = [];
   const context = {
     pending: { current: false }, limitedQuote: null, walkinPreview: null,
+    directReady: false, directReadError: false, isDirect: false,
     recoveryChecked: true, recovery: null, recoveryError: '',
     isOffer: false, offer: null, bookingPhoneInput, addressEdited: false,
     dataError: '', dataLoading: false, dayModeReady: true, slotStartMs: Date.parse('2026-12-01T13:00:00+07:00'), selectedRoomUnavailable: false, selectedPackageUnavailable: false, paketUrut: [{id:'package'}], mode: 'booking', scheduledDate: '2026-12-01', scheduledTime: '13:00',
@@ -127,6 +128,11 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
     for (const override of [{dayModeReady:false},{slotStartMs:null},{selectedRoomUnavailable:true},{selectedPackageUnavailable:true},{paketUrut:[]}]) {
       const h=saveHarness(override); await h.run(); assert.equal(h.calls.length,0);
       assert.match(h.messages.join(' '),/Season, kamar, atau paket belum tersedia/);
+    }
+  });
+  await check('Unresolved direct reservation readiness blocks submit before RPC', async () => {
+    for (const override of [{directReady:null},{directReadError:true}]) {
+      const h=saveHarness(override); await h.run(); assert.equal(h.calls.length,0);
     }
   });
   await check('Booking submit exits without RPC while its pending ref is set', async () => {

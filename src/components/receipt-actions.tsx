@@ -4,13 +4,12 @@ import { Button } from '@/components/ui/button';
 import { usePremiumConfirmation } from '@/components/premium-confirmation';
 import { featureFlags } from '@/lib/feature-flags';
 import { openReceiptPrintWindow, printReceiptBatch, receiptPaymentIds, printReceiptSelfTest } from '@/lib/receipt-print';
-import { openPos58OfficialPreview, openPos58OfficialPrint, openPos58OfficialCopy, hasPos58PhysicalRequest, selectPos58Inbox } from '@/lib/pos58-official-download';
+import { openPos58OfficialPreview, openPos58OfficialPrint, openPos58OfficialCopies, hasPos58PhysicalRequests, selectPos58Inbox } from '@/lib/pos58-official-download';
 
-function ReceiptAction({ paymentIds, transactionNumber, label, allowCopy = false, oneReceipt = false }: {
+function ReceiptAction({ paymentIds, transactionNumber, label, oneReceipt = false }: {
   paymentIds?: string[];
   transactionNumber?: string;
   label: string;
-  allowCopy?: boolean;
   /** One confirmation = one official receipt; never the browser print path. */
   oneReceipt?: boolean;
 }) {
@@ -22,44 +21,41 @@ function ReceiptAction({ paymentIds, transactionNumber, label, allowCopy = false
   const inFlight = useRef(false);
   if (!featureFlags.receipt58mm) return null;
 
-  const canCopy = allowCopy && paymentIds?.length === 1 && !transactionNumber &&
-    import.meta.env['VITE_POS58_OFFICIAL_PHYSICAL_ENABLED'] === 'true';
-
   async function print() {
     if (inFlight.current) return;
-    let copy = false;
     inFlight.current = true;
     let popup: Window | null = null;
     try {
-      if (canCopy && hasPos58PhysicalRequest(paymentIds![0]!)) {
-        const answer = await askConfirmation({
-          title: 'Cetak Struk',
-          description: 'Jika struk belum keluar, ulangi permintaan yang sama. Jika struk terakhir sudah keluar dan antrean printer kosong, pilih cetak salinan.',
-          confirmLabel: 'Ulangi Permintaan',
-          alternativeLabel: 'Cetak Salinan',
-          cancelLabel: 'Batal',
-        });
-        if (answer === null) return;
-        if (answer === 'alternative') {
-          const confirmed = await askConfirmation({
-            title: 'Konfirmasi Cetak Ulang',
-            description: 'Pastikan cetakan terakhir pembayaran ini sudah keluar dan antrean printer kosong. Salinan baru memakai nomor cetak berikutnya.',
-            confirmLabel: 'Cetak Salinan',
-            cancelLabel: 'Batal',
-          });
-          if (confirmed === null) return;
-          copy = true;
-        }
-      }
       setBusy(true);
       setError('');
       setNotice('');
       if (import.meta.env['VITE_POS58_OFFICIAL_PHYSICAL_ENABLED'] === 'true') {
         const folder = await selectPos58Inbox();
         const ids = transactionNumber ? await receiptPaymentIds(transactionNumber) : paymentIds ?? [];
-        if (copy) await openPos58OfficialCopy(ids[0]!, folder, true);
+        let copy = false;
+        if (await hasPos58PhysicalRequests(ids, oneReceipt)) {
+          const answer = await askConfirmation({
+            title: 'Cetak Struk',
+            description: 'Ulangi permintaan jika struk belum keluar. Untuk mencetak lagi struk yang sudah dikirim ke printer, pilih Cetak Salinan.',
+            confirmLabel: 'Ulangi Permintaan',
+            alternativeLabel: 'Cetak Salinan',
+            cancelLabel: 'Batal',
+          });
+          if (answer === null) return;
+          if (answer === 'alternative') {
+            const confirmed = await askConfirmation({
+              title: 'Konfirmasi Cetak Ulang',
+              description: 'Pastikan hasil semua cetakan sebelumnya telah diperiksa dan antrean printer kosong. Salinan menggunakan nomor cetak baru, tanpa mengubah transaksi atau pembayaran.',
+              confirmLabel: 'Cetak Salinan',
+              cancelLabel: 'Batal',
+            });
+            if (confirmed === null) return;
+            copy = true;
+          }
+        }
+        if (copy) await openPos58OfficialCopies(ids, folder, true, undefined, oneReceipt);
         else await openPos58OfficialPrint(ids, folder, undefined, oneReceipt);
-        setNotice(`Paket struk resmi dikirim ke unduhan. Periksa ikon Pendamping POS58 dan hasil fisik. ${canCopy ? 'Jika belum keluar, klik Cetak Struk lalu pilih Ulangi Permintaan.' : 'Jika belum keluar, periksa antrean dan log Pendamping; jangan cetak salinan.'}`);
+        setNotice('Paket struk resmi dikirim ke unduhan. Periksa Pendamping POS58 dan hasil fisik. Klik Cetak Struk lagi untuk mengulangi permintaan atau membuat salinan.');
         return;
       }
       if (import.meta.env['VITE_POS58_OFFICIAL_PREVIEW_ENABLED'] === 'true') {
@@ -97,7 +93,7 @@ export function ReceiptTransactionButton({ transactionNumber, label = 'Cetak Str
 }
 
 export function ReceiptPrintButton({ paymentId }: { paymentId: string }) {
-  return <ReceiptAction paymentIds={[paymentId]} label="Cetak Struk" allowCopy />;
+  return <ReceiptAction paymentIds={[paymentId]} label="Cetak Struk" />;
 }
 
 export function ReceiptPaymentsButton({ paymentIds, label = 'Cetak Struk', oneReceipt = false }: { paymentIds: string[]; label?: string; oneReceipt?: boolean }) {
