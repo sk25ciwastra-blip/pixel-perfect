@@ -32,7 +32,7 @@ $id2=[guid]::NewGuid().ToString('D')
 $v2=[pscustomobject]@{schema='pos58-official-print-v1';layout='fnb_service_v2';terminal_id=$terminalId;receipt_id=$id2;payment_id=$id2;actor_id=[guid]::NewGuid().ToString('D');print_request_id=$id2;print_no=1;kind='DELIVERY';transaction_number='BTRDFNB-000001';room='09';issued_at='2026-12-27T10:00:00Z';served_by='Angga';guest_name='Gavin';method='CASH';paid=$false;items=@([pscustomobject]@{name='Nasi Goreng';price=12000;quantity=2});total=24000;note='Sambal dipisah';expires_at_ms=123456}
 Assert-OfficialPreview $v2 -Physical
 $lines=@(Get-MasterReceiptLines $v2)
-if($lines[0] -cne '@FNB2' -or ($lines -join ' ') -notmatch 'BELUM LUNAS' -or ($lines -join ' ') -notmatch 'Terima kasih' -or ($lines -join ' ') -notmatch 'Gavin' -or ($lines -join ' ') -notmatch 'Sambal dipisah'){throw 'Compact delivery layout missing'}
+if($lines[0] -cne '@FNB2' -or ($lines -join ' ') -notmatch 'BELUM LUNAS' -or ($lines -join ' ') -notmatch 'Hatur Nuhun' -or ($lines -join ' ') -notmatch 'Gavin' -or ($lines -join ' ') -notmatch 'Sambal dipisah'){throw 'Compact delivery layout missing'}
 $v2.kind='KITCHEN';Assert-OfficialPreview $v2 -Physical
 $lines=@(Get-MasterReceiptLines $v2)
 if(($lines -join ' ') -notmatch 'TIKET ORDERAN' -or ($lines -join ' ') -match 'TOTAL|BELUM LUNAS'){throw 'Compact kitchen layout invalid'}
@@ -53,9 +53,9 @@ $v2.items=@([pscustomobject]@{name='Nasi Goreng';price=12000;quantity=2},[pscust
 $v2.total=32000
 $tab=[char]9
 $proofs=@(
- [pscustomobject]@{Name='dapur';Kind='KITCHEN';Method='CASH';Paid=$false;Time='2026-12-27T04:30:00Z';Height=448;Approved='08a00a7439531e973cebd08a9d7567b7bd821eb60e4004675c0b5403aa96f24c'},
- [pscustomobject]@{Name='pengantaran-cash';Kind='DELIVERY';Method='CASH';Paid=$false;Time='2026-12-27T04:45:00Z';Height=754;Approved='7789f3b7d8af0273f3149c9fc4f440dde08d19671c54ba5ff3e7d5541be96b99'},
- [pscustomobject]@{Name='pengantaran-qris';Kind='DELIVERY';Method='QRIS';Paid=$true;Time='2026-12-27T04:45:00Z';Height=727;Approved='bda12498d5374ee9d617b4bb3539008082aab21d0944fd41e67856386120b4bc'}
+ [pscustomobject]@{Name='dapur';Kind='KITCHEN';Method='CASH';Paid=$false;Time='2026-12-27T04:30:00Z';Height=487;Approved='2f94490087031c4145cda9a415339d6ced2296eb91529fe610495fe50651d4bc'},
+ [pscustomobject]@{Name='pengantaran-cash';Kind='DELIVERY';Method='CASH';Paid=$false;Time='2026-12-27T04:45:00Z';Height=808;Approved='d6c2fefc8f688a08635fda823f80a32e2d0c18681af9af7bc42c0da9f955488f'},
+ [pscustomobject]@{Name='pengantaran-qris';Kind='DELIVERY';Method='QRIS';Paid=$true;Time='2026-12-27T04:45:00Z';Height=781;Approved='31641658cdc893a0a8e09495d9aaab16a5bf231a6c83fff0e18dfdb24d414ffe'}
 )
 foreach($p in $proofs){
  $v2.kind=$p.Kind;$v2.method=$p.Method;$v2.paid=$p.Paid;$v2.issued_at=$p.Time
@@ -65,12 +65,12 @@ foreach($p in $proofs){
  $time=if($p.Kind -ceq 'KITCHEN'){'11.30 WIB'}else{'11.45 WIB'}
  $expected=@('@FNB2',("X"+$tab+$title),("C"+$tab+'BTRDFNB-000001'),(@('V','Minggu, 27/12/2026',$time)-join $tab),'S',(@('R','Nama','Tamu Contoh')-join $tab),(@('R','No. Kamar','09')-join $tab),'S')
  if($p.Kind -ceq 'KITCHEN'){
-   $expected+=@((@('J','No.','Pesanan','Qty')-join $tab),'S',(@('J','1','Nasi Goreng','2')-join $tab),(@('J','2','Es Teh','2')-join $tab),'S',("M"+$tab+'Catatan: Sambal dipisah'))
+   $expected+=@((@('J','No.','Pesanan','Qty')-join $tab),'S',(@('J','1','Nasi Goreng','2')-join $tab),(@('J','2','Es Teh','2')-join $tab),'S',("M"+$tab+'Catatan: Sambal dipisah'),(@('R','Served by','Angga')-join $tab))
  }else{
    $status=if($p.Paid){'LUNAS'}else{'BELUM LUNAS'}
-   $expected+=@((@('J','No.','Pesanan','Qty','Harga','Total')-join $tab),'S',(@('J','1','Nasi Goreng','2','12.000','24.000')-join $tab),(@('J','2','Es Teh','2','4.000','8.000')-join $tab),'S',("T"+$tab+'Total Pembayaran'),("A"+$tab+'Rp32.000'),(@('R','Metode Bayar',$p.Method)-join $tab),(@('R','Status',$status)-join $tab))
+   $expected+=@((@('J','No.','Pesanan','Qty','Harga','Total')-join $tab),'S',(@('J','1','Nasi Goreng','2','12.000','24.000')-join $tab),(@('J','2','Es Teh','2','4.000','8.000')-join $tab),'S',("T"+$tab+'TOTAL PEMBAYARAN'),("A"+$tab+'Rp32.000'),(@('R','Metode Bayar',$p.Method)-join $tab),(@('R','Status',$status)-join $tab))
    if(-not $p.Paid){$expected+=("M"+$tab+'Bayar saat diantar')}
-   $expected+=@(("M"+$tab+'Catatan: Sambal dipisah'),'S',("F"+$tab+'Terima kasih'),("T"+$tab+'Selamat menikmati!'))
+   $expected+=@(("M"+$tab+'Catatan: Sambal dipisah'),(@('R','Served by','Angga')-join $tab),'S',("F"+$tab+'Hatur Nuhun'))
  }
  if(($lines -join "`n") -cne ($expected -join "`n")){throw "Approved token order mismatch: $($p.Name)"}
  $png=Join-Path ([IO.Path]::GetTempPath()) ('fnb-approved-'+[guid]::NewGuid()+'.png')
@@ -86,6 +86,15 @@ foreach($p in $proofs){
    Write-Host "APPROVED-PROOF $($p.Name) SHA256=$hash EXPECTED=$($p.Approved) MATCH=$($hash -ceq $p.Approved)"
  }finally{Remove-Item -LiteralPath $png -ErrorAction SilentlyContinue}
 }
+# No note: still print the signed staff name exactly once, both variants.
+$v2.note=''
+foreach($kind in @('KITCHEN','DELIVERY')){
+ $v2.kind=$kind
+ $lines=@(Get-MasterReceiptLines $v2)
+ if(@($lines | Where-Object {$_ -ceq (@('R','Served by','Angga')-join $tab)}).Count -ne 1 -or ($lines -join ' ') -match 'Catatan:'){throw "Served by missing or duplicated without note: $kind"}
+}
+$v2.note='Sambal dipisah'
+Write-Host 'PASS: served-by retained when note is empty'
 # Long names and item quantities exercise wrapped table cells without truncating source tokens.
 $v2.items=@([pscustomobject]@{name='Nasi Goreng Spesial dengan Telur dan Tambahan Ayam';price=10000;quantity=99})
 $v2.total=990000;$v2.kind='DELIVERY';$v2.method='QRIS';$v2.paid=$true
