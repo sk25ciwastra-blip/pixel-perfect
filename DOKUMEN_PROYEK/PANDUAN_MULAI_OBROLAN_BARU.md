@@ -59,3 +59,12 @@ Baca [Addendum aset email dan private repository](ADDENDUM_PRIVATE_REPO_EMAIL_AS
 
 ## Addendum 26 Desember — Reservasi langsung
 Baca [Reservasi langsung](ADDENDUM_RESERVASI_LANGSUNG_20261226.md). Owner menyetujui penghapusan alur kartu QRIS dan konfirmasi kedua untuk Reservasi baru. SQL tambahan tetap PENDING; alur baru hanya tersedia setelah pemeriksaan backend berhasil.
+
+## Checkpoint F&B POS58 — 27 Desember 2026 (WIB)
+
+- Backend 0047 F&B service-ticket sudah diaktifkan pada LIVE (PR #536); tidak ada migrasi baru dalam pekerjaan aktivasi ini.
+- PR #542 (main 44b884c27e2de14b6f125eae346c70bd5b170ac1) adalah layout GDI final; Owner mengonfirmasi Pendamping POS58 #542 telah terpasang di PC receptionist, dan uji cetak F&B serta Homestay berhasil.
+- Sakelar server `POS58_FNB_PHYSICAL_ENABLED=true` disimpan di Lovable Cloud Secrets. Panel menyatakan perubahan preview langsung, LIVE perlu Publish. Semua kunci, pairing, origin dan sakelar Homestay tetap dipertahankan.
+- Perubahan ini mengaktifkan sakelar frontend publik `VITE_POS58_FNB_PHYSICAL_ENABLED=true` dengan validasi boolean ketat. Tidak mengubah format struk, harga, pembayaran, database atau executable pendamping. Status CI dan merge mengacu pada PR aktivasi.
+- Setelah merge dan sinkronisasi Lovable, Owner melakukan Publish. UAT operasional LIVE belum dilakukan: amati pada transaksi riil QRIS terverifikasi dan CASH bayar saat pengantaran (jangan membuat transaksi palsu), tiket dapur saat RECEIVED, struk pembayaran saat READY, pencatatan kas saat COMPLETE untuk COD, dan regresi cetak Homestay. Cetak otomatis bergantung pada operator PC yang melakukan transisi status, browser dan pendamping aktif; jangan mengklaim bukti fisik dari unduhan saja.
+- Bila ada kegagalan, pertahankan data pembayaran dan gunakan jalur retry resmi, bukan membuat pesanan baru. Untuk menghentikan cetak fisik F&B saja, nonaktifkan kedua sakelar F&B dan Publish; jangan mengubah konfigurasi POS58 Homestay.
