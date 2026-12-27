@@ -178,7 +178,7 @@ public static class Pos58GdiDemo
             fnbCenter.Alignment=StringAlignment.Center; fnbRight.Alignment=StringAlignment.Far;
             var paint=new List<Action<Graphics>>();
             float y=6;
-            paint.Add(g=>g.DrawImageUnscaled(thermalLogo,(width-thermalLogo.Width)/2,6)); if(fnb){ int lineY=6+thermalLogo.Height-5; int logoLeft=(width-thermalLogo.Width)/2; paint.Add(g=>{g.FillRectangle(Brushes.Black,logoLeft+3,lineY,width/2-52-logoLeft-3,2);g.FillRectangle(Brushes.Black,width/2+52,lineY,width/2-52-logoLeft-3,2);}); }
+            paint.Add(g=>g.DrawImageUnscaled(thermalLogo,(width-thermalLogo.Width)/2,6)); if(fnb){ int lineY=6+thermalLogo.Height-5; int logoLeft=(width-thermalLogo.Width)/2; paint.Add(g=>{g.FillRectangle(Brushes.Black,logoLeft+3,lineY,width/2-52-logoLeft-3,3);g.FillRectangle(Brushes.Black,width/2+52,lineY,width/2-52-logoLeft-3,3);}); }
             y+=thermalLogo.Height+3;
             Action<string,Font,StringFormat> line=(value,font,format)=>{
                 float h=(float)Math.Ceiling(measure.MeasureString(value,font,width-12,format).Height)+1;
@@ -187,7 +187,7 @@ public static class Pos58GdiDemo
             };
             Action separator=()=>{
                 int sy=(int)Math.Ceiling(y)+1;
-                paint.Add(g=>g.FillRectangle(Brushes.Black,6,sy,width-12,fnb?2:1));y+=5;
+                paint.Add(g=>g.FillRectangle(Brushes.Black,6,sy,width-12,fnb?4:1));y+=fnb?7:5;
             };
             Action<string,string> row=(label,value)=>{
                 // Allocate both columns from the measured, unwrapped text.
@@ -251,11 +251,11 @@ public static class Pos58GdiDemo
                 switch(kind){
                     case "X": {
                         if(!fnb || fields.Length!=2)throw new InvalidOperationException("F&B boxed title invalid.");
-                        float xh=(float)Math.Ceiling(measure.MeasureString(value,headline,width-24,centered).Height)+6;
+                        float xh=(float)Math.Ceiling(measure.MeasureString(value,headline,width-24,centered).Height)+10;
                         var xr=new RectangleF(6,y+1,width-13,xh);
-                        var xt=new RectangleF(12,y+3,width-24,xh-3);
+                        var xt=new RectangleF(12,y+5,width-24,xh-3);
                         string xval=value;
-                        paint.Add(g=>{using(var framePen=new Pen(Color.Black,2f)){g.DrawRectangle(framePen,xr.X,xr.Y,xr.Width,xr.Height);}g.DrawString(xval,headline,Brushes.Black,xt,centered);});
+                        paint.Add(g=>{int fx=(int)Math.Round(xr.X),fy=(int)Math.Round(xr.Y),fw=(int)Math.Round(xr.Width),fh=(int)Math.Round(xr.Height);g.FillRectangle(Brushes.Black,fx,fy,fw,4);g.FillRectangle(Brushes.Black,fx,fy+fh-4,fw,4);g.FillRectangle(Brushes.Black,fx,fy,2,fh);g.FillRectangle(Brushes.Black,fx+fw-2,fy,2,fh);g.DrawString(xval,headline,Brushes.Black,xt,centered);});
                         y+=xh+6;break;
                     }
                     case "V": {
@@ -289,8 +289,8 @@ public static class Pos58GdiDemo
                            (i+1<details.Length && details[i+1].StartsWith("F\t",StringComparison.Ordinal))){
                             // Header and footer: two whole black dots on the native 203dpi raster.
                             int sy=(int)Math.Ceiling(y)+1;
-                            paint.Add(g=>g.FillRectangle(Brushes.Black,6,sy,width-12,2));
-                            y+=5;
+                            paint.Add(g=>g.FillRectangle(Brushes.Black,6,sy,width-12,fnb?4:2));
+                            y+=fnb?7:5;
                         }else separator();
                         break;
                     case "C":line(value,fnb?codeFont:(i==3?codeFont:i<=2?headline:bold),centered);break;
@@ -320,8 +320,7 @@ public static class Pos58GdiDemo
                         separator();break;
                     case "F":
                         if(fnb){
-                            line("Kritik & Saran",italic,centered);line("Hello@baturaden25.com",small,centered);
-                            line(value,bold,centered);
+                            line(value,bold,centered);line("Selamat Menikmati!",bold,centered);y+=6;line("Kritik & Saran:",italic,centered);line("hello@baturaden25.com",italic,centered);
                         }else{
                             line(value,bold,centered);line("Kritik & Saran:",italic,centered);
                             line("hello@baturaden25.com",italic,centered);
