@@ -53,9 +53,9 @@ $v2.items=@([pscustomobject]@{name='Nasi Goreng';price=12000;quantity=2},[pscust
 $v2.total=32000
 $tab=[char]9
 $proofs=@(
- [pscustomobject]@{Name='dapur';Kind='KITCHEN';Method='CASH';Paid=$false;Time='2026-12-27T04:30:00Z';Height=413;Approved='9286748201d370a12651dd2a5afd9a28b8fffba2665986af2df3cedb0d4e2df0'},
- [pscustomobject]@{Name='pengantaran-cash';Kind='DELIVERY';Method='CASH';Paid=$false;Time='2026-12-27T04:45:00Z';Height=692;Approved='4330d685d164e880ae6c84f78743619a9855f209d5538f4c87043e73229e54cb'},
- [pscustomobject]@{Name='pengantaran-qris';Kind='DELIVERY';Method='QRIS';Paid=$true;Time='2026-12-27T04:45:00Z';Height=665;Approved='4774a46660656e130a7a20bdee0040321b3fb4bae4aaf5caee9b34f2f84eea29'}
+ [pscustomobject]@{Name='dapur';Kind='KITCHEN';Method='CASH';Paid=$false;Time='2026-12-27T04:30:00Z';Height=448;Approved='08a00a7439531e973cebd08a9d7567b7bd821eb60e4004675c0b5403aa96f24c'},
+ [pscustomobject]@{Name='pengantaran-cash';Kind='DELIVERY';Method='CASH';Paid=$false;Time='2026-12-27T04:45:00Z';Height=754;Approved='7789f3b7d8af0273f3149c9fc4f440dde08d19671c54ba5ff3e7d5541be96b99'},
+ [pscustomobject]@{Name='pengantaran-qris';Kind='DELIVERY';Method='QRIS';Paid=$true;Time='2026-12-27T04:45:00Z';Height=727;Approved='bda12498d5374ee9d617b4bb3539008082aab21d0944fd41e67856386120b4bc'}
 )
 foreach($p in $proofs){
  $v2.kind=$p.Kind;$v2.method=$p.Method;$v2.paid=$p.Paid;$v2.issued_at=$p.Time
