@@ -154,7 +154,19 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const { pathname } = useLocation();
+  const guestRoute = pathname === '/pesan-dapur' || pathname === '/pesan-dapur/';
 
+  // Public guest QR pages must never mount staff providers, deposit dialogs,
+  // opening animations or staff document effects, even with an existing staff session.
+  return (
+    <QueryClientProvider client={queryClient}>
+      {guestRoute ? <Outlet /> : <OperationalRoot />}
+    </QueryClientProvider>
+  );
+}
+
+function OperationalRoot() {
   // Covers all operational screens and Radix portals, including raw <input>
   // controls not rendered through the shared Input component.
   useEffect(() => installLiveAutoCapitalization(document), []);
@@ -162,16 +174,13 @@ function RootComponent() {
   useEffect(() => registerOfflineSafePwa(), []);
 
   return (
-    <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <PeranProvider>
+    <PeranProvider>
         <OperationalNotificationProvider>
           <Opening />
           <PremiumConfirmationProvider><AccessGate><Outlet /></AccessGate></PremiumConfirmationProvider>
           <Toaster position="top-right" richColors closeButton />
         </OperationalNotificationProvider>
-      </PeranProvider>
-    </QueryClientProvider>
+    </PeranProvider>
   );
 }
 
