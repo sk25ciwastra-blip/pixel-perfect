@@ -4066,6 +4066,16 @@ export type Database = {
         }
         Returns: Json
       }
+      fnb_prepare_service_ticket: {
+        Args: {
+          _copy: boolean
+          _kind: string
+          _order: string
+          _request: string
+          _terminal: string
+        }
+        Returns: Json
+      }
       fnb_receipt_data: { Args: { _order: string }; Returns: Json }
       fnb_save_category: {
         Args: { _id: string; _name: string; _revision: string }
@@ -4084,6 +4094,11 @@ export type Database = {
         }
         Returns: string
       }
+      fnb_service_ticket_data: {
+        Args: { _kind: string; _order: string }
+        Returns: Json
+      }
+      fnb_service_tickets: { Args: { _order: string }; Returns: Json }
       fnb_set_availability: {
         Args: { _id: string; _revision: string; _status: string }
         Returns: string
