@@ -12,12 +12,13 @@ class GuardTests(unittest.TestCase):
             + "\nVITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_" + "a"*24
             + "\nSUPABASE_URL=https://example.supabase.co\nVITE_FEATURE_EXTRA_GUEST=false"), [])
     def test_receipt_public_boolean_only(self):
-        keys = ("VITE_POS58_OFFICIAL_PHYSICAL_ENABLED", "VITE_FEATURE_RECEIPT_58MM", "VITE_FEATURE_RECEIPT_BACKEND_READY", "VITE_FEATURE_RECEIPT_OWNER_APPROVED")
+        keys = ("VITE_POS58_OFFICIAL_PHYSICAL_ENABLED", "VITE_POS58_FNB_PHYSICAL_ENABLED", "VITE_FEATURE_RECEIPT_58MM", "VITE_FEATURE_RECEIPT_BACKEND_READY", "VITE_FEATURE_RECEIPT_OWNER_APPROVED")
         self.assertEqual(guard.env_errors("\n".join(k+'="true"' for k in keys)), [])
         for k in keys:
             self.assertTrue(guard.env_errors(k+"=not-a-boolean"))
             self.assertTrue(guard.env_errors(k+"=true\n"+k+"=false"))
         self.assertTrue(guard.env_errors("VITE_POS58_OFFICIAL_PHYSICAL_PRIVATE_KEY_PEM=synthetic"))
+        self.assertTrue(guard.env_errors("POS58_FNB_PHYSICAL_ENABLED=true"))
     def test_secret_and_unknown(self):
         self.assertTrue(guard.env_errors("SUPABASE_SERVICE_ROLE_KEY=synthetic"))
         self.assertTrue(guard.env_errors("SUPABASE_PUBLISHABLE_KEY=sb_"+"secret_"+"a"*24))
