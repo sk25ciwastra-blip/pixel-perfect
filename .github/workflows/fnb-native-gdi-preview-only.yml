@@ -1,0 +1,20 @@
+name: FNB native GDI layout preview only
+on:
+  push:
+    branches:
+      - codex/fnb-layout-native-preview-20261227
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render sample PNGs without printer or live DB
+        shell: powershell
+        run: .\preview-only\fnb-gdi-preview.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fnb-native-gdi-preview
+          path: fnb-native-preview/*.png
+          if-no-files-found: error
