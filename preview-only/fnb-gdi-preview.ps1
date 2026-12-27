@@ -13,7 +13,9 @@ $a='new Font("Arial",6.4f,FontStyle.Bold))'; $b='new Font("Arial",7.6f,FontStyle
 $a='g.FillRectangle(Brushes.Black,6,sy,width-12,1)'; $b='g.FillRectangle(Brushes.Black,6,sy,width-12,fnb?2:1)'; if(([regex]::Matches($source,[regex]::Escape($a))).Count -ne 1){throw 'Preview patch mismatch'}; $source=$source.Replace($a,$b)
 $a='else line("Jl. Baturaden Raya No. 25 Bandung",dateCompact,centered);'; $b='else {line("Jl. Baturaden Raya No. 25 Bandung",small,centered);separator();}'; if(([regex]::Matches($source,[regex]::Escape($a))).Count -ne 1){throw 'Preview patch mismatch'}; $source=$source.Replace($a,$b)
 $a='g.DrawRectangle(Pens.Black,xr.X,xr.Y,xr.Width,xr.Height);'; $b='using(var framePen=new Pen(Color.Black,2f)){g.DrawRectangle(framePen,xr.X,xr.Y,xr.Width,xr.Height);}'; if(([regex]::Matches($source,[regex]::Escape($a))).Count -ne 1){throw 'Preview patch mismatch'}; $source=$source.Replace($a,$b)
-$a='new float[]{38,248,54}:new float[]{38,112,36,77,77}'; $b='new float[]{36,250,54}:new float[]{36,114,36,77,77}'; if(([regex]::Matches($source,[regex]::Escape($a))).Count -ne 1){throw 'Preview patch mismatch'}; $source=$source.Replace($a,$b)
+$a='new float[]{38,248,54}:new float[]{38,112,36,77,77}'; $b='new float[]{34,252,54}:new float[]{34,130,36,70,70}'; if(([regex]::Matches($source,[regex]::Escape($a))).Count -ne 1){throw 'Preview patch mismatch'}; $source=$source.Replace($a,$b)
+$a='for(int j=0;j<jw.Length;j++){jr[j]=new RectangleF(jx,y,jw[j],jh);jx+=jw[j];}'; $b='for(int j=0;j<jw.Length;j++){float inset=j==1?4:0;jr[j]=new RectangleF(jx+inset,y,jw[j]-inset,jh);jx+=jw[j];}'; if (([regex]::Matches($source,[regex]::Escape($a))).Count -ne 1){throw 'Preview patch mismatch'}; $source=$source.Replace($a,$b)
+$a='measure.MeasureString(jtext[j],jf,(int)jw[j],jfms[j])'; $b='measure.MeasureString(jtext[j],jf,(int)jw[j]-(j==1?4:0),jfms[j])'; if (([regex]::Matches($source,[regex]::Escape($a))).Count -ne 1){throw 'Preview patch mismatch'}; $source=$source.Replace($a,$b)
 $source=$source.Replace('Pos58GdiDemo','Pos58GdiDemoPreviewDraft')
 Add-Type -AssemblyName System.Drawing
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition $source
