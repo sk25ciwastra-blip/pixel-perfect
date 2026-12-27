@@ -53,9 +53,9 @@ $v2.items=@([pscustomobject]@{name='Nasi Goreng';price=12000;quantity=2},[pscust
 $v2.total=32000
 $tab=[char]9
 $proofs=@(
- [pscustomobject]@{Name='dapur';Kind='KITCHEN';Method='CASH';Paid=$false;Time='2026-12-27T04:30:00Z';Height=487;Approved='2f94490087031c4145cda9a415339d6ced2296eb91529fe610495fe50651d4bc'},
- [pscustomobject]@{Name='pengantaran-cash';Kind='DELIVERY';Method='CASH';Paid=$false;Time='2026-12-27T04:45:00Z';Height=808;Approved='d6c2fefc8f688a08635fda823f80a32e2d0c18681af9af7bc42c0da9f955488f'},
- [pscustomobject]@{Name='pengantaran-qris';Kind='DELIVERY';Method='QRIS';Paid=$true;Time='2026-12-27T04:45:00Z';Height=781;Approved='31641658cdc893a0a8e09495d9aaab16a5bf231a6c83fff0e18dfdb24d414ffe'}
+ [pscustomobject]@{Name='dapur';Kind='KITCHEN';Method='CASH';Paid=$false;Time='2026-12-27T04:30:00Z';Height=488;Approved='852684defa169aaddd02bde6f3363e4eb96fb68a459df4d325246175bb542f8b'},
+ [pscustomobject]@{Name='pengantaran-cash';Kind='DELIVERY';Method='CASH';Paid=$false;Time='2026-12-27T04:45:00Z';Height=808;Approved='36a834f822f151146d0d5f6115e5791aa740bca15b2297d283e9d82952c25fe6'},
+ [pscustomobject]@{Name='pengantaran-qris';Kind='DELIVERY';Method='QRIS';Paid=$true;Time='2026-12-27T04:45:00Z';Height=781;Approved='0191bda89b7015e4ee3625fc21106bf80d2275bbac1b3ddfc9d54ef37b3ceddf'}
 )
 foreach($p in $proofs){
  $v2.kind=$p.Kind;$v2.method=$p.Method;$v2.paid=$p.Paid;$v2.issued_at=$p.Time
@@ -65,12 +65,12 @@ foreach($p in $proofs){
  $time=if($p.Kind -ceq 'KITCHEN'){'11.30 WIB'}else{'11.45 WIB'}
  $expected=@('@FNB2',("X"+$tab+$title),("C"+$tab+'BTRDFNB-000001'),(@('V','Minggu, 27/12/2026',$time)-join $tab),'S',(@('R','Nama','Tamu Contoh')-join $tab),(@('R','No. Kamar','09')-join $tab),'S')
  if($p.Kind -ceq 'KITCHEN'){
-   $expected+=@((@('J','No.','Pesanan','Qty')-join $tab),'S',(@('J','1','Nasi Goreng','2')-join $tab),(@('J','2','Es Teh','2')-join $tab),'S',("M"+$tab+'Catatan: Sambal dipisah'),(@('R','Served by','Angga')-join $tab))
+   $expected+=@((@('J','No.','Pesanan','Qty')-join $tab),'S',(@('J','1','Nasi Goreng','2')-join $tab),(@('J','2','Es Teh','2')-join $tab),'S',(@('R','Served by','Angga')-join $tab),("M"+$tab+'Catatan: Sambal dipisah'))
  }else{
    $status=if($p.Paid){'LUNAS'}else{'BELUM LUNAS'}
    $expected+=@((@('J','No.','Pesanan','Qty','Harga','Total')-join $tab),'S',(@('J','1','Nasi Goreng','2','12.000','24.000')-join $tab),(@('J','2','Es Teh','2','4.000','8.000')-join $tab),'S',("T"+$tab+'TOTAL PEMBAYARAN'),("A"+$tab+'Rp32.000'),(@('R','Metode Bayar',$p.Method)-join $tab),(@('R','Status',$status)-join $tab))
    if(-not $p.Paid){$expected+=("M"+$tab+'Bayar saat diantar')}
-   $expected+=@(("M"+$tab+'Catatan: Sambal dipisah'),(@('R','Served by','Angga')-join $tab),'S',("F"+$tab+'Hatur Nuhun'))
+   $expected+=@((@('R','Served by','Angga')-join $tab),("M"+$tab+'Catatan: Sambal dipisah'),'S',("F"+$tab+'Hatur Nuhun'))
  }
  if(($lines -join "`n") -cne ($expected -join "`n")){throw "Approved token order mismatch: $($p.Name)"}
  $png=Join-Path ([IO.Path]::GetTempPath()) ('fnb-approved-'+[guid]::NewGuid()+'.png')
@@ -103,3 +103,16 @@ $lines=@(Get-MasterReceiptLines $v2)
 if($lines -cnotcontains (@('J','1','Nasi Goreng Spesial dengan Telur dan Tambahan Ayam','99','10.000','990.000')-join $tab)){throw 'Long item data altered'}
 $png=Join-Path ([IO.Path]::GetTempPath()) ('fnb-long-'+[guid]::NewGuid()+'.png')
 try{[Pos58GdiDemo]::RenderMasterPhysicalLayoutImage('unused-for-fnb',$png,[string[]]$lines,'');Write-Host 'PASS: long menu name and large quantity render'}finally{Remove-Item -LiteralPath $png -ErrorAction SilentlyContinue}
+
+# Long notes: staff label remains before note and the complete note token survives.
+$v2.note=('Catatan tambahan dari tamu. '*16).Trim()
+foreach($kind in @('KITCHEN','DELIVERY')){
+ $v2.kind=$kind;Assert-OfficialPreview $v2 -Physical
+ $lines=@(Get-MasterReceiptLines $v2)
+ $staffIndex=[Array]::IndexOf($lines,(@('R','Served by','Angga')-join $tab))
+ $noteIndex=[Array]::IndexOf($lines,("M"+$tab+'Catatan: '+$v2.note))
+ if($staffIndex -lt 0 -or $noteIndex -ne ($staffIndex+1)){throw "Staff must precede full long note: $kind"}
+ $png=Join-Path ([IO.Path]::GetTempPath()) ('fnb-note-'+[guid]::NewGuid()+'.png')
+ try{[Pos58GdiDemo]::RenderMasterPhysicalLayoutImage('unused-for-fnb',$png,[string[]]$lines,'')}finally{Remove-Item -LiteralPath $png -ErrorAction SilentlyContinue}
+}
+Write-Host 'PASS: staff precedes complete long note on both variants'
