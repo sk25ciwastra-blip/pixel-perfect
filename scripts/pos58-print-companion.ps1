@@ -669,8 +669,8 @@ function Get-FnbServiceReceiptLines($data) {
         $lines+='S'
         foreach($item in $data.items){$number++;$lines+=(@('J',$number,$item.name,$item.quantity) -join $tab)}
         $lines+='S'
-        if($data.note){$lines+=Master-Token M ('Catatan: '+$data.note)}
         $lines+=Master-Row 'Served by' $data.served_by
+        if($data.note){$lines+=Master-Token M ('Catatan: '+$data.note)}
     }else{
         $lines+=(@('J','No.','Pesanan','Qty','Harga','Total') -join $tab)
         $lines+='S'
@@ -687,8 +687,8 @@ function Get-FnbServiceReceiptLines($data) {
         $status=if($data.paid){'LUNAS'}else{'BELUM LUNAS'}
         $lines+=Master-Row 'Status' $status
         if(-not $data.paid){$lines+=Master-Token M 'Bayar saat diantar'}
-        if($data.note){$lines+=Master-Token M ('Catatan: '+$data.note)}
         $lines+=Master-Row 'Served by' $data.served_by
+        if($data.note){$lines+=Master-Token M ('Catatan: '+$data.note)}
         $lines+='S'
         $lines+=Master-Token F 'Hatur Nuhun'
     }
