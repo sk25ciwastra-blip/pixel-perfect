@@ -45,15 +45,15 @@ $tab=[char]9
 foreach($kind in @('kitchen','cash','qris')){
  $title=if($kind -eq 'kitchen'){'TIKET ORDERAN'}else{'STRUK PEMBAYARAN'}
  $time=if($kind -eq 'kitchen'){'11.30 WIB'}else{'11.45 WIB'}
- $lines=@('@FNB2',("X"+$tab+$title),("C"+$tab+'BTRDFNB-000001'),(@('V','Minggu, 27/12/2026',$time)-join $tab),'S',(@('R','Nama','Tamu Contoh')-join $tab),(@('R','No. Kamar','09')-join $tab),(@('R','Served by','Angga')-join $tab),'S')
+ $lines=@('@FNB2',("X"+$tab+$title),("C"+$tab+'BTRDFNB-000001'),(@('V','Minggu, 27/12/2026',$time)-join $tab),'S',(@('R','Nama','Tamu Contoh')-join $tab),(@('R','No. Kamar','09')-join $tab),'S')
  if($kind -eq 'kitchen'){
-   $lines+=@((@('J','No.','Pesanan','Qty')-join $tab),'S',(@('J','1','Nasi Goreng','2')-join $tab),(@('J','2','Es Teh','2')-join $tab),'S',("M"+$tab+'Catatan: Sambal dipisah'))
+   $lines+=@((@('J','No.','Pesanan','Qty')-join $tab),'S',(@('J','1','Nasi Goreng','2')-join $tab),(@('J','2','Es Teh','2')-join $tab),'S',("M"+$tab+'Catatan: Sambal dipisah'),(@('R','Served by','Angga')-join $tab))
  }else{
    $method=if($kind -eq 'cash'){'CASH'}else{'QRIS'}
    $status=if($kind -eq 'cash'){'BELUM LUNAS'}else{'LUNAS'}
    $lines+=@((@('J','No.','Pesanan','Qty','Harga','Total')-join $tab),'S',(@('J','1','Nasi Goreng','2','12.000','24.000')-join $tab),(@('J','2','Es Teh','2','4.000','8.000')-join $tab),'S',("T"+$tab+'TOTAL PEMBAYARAN'),("A"+$tab+'Rp32.000'),(@('R','Metode Bayar',$method)-join $tab),(@('R','Status',$status)-join $tab))
    if($kind -eq 'cash'){$lines+=("M"+$tab+'Bayar saat diantar')}
-   $lines+=@(("M"+$tab+'Catatan: Sambal dipisah'),'S',("F"+$tab+'Hatur Nuhun'))
+   $lines+=@(("M"+$tab+'Catatan: Sambal dipisah'),(@('R','Served by','Angga')-join $tab),'S',("F"+$tab+'Hatur Nuhun'))
  }
  $path=Join-Path $out ($kind+'.png')
  [Pos58GdiDemoPreviewDraft]::RenderMasterPhysicalLayoutImage('unused-for-fnb',$path,[string[]]$lines,'')
