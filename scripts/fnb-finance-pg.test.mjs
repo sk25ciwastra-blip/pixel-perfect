@@ -109,9 +109,11 @@ try{
 
  // v2 service migration, isolated synthetic fixture only.
  await sql.unsafe(await readFile('supabase/pending/20261227_fnb_service_autoprint_REVIEW_ONLY.sql','utf8'));
- const code=(await owner(tx=>tx`select public.fnb_guest_issue_access(${stay},false) as d`))[0].d.code;
+ await sql.unsafe(await readFile('supabase/pending/20261228_fnb_room_qr_session_REVIEW_ONLY.sql','utf8'));
+ const code='a'.repeat(64);
  await sql`insert into storage.objects(bucket_id,name) values('fnb-guest-assets','fixture-qris.png')`;
  await owner(tx=>tx`select public.fnb_guest_save_settings(true,15,'fixture-qris.png')`);
+ await as(null,tx=>tx`select public.fnb_guest_open_room(${room},${code})`,'anon');
  const guestCreate=async method=>(await as(null,tx=>tx`select public.fnb_guest_create(${room},${code},${randomUUID()},${tx.json([line])},'Sambal pisah',24000,${method}) as id`,'anon'))[0].id;
  const cod=await guestCreate('CASH'), qr=await guestCreate('QRIS');
  const advance=async(id,status,method=null,amount=null)=>{const o=await order(id);return recep(tx=>tx`select public.fnb_order_advance(${id},${o.revision},${status},${method},${amount}::bigint)`);};
