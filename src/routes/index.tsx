@@ -76,7 +76,7 @@ import { roomOvertimeIndicator } from "@/lib/room-overtime";
 import { roomAvsPresentation } from "@/lib/room-avs-presentation";
 import { bookingDalamPantauanStatusKamar, buatBarisPantauanStatusKamar, urutkanBarisStatusKamar } from "@/lib/dashboard-booking-window";
 import { formatTimerKamar, tanggalRingkasKamarWib, labelCheckoutKamar, tanggalWaktuKamarWib } from "@/lib/room-status-time";
-import { countNewStaysToday, stayActivityTotals, wibDayBounds, classifyGuestVisitsToday, dashboardRoomSlots, dailyTransactionProgress, dashboardRoomTypeLabels, type GuestStay } from "@/lib/dashboard-stay-activity";
+import { countNewStaysToday, stayActivityTotals, wibDayBounds, classifyGuestVisitsToday, dashboardRoomSlots, dailyTransactionProgress, transactionProgressColor, dashboardRoomTypeLabels, type GuestStay } from "@/lib/dashboard-stay-activity";
 import { jenisPembayaranAktivitas } from "@/lib/dashboard-activity-type";
 import { PopupPerluTindakan } from "@/components/popup-perlu-tindakan";
 import { DashboardBookingCheckIn } from "@/components/dashboard-booking-checkin";
@@ -1851,13 +1851,15 @@ const warnaVarian: Record<Kpi["varian"], string> = {
 
 function OccupancyRing({ percentage, label = "kamar terisi" }: { percentage: number; label?: string }) {
   const circumference = 2 * Math.PI * 25;
-  const color = label === "target transaksi" ? (percentage >= 100 ? "#35c77b" : "var(--gold)") : percentage >= 80 ? "#ef5559" : percentage >= 40 ? "#40a8f5" : "#35c77b";
+  const isTarget = label === "target transaksi";
+  const color = isTarget ? transactionProgressColor(percentage) : percentage >= 80 ? "#ef5559" : percentage >= 40 ? "#40a8f5" : "#35c77b";
+  const emptyTarget = isTarget && percentage === 0;
   return <div className="db-occupancy-ring relative shrink-0" aria-label={`${percentage}% ${label}`}>
     <svg viewBox="0 0 60 60" className="size-full -rotate-90" aria-hidden="true">
-      <circle cx="30" cy="30" r="25" fill="oklch(0.16 0.006 80)" stroke="var(--secondary)" strokeWidth="5" />
+      <circle cx="30" cy="30" r="25" fill="oklch(0.16 0.006 80)" stroke={emptyTarget ? color : "var(--secondary)"} strokeOpacity={emptyTarget ? 0.45 : undefined} strokeWidth="5" />
       {percentage > 0 && <circle cx="30" cy="30" r="25" fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${Math.min(100,percentage) / 100 * circumference} ${circumference}`} />}
     </svg>
-    <span className="db-occupancy-value absolute inset-0 grid place-items-center font-bold tabular-nums text-foreground">{percentage}%</span>
+    <span className="db-occupancy-value absolute inset-0 grid place-items-center font-bold tabular-nums text-foreground" style={emptyTarget ? { color } : undefined}>{percentage}%</span>
   </div>;
 }
 

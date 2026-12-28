@@ -135,3 +135,20 @@ export function dailyTransactionProgress(mode: 'weekday' | 'weekend' | null, wal
     ? walkIn! + booking! + extend! : null;
   return { target, actual, percentage: target !== null && actual !== null ? Math.round(actual / target * 100) : null };
 }
+
+/** Dashboard target ring: smoothly interpolate red → green; over target is lime. */
+export function transactionProgressColor(percentage: number): string {
+  if (percentage > 100) return '#7cff00';
+  const colors = ['#ef4444', '#f97316', '#facc15', '#84cc16', '#35c77b'] as const;
+  const position = Math.max(0, Number.isFinite(percentage) ? percentage : 0) / 25;
+  const index = Math.floor(position);
+  if (index >= colors.length - 1) return colors[4];
+  const from = colors[index] ?? colors[0];
+  const to = colors[index + 1] ?? colors[4];
+  const fraction = position - index;
+  const channel = (offset: number) => Math.round(
+    parseInt(from.slice(offset, offset + 2), 16) * (1 - fraction) +
+    parseInt(to.slice(offset, offset + 2), 16) * fraction,
+  ).toString(16).padStart(2, '0');
+  return '#' + [1, 3, 5].map(channel).join('');
+}
