@@ -62,3 +62,19 @@ assert.match(route,/classifyGuestVisitsToday\(rows, hariAktivitas\)/);
 assert.match(route,/aria-label="Kamar siap disewa menurut tipe"/);
 assert.match(route,/hideCloseButton className="db-kpi-popup/);
 console.log('Dashboard slot, visit drilldown, season and transaction target: PASS');
+
+const superiorRooms = [
+  {id:'sa',room_number:'11',room_type_id:'1',active:true,status:'ready'},
+  {id:'sb1',room_number:'03',room_type_id:'2',active:true,status:'ready'},
+  {id:'sb2',room_number:'04',room_type_id:'2',active:true,status:'ready'},
+  {id:'sb3',room_number:'05',room_type_id:'2',active:true,status:'cleaning'},
+];
+const grouped = dashboardRoomSlots(superiorRooms,types,[],now,true);
+assert.deepEqual(grouped.map(x=>[x.label,x.slots.length]),[['Standard',0],['Superior',3],['Deluxe',0]]);
+assert.deepEqual(grouped[1].slots.map(x=>[x.roomNumber,x.roomType]),[['03','Superior B'],['04','Superior B'],['11','Superior A']]);
+assert.match(route,/dashboardRoomTypeLabels\.map/);
+assert.match(route,/slots \? slots\.length : '—'/);
+assert.match(route,/roomSlotType === "Superior" && <td>\{slot.roomType\}/);
+assert.match(css,/\.db-season-line\s*\{[^}]*justify-content:flex-end/);
+assert.match(route,/className="db-season-wordmark">WEEK/);
+console.log('Three grouped room tiles, subtype detail and season wordmark: PASS');

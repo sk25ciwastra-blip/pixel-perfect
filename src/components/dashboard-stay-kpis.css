@@ -309,7 +309,7 @@
   border-top: 1px solid color-mix(in oklab, var(--gold) 25%, transparent);
 }
 .db-stay-kpis .db-occupancy-tiles, .db-top-kpi-desktop .db-occupancy-tiles {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .db-kpi-tiles > div {
   display: flex;
@@ -343,11 +343,12 @@
   margin:0; color:var(--foreground); font-size:14px; line-height:1.2; font-weight:650;
 }
 .db-stay-kpis .db-fnb-summary, .db-top-kpi-desktop .db-fnb-summary { padding:14px; gap:8px; }
-.db-season-line { display:flex; align-items:center; justify-content:center; gap:6px; margin-top:5px; font-size:11px; font-weight:650; color:var(--muted-foreground); }
-.db-season-line > span { width:8px; height:8px; border-radius:50%; background:currentColor; }
-.db-season-line[data-season=weekday] { color:#7bd6a2; }
-.db-season-line[data-season=weekend] { color:var(--gold-light); }
-.db-season-line:not([data-season=unknown]) > span { box-shadow:0 0 6px currentColor; }
+/* Season: compact typographic label at right, no indicator lamp. */
+.db-season-line { display:flex; align-items:center; justify-content:flex-end; min-height:20px; margin-top:5px; line-height:1; }
+.db-season-wordmark { display:inline-flex; align-items:center; color:var(--foreground); font-family:Impact,"Arial Narrow",sans-serif; font-size:16px; font-weight:800; letter-spacing:.025em; white-space:nowrap; }
+.db-season-wordmark > span { display:inline-block; color:#fff; padding:3px 4px; margin-left:1px; background:#b92636; transform:rotate(-4deg); border-radius:1px; }
+.db-season-line[data-season=weekday] .db-season-wordmark > span { background:#286747; }
+.db-season-unavailable { font-size:10px; font-weight:600; color:var(--muted-foreground); }
 .db-transactions-main { flex-direction:row; gap:12px; text-align:left; min-height:86px; }
 .db-stay-activity .db-transactions-main .db-activity-total { font-size:24px; white-space:nowrap; }
 .db-transactions-main .db-activity-caption { color:var(--foreground); }
@@ -368,8 +369,8 @@
 .db-kpi-tiles > button > span { display:flex; align-items:center; justify-content:center; gap:4px; font-size:11px; line-height:1.15; color:var(--foreground); }
 .db-kpi-tiles > button > span svg { color:var(--gold); width:14px; height:14px; flex-shrink:0; }
 .db-kpi-tiles > button > b { font-size:17px; color:var(--gold-light); line-height:1.15; overflow-wrap:anywhere; }
-.db-occupancy-tiles > button > span { min-height:2.2em; font-size:10px; }
-.db-occupancy-tiles > button > b { font-size:13px; }
+.db-occupancy-tiles > button > span { min-height:0; font-size:11px; font-weight:650; color:var(--gold-light); }
+.db-occupancy-tiles > button > b { font-size:19px; color:var(--foreground); }
 .db-kpi-popup { width:calc(100% - 24px); max-height: min(85dvh,680px); overflow:auto; border-color:color-mix(in oklab,var(--gold) 45%,var(--border)); border-radius:14px; }
 .db-kpi-popup-scroll { overflow:auto; max-height:55dvh; border:1px solid var(--premium-line); border-radius:8px; }
 .db-kpi-popup table { width:100%; border-collapse:collapse; background:var(--premium-paper); color:var(--premium-ink); font-size:13px; text-align:left; }

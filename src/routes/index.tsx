@@ -76,7 +76,7 @@ import { roomOvertimeIndicator } from "@/lib/room-overtime";
 import { roomAvsPresentation } from "@/lib/room-avs-presentation";
 import { bookingDalamPantauanStatusKamar, buatBarisPantauanStatusKamar, urutkanBarisStatusKamar } from "@/lib/dashboard-booking-window";
 import { formatTimerKamar, tanggalRingkasKamarWib, labelCheckoutKamar, tanggalWaktuKamarWib } from "@/lib/room-status-time";
-import { countNewStaysToday, stayActivityTotals, wibDayBounds, classifyGuestVisitsToday, dashboardRoomSlots, dailyTransactionProgress, occupancyTypeLabels, type GuestStay } from "@/lib/dashboard-stay-activity";
+import { countNewStaysToday, stayActivityTotals, wibDayBounds, classifyGuestVisitsToday, dashboardRoomSlots, dailyTransactionProgress, dashboardRoomTypeLabels, type GuestStay } from "@/lib/dashboard-stay-activity";
 import { jenisPembayaranAktivitas } from "@/lib/dashboard-activity-type";
 import { PopupPerluTindakan } from "@/components/popup-perlu-tindakan";
 import { DashboardBookingCheckIn } from "@/components/dashboard-booking-checkin";
@@ -1067,7 +1067,7 @@ function Ringkasan() {
                 <article className="db-stay-activity panel-mewah" aria-label="Rincian aktivitas hari ini">
                   <header className="db-kpi-heading"><Activity aria-hidden="true" /><h2>Rincian Aktivitas Hari Ini</h2></header>
                   <div className="db-season-line" role="status" data-season={seasonToday.isSuccess ? seasonToday.data : 'unknown'}>
-                    <span aria-hidden="true" />{seasonToday.isSuccess ? seasonToday.data === 'weekend' ? 'Weekend' : 'Weekday' : 'Season belum tersedia'}
+                    {seasonToday.isSuccess ? <span className="db-season-wordmark">WEEK<span>{seasonToday.data === 'weekend' ? 'END' : 'DAY'}</span></span> : <span className="db-season-unavailable">Season belum tersedia</span>}
                   </div>
                   <div className="db-activity-main db-transactions-main">
                     {transactionPercentage !== null && <OccupancyRing percentage={transactionPercentage} label="target transaksi" />}
@@ -1097,10 +1097,10 @@ function Ringkasan() {
                       </div>
                     </div>
                     <div className="db-occupancy-tiles db-kpi-tiles" aria-label="Kamar siap disewa menurut tipe">
-                      {occupancyTypeLabels.map((label, index) => {
+                      {dashboardRoomTypeLabels.map((label, index) => {
                         const slots=roomSlots?.[index]?.slots;
                         return <button type="button" key={label} disabled={!slots?.length} onClick={() => setRoomSlotType(label)} aria-haspopup="dialog" title={slots ? slots.length ? `Lihat slot ${label}` : `Tidak ada kamar ${label} siap disewa` : "Jadwal belum terverifikasi"}>
-                          <span>{label}</span><b className="tabular-nums">{slots ? slots.map(row=>row.roomNumber).join(', ') || '—' : '—'}</b>
+                          <span>{label}</span><b className="tabular-nums">{slots ? slots.length : '—'}</b>
                         </button>;
                       })}
                     </div>
@@ -1739,8 +1739,8 @@ function Ringkasan() {
           <DialogHeader><DialogTitle>Kamar Tersedia · {roomSlotType}</DialogTitle>
             <DialogDescription>Perkiraan slot mulai sekarang berdasarkan jadwal Booking aktif.</DialogDescription></DialogHeader>
           {selectedSlots === undefined ? <p role="status">Memverifikasi jadwal kamar…</p> : !selectedSlots.length ? <p>Tidak ada kamar siap disewa saat ini.</p> :
-            <div className="db-kpi-popup-scroll"><table><thead><tr><th>No. Kamar</th><th>Slot kosong sampai</th></tr></thead>
-              <tbody>{selectedSlots.map(slot => <tr key={slot.id}><td>{slot.roomNumber}</td>
+            <div className="db-kpi-popup-scroll"><table><thead><tr><th>No. Kamar</th>{roomSlotType === "Superior" && <th>Tipe kamar</th>}<th>Slot kosong sampai</th></tr></thead>
+              <tbody>{selectedSlots.map(slot => <tr key={slot.id}><td>{slot.roomNumber}</td>{roomSlotType === "Superior" && <td>{slot.roomType}</td>}
                 <td>{slot.nextAt === null ? 'Belum ada Booking berikutnya' : tanggalWaktuKamarWib(new Date(slot.nextAt).toISOString())}</td></tr>)}</tbody>
             </table></div>}
           <DialogFooter><Button onClick={()=>setRoomSlotType(null)}>Tutup</Button></DialogFooter>
