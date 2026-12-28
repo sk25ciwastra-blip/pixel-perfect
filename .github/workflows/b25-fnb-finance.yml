@@ -10,6 +10,7 @@ on:
       - src/routes/pesan-dapur.tsx
       - src/lib/fnb-guest.ts
       - supabase/pending/20261227_fnb_service_autoprint_REVIEW_ONLY.sql
+      - supabase/pending/20261228_fnb_room_qr_session_REVIEW_ONLY.sql
       - src/routes/food-beverage.tsx
       - src/routes/keuangan.tsx
       - supabase/pending/20261226_fnb_finance_receipts_REVIEW_ONLY.sql
