@@ -1,8 +1,9 @@
 import { test, expect } from 'bun:test';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { reservationCardFields, reservationCardFilename, RESERVATION_CARD_CAPTION } from '../src/lib/reservation-card';
-import { whatsAppReservationChatUrl, whatsAppReservationRecipient, whatsAppReservationWebUrl, whatsAppContactUrl, contextualTransactionDraft, isWindowsWhatsApp, whatsAppTargetLinks, renderWhatsAppTarget } from '../src/lib/whatsapp';
+import { whatsAppReservationChatUrl, whatsAppReservationRecipient, whatsAppReservationWebUrl, whatsAppContactUrl, contextualTransactionDraft, isWindowsWhatsApp, whatsAppTargetLinks, renderWhatsAppTarget, requestWhatsAppPwa, WHATSAPP_PWA_EXTENSION_ID } from '../src/lib/whatsapp';
 import type { OfferDetail } from '../src/lib/reservation-offers';
 import { renderPendingReservationMessage, pendingReservationMessageFingerprint } from '../src/lib/reservation-whatsapp-message';
 import { OWNER_APPROVED_QUOTE_TEMPLATE } from '../src/lib/whatsapp-template-approved';
@@ -254,4 +255,32 @@ test('Windows recovery renders only exact HTTPS destinations, retains draft and 
   expect(next.filter(node=>node.tag==='a').map(node=>node.href)).toEqual([
     'https://wa.me/6289876543210','https://web.whatsapp.com/send?phone=6289876543210',
   ]);
+});
+
+test('Windows PWA bridge sends only exact normalized recipient, bounded draft and fixed extension ID',async()=>{
+  const calls: unknown[][]=[];
+  const runtime={sendMessage:(...args: Parameters<NonNullable<Parameters<typeof requestWhatsAppPwa>[2]>['sendMessage']>) => {
+    calls.push(args.slice(0,2)); args[2]({ok:true,focused:true});
+  }};
+  expect(await requestWhatsAppPwa('081234567890','Halo & uji',runtime)).toBe('focused');
+  expect(calls).toEqual([[WHATSAPP_PWA_EXTENSION_ID,{type:'B25_OPEN_WHATSAPP_CHAT_V1',phone:'6281234567890',draft:'Halo & uji'}]]);
+  expect(await requestWhatsAppPwa('0812',undefined,runtime)).toBe('unavailable');
+  expect(await requestWhatsAppPwa('081234567890','a'.repeat(1501),runtime)).toBe('unavailable');
+  expect(calls.length).toBe(1);
+  expect(await requestWhatsAppPwa('081234567890',undefined,{sendMessage:(_id,_req,cb)=>cb({ok:true,focused:false})})).toBe('navigated');
+  expect(await requestWhatsAppPwa('081234567890',undefined,{sendMessage:(_id,_req,cb)=>cb({ok:false})})).toBe('unavailable');
+  expect(await requestWhatsAppPwa('081234567890',undefined,{sendMessage:()=>{}},5)).toBe('unconfirmed');
+  expect(await requestWhatsAppPwa('081234567890',undefined,{lastError:{message:'missing'},sendMessage:(_id,_req,cb)=>cb(null)})).toBe('unavailable');
+});
+
+test('production extension key matches bridge ID and host permissions stay narrow',()=>{
+  const manifest=JSON.parse(readFileSync('scripts/whatsapp-pwa-extension/manifest.json','utf8'));
+  const hash=createHash('sha256').update(Buffer.from(manifest.key,'base64')).digest('hex').slice(0,32);
+  const id=[...hash].map(c=>String.fromCharCode(97+parseInt(c,16))).join('');
+  expect(id).toBe(WHATSAPP_PWA_EXTENSION_ID);
+  expect(manifest.host_permissions).toEqual(['https://web.whatsapp.com/*']);
+  expect(manifest.externally_connectable).toEqual({matches:['https://app.baturaden25.com/*']});
+  expect(manifest.permissions).toBeUndefined();
+  expect(manifest.content_scripts).toBeUndefined();
+  expect(execFileSync(process.execPath,['scripts/whatsapp-pwa-extension/test.mjs'],{encoding:'utf8'})).toContain('PASS: two contacts same existing tab');
 });
