@@ -4023,6 +4023,10 @@ export type Database = {
         Args: { _revoke: boolean; _transaction: string }
         Returns: Json
       }
+      fnb_guest_open_room: {
+        Args: { _room: string; _token: string }
+        Returns: boolean
+      }
       fnb_guest_orders: {
         Args: { _code: string; _room: string }
         Returns: Json
