@@ -117,6 +117,42 @@ try{
  await sql`update public.transactions set status='check_out',checked_out_at=now() where id=${stay}`;
  await assert.rejects(()=>guestOrders(two.code),/Kode akses/);
  assert.equal((await callCatalog()).room_number,'09');
+ // New permanent-QR migration against the legacy guest schema; no live data.
+ await sql.unsafe(await readFile('supabase/pending/20261228_fnb_room_qr_session_REVIEW_ONLY.sql','utf8'));
+ const open=(token,roomId=room)=>anon(tx=>tx`select public.fnb_guest_open_room(${roomId},${token})`);
+ const tokenA='a'.repeat(64),tokenB='b'.repeat(64),tokenC='c'.repeat(64);
+ await assert.rejects(()=>open(tokenA),/Pemesanan kamar tidak tersedia/); // checked-out and archived stay
+ await assert.rejects(()=>open('short'),/Sesi QR tidak valid/);
+ const stay2=randomUUID();
+ await sql`insert into public.transactions values(${stay2},${room},${guest},'check_in',now(),null,null,'fixture-4')`;
+ await open(tokenA);await open(tokenA);await open(tokenB);
+ assert.equal((await callCatalog()).room_qr_enabled,true);
+ assert.equal((await sql`select count(*)::int n from b25_fnb_private.guest_access where transaction_id=${stay2} and access_kind='QR_DEVICE'`)[0].n,2);
+ assert.deepEqual(await guestOrders(tokenA),[]);assert.deepEqual(await guestOrders(tokenB),[]);
+ const deviceKey=randomUUID(),deviceOrder=await create(tokenA,deviceKey,[line],24000,'CASH');
+ assert.equal(await create(tokenA,deviceKey,[line],24000,'CASH'),deviceOrder);
+ assert.ok((await guestOrders(tokenA)).some(o=>o.id===deviceOrder));assert.deepEqual(await guestOrders(tokenB),[]);
+ await assert.rejects(()=>guestOrders(tokenA,randomUUID()),/Kode akses/);
+ await assert.rejects(()=>guestOrders('d'.repeat(64)),/Kode akses/);
+ const staffContext=await as(actors.receptionist,async tx=>(await tx`select public.fnb_guest_staff_context() as d`)[0].d);
+ assert.equal(staffContext.room_qr_enabled,true);assert.equal(staffContext.stays.filter(x=>x.id===stay2).length,1);
+ await as(actors.owner,tx=>tx`select public.fnb_guest_save_settings(false,20,${qris})`);
+ await assert.rejects(()=>open(tokenC),/Pemesanan sedang ditutup/);
+ await assert.rejects(()=>create(tokenB,randomUUID(),[line],24000,'CASH'),/Pemesanan atau metode/);
+ await as(actors.owner,tx=>tx`select public.fnb_guest_save_settings(true,20,${qris})`);
+ await sql`update public.transactions set status='check_out',checked_out_at=now() where id=${stay2}`;
+ await assert.rejects(()=>guestOrders(tokenA),/Kode akses/);
+ const stay3=randomUUID();
+ await sql`insert into public.transactions values(${stay3},${room},${guest},'check_in',now(),null,null,'fixture-5')`;
+ await assert.rejects(()=>open(tokenA),/Sesi QR berakhir/);
+ await open(tokenC);assert.deepEqual(await guestOrders(tokenC),[]);
+ for(let i=0;i<19;i++)await open((i+1).toString(16).padStart(64,'0'));
+ await assert.rejects(()=>open('e'.repeat(64)),/Batas sesi QR/);
+ const room2=randomUUID();await sql`insert into public.rooms values(${room2},'10',true)`;
+ await sql`update public.transactions set room_id=${room2} where id=${stay3}`;
+ await assert.rejects(()=>guestOrders(tokenC),/Kode akses/);
+ await assert.rejects(()=>open('f'.repeat(64)),/Pemesanan kamar tidak tersedia/);
+ console.log('PASS: anonymous device session isolation, active stay, no cross-stay token reuse, closed setting, throttling and move-room invalidation');
  console.log('PASS: public catalog; permanent QR, rotated/expired stay access, no guest data, role restrictions, payment proof isolation, exact payment, duplicate request, tracking and feedback');
 }finally{
  if(sql)await sql.end();
