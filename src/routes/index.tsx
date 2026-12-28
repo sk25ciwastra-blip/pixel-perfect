@@ -1007,8 +1007,10 @@ function Ringkasan() {
                 </div>
                 <article className="db-stay-activity panel-mewah" aria-label="Aktivitas sewa hari ini">
                   <header><BarChart3 aria-hidden="true" /><h2>Aktivitas Sewa Hari Ini</h2></header>
-                  <strong className="db-activity-total tabular-nums">{statistikAktivitas?.total ?? '—'}</strong>
-                  <p className="db-activity-caption">{keteranganAktivitas}</p>
+                  <div className="db-activity-main">
+                    <strong className="db-activity-total tabular-nums">{statistikAktivitas?.total ?? '—'}</strong>
+                    <p className="db-activity-caption">{keteranganAktivitas}</p>
+                  </div>
                   <div className="db-activity-splits db-kpi-tiles" aria-label="Kunjungan tamu menurut riwayat check-in">
                     <div><b className="tabular-nums">{jenisTamu?.newGuests ?? '—'}</b><span>Tamu Baru</span></div>
                     <div><b className="tabular-nums">{jenisTamu?.returningGuests ?? '—'}</b><span>Tamu Lama</span></div>
@@ -1018,11 +1020,14 @@ function Ringkasan() {
                   <article className="db-occupancy-detail panel-mewah" aria-label="Kamar terisi">
                     <header><BedDouble aria-hidden="true" /><h2>Kamar Terisi</h2></header>
                     <div className="db-occupancy-main">
-                      <div>
-                        <strong className="db-activity-total tabular-nums">{roomReadState === 'ready' ? jumlahTerisi : '—'}</strong>
-                        <p className="db-activity-caption">{roomReadState === 'ready' ? `dari ${kamarAktif.length} kamar` : roomReadCaption}</p>
-                      </div>
                       {roomReadState === 'ready' && <OccupancyRing percentage={persenTerisi} />}
+                      <div className="db-occupancy-count">
+                        <strong className="db-activity-total tabular-nums">
+                          {roomReadState === 'ready' ? jumlahTerisi : '—'}
+                          {roomReadState === 'ready' && <span className="db-occupancy-capacity"> / {kamarAktif.length}</span>}
+                        </strong>
+                        <p className="db-activity-caption">{roomReadState === 'ready' ? 'Jumlah kamar' : roomReadCaption}</p>
+                      </div>
                     </div>
                     <p className="mb-1 text-[10px] leading-tight text-gold-light">Tidak terisi</p>
                     <div className="db-occupancy-tiles db-kpi-tiles" aria-label="Kamar tidak terisi menurut tipe (bukan jaminan siap disewa)" title="Kamar tidak terisi menurut tipe, termasuk yang belum siap disewa">
