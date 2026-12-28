@@ -5,7 +5,7 @@ const view=readFileSync('src/routes/index.tsx','utf8');
 const css=readFileSync('src/components/dashboard-panel.css','utf8');
 const existing=readFileSync('scripts/booking-dashboard-p24-contract.test.cjs','utf8');
 
-assert.ok(view.includes('db-room-status-grid w-full table-fixed') && css.includes('.db-room-status-table-inner {\n  min-width: 768px;'), 'Shared mobile minimum width keeps header aligned with rows');
+assert.ok(view.includes('db-room-status-grid w-full table-fixed') && css.includes('.db-room-status-table-inner {\n  min-width: 840px;'), 'Shared mobile minimum width keeps header aligned with rows');
 assert.ok(!view.includes('data-few-rooms={'), 'Never stretch a short room list to fill the panel');
 assert.ok(css.includes('.db-room-status-table .db-room-status-grid {\n  height: auto;'), 'Table keeps natural content height');
 assert.ok(!css.includes('.db-room-status-grid[data-few-rooms="true"]'), 'Remove forced full-height short-list rule');

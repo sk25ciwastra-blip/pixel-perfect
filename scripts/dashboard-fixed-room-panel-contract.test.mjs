@@ -49,7 +49,7 @@ assert.ok(mobile.includes('position: sticky;') &&
   mobile.includes('scrollbar-gutter: auto;'),
   'Both table headers remain sticky and aligned with the body');
 assert.ok(mobile.includes('min-height: 100%;'), 'Wide inner table fills the frame vertically');
-assert.ok(css.includes('.db-room-status-table-inner {\n  min-width: 768px;'),
+assert.ok(css.includes('.db-room-status-table-inner {\n  min-width: 840px;'),
   'Status Kamar keeps its horizontal overflow width on phones');
 assert.ok(css.includes('.db-panel-operasional .db-activity-table-inner { min-width: 440px; }'),
   'Aktivitas Terbaru keeps its horizontal overflow width on phones');
@@ -70,8 +70,8 @@ assert.ok(scrollNavStart>=0 && scrollNavEnd>scrollNavStart,
   'Follow-up supplies measurable horizontal overflow and touch controls');
 const scrollCSS=css.slice(scrollNavStart,scrollNavEnd);
 assert.ok(scrollCSS.includes('@media (max-width: 640px)'), 'Phone-only changes');
-assert.ok(scrollCSS.includes('.db-panel-operasional .db-room-status-table-inner {\n    width: 840px;\n    min-width: 840px;'),
-  'Status Kamar owns a true 840px wide child, not just overflow-auto');
+assert.ok(scrollCSS.includes('.db-panel-operasional .db-room-status-table-inner {\n    width: 912px;\n    min-width: 912px;'),
+  'Status Kamar owns a true 912px wide child, not just overflow-auto');
 assert.ok(scrollCSS.includes('.db-panel-operasional .db-activity-table-inner {\n    width: 720px;\n    min-width: 720px;'),
   'Aktivitas Terbaru owns a true 720px wide child');
 assert.ok(scrollCSS.includes('.db-panel-operasional .db-mobile-scroll-nav-buttons button'),

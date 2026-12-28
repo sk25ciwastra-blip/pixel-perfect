@@ -243,7 +243,13 @@ for(const [variant,type,kind] of [['WALK-IN paid','WALK_IN','FINAL_PAYMENT'],['B
     assert.match(html,/<div class="master-meta">Print #\d+<\/div>/);
     assert.match(html,/hello@baturaden25\.com/);
     assert.doesNotMatch(html,/0811669505|Permintaan Tamu|Batas Check-out/);
-    assert.match(html,/Check-in/);assert.match(html,/Check-out/);
+    if(type==='WALK_IN'){
+      assert.match(html,/<div class="master-time master-room"><b>No\. Kamar<\/b><strong>03<\/strong><\/div>/);
+      assert.doesNotMatch(html,/<b>Check-in<\/b>/);
+      assert.equal((html.match(/No\. Kamar/g)||[]).length,1);
+      assert.match(html,/\.master-room strong\{font-size:24px/);
+    }else assert.match(html,/Check-in/);
+    assert.match(html,/Check-out/);
     assert.match(html,kind==='DEPOSIT'?/DOWN PAYMENT/:/PAID IN FULL/);
     if(variant==='BOOKING settlement'){assert.match(html,/PELUNASAN BOOKING/);assert.match(html,/Rp52\.000/);assert.match(html,/Rp78\.000/);assert.match(html,/DIBAYAR SAAT INI/);}
   });

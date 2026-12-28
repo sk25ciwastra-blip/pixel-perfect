@@ -122,7 +122,8 @@ test('activity table reuses Status Kamar panel and warm-white table design', () 
   expect(css).toContain('font-size: clamp(11px, 1vw, 15px);');
   expect(css).toContain('font-variant-numeric: tabular-nums lining-nums;');
   expect(block).toContain('db-activity-detail-suffix');
-  expect(page).toContain('guest.phone.replace(/\\D/g, "").slice(-4)');
+  expect(page).not.toContain('guest.phone.replace(/\\D/g, "").slice(-4)');
+  expect(page).toContain('detailAkhiran: "",');
   expect(page).toContain('join(" | ")');
   expect(css).toContain('.db-activity-amount {');
   expect(css).toContain('background: var(--premium-paper)');
