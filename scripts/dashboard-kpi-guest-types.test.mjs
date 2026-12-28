@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { wibDayBounds, countGuestVisitsToday, stayActivityTotals, unoccupiedRoomsByType, classifyGuestVisitsToday, dashboardRoomSlots, dailyTransactionProgress } from '../src/lib/dashboard-stay-activity.ts';
+import { wibDayBounds, countGuestVisitsToday, stayActivityTotals, unoccupiedRoomsByType, classifyGuestVisitsToday, dashboardRoomSlots, dailyTransactionProgress, transactionProgressColor } from '../src/lib/dashboard-stay-activity.ts';
 const bounds = wibDayBounds('2026-12-28T08:00:00+07:00');
 const stay = (id, guest_id, started_at, status = 'check_out', demo_archived_at = null) => ({ id, guest_id, started_at, status, demo_archived_at });
 const history = [
@@ -87,3 +87,15 @@ assert.match(css,/\.db-transactions-main \.db-occupancy-ring\s*\{\s*width:var\(-
 assert.match(css,/\.db-activity-splits > button > b\s*\{ color:var\(--foreground\)/);
 assert.match(css,/\.db-season-wordmark\s*\{[^}]*text-shadow:/);
 console.log('Matched ring dimensions, left alignment, inline season and guest color: PASS');
+
+for (const [percent, color] of [[0,'#ef4444'],[12.5,'#f45c2d'],[25,'#f97316'],[50,'#facc15'],[75,'#84cc16'],[100,'#35c77b'],[101,'#7cff00'],[150,'#7cff00']]) {
+  assert.equal(transactionProgressColor(percent),color);
+}
+assert.equal(transactionProgressColor(-5),'#ef4444');
+assert.match(route,/isTarget \? transactionProgressColor\(percentage\) : percentage >= 80/);
+assert.match(route,/stroke=\{emptyTarget \? color : "var\(--secondary\)"\}/);
+assert.match(route,/Math\.min\(100,percentage\)/);
+assert.match(css,/\.db-season-wordmark\s*\{[^}]*font-size:15px/);
+assert.match(css,/\.db-season-wordmark\s*\{\s*font-size:11px; letter-spacing/);
+assert.match(css,/\.db-season-wordmark\s*\{\s*font-size:10px/);
+console.log('Continuous target-ring colors, zero/overflow behavior and compact season label: PASS');
