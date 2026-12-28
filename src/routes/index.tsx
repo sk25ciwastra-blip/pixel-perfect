@@ -3,7 +3,7 @@ import { MobileDashboardGreeting } from "@/components/adaptive-header";
 import { PremiumSelect } from '@/components/premium-select';
 import { usePremiumConfirmation } from '@/components/premium-confirmation';
 import { rpc } from "@/lib/data-live";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -59,6 +59,7 @@ import { BookingRevisionDialog } from "@/components/booking-revision-dialog";
 import { StayActionsDialog } from "@/components/stay-actions-dialog";
 import { usePeran } from "@/lib/peran";
 import {canChangeFnbStock} from "@/lib/fnb-placeholder-access";
+import {FnbOrders} from "@/components/fnb-orders";
 import { useSmartRoomSchedule } from "@/lib/use-smart-room-schedule";
 import { roomGapBeforeNextBooking } from "@/lib/smart-room-allocation";
 import { rupiah } from "@/lib/data-contoh";
@@ -211,7 +212,6 @@ function jamWib(value: string) {
 const statusKamarMap = { ready: "siap", occupied: "terisi", dirty: "perlu", cleaning: "sedang" } as const;
 
 function Ringkasan() {
-  const navigate = useNavigate();
   const bookingCheckInConfirmation = usePaymentConfirmation();
   const roomTableScroll = useRef<HTMLDivElement>(null);
   const activityTableScroll = useRef<HTMLDivElement>(null);
@@ -789,7 +789,7 @@ function Ringkasan() {
     ? sharedTurnover.data.realisasi : peran === 'owner' ? omzetBulanIni : null;
 
 
-  const [modal, setModal] = useState<"check_in" | "pengeluaran" | "offer" | null>(null);
+  const [modal, setModal] = useState<"check_in" | "pengeluaran" | "offer" | "order" | null>(null);
   const [selectedOffer, setSelectedOffer] = useState<string | null>(null);
   const [convertOffer, setConvertOffer] = useState<OfferDetail | null>(null);
   const canQuote = canPreviewBookingQuote("booking", posisiKode, masuk);
@@ -946,7 +946,7 @@ function Ringkasan() {
                   <TombolAksi ikon={LogIn} judul="CHECK-IN" utama rapat={canQuote} onClick={() => setModal("check_in")} />
                   {canQuote && <TombolAksi ikon={CalendarPlus} judul="RESERVASI" rapat onClick={() => setModal("offer")} />}
                   <TombolAksi ikon={ReceiptText} judul="EXPENSE" rapat={canQuote} onClick={() => setModal("pengeluaran")} />
-                  {canChangeFnbStock(peran,posisiKode,training.is_training)&&<TombolAksi ikon={UtensilsCrossed} judul="ORDER" rapat={canQuote} onClick={()=>void navigate({to:"/food-beverage",search:{order:1}})} />}
+                  {canChangeFnbStock(peran,posisiKode,training.is_training)&&<TombolAksi ikon={UtensilsCrossed} judul="ORDER" rapat={canQuote} onClick={() => setModal("order")} />}
                 </div>
               ) : (
                 <div className="mt-4 grid grid-cols-2 gap-2.5">
@@ -1631,6 +1631,7 @@ function Ringkasan() {
           onClose={() => setCheckoutSuccess(null)}
         />
       )}
+      {modal === "order" && bolehAksiTransaksi && canChangeFnbStock(peran,posisiKode,training.is_training) && <FnbOrders onClose={() => setModal(null)} onOrderChanged={() => { void targetClient.invalidateQueries({queryKey:["dashboard-fnb-summary"]}); }} />}
       {modal === "check_in" && <FormulirPemesanan mode="check_in" onClose={() => setModal(null)} onSaved={refreshSemua} />}
       {canQuote && modal === "offer" && <FormulirPemesanan mode="offer" onClose={() => setModal(null)} onSaved={refreshSemua}
         onOfferSaved={offer => {
@@ -2160,12 +2161,21 @@ function DashboardFnbSummary() {
     refetchInterval: 15000,
     retry: false,
   });
-  return <article className="panel-mewah min-w-0 rounded-xl border-gold/30 p-3" aria-label="Dapur Baturaden">
-    <h2 className="flex items-center gap-2 text-sm font-semibold text-gold"><UtensilsCrossed className="size-4 shrink-0" aria-hidden="true"/>Dapur Baturaden</h2>
-    <div className="mt-2 space-y-1">
-      {["Menunggu bayar","Diterima dapur","Sedang disiapkan","Siap diantar"].map((label,i)=><div key={label} className="flex items-center justify-between gap-2 text-xs"><span>{label}</span><strong className="tabular-nums text-gold">{summary.isError ? "—" : summary.data?.[i] ?? "—"}</strong></div>)}
+  const stages = [
+    {label:"Menunggu bayar", icon:CreditCard, tone:"waiting"},
+    {label:"Diterima dapur", icon:ReceiptText, tone:"received"},
+    {label:"Sedang disiapkan", icon:UtensilsCrossed, tone:"preparing"},
+    {label:"Siap diantar", icon:BellRing, tone:"ready"},
+  ] as const;
+  return <article className="panel-mewah db-fnb-summary" aria-label="Dapur Baturaden">
+    <header className="db-fnb-heading"><span><UtensilsCrossed aria-hidden="true"/></span><h2>Dapur Baturaden</h2></header>
+    <div className="db-fnb-stages">
+      {stages.map(({label,icon:Icon,tone},i)=>{
+        const count=summary.isError?undefined:summary.data?.[i];
+        return <div key={tone} className="db-fnb-stage" data-tone={tone} data-active={typeof count==="number"&&count>0}><div className="db-fnb-stage-top"><Icon aria-hidden="true"/><strong className="tabular-nums">{count??"—"}</strong></div><span>{label}</span></div>;
+      })}
     </div>
-    {summary.isError && <p role="status" className="mt-1 text-xs text-muted-foreground">Data belum tersedia.</p>}
-    <Link to="/food-beverage" search={{order:1}} className="mt-2 block rounded-md border border-gold/30 px-2 py-1 text-center text-xs font-semibold text-gold">Lihat Pesanan</Link>
+    {summary.isError && <p role="status" className="text-xs text-muted-foreground">Data belum tersedia.</p>}
+    <Link to="/food-beverage" search={{order:1}} className="db-fnb-link">Lihat Pesanan <ChevronRight aria-hidden="true"/></Link>
   </article>;
 }

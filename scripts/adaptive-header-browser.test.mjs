@@ -8,8 +8,8 @@ assert.ok(frame.includes('<AdaptiveMobileHeader>')&&frame.includes('<MenuProfil 
 assert.ok(frame.includes('selectAssistedSession')&&frame.includes('unregisterWebPushBeforeSignOut'));
 assert.ok(ui.includes('HeaderNotificationButton unread={unread} onClick={() => setOpen(true)}')&&ui.includes('markAllRead'));
 assert.ok(frame.includes('logo-baturaden-25.png.asset.json'),'desktop official logo preserved');
-assert.ok(header.includes('logo-baturaden-25-satu-baris.png.asset.json')&&header.includes('b25-header-brand-img'),'approved one-line mobile logo asset');
-assert.ok(!header.includes('b25-header-brand-caption'),'no management caption on mobile');
+assert.ok(header.includes('logo-baturaden-25.png.asset.json')&&header.includes('b25-header-brand-management'),'approved two-line mobile brand from Owner 26 Dec');
+assert.ok(header.includes('MANAJEMEN'),'approved management caption on mobile');
 assert.ok(readFileSync('src/routes/index.tsx','utf8').includes('db-dashboard-subtitle'));
 assert.ok(readFileSync('src/routes/index.tsx','utf8').includes('<MobileDashboardGreeting greeting='));
 await mkdir('test-results/adaptive-header',{recursive:true});
@@ -28,14 +28,14 @@ try{for(const width of [320,360,375,390,430,768,1023,1024,1280,1920]){
   assert.ok(b.x+b.width<=p.x+1&&p.x+p.width<=width+1,'buttons fit');
   const many=bell.locator('.b25-header-notice-many');
   if(width<1024){
-   const logo=page.locator('.b25-header-brand-img');await logo.waitFor();
+   const logo=page.locator('.b25-header-brand-img');await logo.waitFor();const actualImage=logo.locator('img');
    const l=await logo.boundingBox(),brand=await page.locator('.b25-header-brand').boundingBox();
-   assert.ok(l&&brand&&l.width>0&&l.height>0&&l.width<=301,'mobile one-line image fits');
-   assert.equal(await logo.getAttribute('alt'),'Baturaden 25 Homestay');
-   assert.equal(await logo.getAttribute('width'),'1803');assert.equal(await logo.getAttribute('height'),'184');
+   assert.ok(l&&brand&&l.width>0&&l.height>0&&l.width<=90.5,'approved compact 90px two-line brand fits');
+   assert.equal(await page.locator('.b25-header-brand').getAttribute('aria-label'),'Baturaden 25 Homestay');assert.equal(await actualImage.getAttribute('alt'),'');
+   assert.equal(await actualImage.getAttribute('width'),'900');assert.equal(await actualImage.getAttribute('height'),'287');assert.ok(Math.abs(l.x-brand.x-6)<2,'approved 6px brand offset');
    assert.ok(l.x>=brand.x-1&&l.x+l.width<=b.x-3,'logo leaves space before controls');
    assert.ok(Math.abs(l.y+l.height/2-b.y-b.height/2)<2,'logo and controls vertically centered');
-   assert.equal(await page.getByText('MANAJEMEN',{exact:true}).count(),0);
+   assert.ok(await logo.getByText('MANAJEMEN',{exact:true}).isVisible(),'management caption visible');
    assert.ok(!(await many.locator('span').isVisible()),'mobile overflow uses dot');
    assert.ok(!(await profile.getByText('Resepsionis',{exact:true}).isVisible()));
    assert.ok((await page.locator('.b25-global-mobile-header').boundingBox()).height<=80);
