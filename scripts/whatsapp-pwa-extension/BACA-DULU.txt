@@ -1,0 +1,35 @@
+BATURADEN 25 - WHATSAPP PWA v1.0.0
+
+Versi integrasi menggantikan ekstensi uji 0.1.0. PWA reload sebelum
+membuka nomor tujuan adalah perilaku yang sudah disetujui Owner.
+Tidak memakai prototipe PowerShell, tidak menutup atau membuat tab WA.
+
+INSTALASI (PC Receptionist, Edge Profile 1):
+1. Buka edge://extensions, hapus hanya B25 Uji WhatsApp PWA 0.1.0.
+2. Ekstrak ZIP ini ke lokasi permanen, misalnya D:\B25-WA-PWA.
+3. Aktifkan Mode pengembang jika belum aktif. Klik Muat paket dibongkar,
+   pilih folder B25-WA-PWA yang berisi manifest.json. Jangan hapus folder.
+   Jika kebijakan organisasi melarang extension lokal, jangan bypass.
+4. Buka PWA WhatsApp utama yang sudah login. Tutup tab browser WhatsApp
+   tambahan (bukan PWA utama). Ekstensi mendeteksi tepat satu tab.
+5. Setelah Owner Publish perubahan aplikasi, klik ikon WA pada Dashboard.
+   Verifikasi nomor tujuan, jendela sama, tidak ada pesan dikirim otomatis.
+   Ulangi pada Detail Tamu dengan nomor berbeda. Jika draf tersedia,
+   pastikan teks benar sebelum menekan Kirim secara manual.
+6. Jika ekstensi tidak terpasang / PWA tidak terdeteksi / beberapa tab
+   WA terbuka, popup cadangan resmi tetap tersedia; tidak ada jendela
+   yang dibuat atau ditutup oleh ekstensi.
+7. Pengingat/konfirmasi pembayaran tetap melewati guard dan menyediakan
+   tombol eksplisit PWA; draf resmi tetap dapat disalin secara manual.
+
+Izin hanya domain web.whatsapp.com dan pesan eksternal dari
+https://app.baturaden25.com. Tidak ada akses semua situs, content script,
+server eksternal, logging nomor, penyimpanan, pembacaan isi chat,
+auto-send, perubahan registry, Cloud atau POS58.
+Nomor/draf biasa (maks 1500 karakter) diteruskan sebagai URL WhatsApp;
+seperti click-to-chat, navigasi bisa memuat ulang dan meninggalkan draf
+sebelumnya. Jangan klik kontak lain sebelum draf lama aman.
+
+Jika ingin menghapus: edge://extensions > Baturaden 25 WhatsApp PWA > Hapus.
+Ekstensi tetap perlu diuji di PC setelah Publish. Jangan gunakan paket
+prototipe PowerShell; tidak diperlukan.
