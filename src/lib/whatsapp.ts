@@ -21,23 +21,67 @@ export function whatsAppDraftUrl(phone: string, message?: string) {
   return `https://web.whatsapp.com/send?phone=${number}${text}`;
 }
 
+export const WHATSAPP_PWA_EXTENSION_ID = 'cdidifgbeihjbabhjkhgimjleclmjlcb';
+const PWA_ORIGIN = 'https://app.baturaden25.com';
+type PwaRuntime = {
+  lastError?: { message?: string };
+  sendMessage: (extensionId: string, request: { type: string; phone: string; draft?: string }, callback: (reply: unknown) => void) => void;
+};
+type PwaResult = 'focused' | 'navigated' | 'unavailable' | 'unconfirmed';
+function getPwaRuntime(): PwaRuntime | undefined {
+  if (typeof window === 'undefined' || window.location.origin !== PWA_ORIGIN) return undefined;
+  const runtime = (globalThis as typeof globalThis & { chrome?: { runtime?: PwaRuntime } }).chrome?.runtime;
+  return typeof runtime?.sendMessage === 'function' ? runtime : undefined;
+}
+
+/** No external message except to the fixed extension, validated phone and optional bounded draft.
+ * A timeout is ambiguous: do not auto-open another link or retry. */
+export function requestWhatsAppPwa(phone: string, draft?: string, runtime = getPwaRuntime(), timeoutMs = 5000): Promise<PwaResult> {
+  const number = whatsAppReservationRecipient(phone);
+  if (!number || !runtime || (draft !== undefined && draft.length > 1500)) return Promise.resolve('unavailable');
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = (value: PwaResult) => { if (settled) return; settled = true; clearTimeout(timer); resolve(value); };
+    const timer = setTimeout(() => finish('unconfirmed'), timeoutMs);
+    try {
+      runtime.sendMessage(WHATSAPP_PWA_EXTENSION_ID, { type: 'B25_OPEN_WHATSAPP_CHAT_V1', phone: number, ...(draft ? { draft } : {}) }, reply => {
+        if (runtime.lastError) { finish('unavailable'); return; }
+        const result = reply as { ok?: unknown; focused?: unknown } | null;
+        if (result?.ok === true) finish(result.focused === true ? 'focused' : 'navigated');
+        else finish('unavailable');
+      });
+    } catch { finish('unavailable'); }
+  });
+}
+function openWindowsWhatsAppFallback(target: NonNullable<ReturnType<typeof whatsAppTargetLinks>>, message?: string, notice?: string) {
+  const prior = document.getElementById('b25-whatsapp-target');
+  if (prior instanceof HTMLDialogElement) prior.close();
+  prior?.remove();
+  const dialog = document.createElement('dialog');
+  dialog.id = 'b25-whatsapp-target';
+  dialog.setAttribute('aria-label','Buka chat WhatsApp');
+  dialog.style.cssText = 'width:min(420px,92vw);max-height:85dvh;overflow:auto;border:1px solid #cfb475;border-radius:16px;padding:20px;background:#fffdf8;color:#29231a;box-shadow:0 14px 50px #0005;pointer-events:auto';
+  renderWhatsAppTarget(dialog, target, message, () => dialog.close(), notice);
+  dialog.addEventListener('close', () => dialog.remove(), { once:true });
+  document.body.appendChild(dialog);
+  dialog.showModal();
+}
+let contactGeneration = 0;
 export function openWhatsApp(phone: string, message?: string) {
   const target = whatsAppTargetLinks(phone);
   if (!target) return;
   if (isWindowsWhatsApp()) {
-    // Keep the app and exact recipient visible until the operator explicitly
-    // chooses an HTTPS route. Do not auto-launch the unreliable native handler.
-    const prior = document.getElementById('b25-whatsapp-target');
-    if (prior instanceof HTMLDialogElement) prior.close();
-    prior?.remove();
-    const dialog = document.createElement('dialog');
-    dialog.id = 'b25-whatsapp-target';
-    dialog.setAttribute('aria-label','Buka chat WhatsApp');
-    dialog.style.cssText = 'width:min(420px,92vw);max-height:85dvh;overflow:auto;border:1px solid #cfb475;border-radius:16px;padding:20px;background:#fffdf8;color:#29231a;box-shadow:0 14px 50px #0005;pointer-events:auto';
-    renderWhatsAppTarget(dialog, target, message, () => dialog.close());
-    dialog.addEventListener('close', () => dialog.remove(), { once:true });
-    document.body.appendChild(dialog);
-    dialog.showModal();
+    const generation = ++contactGeneration;
+    const runtime = getPwaRuntime();
+    if (!runtime) { openWindowsWhatsAppFallback(target, message); return; }
+    // Extension changes only one existing WhatsApp tab; on failure leave the explicit HTTPS recovery.
+    void requestWhatsAppPwa(target.number,message,runtime).then(result => {
+      if (generation !== contactGeneration || result === 'focused') return;
+      const notice = result === 'navigated' ? 'PWA sudah diarahkan. Pilih jendela WhatsApp secara manual dan periksa nomor sebelum mengulangi.'
+        : result === 'unconfirmed' ? 'Respons PWA belum terkonfirmasi. Periksa jendela WhatsApp dahulu; tidak ada percobaan otomatis ulang.'
+        : 'Pendamping PWA belum tersedia atau jendela WhatsApp tidak tunggal. Gunakan jalur cadangan atau periksa ekstensi.';
+      openWindowsWhatsAppFallback(target,message,notice);
+    });
     return;
   }
   const url = whatsAppContactUrl(target.number, message);
@@ -155,7 +199,7 @@ export function whatsAppTargetLinks(phone: string) {
  * "Buka aplikasi" on WhatsApp's own page. Direct Web remains an explicit
  * alternative; we cannot verify a cross-origin or native chat actually opened.
  * Text and data are DOM properties, never HTML interpolation. */
-export function renderWhatsAppTarget(root: HTMLElement, target: NonNullable<ReturnType<typeof whatsAppTargetLinks>>, message?: string, close?: () => void) {
+export function renderWhatsAppTarget(root: HTMLElement, target: NonNullable<ReturnType<typeof whatsAppTargetLinks>>, message?: string, close?: () => void, notice?: string) {
   const doc = root.ownerDocument;
   const panel = doc.createElement('section');
   panel.style.cssText = 'display:grid;gap:12px;font:14px/1.5 system-ui,sans-serif;max-width:440px;margin:auto;color:#29231a';
@@ -170,6 +214,11 @@ export function renderWhatsAppTarget(root: HTMLElement, target: NonNullable<Retu
   hint.textContent = 'Untuk Desktop, pilih Buka aplikasi pada halaman resmi WhatsApp. Jika Web hanya membuka beranda, gunakan jalur resmi yang sama lalu pilih Gunakan WhatsApp Web bila tersedia. Pastikan nomor tujuan cocok. Pesan tidak dikirim otomatis.';
   hint.style.margin = '0';
   panel.append(heading,number,hint);
+  if (notice) {
+    const warning = doc.createElement('p');
+    warning.textContent = notice; warning.setAttribute('role','status'); warning.style.margin='0';
+    panel.appendChild(warning);
+  }
   const makeLink = (label: string, href: string, primary = false) => {
     const link = doc.createElement('a');
     link.textContent = label; link.href = href;
@@ -177,10 +226,29 @@ export function renderWhatsAppTarget(root: HTMLElement, target: NonNullable<Retu
     link.style.cssText = 'display:block;text-align:center;padding:11px;border-radius:9px;border:1px solid #168844;text-decoration:none;font-weight:600;' + (primary ? 'background:#116238;color:#fff' : 'background:#fff;color:#116238');
     panel.appendChild(link);
   };
-  makeLink('Buka WhatsApp Desktop (wa.me)',target.official,true);
-  makeLink('Buka chat di WhatsApp Web',target.web);
+
   const status = doc.createElement('p');
   status.setAttribute('role','status'); status.style.margin='0';
+  // Official confirmation/reminder flows keep explicit choice and manual copy
+  // after their existing authorization. Never send an official draft automatically.
+  if (getPwaRuntime()) {
+    const pwa = doc.createElement('button');
+    pwa.type='button'; pwa.textContent='Buka WhatsApp PWA';
+    pwa.style.cssText='padding:11px;border:1px solid #168844;border-radius:9px;background:#116238;color:#fff;font-weight:600;cursor:pointer';
+    pwa.addEventListener('click',async()=>{
+      pwa.disabled=true;
+      try {
+        const result=await requestWhatsAppPwa(target.number);
+        status.textContent=result==='focused'?'PWA diarahkan. Periksa nomor tujuan; salin pesan jika diperlukan.'
+          :result==='navigated'?'PWA diarahkan; pilih jendela secara manual.'
+          :result==='unconfirmed'?'Respons belum terkonfirmasi. Periksa PWA sebelum mencoba lagi.'
+          :'PWA belum tersedia atau jendela tidak tunggal. Gunakan jalur cadangan.';
+      } finally {pwa.disabled=false;}
+    });
+    panel.appendChild(pwa);
+  }
+  makeLink('Buka WhatsApp Desktop (wa.me)',target.official,true);
+  makeLink('Buka chat di WhatsApp Web',target.web);
   const copyButton = (label: string, field: HTMLInputElement | HTMLTextAreaElement) => {
     const button = doc.createElement('button');
     button.type='button'; button.textContent=label;
