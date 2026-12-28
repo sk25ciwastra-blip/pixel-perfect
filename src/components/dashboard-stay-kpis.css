@@ -250,7 +250,7 @@
 }
 
 /* Dashboard occupancy and guest distribution: shared black/gold framed tiles.
-   Keep four types in a single row, labels wrap instead of overflowing. */
+   Keep three types in a single row, labels wrap instead of overflowing. */
 .db-stay-kpis .db-occupancy-detail,
 .db-top-kpi-desktop .db-occupancy-card > .db-occupancy-detail {
   display: flex;
@@ -283,22 +283,22 @@
   justify-content: center;
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 86px;
+  --db-kpi-ring-size: 82px;
+  min-height: 98px;
   padding-block: 8px;
 }
 .db-occupancy-main { gap: 12px; }
 .db-occupancy-main .db-activity-total { margin: 0; font-size: 24px; white-space: nowrap; }
 .db-occupancy-capacity { font-size: 15px; font-weight: 400; color: var(--muted-foreground); }
 .db-occupancy-main .db-activity-caption { margin-top: 5px; color: var(--foreground); }
-.db-occupancy-main .db-occupancy-ring { width: 76px; height: 76px; }
+.db-occupancy-main .db-occupancy-ring { width: var(--db-kpi-ring-size); height: var(--db-kpi-ring-size); }
 .db-occupancy-main .db-occupancy-value { font-size: 16px; }
 .db-activity-main { flex-direction: column; text-align: center; }
 .db-stay-activity .db-activity-main .db-activity-total { margin: 0; font-size: 44px; }
 .db-stay-activity .db-activity-main .db-activity-caption { margin-top: 6px; }
 @media (max-width: 767px) {
-  .db-occupancy-main .db-occupancy-ring { width: 66px; height: 66px; }
   .db-stay-activity .db-activity-main .db-activity-total { font-size: 36px; }
-  .db-occupancy-main, .db-activity-main { min-height: 76px; }
+  .db-occupancy-main, .db-activity-main { --db-kpi-ring-size: 68px; min-height: 84px; }
 }
 .db-stay-kpis .db-kpi-tiles, .db-top-kpi-desktop .db-kpi-tiles {
   display: grid;
@@ -344,16 +344,25 @@
 }
 .db-stay-kpis .db-fnb-summary, .db-top-kpi-desktop .db-fnb-summary { padding:14px; gap:8px; }
 /* Season: compact typographic label at right, no indicator lamp. */
-.db-season-line { display:flex; align-items:center; justify-content:flex-end; min-height:20px; margin-top:5px; line-height:1; }
-.db-season-wordmark { display:inline-flex; align-items:center; color:var(--foreground); font-family:Impact,"Arial Narrow",sans-serif; font-size:16px; font-weight:800; letter-spacing:.025em; white-space:nowrap; }
-.db-season-wordmark > span { display:inline-block; color:#fff; padding:3px 4px; margin-left:1px; background:#b92636; transform:rotate(-4deg); border-radius:1px; }
-.db-season-line[data-season=weekday] .db-season-wordmark > span { background:#286747; }
+.db-season-line { display:flex; align-items:center; justify-content:flex-end; position:absolute; top:calc(50% - var(--db-kpi-ring-size) / 2); right:0; line-height:1; }
+.db-season-wordmark {
+  display:inline-flex; align-items:center; color:#fff; font-family:var(--font-sans,Arial,sans-serif);
+  font-size:17px; font-weight:900; letter-spacing:.04em; white-space:nowrap;
+  text-shadow:0 2px 3px #000,0 0 8px rgba(255,255,255,.2);
+}
+.db-season-wordmark > span {
+  display:inline-block; color:#fff; padding:3px 5px; margin-left:2px;
+  background:linear-gradient(155deg,#e5525b,#ad2030 65%,#831626);
+  transform:rotate(-3deg); border-radius:2px; text-shadow:0 1px 2px #6a0a15;
+  box-shadow:0 3px 7px #0009,inset 0 1px 0 #ffffff55,0 0 8px #b9263633;
+}
+.db-season-line[data-season=weekday] .db-season-wordmark > span { background:linear-gradient(155deg,#4b976c,#286747 65%,#1d4833); text-shadow:0 1px 2px #113b26; }
 .db-season-unavailable { font-size:10px; font-weight:600; color:var(--muted-foreground); }
-.db-transactions-main { flex-direction:row; gap:12px; text-align:left; min-height:86px; }
+.db-transactions-main { position:relative; flex-direction:row; justify-content:flex-start; gap:12px; text-align:left; padding-inline-start:8px; }
 .db-stay-activity .db-transactions-main .db-activity-total { font-size:24px; white-space:nowrap; }
 .db-transactions-main .db-activity-caption { color:var(--foreground); }
-.db-transactions-main .db-occupancy-ring { width:76px; height:76px; }
-.db-transactions-main .db-occupancy-value { font-size:15px; }
+.db-transactions-main .db-occupancy-ring { width:var(--db-kpi-ring-size); height:var(--db-kpi-ring-size); }
+.db-transactions-main .db-occupancy-value { font-size:16px; }
 .db-kpi-tiles > button {
   display:flex; flex-direction:column; justify-content:center; align-items:center;
   gap:6px; min-width:0; min-height:49px; padding:6px 3px; text-align:center;
@@ -371,6 +380,7 @@
 .db-kpi-tiles > button > b { font-size:17px; color:var(--gold-light); line-height:1.15; overflow-wrap:anywhere; }
 .db-occupancy-tiles > button > span { min-height:0; font-size:11px; font-weight:650; color:var(--gold-light); }
 .db-occupancy-tiles > button > b { font-size:19px; color:var(--foreground); }
+.db-activity-splits > button > b { color:var(--foreground); }
 .db-kpi-popup { width:calc(100% - 24px); max-height: min(85dvh,680px); overflow:auto; border-color:color-mix(in oklab,var(--gold) 45%,var(--border)); border-radius:14px; }
 .db-kpi-popup-scroll { overflow:auto; max-height:55dvh; border:1px solid var(--premium-line); border-radius:8px; }
 .db-kpi-popup table { width:100%; border-collapse:collapse; background:var(--premium-paper); color:var(--premium-ink); font-size:13px; text-align:left; }
@@ -380,13 +390,22 @@
 .db-kpi-popup td small { display:block; opacity:.7; }
 @media(max-width:767px) {
   .db-stay-kpis .db-kpi-heading h2 { font-size:12px; }
-  .db-transactions-main { gap:7px; }
-  .db-transactions-main .db-occupancy-ring { width:50px; height:50px; }
-  .db-transactions-main .db-occupancy-value { font-size:12px; }
+  .db-transactions-main { gap:6px; padding-inline-start:0; }
+  .db-transactions-main .db-occupancy-value { font-size:14px; }
+  .db-occupancy-main .db-occupancy-value { font-size:14px; }
+  .db-transactions-main .db-occupancy-count { padding-top:14px; }
+  .db-season-wordmark { font-size:12px; letter-spacing:.03em; }
+  .db-season-wordmark > span { padding:2px 3px; }
   .db-stay-activity .db-transactions-main .db-activity-total { font-size:18px; }
   .db-transactions-main .db-occupancy-capacity { font-size:12px; }
   .db-transactions-main .db-activity-caption { font-size:10px; }
   .db-kpi-tiles > button > span { flex-wrap:wrap; }
   .db-guest-kpi-popup table { min-width:600px; }
+}
+@media(max-width:400px) {
+  .db-occupancy-main, .db-activity-main { --db-kpi-ring-size: 60px; min-height: 76px; }
+  .db-transactions-main { gap:4px; }
+  .db-stay-activity .db-transactions-main .db-activity-total { font-size:16px; }
+  .db-season-wordmark { font-size:11px; }
 }
 @media(prefers-reduced-motion:reduce) { .db-kpi-tiles > button { transition:none!important; } .db-kpi-tiles > button:not(:disabled):active { transform:none; } }
