@@ -57,6 +57,7 @@ import { StayTimeProofActions } from "@/components/stay-time-proof-actions";
 import { checkoutTimeWindow } from "@/lib/checkout-time-policy";
 import { skalaGrafik, skalaAdaptif, posisiSkala, labelJuta, type ModeGrafik } from "@/lib/skala-grafik";
 import { DetailTransaksi } from "@/components/detail-transaksi";
+import { ReceiptDashboardButton } from "@/components/receipt-actions";
 import { TambahTamuAction } from "@/components/tambah-tamu-action";
 import { BookingRevisionDialog } from "@/components/booking-revision-dialog";
 import { StayActionsDialog } from "@/components/stay-actions-dialog";
@@ -772,7 +773,7 @@ function Ringkasan() {
         expenseId: null,
         jenis: "masuk" as const,
         judul: namaDepan(guest?.full_name),
-        detailAkhiran: guest?.phone ? guest.phone.replace(/\D/g, "").slice(-4) : "",
+        detailAkhiran: "",
         lokasi,
         catatan: "",
         operator: "",
@@ -1217,7 +1218,7 @@ function Ringkasan() {
                       <col className="w-[52px]" />
                       <col className="w-[52px]" />
                       <col className="w-[90px]" />
-                      <col className="w-[92px]" />
+                      <col className="w-[164px]" />
                     </colgroup>
         <thead className="bg-navy-deep text-[11px] [&_th]:normal-case [&_th]:tracking-normal [&_th]:text-foreground [&_th]:font-bold">
                       <tr className="border-b border-gold/20">
@@ -1247,7 +1248,7 @@ function Ringkasan() {
                       <col className="w-[52px]" />
                       <col className="w-[52px]" />
                       <col className="w-[90px]" />
-                      <col className="w-[92px]" />
+                      <col className="w-[164px]" />
                     </colgroup>
         <thead className="sr-only">
                       <tr className="border-b border-gold/20">
@@ -1418,6 +1419,9 @@ function Ringkasan() {
                                     kelas="text-bahaya-foreground"
                                     onClick={() => { if (item) void checkOut(item.id); }}
                                   ><LogOut className="h-4 w-4" /></IkonAksi>
+                                  <ReceiptDashboardButton key={item?.id ?? room.id} transactionNumber={item?.transaction_number ?? ""}
+                                    disabled={!item || !masuk || !checkoutRoleAllowed || training.is_training || isCheckoutTraining || !["NONE", "PASSED"].includes(training.status) || Boolean(item.demo_archived_at)}
+                                    onStatus={message => setDashboardMessage(message ? `${item?.transaction_number ?? ""}: ${message}` : "")} />
                                   {!terisi && booking && posisiKode === "owner" && sisa?.status === "expired" ? <IkonAksi
                                     label="Owner: Koreksi Booking yang sudah benar-benar Check-out"
                                     kelas="text-gold-krem"

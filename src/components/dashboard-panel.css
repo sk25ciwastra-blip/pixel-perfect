@@ -299,7 +299,7 @@
   font-weight: 650;
   letter-spacing: 0;
 }
-/* Keep NADIRA · 8691 identical in ink color to the Waktu clock, even
+/* Keep guest names identical in ink color to the Waktu clock, even
    when the surrounding satin-table cell styles change. */
 .db-panel-operasional .db-activity-table .db-activity-grid :is(.db-activity-name, .db-activity-time) {
   color: var(--premium-ink);
@@ -439,11 +439,11 @@
   overflow-y: hidden;
 }
 .db-room-status-table-inner {
-  min-width: 768px;
+  min-width: 840px;
   min-height: 0;
 }
 @media (min-width: 1280px) {
-  .db-room-status-table-inner { min-width: 650px; }
+  .db-room-status-table-inner { min-width: 840px; }
 }
 /* Fixed headers and the scrollable bodies reserve identical vertical
    scrollbar gutters so all column dividers remain aligned. */
@@ -574,8 +574,8 @@
     scroll-behavior: smooth;
   }
   .db-panel-operasional .db-room-status-table-inner {
-    width: 840px;
-    min-width: 840px;
+    width: 912px;
+    min-width: 912px;
     max-width: none;
     flex-shrink: 0;
   }
@@ -647,19 +647,19 @@
   vertical-align: middle;
 }
 
-/* Desktop: reserve room for four compact action icons by giving some of
- * Nama Tamu's width to Aksi. On small screens the table scrolls horizontally. */
+/* Desktop: reserve five action icons plus the conditional Owner correction.
+ * Keep header/body aligned and scroll instead of clipping actions. */
 @media (min-width: 1024px) {
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(1) { width: 4%; }  /* AVS */
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(2) { width: 9%; }  /* Tipe */
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(3) { width: 6%; }  /* No. */
-  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(4) { width: 17%; } /* Nama Tamu: hover shows full name */
+  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(4) { width: 13%; } /* Nama Tamu: hover shows full name */
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(5) { width: 17%; } /* ID Transaksi */
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(6) { width: 7%; }  /* Paket */
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(7) { width: 7%; }  /* CI */
   .db-room-status-table .db-room-status-grid colgroup > col:nth-child(8) { width: 7%; }  /* CO */
-  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(9) { width: 12%; } /* Timer */
-  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(10) { width: 14%; } /* Three reserved action slots */
+  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(9) { width: 10%; } /* Timer */
+  .db-room-status-table .db-room-status-grid colgroup > col:nth-child(10) { width: 164px; } /* Five action slots + conditional Owner correction */
 }
 .db-room-status-table .db-room-trx-link {
   white-space: nowrap;

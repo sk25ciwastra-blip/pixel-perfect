@@ -46,7 +46,9 @@ assert.ok(view.includes('roomAvsPresentation(Boolean(terisi), terisi ? item?.end
 assert.ok(view.includes('!checkoutRoleAllowed') && view.includes('room.status !== "ready"'), 'Booking Check-in access and HK gates unchanged');
 assert.ok(row.includes('onClick={() => { if (!terisi && booking && !bookingCheckInReason) setBookingCheckInId(booking.id); }}'), 'Booking Check-in opens secured local modal');
 assert.ok(row.includes('openWhatsApp(guest.phone'), 'WhatsApp action preserved');
-assert.equal((cells[9].match(/<IkonAksi\b/g)||[]).length,5,'Four persistent slots and conditional Owner correction');
+assert.equal((cells[9].match(/<IkonAksi\b/g)||[]).length,5,'Four original persistent slots and conditional Owner correction');
+assert.equal((cells[9].match(/<ReceiptDashboardButton\b/g)||[]).length,1,'Fifth persistent action slot');
+assert.ok(row.includes('transactionNumber={item?.transaction_number ?? ""}') && row.includes('!item || !masuk || !checkoutRoleAllowed'), 'Print uses selected row, with authorization and inactive row guards');
 assert.ok(row.includes('disabled={!stayActionAllowed}') && row.includes('if (item) setStayActionId(item.id)'), 'Combined action is guarded and uses actual transaction');
 assert.ok(row.includes('disabled={!phoneValid}') && row.includes('disabled={Boolean(terisi) || !booking || Boolean(bookingCheckInReason)}'), 'Unavailable actions remain visible and disabled');
 assert.ok(row.indexOf('setStayActionId(item.id)') < row.indexOf('openWhatsApp(guest.phone') && row.indexOf('openWhatsApp(guest.phone') < row.indexOf('void checkOut(item.id)'), 'Combined action, WhatsApp, checkout order');
@@ -57,16 +59,16 @@ assert.ok(guestAction.includes('compactTrigger') &&
   'Compact button retains accessible transaction-specific name');
 assert.ok(guestAction.includes('createPortal(<div') &&
   guestAction.includes('document.body)'), 'Popup remains visible beyond scrollable room table');
-assert.equal(table.split('w-[92px]').length - 1, 1,
-  'Fixed header reserves action width for three buttons');
-assert.equal(bodyTable.split('w-[92px]').length - 1, 1,
+assert.equal(table.split('w-[164px]').length - 1, 1,
+  'Fixed header reserves all action slots');
+assert.equal(bodyTable.split('w-[164px]').length - 1, 1,
   'Scrollable body colgroup matches fixed header');
-assert.ok(css.includes('nth-child(4) { width: 17%; }') &&
-  css.includes('nth-child(10) { width: 14%; }'),
-  'Desktop shares guest name space with three-action column');
+assert.ok(css.includes('nth-child(4) { width: 13%; }') &&
+  css.includes('nth-child(10) { width: 164px; }'),
+  'Desktop reserves width for six possible actions');
 assert.ok(css.includes('.db-room-status-table .db-room-actions') &&
   css.includes('width: 24px;') && css.includes('flex-wrap: nowrap;'),
-  'Three icons stay compact, on one line with horizontal overflow fallback');
+  'Icons stay compact, on one line with horizontal overflow fallback');
 
 assert.ok(row.includes('onClick={() => { if (item) void checkOut(item.id); }}'), 'Checkout action preserved');
 assert.ok(view.includes('db-room-status-table mx-4 mb-4 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-auto overflow-y-hidden') && view.includes('db-room-table-scroll min-h-0 flex-1 overflow-y-auto'), 'Table scroll and fixed panel preserved');

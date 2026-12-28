@@ -273,6 +273,53 @@ test('single payment print button retries same request or explicitly confirms a 
   assert.equal(calls.filter(c=>c[0]==='copy').length,4);
   assert.deepEqual(calls.slice(-3),Array.from({length:3},()=>['copy',paymentId,true]));
 });
+test('Dashboard print uses exactly the selected transaction, ignores disabled or repeated clicks, reports status', async () => {
+  const id=randomUUID(), lookedUp=[], printed=[], statuses=[];
+  const jsx=(type,props)=>({type,props});
+  const Button=()=>{};
+  const components=load('src/components/receipt-actions.tsx',{
+    react:{useState:v=>[v,()=>{}],useRef:v=>({current:v})},
+    'react/jsx-runtime':{jsx,jsxs:jsx},
+    'lucide-react':{Printer:()=>{}},
+    '@/components/ui/button':{Button},
+    '@/components/premium-confirmation':{usePremiumConfirmation:()=>async()=>null},
+    '@/lib/feature-flags':{featureFlags:{receipt58mm:true}},
+    '@/lib/receipt-print':{receiptPaymentIds:async number=>{lookedUp.push(number);return [id];}},
+    '@/lib/pos58-official-download':{
+      hasPos58PhysicalRequests:async()=>false,selectPos58Inbox:async()=>({}),
+      openPos58OfficialPrint:async ids=>printed.push(ids),
+    },
+  },{__env:{VITE_POS58_OFFICIAL_PHYSICAL_ENABLED:'true'}});
+  const buttonFor=disabled=>{
+    const e=components.ReceiptDashboardButton({transactionNumber:'BTRDTRX-FIXTURE',disabled,onStatus:s=>statuses.push(s)});
+    return e.type(e.props).props.children;
+  };
+  const disabled=buttonFor(true);
+  assert.equal(disabled.props.disabled,true);
+  disabled.props.onClick();
+  assert.equal(lookedUp.length,0);
+  const enabled=buttonFor(false);
+  assert.equal(enabled.props['aria-label'],'Cetak Struk');
+  enabled.props.onClick();enabled.props.onClick();
+  await new Promise(setImmediate);
+  assert.deepEqual(lookedUp,['BTRDTRX-FIXTURE']);
+  assert.deepEqual(printed,[[id]]);
+  assert.match(statuses.at(-1),/Periksa Pendamping POS58/);
+});
+
+test('Walk-in receipt room cell is presentation-only; Booking and additional charges retain time fields',()=>{
+  const companion=fs.readFileSync(path.join(__dirname,'../scripts/pos58-print-companion.ps1'),'utf8');
+  const renderer=fs.readFileSync(path.join(__dirname,'../scripts/pos58-gdi-demo.ps1'),'utf8');
+  const browser=fs.readFileSync(path.join(__dirname,'../src/lib/receipt-print.ts'),'utf8');
+  assert.ok(companion.includes("$walkInRoom=$data.transaction_type -ceq 'WALK_IN' -and -not $charge"));
+  assert.ok(companion.includes("if($walkInRoom){$firstLabel='No. Kamar';$firstValue=Master-Display $data.room}"));
+  assert.ok(companion.includes("$secondValue=if($charge -ceq 'extend'"));
+  assert.ok(renderer.includes('bool roomCell=!fnb && label1=="No. Kamar"'));
+  assert.ok(renderer.includes('Font leftFont=roomCell && r==2?amount:f;'));
+  assert.ok(browser.includes("const walkInRoom=s.transaction_type==='WALK_IN'&&!charge;"));
+  assert.ok(browser.includes("let times=(walkInRoom?roomCell:time('Check-in',ci))+time('Check-out',co)"));
+});
+
 test('Windows accepts a physical package only with its distinct pinned key, without printing', {
   skip: process.platform !== 'win32',
 }, () => {

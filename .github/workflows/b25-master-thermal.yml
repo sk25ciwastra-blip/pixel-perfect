@@ -100,6 +100,18 @@ jobs:
               $d.charge_details=[pscustomobject]@{kind='overtime';event_amount=50000;deadline_before='2026-12-17T11:40:00+07:00';hours_billed=1;hourly_rate=50000}
             }
             $lines=@(Get-MasterReceiptLines $d)
+            if($title -eq 'CHECK-IN'){
+              $roomTime=(@('D','No. Kamar','04','Check-out','Kamis, 17/12/2026 16.04 WIB') -join [char]9)
+              if($lines -cnotcontains $roomTime -or $lines -ccontains (Master-Row 'No. Kamar' '04')){throw 'Walk-in room cell incorrect or duplicated'}
+              $physicalPath=Join-Path (Resolve-Path artifacts).Path 'PHYSICAL-CHECK-IN.png'
+              [Pos58GdiDemo]::RenderMasterPhysicalLayoutImage($logo,$physicalPath,$lines,'')
+              $physical=[Drawing.Bitmap]::new($physicalPath)
+              try{if($physical.Width -ne 352){throw 'Walk-in physical width changed'}}finally{$physical.Dispose()}
+            }
+            if($title -like '*BOOKING*'){
+              $bookingTime=(@('D','Check-in','Kamis, 17/12/2026 12.04 WIB','Check-out','Kamis, 17/12/2026 16.04 WIB') -join [char]9)
+              if($lines -cnotcontains $bookingTime -or $lines -cnotcontains (Master-Row 'No. Kamar' '04')){throw 'Booking room and time fields changed'}
+            }
             if($title -eq 'OVERTIME'){
               $expectedTime=(@('D','Check-out','Kamis, 17/12/2026 11.40 WIB','Overtime','Kamis, 17/12/2026 12.04 WIB') -join [char]9)
               if($lines -cnotcontains $expectedTime){throw 'Overtime time labels or timestamps changed'}
