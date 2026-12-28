@@ -73,7 +73,7 @@ import { roomOvertimeIndicator } from "@/lib/room-overtime";
 import { roomAvsPresentation } from "@/lib/room-avs-presentation";
 import { bookingDalamPantauanStatusKamar, buatBarisPantauanStatusKamar, urutkanBarisStatusKamar } from "@/lib/dashboard-booking-window";
 import { formatTimerKamar, tanggalRingkasKamarWib, labelCheckoutKamar, tanggalWaktuKamarWib } from "@/lib/room-status-time";
-import { countNewStaysToday, stayActivityTotals, wibDayBounds } from "@/lib/dashboard-stay-activity";
+import { countNewStaysToday, stayActivityTotals, wibDayBounds, countGuestVisitsToday, unoccupiedRoomsByType, occupancyTypeLabels, type GuestStay } from "@/lib/dashboard-stay-activity";
 import { jenisPembayaranAktivitas } from "@/lib/dashboard-activity-type";
 import { PopupPerluTindakan } from "@/components/popup-perlu-tindakan";
 import { DashboardBookingCheckIn } from "@/components/dashboard-booking-checkin";
@@ -298,6 +298,38 @@ function Ringkasan() {
       const totals = stayActivityTotals(row.new_stays!, row.extend_events!);
       if (totals.total !== row.total) throw new Error('Total aktivitas tidak konsisten');
       return totals;
+    },
+    refetchInterval: 20_000,
+  });
+
+  // Same authenticated transaction RLS as the guest history page. Read only
+  // the fields needed for demographics, not the financial or personal details.
+  // Stable pages avoid classifying a returning guest as new at the API row cap.
+  const guestVisitsToday = useQuery({
+    queryKey: ['dashboard-guest-visits', hariAktivitas.key, peran, posisiKode, nama],
+    enabled: masuk && canReadFullActivity && !training.is_training,
+    queryFn: async ({ signal }) => {
+      const rows: GuestStay[] = [];
+      let expectedCount: number | null = null;
+      for (let offset = 0; ; offset += 500) {
+        const { data, error, count } = await supabase.from('transactions')
+          .select('id,guest_id,started_at,status,demo_archived_at', { count: 'exact' })
+          .is('demo_archived_at', null)
+          .in('status', ['check_in', 'check_out'])
+          .lt('started_at', hariAktivitas.endIso)
+          .order('id', { ascending: true })
+          .range(offset, offset + 499)
+          .abortSignal(signal);
+        if (error) throw error;
+        if (count === null || (expectedCount !== null && expectedCount !== count))
+          throw new Error('Riwayat kunjungan berubah saat dibaca');
+        expectedCount = count;
+        rows.push(...(data ?? []));
+        if ((data?.length ?? 0) < 500) break;
+      }
+      if (rows.length !== expectedCount || new Set(rows.map(row => row.id)).size !== rows.length)
+        throw new Error('Riwayat kunjungan belum lengkap');
+      return countGuestVisitsToday(rows, hariAktivitas);
     },
     refetchInterval: 20_000,
   });
@@ -818,6 +850,11 @@ function Ringkasan() {
   const activityReadState = readPresentation([payments, transactions, guests,
     ...(canReadDashboardExpenses ? [financeExpenses] : [])]);
   const roomReadCaption = roomReadState === 'error' ? 'Kamar belum dapat dimuat.' : 'Memuat kamar…';
+  const jenisTamu = !training.is_training && guestVisitsToday.isSuccess && statistikAktivitas
+    && guestVisitsToday.data.newGuests + guestVisitsToday.data.returningGuests === statistikAktivitas.newStays
+    ? guestVisitsToday.data : null;
+  const kamarKosongPerTipe = roomReadState === 'ready' && !roomTypes.loading && !roomTypes.error
+    ? unoccupiedRoomsByType(kamarAktif, roomTypes.rows) : null;
   const statistik: Kpi[] = canQuote ? [
     {
       label: "Kamar Terisi",
@@ -970,15 +1007,36 @@ function Ringkasan() {
                 </div>
                 <article className="db-stay-activity panel-mewah" aria-label="Aktivitas sewa hari ini">
                   <header><BarChart3 aria-hidden="true" /><h2>Aktivitas Sewa Hari Ini</h2></header>
-                  <strong className="db-activity-total tabular-nums">{statistikAktivitas?.total ?? '—'}</strong>
-                  <p className="db-activity-caption">{keteranganAktivitas}</p>
-                  <div className="db-activity-splits">
-                    <div><span>Sewa Baru</span><b className="tabular-nums">{statistikAktivitas?.newStays ?? '—'}</b></div>
-                    <div><span>Extend</span><b className="tabular-nums">{statistikAktivitas?.extendEvents ?? '—'}</b></div>
+                  <div className="db-activity-main">
+                    <strong className="db-activity-total tabular-nums">{statistikAktivitas?.total ?? '—'}</strong>
+                    <p className="db-activity-caption">{keteranganAktivitas}</p>
+                  </div>
+                  <div className="db-activity-splits db-kpi-tiles" aria-label="Kunjungan tamu menurut riwayat check-in">
+                    <div><b className="tabular-nums">{jenisTamu?.newGuests ?? '—'}</b><span>Tamu Baru</span></div>
+                    <div><b className="tabular-nums">{jenisTamu?.returningGuests ?? '—'}</b><span>Tamu Lama</span></div>
                   </div>
                 </article>
                 <div className="db-occupancy-card">
-                  <KartuKpi item={statistik[0]!} />
+                  <article className="db-occupancy-detail panel-mewah" aria-label="Kamar terisi">
+                    <header><BedDouble aria-hidden="true" /><h2>Kamar Terisi</h2></header>
+                    <div className="db-occupancy-main">
+                      {roomReadState === 'ready' && <OccupancyRing percentage={persenTerisi} />}
+                      <div className="db-occupancy-count">
+                        <strong className="db-activity-total tabular-nums">
+                          {roomReadState === 'ready' ? jumlahTerisi : '—'}
+                          {roomReadState === 'ready' && <span className="db-occupancy-capacity"> / {kamarAktif.length}</span>}
+                        </strong>
+                        <p className="db-activity-caption">{roomReadState === 'ready' ? 'Jumlah kamar' : roomReadCaption}</p>
+                      </div>
+                    </div>
+                    <p className="mb-1 text-[10px] leading-tight text-gold-light">Tidak terisi</p>
+                    <div className="db-occupancy-tiles db-kpi-tiles" aria-label="Kamar tidak terisi menurut tipe (bukan jaminan siap disewa)" title="Kamar tidak terisi menurut tipe, termasuk yang belum siap disewa">
+                      {occupancyTypeLabels.map((label, index) => <div key={label}>
+                        <b className="tabular-nums">{kamarKosongPerTipe?.[index]?.count ?? '—'}</b>
+                        <span>{label}</span>
+                      </div>)}
+                    </div>
+                  </article>
                 </div>
               </div>
             ) : (
@@ -1692,6 +1750,18 @@ const warnaVarian: Record<Kpi["varian"], string> = {
   merah: "text-bahaya-foreground",
   amber: "text-perlu-foreground",
 };
+
+function OccupancyRing({ percentage }: { percentage: number }) {
+  const circumference = 2 * Math.PI * 25;
+  const color = percentage >= 80 ? "#ef5559" : percentage >= 40 ? "#40a8f5" : "#35c77b";
+  return <div className="db-occupancy-ring relative shrink-0" aria-label={`${percentage}% kamar terisi`}>
+    <svg viewBox="0 0 60 60" className="size-full -rotate-90" aria-hidden="true">
+      <circle cx="30" cy="30" r="25" fill="oklch(0.16 0.006 80)" stroke="var(--secondary)" strokeWidth="5" />
+      {percentage > 0 && <circle cx="30" cy="30" r="25" fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${percentage / 100 * circumference} ${circumference}`} />}
+    </svg>
+    <span className="db-occupancy-value absolute inset-0 grid place-items-center font-bold tabular-nums text-foreground">{percentage}%</span>
+  </div>;
+}
 
 function KartuKpi({ item }: { item: Kpi }) {
   const Ikon = item.ikon;

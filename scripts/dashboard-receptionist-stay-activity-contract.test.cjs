@@ -39,10 +39,14 @@ assert.ok(dashboard.includes("rpc('read_dashboard_stay_activity_today', {})") &&
 assert.ok(dashboard.includes("row.date_wib !== hariAktivitas.key") &&
   dashboard.includes('stayActivityTotals(row.new_stays!, row.extend_events!)'),
   'Frontend validates the WIB day and both counts');
-assert.ok(dashboard.includes('statistikAktivitas?.newStays') &&
-  dashboard.includes('statistikAktivitas?.extendEvents') &&
-  dashboard.includes('statistikAktivitas?.total'),
-  'All three summary numbers display to the receptionist');
+assert.ok(dashboard.includes('statistikAktivitas?.total') &&
+  dashboard.includes('jenisTamu?.newGuests') &&
+  dashboard.includes('jenisTamu?.returningGuests') &&
+  dashboard.includes('<span>Tamu Baru</span>') && dashboard.includes('<span>Tamu Lama</span>'),
+  'Owner-approved panel shows unchanged total and new/returning guest tiles');
+assert.ok(dashboard.includes('guestVisitsToday.data.newGuests + guestVisitsToday.data.returningGuests === statistikAktivitas.newStays') &&
+  dashboard.includes('enabled: masuk && canReadFullActivity && !training.is_training'),
+  'Guest statistics use authorized existing reads and reconcile with the authoritative daily check-in count');
 assert.ok(!dashboard.includes('Ringkasan lengkap khusus Owner / Supervisor'),
   'No misleading Owner-only text on receptionist panel');
 assert.ok(dashboard.includes('enabled: canReadFullActivity && !isReceptionistActivity'),

@@ -6,7 +6,7 @@ const css=readFileSync('src/components/dashboard-panel.css','utf8');
 assert.ok(dashboard.includes('db-room-transactions-row mt-5 grid'), 'Room and recent activity share the same grid');
 assert.ok(dashboard.includes('db-room-status-panel flex min-w-0 flex-col overflow-hidden'), 'Room panel is a flex column with clipped outer overflow');
 assert.ok(dashboard.includes('db-recent-transactions-panel flex min-h-0 min-w-0 flex-col overflow-hidden'), 'Recent activity is same grid row');
-assert.ok(dashboard.includes('db-room-status-table mx-4 mb-0 min-h-0'), 'Room table can shrink before scrolling');
+assert.ok(dashboard.includes('db-room-status-table mx-4 mb-4 min-h-0'), 'Room table can shrink before scrolling');
 assert.ok(dashboard.includes('aria-label="Indikator status kamar"'), 'Keep indicators outside scrollable table');
 assert.ok(dashboard.includes('db-room-table-head shrink-0 overflow-hidden'), 'Room header is fixed above rows');
 assert.ok(dashboard.includes('db-room-table-scroll min-h-0 flex-1 overflow-y-auto'), 'Room scrollbar starts below header');
@@ -53,10 +53,10 @@ assert.ok(css.includes('.db-room-status-table-inner {\n  min-width: 768px;'),
   'Status Kamar keeps its horizontal overflow width on phones');
 assert.ok(css.includes('.db-panel-operasional .db-activity-table-inner { min-width: 440px; }'),
   'Aktivitas Terbaru keeps its horizontal overflow width on phones');
-assert.ok(dashboard.includes('db-room-status-table mx-4 mb-0') &&
+assert.ok(dashboard.includes('db-room-status-table mx-4 mb-4') &&
   dashboard.includes('role="region" tabIndex={0} aria-label="Daftar kamar terisi dan booking hari ini, dapat digeser kiri dan kanan"'),
   'Room table horizontal frame remains keyboard accessible');
-assert.ok(dashboard.includes('db-activity-table mx-4 mb-0') &&
+assert.ok(dashboard.includes('db-activity-table mx-4 mb-4') &&
   dashboard.includes('role="region" tabIndex={0} aria-label="Daftar aktivitas terbaru, dapat digeser kiri dan kanan"'),
   'Activity table horizontal frame remains keyboard accessible');
 assert.ok(css.includes('.db-room-status-panel,\n  .db-recent-transactions-panel {'),
