@@ -78,3 +78,12 @@ assert.match(route,/roomSlotType === "Superior" && <td>\{slot.roomType\}/);
 assert.match(css,/\.db-season-line\s*\{[^}]*justify-content:flex-end/);
 assert.match(route,/className="db-season-wordmark">WEEK/);
 console.log('Three grouped room tiles, subtype detail and season wordmark: PASS');
+
+assert.match(route,/className="db-activity-main db-transactions-main">\s*<div className="db-season-line"/);
+assert.match(css,/\.db-transactions-main\s*\{[^}]*justify-content:flex-start/);
+assert.match(css,/\.db-season-line\s*\{[^}]*position:absolute/);
+assert.match(css,/\.db-occupancy-main \.db-occupancy-ring\s*\{\s*width: var\(--db-kpi-ring-size\); height: var\(--db-kpi-ring-size\)/);
+assert.match(css,/\.db-transactions-main \.db-occupancy-ring\s*\{\s*width:var\(--db-kpi-ring-size\); height:var\(--db-kpi-ring-size\)/);
+assert.match(css,/\.db-activity-splits > button > b\s*\{ color:var\(--foreground\)/);
+assert.match(css,/\.db-season-wordmark\s*\{[^}]*text-shadow:/);
+console.log('Matched ring dimensions, left alignment, inline season and guest color: PASS');
