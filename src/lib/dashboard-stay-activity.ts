@@ -46,12 +46,12 @@ export function stayActivityTotals(newStays: number, extendEvents: number) {
  * A subsequent stay (including another check-in on the same WIB day) is returning.
  */
 export type GuestStay = DailyStay & { guest_id: string; status: string };
-export function countGuestVisitsToday(rows: readonly GuestStay[], bounds: { startIso: string; endIso: string }) {
+export function classifyGuestVisitsToday<T extends GuestStay>(rows: readonly T[], bounds: { startIso: string; endIso: string }) {
   const first = Date.parse(bounds.startIso);
   const after = Date.parse(bounds.endIso);
   const seen = new Set<string>();
   const guests = new Set<string>();
-  let newGuests = 0, returningGuests = 0;
+  const newVisits: T[] = [], returningVisits: T[] = [];
   const ordered = rows.filter(row => row.id && row.guest_id && row.started_at && !row.demo_archived_at
     && (row.status === 'check_in' || row.status === 'check_out')
     && Number.isFinite(Date.parse(row.started_at)) && Date.parse(row.started_at) < after)
@@ -60,12 +60,17 @@ export function countGuestVisitsToday(rows: readonly GuestStay[], bounds: { star
     if (seen.has(row.id)) continue;
     seen.add(row.id);
     if (Date.parse(row.started_at!) >= first) {
-      if (guests.has(row.guest_id)) returningGuests++;
-      else newGuests++;
+      if (guests.has(row.guest_id)) returningVisits.push(row);
+      else newVisits.push(row);
     }
     guests.add(row.guest_id);
   }
-  return { newGuests, returningGuests };
+  return { newVisits, returningVisits };
+}
+
+export function countGuestVisitsToday(rows: readonly GuestStay[], bounds: { startIso: string; endIso: string }) {
+  const result = classifyGuestVisitsToday(rows, bounds);
+  return { newGuests: result.newVisits.length, returningGuests: result.returningVisits.length };
 }
 
 export const occupancyTypeLabels = ['Standard', 'Superior A', 'Superior B', 'Deluxe'] as const;
@@ -83,4 +88,47 @@ export function unoccupiedRoomsByType(
     group.count++;
   }
   return result;
+}
+
+/** Advisory only: room must be ready and the active schedule must be complete.
+ * A late booking, malformed window or an unresolved check-in blocks the room.
+ * No next booking is represented by null, not an invented cutoff. */
+export type DashboardRoomSlot = { roomNumber: string; id: string; nextAt: number | null };
+export function dashboardRoomSlots(
+  rooms: readonly { id: string; room_number: string; active: boolean; status: string; room_type_id: string }[],
+  types: readonly { id: string; name: string }[],
+  blocks: readonly { room_id: string; status: string; scheduled_check_in: string | null; scheduled_check_out: string | null; demo_archived_at?: string | null }[],
+  now: number, complete: boolean,
+) {
+  if (!complete || !Number.isFinite(now)) return null;
+  const groups = occupancyTypeLabels.map(label => ({ label, slots: [] as DashboardRoomSlot[] }));
+  const names = new Map(types.map(t => [t.id, t.name.trim().replace(/\s+/g,' ').toLowerCase()]));
+  for (const room of rooms) {
+    if (!room.active || room.status !== 'ready') continue;
+    const group = groups.find(g => g.label.toLowerCase() === names.get(room.room_type_id));
+    if (!group) continue;
+    let next = Infinity, blocked = false;
+    for (const block of blocks) {
+      if (block.room_id !== room.id || block.demo_archived_at) continue;
+      if (block.status === 'check_in') { blocked = true; break; }
+      if (block.status !== 'booking') continue;
+      const start = Date.parse(block.scheduled_check_in ?? '');
+      const end = Date.parse(block.scheduled_check_out ?? '');
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || start <= now) {
+        blocked = true; break;
+      }
+      next = Math.min(next, start);
+    }
+    if (blocked || next - now < 60_000) continue;
+    group.slots.push({ id: room.id, roomNumber: room.room_number, nextAt: Number.isFinite(next) ? next : null });
+  }
+  for (const group of groups) group.slots.sort((a,b) => a.roomNumber.localeCompare(b.roomNumber,'id',{numeric:true}));
+  return groups;
+}
+
+export function dailyTransactionProgress(mode: 'weekday' | 'weekend' | null, walkIn: number | null, booking: number | null, extend: number | null) {
+  const target = mode === 'weekday' ? 20 : mode === 'weekend' ? 30 : null;
+  const actual = [walkIn,booking,extend].every(n => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0)
+    ? walkIn! + booking! + extend! : null;
+  return { target, actual, percentage: target !== null && actual !== null ? Math.round(actual / target * 100) : null };
 }
