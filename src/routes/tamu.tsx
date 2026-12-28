@@ -273,7 +273,7 @@ function HalamanTamu() {
               <div className="ct-tamu">
                 <span className="ct-avatar" aria-hidden="true"><UserRound /></span>
                 <div className="ct-identitas">
-                  <h3>{detail.full_name.toUpperCase()} · {empatDigitWA(detail.phone)}</h3>
+                  <h3>{detail.full_name.toUpperCase()}</h3>
                   <p className="ct-telepon"><IkonWhatsApp className="size-4" />{detail.phone}</p>
                 </div>
                 <div className="ct-ringkasan">
@@ -337,7 +337,7 @@ function HalamanTamu() {
               <div className="dt-tamu">
                 <span className="dt-avatar"><UserRound aria-hidden="true" /></span>
                 <div className="dt-identitas">
-                  <h3>{detail.full_name.toUpperCase()} · {empatDigitWA(detail.phone)}</h3>
+                  <h3>{detail.full_name.toUpperCase()}</h3>
                   <button type="button" className="dt-telepon" disabled={readOnly || !whatsAppReservationRecipient(detail.phone)} onClick={() => openWhatsApp(detail.phone)} aria-label={`Hubungi ${detail.full_name} melalui WhatsApp`} title="Buka WhatsApp tamu"><IkonWhatsApp className="size-[19px]" />{detail.phone}</button>
                   <span className="dt-pill-status" title="Dihitung dari Booking dan Check-in/Check-out yang tercatat">{transactions.loading ? 'Memuat status…' : transactions.error ? 'Status belum dapat dimuat' : statusTamu}</span>
                 </div>
