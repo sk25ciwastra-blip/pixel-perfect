@@ -30,6 +30,9 @@ import {
   ChevronLeft,
   Receipt,
   BarChart3,
+  Activity,
+  UserPlus,
+  Users,
   Target,
   Flag,
   Search,
@@ -73,7 +76,7 @@ import { roomOvertimeIndicator } from "@/lib/room-overtime";
 import { roomAvsPresentation } from "@/lib/room-avs-presentation";
 import { bookingDalamPantauanStatusKamar, buatBarisPantauanStatusKamar, urutkanBarisStatusKamar } from "@/lib/dashboard-booking-window";
 import { formatTimerKamar, tanggalRingkasKamarWib, labelCheckoutKamar, tanggalWaktuKamarWib } from "@/lib/room-status-time";
-import { countNewStaysToday, stayActivityTotals, wibDayBounds, countGuestVisitsToday, unoccupiedRoomsByType, occupancyTypeLabels, type GuestStay } from "@/lib/dashboard-stay-activity";
+import { countNewStaysToday, stayActivityTotals, wibDayBounds, classifyGuestVisitsToday, dashboardRoomSlots, dailyTransactionProgress, occupancyTypeLabels, type GuestStay } from "@/lib/dashboard-stay-activity";
 import { jenisPembayaranAktivitas } from "@/lib/dashboard-activity-type";
 import { PopupPerluTindakan } from "@/components/popup-perlu-tindakan";
 import { DashboardBookingCheckIn } from "@/components/dashboard-booking-checkin";
@@ -257,9 +260,42 @@ function Ringkasan() {
   const transaksi = transactions.rows;
 
   const [sekarang, setSekarang] = useState(() => Date.now());
+  const [roomSlotType, setRoomSlotType] = useState<string | null>(null);
+  const [guestVisitKind, setGuestVisitKind] = useState<"new" | "returning" | null>(null);
   // Every extend is one persisted finance_charge_events row, even if the same
   // room was extended repeatedly. RLS only exposes full totals to Owner/Supervisor.
   const hariAktivitas = wibDayBounds(sekarang);
+  const dashboardKpiEnabled = masuk && canReadFullActivity && !training.is_training;
+  const seasonToday = useQuery({
+    queryKey: ['dashboard-season', hariAktivitas.key, posisiKode],
+    enabled: dashboardKpiEnabled,
+    queryFn: async () => {
+      const { data, error } = await rpc('get_operational_day_mode', { _calendar_date: hariAktivitas.key });
+      if (error || (data !== 'weekday' && data !== 'weekend')) throw new Error('Season belum terverifikasi');
+      return data as 'weekday' | 'weekend';
+    },
+    refetchInterval: 20_000,
+  });
+  const dailyTransactionCounts = useQuery({
+    queryKey: ['dashboard-transaction-counts', hariAktivitas.key, peran, posisiKode, nama],
+    enabled: dashboardKpiEnabled,
+    queryFn: async ({signal}) => {
+      const [walkIn, booking] = await Promise.all([
+        supabase.from('transactions').select('id', {count:'exact',head:true})
+          .is('demo_archived_at',null).is('scheduled_check_in',null)
+          .in('status',['check_in','check_out'])
+          .gte('started_at',hariAktivitas.startIso).lt('started_at',hariAktivitas.endIso).abortSignal(signal),
+        supabase.from('transactions').select('id', {count:'exact',head:true})
+          .is('demo_archived_at',null).not('scheduled_check_in','is',null)
+          .in('status',['booking','check_in','check_out'])
+          .gte('created_at',hariAktivitas.startIso).lt('created_at',hariAktivitas.endIso).abortSignal(signal),
+      ]);
+      if (walkIn.error || booking.error || walkIn.count === null || booking.count === null)
+        throw new Error('Jumlah transaksi belum terverifikasi');
+      return {walkIn:walkIn.count, booking:booking.count};
+    },
+    refetchInterval:20_000,
+  });
   const extendHariIni = useQuery({
     queryKey: ['dashboard-extend-count', hariAktivitas.key],
     enabled: canReadFullActivity && !isReceptionistActivity,
@@ -309,11 +345,11 @@ function Ringkasan() {
     queryKey: ['dashboard-guest-visits', hariAktivitas.key, peran, posisiKode, nama],
     enabled: masuk && canReadFullActivity && !training.is_training,
     queryFn: async ({ signal }) => {
-      const rows: GuestStay[] = [];
+      const rows: (GuestStay & {room_id:string; ends_at:string|null; checked_out_at:string|null})[] = [];
       let expectedCount: number | null = null;
       for (let offset = 0; ; offset += 500) {
         const { data, error, count } = await supabase.from('transactions')
-          .select('id,guest_id,started_at,status,demo_archived_at', { count: 'exact' })
+          .select('id,guest_id,started_at,status,demo_archived_at,room_id,ends_at,checked_out_at', { count: 'exact' })
           .is('demo_archived_at', null)
           .in('status', ['check_in', 'check_out'])
           .lt('started_at', hariAktivitas.endIso)
@@ -329,7 +365,8 @@ function Ringkasan() {
       }
       if (rows.length !== expectedCount || new Set(rows.map(row => row.id)).size !== rows.length)
         throw new Error('Riwayat kunjungan belum lengkap');
-      return countGuestVisitsToday(rows, hariAktivitas);
+      const result = classifyGuestVisitsToday(rows, hariAktivitas);
+      return {...result, newGuests:result.newVisits.length, returningGuests:result.returningVisits.length};
     },
     refetchInterval: 20_000,
   });
@@ -839,13 +876,6 @@ function Ringkasan() {
     : aktivitasLengkap && typeof extendHariIni.data === 'number'
       ? stayActivityTotals(sewaBaruHariIni, extendHariIni.data)
       : null;
-  const keteranganAktivitas = !canReadFullActivity
-    ? 'Ringkasan aktivitas sewa'
-    : receptionistActivityToday.isError && isReceptionistActivity
-      || !isReceptionistActivity && (transactions.error || extendHariIni.isError)
-      ? 'Data aktivitas belum dapat dimuat'
-      : 'Total aktivitas sewa';
-
   const roomReadState = readPresentation([rooms, transactions]);
   const activityReadState = readPresentation([payments, transactions, guests,
     ...(canReadDashboardExpenses ? [financeExpenses] : [])]);
@@ -853,8 +883,37 @@ function Ringkasan() {
   const jenisTamu = !training.is_training && guestVisitsToday.isSuccess && statistikAktivitas
     && guestVisitsToday.data.newGuests + guestVisitsToday.data.returningGuests === statistikAktivitas.newStays
     ? guestVisitsToday.data : null;
-  const kamarKosongPerTipe = roomReadState === 'ready' && !roomTypes.loading && !roomTypes.error
-    ? unoccupiedRoomsByType(kamarAktif, roomTypes.rows) : null;
+  const guestDetailsAllowed = canQuote && dashboardKpiEnabled && Boolean(jenisTamu);
+  const selectedGuestVisits = guestDetailsAllowed && guestVisitKind && jenisTamu
+    ? (guestVisitKind === 'new' ? jenisTamu.newVisits : jenisTamu.returningVisits) : [];
+  const selectedGuestIds = [...new Set(selectedGuestVisits.map(row => row.guest_id))].sort();
+  const guestPopupProfiles = useQuery({
+    queryKey:['dashboard-guest-popup-profiles', hariAktivitas.key, peran, posisiKode, nama, selectedGuestIds],
+    enabled: guestDetailsAllowed && guestVisitKind !== null && selectedGuestIds.length > 0,
+    queryFn:async ({signal}) => {
+      const profiles: {id:string;full_name:string;phone:string}[] = [];
+      for(let i=0;i<selectedGuestIds.length;i+=100) {
+        const {data,error}=await supabase.from('guests').select('id,full_name,phone')
+          .in('id',selectedGuestIds.slice(i,i+100)).abortSignal(signal);
+        if(error) throw error;
+        profiles.push(...(data??[]));
+      }
+      return profiles;
+    },
+    gcTime:0,
+  });
+  const roomSlots = roomReadState === 'ready' && !roomTypes.loading && !roomTypes.error
+    ? dashboardRoomSlots(kamarAktif, roomTypes.rows, smartSchedule.rows, sekarang, smartSchedule.complete) : null;
+  const selectedSlots = roomSlots?.find(group => group.label === roomSlotType)?.slots;
+  const activeDailyCounts = dashboardKpiEnabled && dailyTransactionCounts.isSuccess ? dailyTransactionCounts.data : null;
+  const {target:targetTransactions, actual:actualTransactions, percentage:transactionPercentage} = dailyTransactionProgress(
+    dashboardKpiEnabled && seasonToday.isSuccess ? seasonToday.data : null,
+    activeDailyCounts?.walkIn ?? null, activeDailyCounts?.booking ?? null,
+    dashboardKpiEnabled && aktivitasLengkap ? statistikAktivitas?.extendEvents ?? null : null,
+  );
+  useEffect(() => {
+    if (!dashboardKpiEnabled || !canQuote) {setGuestVisitKind(null);setRoomSlotType(null);}
+  },[dashboardKpiEnabled,canQuote]);
   const statistik: Kpi[] = canQuote ? [
     {
       label: "Kamar Terisi",
@@ -977,7 +1036,7 @@ function Ringkasan() {
           {/* KPI + Aksi Cepat */}
           <div className={`db-top-kpi-layout mt-4 grid grid-cols-1 items-start gap-4 sm:mt-7 ${canQuote ? 'db-top-kpi-desktop' : 'sm:grid-cols-2 xl:grid-cols-[minmax(300px,1.25fr)_repeat(3,minmax(0,1fr))]'}`}>
             <section className="panel-mewah min-w-0 p-4" aria-labelledby="judul-aksi-cepat">
-              <h2 id="judul-aksi-cepat" className="flex items-center gap-3 text-sm font-semibold tracking-[0.2em] text-gold"><BellRing className="size-5" strokeWidth={1.6} aria-hidden="true" />AKSI CEPAT<span className="h-px flex-1 bg-gradient-to-r from-gold/50 to-transparent" aria-hidden="true" /></h2>
+              <h2 id="judul-aksi-cepat" className="flex items-center gap-3 text-sm font-semibold tracking-[0.2em] text-gold"><BellRing className="size-5" strokeWidth={1.6} aria-hidden="true" /><span className="text-foreground">AKSI CEPAT</span><span className="h-px flex-1 bg-gradient-to-r from-gold/50 to-transparent" aria-hidden="true" /></h2>
               {bolehAksiTransaksi ? (
                 <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-2.5">
                   <TombolAksi ikon={LogIn} judul="CHECK-IN" utama rapat={canQuote} onClick={() => setModal("check_in")} />
@@ -1005,20 +1064,28 @@ function Ringkasan() {
                     owner={posisiKode === "owner"} conversionAllowed={!training.is_training}
                     convert={offer => { setSelectedOffer(null); setConvertOffer(offer); }} />}
                 </div>
-                <article className="db-stay-activity panel-mewah" aria-label="Aktivitas sewa hari ini">
-                  <header><BarChart3 aria-hidden="true" /><h2>Aktivitas Sewa Hari Ini</h2></header>
-                  <div className="db-activity-main">
-                    <strong className="db-activity-total tabular-nums">{statistikAktivitas?.total ?? '—'}</strong>
-                    <p className="db-activity-caption">{keteranganAktivitas}</p>
+                <article className="db-stay-activity panel-mewah" aria-label="Rincian aktivitas hari ini">
+                  <header className="db-kpi-heading"><Activity aria-hidden="true" /><h2>Rincian Aktivitas Hari Ini</h2></header>
+                  <div className="db-season-line" role="status" data-season={seasonToday.isSuccess ? seasonToday.data : 'unknown'}>
+                    <span aria-hidden="true" />{seasonToday.isSuccess ? seasonToday.data === 'weekend' ? 'Weekend' : 'Weekday' : 'Season belum tersedia'}
+                  </div>
+                  <div className="db-activity-main db-transactions-main">
+                    {transactionPercentage !== null && <OccupancyRing percentage={transactionPercentage} label="target transaksi" />}
+                    <div className="db-occupancy-count">
+                      <strong className="db-activity-total tabular-nums">
+                        {actualTransactions ?? '—'}<span className="db-occupancy-capacity"> / {targetTransactions ?? '—'}</span>
+                      </strong>
+                      <p className="db-activity-caption">Jumlah Transaksi</p>
+                    </div>
                   </div>
                   <div className="db-activity-splits db-kpi-tiles" aria-label="Kunjungan tamu menurut riwayat check-in">
-                    <div><b className="tabular-nums">{jenisTamu?.newGuests ?? '—'}</b><span>Tamu Baru</span></div>
-                    <div><b className="tabular-nums">{jenisTamu?.returningGuests ?? '—'}</b><span>Tamu Lama</span></div>
+                    <button type="button" disabled={!guestDetailsAllowed} onClick={() => setGuestVisitKind('new')} aria-haspopup="dialog"><span><UserPlus aria-hidden="true"/>Tamu Baru</span><b className="tabular-nums">{jenisTamu?.newGuests ?? '—'}</b></button>
+                    <button type="button" disabled={!guestDetailsAllowed} onClick={() => setGuestVisitKind('returning')} aria-haspopup="dialog"><span><Users aria-hidden="true"/>Tamu Lama</span><b className="tabular-nums">{jenisTamu?.returningGuests ?? '—'}</b></button>
                   </div>
                 </article>
                 <div className="db-occupancy-card">
                   <article className="db-occupancy-detail panel-mewah" aria-label="Kamar terisi">
-                    <header><BedDouble aria-hidden="true" /><h2>Kamar Terisi</h2></header>
+                    <header className="db-kpi-heading"><BedDouble aria-hidden="true" /><h2>Kamar Terisi</h2></header>
                     <div className="db-occupancy-main">
                       {roomReadState === 'ready' && <OccupancyRing percentage={persenTerisi} />}
                       <div className="db-occupancy-count">
@@ -1029,12 +1096,13 @@ function Ringkasan() {
                         <p className="db-activity-caption">{roomReadState === 'ready' ? 'Jumlah kamar' : roomReadCaption}</p>
                       </div>
                     </div>
-                    <p className="mb-1 text-[10px] leading-tight text-gold-light">Tidak terisi</p>
-                    <div className="db-occupancy-tiles db-kpi-tiles" aria-label="Kamar tidak terisi menurut tipe (bukan jaminan siap disewa)" title="Kamar tidak terisi menurut tipe, termasuk yang belum siap disewa">
-                      {occupancyTypeLabels.map((label, index) => <div key={label}>
-                        <b className="tabular-nums">{kamarKosongPerTipe?.[index]?.count ?? '—'}</b>
-                        <span>{label}</span>
-                      </div>)}
+                    <div className="db-occupancy-tiles db-kpi-tiles" aria-label="Kamar siap disewa menurut tipe">
+                      {occupancyTypeLabels.map((label, index) => {
+                        const slots=roomSlots?.[index]?.slots;
+                        return <button type="button" key={label} disabled={!slots?.length} onClick={() => setRoomSlotType(label)} aria-haspopup="dialog" title={slots ? slots.length ? `Lihat slot ${label}` : `Tidak ada kamar ${label} siap disewa` : "Jadwal belum terverifikasi"}>
+                          <span>{label}</span><b className="tabular-nums">{slots ? slots.map(row=>row.roomNumber).join(', ') || '—' : '—'}</b>
+                        </button>;
+                      })}
                     </div>
                   </article>
                 </div>
@@ -1666,6 +1734,36 @@ function Ringkasan() {
       )}
       {modal === "order" && bolehAksiTransaksi && canChangeFnbStock(peran,posisiKode,training.is_training) && <FnbOrders onClose={() => setModal(null)} onOrderChanged={() => { void targetClient.invalidateQueries({queryKey:["dashboard-fnb-summary"]}); }} />}
       {modal === "check_in" && <FormulirPemesanan mode="check_in" onClose={() => setModal(null)} onSaved={refreshSemua} />}
+      {canQuote && dashboardKpiEnabled && <Dialog open={roomSlotType !== null} onOpenChange={open => {if(!open)setRoomSlotType(null);}}>
+        <DialogContent hideCloseButton className="db-kpi-popup max-w-md">
+          <DialogHeader><DialogTitle>Kamar Tersedia · {roomSlotType}</DialogTitle>
+            <DialogDescription>Perkiraan slot mulai sekarang berdasarkan jadwal Booking aktif.</DialogDescription></DialogHeader>
+          {selectedSlots === undefined ? <p role="status">Memverifikasi jadwal kamar…</p> : !selectedSlots.length ? <p>Tidak ada kamar siap disewa saat ini.</p> :
+            <div className="db-kpi-popup-scroll"><table><thead><tr><th>No. Kamar</th><th>Slot kosong sampai</th></tr></thead>
+              <tbody>{selectedSlots.map(slot => <tr key={slot.id}><td>{slot.roomNumber}</td>
+                <td>{slot.nextAt === null ? 'Belum ada Booking berikutnya' : tanggalWaktuKamarWib(new Date(slot.nextAt).toISOString())}</td></tr>)}</tbody>
+            </table></div>}
+          <DialogFooter><Button onClick={()=>setRoomSlotType(null)}>Tutup</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>}
+      {canQuote && dashboardKpiEnabled && <Dialog open={guestVisitKind !== null} onOpenChange={open=>{if(!open)setGuestVisitKind(null);}}>
+        <DialogContent hideCloseButton className="db-kpi-popup db-guest-kpi-popup max-w-3xl">
+          <DialogHeader><DialogTitle>{guestVisitKind === 'new' ? 'Tamu Baru' : 'Tamu Lama'} · Hari Ini</DialogTitle>
+            <DialogDescription>Check-in aktual tanggal {hariAktivitas.key} (WIB).</DialogDescription></DialogHeader>
+          {!jenisTamu ? <p role="status">Data kunjungan belum terverifikasi.</p> : !selectedGuestVisits.length ? <p>Belum ada kunjungan.</p> :
+            guestPopupProfiles.isPending ? <p role="status">Memuat data tamu…</p> : guestPopupProfiles.isError ? <p role="alert">Data tamu belum dapat dimuat.</p> :
+            <div className="db-kpi-popup-scroll"><table><thead><tr><th>No.</th><th>Check-in</th><th>Nama</th><th>No. HP</th><th>No. Kamar</th><th>Check-out</th></tr></thead>
+              <tbody>{selectedGuestVisits.map((visit,index)=>{
+                const guest=guestPopupProfiles.data?.find(row=>row.id===visit.guest_id);
+                const room=kamar.find(row=>row.id===visit.room_id);
+                const checkout=visit.checked_out_at ?? visit.ends_at;
+                return <tr key={visit.id}><td>{index+1}</td><td>{visit.started_at ? tanggalWaktuKamarWib(visit.started_at) : '—'}</td>
+                  <td>{guest?.full_name ?? '—'}</td><td>{guest?.phone ?? '—'}</td><td>{room?.room_number ?? '—'}</td>
+                  <td>{checkout ? tanggalWaktuKamarWib(checkout) : '—'}{!visit.checked_out_at && checkout && <small>Jadwal</small>}</td></tr>;
+              })}</tbody></table></div>}
+          <DialogFooter><Button onClick={()=>setGuestVisitKind(null)}>Tutup</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>}
       {canQuote && modal === "offer" && <FormulirPemesanan mode="offer" onClose={() => setModal(null)} onSaved={refreshSemua}
         onOfferSaved={offer => {
           setModal(null);
@@ -1751,13 +1849,13 @@ const warnaVarian: Record<Kpi["varian"], string> = {
   amber: "text-perlu-foreground",
 };
 
-function OccupancyRing({ percentage }: { percentage: number }) {
+function OccupancyRing({ percentage, label = "kamar terisi" }: { percentage: number; label?: string }) {
   const circumference = 2 * Math.PI * 25;
-  const color = percentage >= 80 ? "#ef5559" : percentage >= 40 ? "#40a8f5" : "#35c77b";
-  return <div className="db-occupancy-ring relative shrink-0" aria-label={`${percentage}% kamar terisi`}>
+  const color = label === "target transaksi" ? (percentage >= 100 ? "#35c77b" : "var(--gold)") : percentage >= 80 ? "#ef5559" : percentage >= 40 ? "#40a8f5" : "#35c77b";
+  return <div className="db-occupancy-ring relative shrink-0" aria-label={`${percentage}% ${label}`}>
     <svg viewBox="0 0 60 60" className="size-full -rotate-90" aria-hidden="true">
       <circle cx="30" cy="30" r="25" fill="oklch(0.16 0.006 80)" stroke="var(--secondary)" strokeWidth="5" />
-      {percentage > 0 && <circle cx="30" cy="30" r="25" fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${percentage / 100 * circumference} ${circumference}`} />}
+      {percentage > 0 && <circle cx="30" cy="30" r="25" fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${Math.min(100,percentage) / 100 * circumference} ${circumference}`} />}
     </svg>
     <span className="db-occupancy-value absolute inset-0 grid place-items-center font-bold tabular-nums text-foreground">{percentage}%</span>
   </div>;
@@ -2213,7 +2311,7 @@ function DashboardFnbSummary() {
     {label:"Siap diantar", icon:BellRing, tone:"ready"},
   ] as const;
   return <article className="panel-mewah db-fnb-summary" aria-label="Dapur Baturaden">
-    <header className="db-fnb-heading"><span><UtensilsCrossed aria-hidden="true"/></span><h2>Dapur Baturaden</h2></header>
+    <header className="db-fnb-heading db-kpi-heading"><UtensilsCrossed aria-hidden="true"/><h2>Dapur Baturaden</h2></header>
     <div className="db-fnb-stages">
       {stages.map(({label,icon:Icon,tone},i)=>{
         const count=summary.isError?undefined:summary.data?.[i];
