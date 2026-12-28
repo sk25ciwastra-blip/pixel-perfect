@@ -13,22 +13,11 @@ create or replace function b25_fnb_private.guest_access_id(_room uuid,_code text
  select a.id from b25_fnb_private.guest_access a
  join public.transactions t on t.id=a.transaction_id and t.room_id=a.room_id
  join public.rooms r on r.id=a.room_id
- where a.room_id=_room and ((a.access_kind='STAFF_CODE' and _code ~ '^[A-Fa-f0-9]{12} and a.code_hash=b25_fnb_private.guest_code_hash(_room,_code)
+ where a.room_id=_room and ((a.access_kind='STAFF_CODE' and _code ~ '^[A-Fa-f0-9]{12}$') or (a.access_kind='QR_DEVICE' and _code ~ '^[A-Fa-f0-9]{64}$')) and a.code_hash=b25_fnb_private.guest_code_hash(_room,_code)
  and a.revoked_at is null and a.expires_at>now() and t.status='check_in' and t.started_at is not null
  and t.checked_out_at is null and t.demo_archived_at is null and r.active
  limit 1
 $$;
-) or (a.access_kind='QR_DEVICE' and _code ~ '^[A-Fa-f0-9]{64} and a.code_hash=b25_fnb_private.guest_code_hash(_room,_code)
- and a.revoked_at is null and a.expires_at>now() and t.status='check_in' and t.started_at is not null
- and t.checked_out_at is null and t.demo_archived_at is null and r.active
- limit 1
-$$;
-)) and a.code_hash=b25_fnb_private.guest_code_hash(_room,_code)
- and a.revoked_at is null and a.expires_at>now() and t.status='check_in' and t.started_at is not null
- and t.checked_out_at is null and t.demo_archived_at is null and r.active
- limit 1
-$$;
-
 create or replace function b25_fnb_private.guest_staff_context() returns jsonb language plpgsql stable security definer set search_path='' as $$
 begin
  if not b25_fnb_private.can_stock() then raise exception 'Akses ditolak' using errcode='42501'; end if;
