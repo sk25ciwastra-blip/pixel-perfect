@@ -25,21 +25,19 @@ export function openWhatsApp(phone: string, message?: string) {
   const target = whatsAppTargetLinks(phone);
   if (!target) return;
   if (isWindowsWhatsApp()) {
-    // Keep the app and the exact recipient available even if Windows merely
-    // focuses WhatsApp, or the external protocol is not registered.
+    // Keep the app and exact recipient visible until the operator explicitly
+    // chooses an HTTPS route. Do not auto-launch the unreliable native handler.
     const prior = document.getElementById('b25-whatsapp-target');
     if (prior instanceof HTMLDialogElement) prior.close();
     prior?.remove();
     const dialog = document.createElement('dialog');
     dialog.id = 'b25-whatsapp-target';
-    dialog.style.cssText = 'width:min(420px,92vw);max-height:85dvh;overflow:auto;border:1px solid #cfb475;border-radius:16px;padding:20px;background:#fffdf8;color:#29231a;box-shadow:0 14px 50px #0005';
+    dialog.setAttribute('aria-label','Buka chat WhatsApp');
+    dialog.style.cssText = 'width:min(420px,92vw);max-height:85dvh;overflow:auto;border:1px solid #cfb475;border-radius:16px;padding:20px;background:#fffdf8;color:#29231a;box-shadow:0 14px 50px #0005;pointer-events:auto';
     renderWhatsAppTarget(dialog, target, message, () => dialog.close());
     dialog.addEventListener('close', () => dialog.remove(), { once:true });
     document.body.appendChild(dialog);
     dialog.showModal();
-    // A direct external-protocol navigation from the original click, with
-    // no HTTPS redirect and no long message parameter. Never auto retry.
-    try { window.location.assign(target.native); } catch { /* recovery links remain visible */ }
     return;
   }
   const url = whatsAppContactUrl(target.number, message);
@@ -139,22 +137,23 @@ export function isWindowsWhatsApp(userAgent = typeof navigator !== 'undefined' ?
   return /Windows NT/i.test(userAgent) && !/Android|iPhone|iPad|iPod|Mobile/i.test(userAgent);
 }
 
-/** Each alternative retains the same validated recipient. No message in the
- * desktop protocol or fallback URL: historical Edge long links failed. */
+/** Each HTTPS alternative retains the same validated recipient. Windows
+ * native protocol is deliberately retired: Owner confirmed wa.me opens the
+ * intended chat, while whatsapp:// opened the wrong surface or failed.
+ * Keep links short and the contextual draft available for manual copying. */
 export function whatsAppTargetLinks(phone: string) {
   const number = whatsAppReservationRecipient(phone);
   if (!number) return undefined;
   return {
     number,
-    native: `whatsapp://send?phone=${number}`,
     web: `https://web.whatsapp.com/send?phone=${number}`,
     official: `https://wa.me/${number}`,
   };
 }
 
-/** Recovery surface for a Windows handler that opens only the home screen.
- * The operator sees the actual destination and may explicitly try another
- * route; we never assert that a cross-origin chat was successfully opened.
+/** Owner-confirmed wa.me is the primary desktop handoff. The user chooses
+ * "Buka aplikasi" on WhatsApp's own page. Direct Web remains an explicit
+ * alternative; we cannot verify a cross-origin or native chat actually opened.
  * Text and data are DOM properties, never HTML interpolation. */
 export function renderWhatsAppTarget(root: HTMLElement, target: NonNullable<ReturnType<typeof whatsAppTargetLinks>>, message?: string, close?: () => void) {
   const doc = root.ownerDocument;
@@ -168,19 +167,18 @@ export function renderWhatsAppTarget(root: HTMLElement, target: NonNullable<Retu
   number.setAttribute('aria-label','Nomor WhatsApp tujuan');
   number.style.cssText = 'font:600 18px system-ui;padding:10px;border:1px solid #d6c9ac;border-radius:8px;width:100%;box-sizing:border-box;background:#fff';
   const hint = doc.createElement('p');
-  hint.textContent = 'Pastikan nomor di chat cocok. Jika hanya muncul beranda, gunakan jalur lain di bawah. Tidak ada pesan terkirim otomatis.';
+  hint.textContent = 'Untuk Desktop, pilih Buka aplikasi pada halaman resmi WhatsApp. Jika Web hanya membuka beranda, gunakan jalur resmi yang sama lalu pilih Gunakan WhatsApp Web bila tersedia. Pastikan nomor tujuan cocok. Pesan tidak dikirim otomatis.';
   hint.style.margin = '0';
   panel.append(heading,number,hint);
-  const makeLink = (label: string, href: string, external = true) => {
+  const makeLink = (label: string, href: string, primary = false) => {
     const link = doc.createElement('a');
     link.textContent = label; link.href = href;
-    link.target = external ? '_blank' : '_self'; link.rel = 'noopener noreferrer';
-    link.style.cssText = 'display:block;text-align:center;padding:11px;border-radius:9px;border:1px solid #168844;color:#116238;text-decoration:none;font-weight:600;background:#fff';
+    link.target = '_blank'; link.rel = 'noopener noreferrer';
+    link.style.cssText = 'display:block;text-align:center;padding:11px;border-radius:9px;border:1px solid #168844;text-decoration:none;font-weight:600;' + (primary ? 'background:#116238;color:#fff' : 'background:#fff;color:#116238');
     panel.appendChild(link);
   };
-  makeLink('Buka WhatsApp Desktop',target.native,false);
+  makeLink('Buka WhatsApp Desktop (wa.me)',target.official,true);
   makeLink('Buka chat di WhatsApp Web',target.web);
-  makeLink('Buka melalui tautan resmi wa.me',target.official);
   const status = doc.createElement('p');
   status.setAttribute('role','status'); status.style.margin='0';
   const copyButton = (label: string, field: HTMLInputElement | HTMLTextAreaElement) => {
