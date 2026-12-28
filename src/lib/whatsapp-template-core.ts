@@ -11,7 +11,7 @@ export const WHATSAPP_TEMPLATE_FIELDS = {
   KONFIRMASI_BOOKING: [
     'NAMA_TAMU', 'NOMOR_TRANSAKSI', 'TIPE_KAMAR', 'NOMOR_KAMAR', 'PAKET',
     'CHECKIN_WIB', 'CHECKOUT_WIB', 'JUMLAH_TAMU', 'TOTAL_TAGIHAN',
-    'DP_DITERIMA', 'SISA_TAGIHAN', 'STATUS_PEMBAYARAN',
+    'DP_DITERIMA', 'TOTAL_DIBAYAR_BERSIH', 'SISA_TAGIHAN', 'STATUS_PEMBAYARAN',
   ],
   // Legacy confirmation is retained for safe reading of historical drafts,
   // but no longer displayed among the four Owner-approved template kinds.
@@ -24,13 +24,14 @@ export const WHATSAPP_TEMPLATE_FIELDS = {
     'CHECKIN_WIB',
   ],
   PENGINGAT_WAKTU_HABIS: [
-    'NAMA_TAMU', 'NOMOR_TRANSAKSI', 'NOMOR_KAMAR', 'BATAS_CHECKOUT_WIB',
+    'NAMA_TAMU', 'NOMOR_TRANSAKSI', 'NOMOR_KAMAR', 'BATAS_CHECKOUT_WIB', 'BATAS_TOLERANSI_WIB',
   ],
   // Draft-only until the Owner approves and migrates the separate audited
   // reminder-kind RPC. No automatic charge calculation or WhatsApp sending.
   PEMBERITAHUAN_OVERTIME: [
-    'NAMA_TAMU', 'NOMOR_TRANSAKSI', 'NOMOR_KAMAR', 'BATAS_CHECKOUT_WIB',
+    'NAMA_TAMU', 'NOMOR_TRANSAKSI', 'NOMOR_KAMAR', 'BATAS_CHECKOUT_WIB', 'DURASI_OVERTIME', 'BIAYA_OVERTIME',
   ],
+  UCAPAN_TERIMA_KASIH: ['NAMA_TAMU', 'NOMOR_TRANSAKSI', 'NOMOR_KAMAR'],
 } as const;
 
 export type WhatsAppTemplateKind = keyof typeof WHATSAPP_TEMPLATE_FIELDS;

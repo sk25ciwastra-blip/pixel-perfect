@@ -5,8 +5,12 @@ import { supabase } from '@/integrations/supabase/client';
 import { rpc } from '@/lib/data-live';
 import { usePeran } from '@/lib/peran';
 import { manualReminderEligibility, reminderTimeWib, type ReminderCandidate } from '@/lib/whatsapp-manual-reminders';
+import { renderRoomContact, roomContactKind } from '@/lib/whatsapp-smart-templates';
 import { renderWhatsAppTemplate } from '@/lib/whatsapp-template-core';
 import { whatsAppContactUrl, whatsAppReservationRecipient, isWindowsWhatsApp, whatsAppTargetLinks, renderWhatsAppTarget } from '@/lib/whatsapp';
+
+// Keep historical Booking reminder; align occupied-room notices with the official grace boundary.
+const reminderKind = (t: ReminderCandidate, now: number) => t.status === 'booking' ? manualReminderEligibility(t, now) : roomContactKind(t, now);
 
 type ReminderRow = ReminderCandidate & { guest_id: string; room_id: string };
 type GuestBrief = { id: string; full_name: string; phone: string | null };
@@ -25,7 +29,7 @@ export function ManualWhatsAppReminders({ transactions, guests, rooms, roomTypes
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const overtimeCandidate = allowed && transactions.some(t =>
-    manualReminderEligibility(t, nowMs) === 'PEMBERITAHUAN_OVERTIME',
+    reminderKind(t, nowMs) === 'PEMBERITAHUAN_OVERTIME',
   );
   // Never show a clickable overtime notification before the audited read RPC
   // supports this kind AND the Owner has saved an ACTIVE template. If Cloud is
@@ -45,7 +49,7 @@ export function ManualWhatsAppReminders({ transactions, guests, rooms, roomTypes
   });
   const reminders = useMemo(
     () => allowed ? transactions.flatMap(t => {
-      const kind = manualReminderEligibility(t, nowMs);
+      const kind = reminderKind(t, nowMs);
       if (kind === 'PEMBERITAHUAN_OVERTIME' && !overtimeTemplate.data) return [];
       return kind ? [{ transaction: t, kind }] : [];
     }) : [],
@@ -71,8 +75,8 @@ export function ManualWhatsAppReminders({ transactions, guests, rooms, roomTypes
         .select('id,transaction_number,status,scheduled_check_in,ends_at,checked_out_at,guest_id,room_id')
         .eq('id', transaction.id).maybeSingle();
       if (txError || !fresh) throw new Error('Transaksi terbaru gagal diperiksa.');
-      const kind = manualReminderEligibility(fresh, Date.now());
-      if (!kind || kind !== manualReminderEligibility(transaction, Date.now())) {
+      const kind = reminderKind(fresh, Date.now());
+      if (!kind || kind !== reminderKind(transaction, Date.now())) {
         throw new Error('Jadwal atau status transaksi sudah berubah. Pengingat dibatalkan.');
       }
       const { data: guest, error: guestError } = await supabase.from('guests')
@@ -98,8 +102,8 @@ export function ManualWhatsAppReminders({ transactions, guests, rooms, roomTypes
         CHECKIN_WIB: fresh.scheduled_check_in ? reminderTimeWib(fresh.scheduled_check_in) : null,
         BATAS_CHECKOUT_WIB: fresh.ends_at ? reminderTimeWib(fresh.ends_at) : null,
       };
-      const message = renderWhatsAppTemplate(kind, active.body, values);
-      if (manualReminderEligibility(fresh, Date.now()) !== kind) {
+      const message = kind === 'PENGINGAT_BOOKING_30_MENIT' ? renderWhatsAppTemplate(kind, active.body, values) : renderRoomContact(fresh, guest.full_name, room.room_number, active.body, Date.now());
+      if (reminderKind(fresh, Date.now()) !== kind) {
         throw new Error('Jendela waktu pengingat sudah berakhir. Tidak ada pesan disiapkan.');
       }
       const url = whatsAppContactUrl(guest.phone, message);

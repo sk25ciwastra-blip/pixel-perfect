@@ -43,7 +43,7 @@ describe('Owner Poin4 manual WhatsApp trigger contract',()=>{
     const ui=readFileSync('src/components/pengingat-whatsapp-manual.tsx','utf8');
     expect(ui).toContain("posisiKode === 'receptionist' && !training.is_training");
     expect(ui).toContain("onClick={() => void send(transaction)}");
-    expect(ui).toContain("manualReminderEligibility(fresh, Date.now())");
+    expect(ui).toContain("reminderKind(fresh, Date.now())");
     expect(ui).toContain("'read_active_whatsapp_reminder_template'");
     expect(ui).toContain("window.open('about:blank', '_blank')");
     expect(ui).not.toContain('sendWhatsAppAutomatically');

@@ -17,6 +17,7 @@ import { OWNER_APPROVED_BOOKING_CONFIRMATION, OWNER_APPROVED_PAYMENT_CONFIRMATIO
 import { OWNER_APPROVED_BOOKING_30_MIN_REMINDER, OWNER_APPROVED_STAY_END_REMINDER } from '@/lib/whatsapp-template-reminders-approved';
 import { OWNER_REVISED_UNPAID_RESERVATION_DRAFT } from '@/lib/whatsapp-template-reservation-draft';
 import { OWNER_OVERTIME_NOTIFICATION_DRAFT } from '@/lib/whatsapp-template-overtime-draft';
+import { SMART_BOOKING, SMART_GRACE, SMART_OVERTIME, SMART_THANK_YOU } from '@/lib/whatsapp-smart-templates';
 
 export const Route = createFileRoute('/pengaturan-template-whatsapp')({
   head: () => meta('Template WhatsApp', 'Pengaturan template pesan khusus Owner Baturaden 25 Homestay.'),
@@ -29,9 +30,10 @@ type Version = {
 };
 const kinds: { key: WhatsAppTemplateKind; title: string; description: string }[] = [
   { key: 'PENAWARAN_RESERVASI', title: 'Konfirmasi Reservasi', description: 'Rincian permintaan sebelum pembayaran: belum ada TRX, kamar belum terkunci, dan belum menjadi Booking resmi.' },
-  { key: 'PENGINGAT_BOOKING_30_MENIT', title: 'Pengingat Booking', description: 'Tampil 30 menit sebelum Check-in resmi; Receptionist mengirim pesan secara manual.' },
+  { key: 'KONFIRMASI_BOOKING', title: 'Konfirmasi Booking', description: 'Setelah Booking berhasil, Cetak Struk dan Unduh PDF, tombol Selesai membuka draf WhatsApp.' },
   { key: 'PENGINGAT_WAKTU_HABIS', title: 'Pengingat Waktu Habis', description: 'Tampil ketika batas Check-out tiba; sampaikan toleransi 15 menit, tanpa otomatis menagih overtime.' },
   { key: 'PEMBERITAHUAN_OVERTIME', title: 'Pemberitahuan Overtime', description: 'Setelah toleransi 15 menit, hubungi admin untuk konfirmasi Rp50.000/jam atau perpanjangan. Tidak membuat charge otomatis.' },
+  { key: 'UCAPAN_TERIMA_KASIH', title: 'Ucapan Terima Kasih', description: 'Draf otomatis setelah Check-out berhasil. Pengiriman tetap manual.' },
 ];
 const initialApprovedDraft: Record<WhatsAppTemplateKind, string> = {
   PENAWARAN_RESERVASI: OWNER_APPROVED_QUOTE_TEMPLATE,
@@ -41,7 +43,9 @@ const initialApprovedDraft: Record<WhatsAppTemplateKind, string> = {
   PENGINGAT_BOOKING_30_MENIT: OWNER_APPROVED_BOOKING_30_MIN_REMINDER,
   PENGINGAT_WAKTU_HABIS: OWNER_APPROVED_STAY_END_REMINDER,
   PEMBERITAHUAN_OVERTIME: OWNER_OVERTIME_NOTIFICATION_DRAFT,
+  UCAPAN_TERIMA_KASIH: SMART_THANK_YOU,
 };
+const smartDrafts: Partial<Record<WhatsAppTemplateKind,string>> = {KONFIRMASI_BOOKING:SMART_BOOKING,PENGINGAT_WAKTU_HABIS:SMART_GRACE,PEMBERITAHUAN_OVERTIME:SMART_OVERTIME,UCAPAN_TERIMA_KASIH:SMART_THANK_YOU};
 const formatDate = (value: string) =>
   new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) + ' WIB';
 
@@ -63,7 +67,7 @@ function PengaturanTemplateWhatsApp() {
     const request = ++readGeneration.current;
     setLoading(true); setError(''); setBackendReady(false);
     try {
-      if (selectedKind === 'PEMBERITAHUAN_OVERTIME') {
+      if (selectedKind === 'PEMBERITAHUAN_OVERTIME' || selectedKind === 'UCAPAN_TERIMA_KASIH') {
         // The Cloud's existing reminder RPC cannot read this kind yet.
         // Gate editing through its real authorization/allowlist, not a
         // frontend flag or an optimistic empty list from the table.
@@ -73,8 +77,8 @@ function PengaturanTemplateWhatsApp() {
         if (request !== readGeneration.current) return false;
         if (capabilityError) {
           setVersions([]);
-          setBody(OWNER_OVERTIME_NOTIFICATION_DRAFT);
-          setError('Pemberitahuan Overtime belum aktif di Cloud. Teks hanya pratinjau dan tidak dapat disimpan atau dikirim hingga backend resmi disetujui.');
+          setBody(smartDrafts[selectedKind] ?? OWNER_OVERTIME_NOTIFICATION_DRAFT);
+          setError('Jenis template ini belum aktif di Cloud. Teks hanya pratinjau dan tidak dapat disimpan hingga backend resmi disetujui.');
           return false;
         }
       }
@@ -114,7 +118,7 @@ function PengaturanTemplateWhatsApp() {
     const savingTitle = selectedTemplate.title;
     let writeAcknowledged = false;
     try {
-      const reminderKind = savingKind === 'PENGINGAT_BOOKING_30_MENIT' || savingKind === 'PENGINGAT_WAKTU_HABIS' || savingKind === 'PEMBERITAHUAN_OVERTIME';
+      const reminderKind = savingKind === 'PENGINGAT_BOOKING_30_MENIT' || savingKind === 'PENGINGAT_WAKTU_HABIS' || savingKind === 'PEMBERITAHUAN_OVERTIME' || savingKind === 'UCAPAN_TERIMA_KASIH';
       const { error: saveError } = await rpc(
         reminderKind ? 'owner_save_whatsapp_reminder_template' : 'owner_save_whatsapp_template',
         { _kind: savingKind, _body: body },
@@ -156,8 +160,8 @@ function PengaturanTemplateWhatsApp() {
           <section className="panel-mewah p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="font-serif text-xl">4 Template WhatsApp Resmi</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Empat pesan yang diminta Owner: rincian reservasi belum dibayar, dua pengingat, dan pemberitahuan overtime. Pengiriman tetap manual.</p>
+                <h2 className="font-serif text-xl">5 Template WhatsApp Resmi</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Konfirmasi Reservasi, Booking, toleransi, overtime, dan ucapan terima kasih. Pengiriman tetap manual.</p>
               </div>
               <span className="rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-xs font-semibold text-gold-light">Khusus Owner</span>
             </div>
@@ -168,7 +172,7 @@ function PengaturanTemplateWhatsApp() {
             <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-gold/25 bg-background/40 px-3 py-2.5">
               <span className="text-sm font-semibold">{selectedTemplate.title}</span>
               <span role="status" className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${backendReady && active ? 'border-emerald-600/30 bg-emerald-600/10 text-emerald-700 dark:text-emerald-300' : 'border-gold/30 bg-gold/10 text-muted-foreground'}`}>
-                {loading ? 'Memeriksa versi…' : kind === 'PEMBERITAHUAN_OVERTIME' && !backendReady ? 'MENUNGGU BACKEND' : !backendReady ? 'Belum terverifikasi' : active ? `AKTIF · Versi ${active.revision}` : 'BELUM AKTIF'}
+                {loading ? 'Memeriksa versi…' : (kind === 'PEMBERITAHUAN_OVERTIME' || kind === 'UCAPAN_TERIMA_KASIH') && !backendReady ? 'MENUNGGU BACKEND' : !backendReady ? 'Belum terverifikasi' : active ? `AKTIF · Versi ${active.revision}` : 'BELUM AKTIF'}
               </span>
             </div>
             <p className="mt-3 text-sm text-muted-foreground">{selectedTemplate.description}</p>
@@ -184,6 +188,7 @@ function PengaturanTemplateWhatsApp() {
                 Gunakan Draf Revisi (Belum Disimpan)
               </Button>
             </div>}
+            {smartDrafts[kind] && <div className="rounded-lg border border-gold/30 p-3 text-sm"><p className="mb-2">Draf Smart WhatsApp yang disetujui Owner. Versi aktif lama tetap berlaku sampai disimpan melalui sistem resmi.</p><Button type="button" variant="outline" size="sm" disabled={!backendReady || busy || loading || body === smartDrafts[kind]} onClick={() => setBody(smartDrafts[kind]!)}>Gunakan Draf Smart WhatsApp</Button></div>}
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             {loading ? <p>Memuat template…</p> : <>
               <div className="flex flex-wrap items-center justify-between gap-2">

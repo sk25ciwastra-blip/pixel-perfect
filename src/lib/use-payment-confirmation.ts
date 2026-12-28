@@ -4,6 +4,7 @@ import { featureFlags } from './feature-flags';
 import { loadCheckInSuccess, loadPaymentConfirmation, revalidatePaymentConfirmation } from './payment-confirmation-data';
 import { CLOSED_CONFIRMATION, createPaymentConfirmationActions, type ConfirmationState } from './payment-confirmation-actions';
 import { renderConfirmationTemplate } from './whatsapp-confirmation-template';
+import { openWhatsApp } from './whatsapp';
 import { reserveConfirmationWhatsAppWindow } from './payment-confirmation-whatsapp';
 import { openReceiptPrintWindow, receiptPaymentIds, printReceiptBatch } from './receipt-print';
 import { openPos58OfficialPreview, openPos58OfficialPrint, selectPos58Inbox } from './pos58-official-download';
@@ -56,6 +57,10 @@ export function usePaymentConfirmation() {
       return ()=>saveHistoricalPaymentPdf(bytes,data,paymentId);
     },
     reserveWhatsApp: reserveConfirmationWhatsAppWindow,
+    openPreparedWhatsApp: (phone,message) => {
+      if (!pdfAccess.current || !active.current) throw Error('Akses Bukti Digital berubah atau ditolak.');
+      openWhatsApp(phone,message);
+    },
     bookingMessage: async (document) => {
       if (!pdfAccess.current || document.transactionStatus !== 'booking') throw new Error('Konfirmasi Booking tidak tersedia.');
       const response = await supabase.rpc('read_active_whatsapp_template', { _kind: 'KONFIRMASI_BOOKING' });

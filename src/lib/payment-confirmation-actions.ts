@@ -28,6 +28,7 @@ export type ConfirmationDependencies = {
   /** Legacy isolated-test adapter only; the production hook no longer wires JPG. */
   downloadJpg?: (data: ConfirmationDocument) => Promise<() => void>;
   reserveWhatsApp: () => ConfirmationWhatsAppWindow;
+  openPreparedWhatsApp?: (phone: string, message: string) => void;
   bookingMessage?: (data: ConfirmationDocument) => Promise<string>;
   print: (number: string) => Promise<void>;
   thermalEnabled: () => boolean;
@@ -170,7 +171,7 @@ export function createPaymentConfirmationActions(deps: ConfirmationDependencies)
     }
   }
   /** Explicit PDF/JPG workflow. The legacy PDF-only action remains intact. */
-  async function openDigitalWhatsApp(transactionId: string) {
+  async function openDigitalWhatsApp(transactionId: string, preferPwa = false) {
     const saved = digital;
     if (!saved || saved.document.transactionId !== transactionId) throw new Error(deps.downloadJpg ? 'Unduh PDF atau JPG transaksi ini dahulu.' : 'Unduh PDF transaksi ini dahulu.');
     if (busy) throw new Error('Dokumen sedang disiapkan.');
@@ -183,8 +184,8 @@ export function createPaymentConfirmationActions(deps: ConfirmationDependencies)
       return JSON.stringify(stable);
     };
     try {
-      popup = deps.reserveWhatsApp();
-      pendingWhatsApp = popup;
+      const usePrepared = preferPwa && Boolean(deps.openPreparedWhatsApp);
+      if (!usePrepared) { popup = deps.reserveWhatsApp(); pendingWhatsApp = popup; }
       const data = await deps.load(transactionId);
       if (generation !== current || digital !== saved || fingerprint(data) !== fingerprint(saved.document)) {
         throw new Error('Data atau sesi berubah; unduh bukti digital kembali.');
@@ -210,7 +211,10 @@ export function createPaymentConfirmationActions(deps: ConfirmationDependencies)
       }
       // Desktop uses the known working recipient-only URL. The caller shows
       // a copyable draft; mobile may prefill the same text in click-to-chat.
-      popup.navigate(phone, message);
+      if (usePrepared) {
+        if (!booking) throw Error('Jalur otomatis hanya untuk Booking.');
+        deps.openPreparedWhatsApp!(phone,message);
+      } else popup!.navigate(phone, message);
       return { message, format: saved.format };
     } catch (error) {
       popup?.close();

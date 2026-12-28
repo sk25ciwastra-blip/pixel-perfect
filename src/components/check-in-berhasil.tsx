@@ -1,10 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { BedDouble, Box, CalendarDays, Check, ChevronDown, ChevronRight, FileText, MessageCircle, Layers, Printer, ShieldCheck, UserRoundPlus, Users, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ReceiptTransactionButton } from '@/components/receipt-actions';
 import { supabase } from '@/integrations/supabase/client';
+import { isWindowsWhatsApp } from '@/lib/whatsapp';
 import { usePaymentConfirmation } from '@/lib/use-payment-confirmation';
 import { featureFlags } from '@/lib/feature-flags';
 import { TambahTamuAction } from '@/components/tambah-tamu-action';
@@ -46,6 +47,9 @@ export function CheckInBerhasil({ transactionNumber, onClose, mode = 'check_in' 
     return () => media.removeEventListener('change', update);
   }, []);
   const [message, setMessage] = useState('');
+  const [printPrepared, setPrintPrepared] = useState(false);
+  const [waOpened, setWaOpened] = useState(false);
+  const dispatching = useRef(false);
   const [downloaded, setDownloaded] = useState(false);
   const [draft, setDraft] = useState('');
   const result = useQuery({
@@ -86,14 +90,23 @@ export function CheckInBerhasil({ transactionNumber, onClose, mode = 'check_in' 
     finally { setBusy(''); }
   };
   async function openDigitalChat() {
-    if (!t || !downloaded || busy) return;
+    if (!t || !downloaded || busy || dispatching.current) return false;
+    dispatching.current = true;
     setBusy('wa'); setMessage(''); setDraft('');
     try {
-      const result = await hook.openDigitalWhatsApp(t.id);
+      const result = await hook.openDigitalWhatsApp(t.id, booking && isWindowsWhatsApp());
+      setWaOpened(true);
       setDraft(result.message);
       setMessage('Tujuan WhatsApp disiapkan. Periksa nomor pada chat; lampirkan bukti secara manual.');
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'WhatsApp gagal dibuka.'); }
-    finally { setBusy(''); }
+      return true;
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'WhatsApp gagal dibuka.'); return false; }
+    finally { dispatching.current = false; setBusy(''); }
+  }
+  async function finishBooking() {
+    if (busy || dispatching.current) return;
+    if (!booking || waOpened) { onClose(); return; }
+    if (!downloaded || !printPrepared) { setMenu(true); setMessage('Selesaikan permintaan Cetak Struk dan Unduh PDF sebelum membuka WhatsApp.'); return; }
+    if (await openDigitalChat()) onClose(); else setMenu(true);
   }
   const rows = [
     { icon: BedDouble, label: 'Kamar / Tipe', value: labels.room },
@@ -117,7 +130,7 @@ export function CheckInBerhasil({ transactionNumber, onClose, mode = 'check_in' 
         />
       </div>}
       <div className="cib-actions">
-        {featureFlags.receipt58mm ? <div className="cib-print"><ReceiptTransactionButton transactionNumber={transactionNumber} label="Cetak Struk" /></div> : <Button type="button" variant="outline" className="cib-print" disabled title="Cetak struk 58 mm belum diaktifkan"><Printer /><span><b>Cetak Struk</b><small>Thermal 58 mm</small></span></Button>}
+        {featureFlags.receipt58mm ? <div className="cib-print"><ReceiptTransactionButton transactionNumber={transactionNumber} label="Cetak Struk" onPrepared={() => setPrintPrepared(true)} /></div> : <Button type="button" variant="outline" className="cib-print" disabled title="Cetak struk 58 mm belum diaktifkan"><Printer /><span><b>Cetak Struk</b><small>Thermal 58 mm</small></span></Button>}
         <Popover open={menu} onOpenChange={setMenu}><PopoverTrigger asChild><Button type="button" className="cib-digital" disabled={!t || !hook.pdfAvailable}><FileText /><span><b>Bukti Digital</b><small>Unduh PDF</small></span><ChevronDown className="size-4" /></Button></PopoverTrigger>
           <PopoverContent className="cib-digital-menu" side={mobile ? 'bottom' : 'right'} align={mobile ? 'center' : 'end'} sideOffset={mobile ? 10 : 16}>
             <div className="cib-menu-heading"><FileText /><h3>Bukti Digital</h3><Button type="button" variant="ghost" size="icon" aria-label="Tutup pilihan bukti" onClick={() => setMenu(false)}><X className="size-4" /></Button></div>
@@ -131,6 +144,8 @@ export function CheckInBerhasil({ transactionNumber, onClose, mode = 'check_in' 
         </Popover>
       </div>
       <p className="cib-reminder"><ShieldCheck />Pastikan setiap tamu menerima bukti pembayaran resmi, baik dalam bentuk digital maupun struk cetak.</p>
-      <div className="cib-actions cib-actions-single"><Button type="button" className="cib-digital" onClick={onClose}>Tutup</Button></div>
+      <div className="cib-actions cib-actions-single"><Button type="button" className="cib-digital" disabled={!!busy} onClick={booking ? () => void finishBooking() : onClose}>{booking ? "Selesai" : "Tutup"}</Button></div>
+      {booking && !waOpened && <Button type="button" variant="outline" disabled={!!busy} onClick={onClose}>Tutup tanpa WhatsApp</Button>}
+      {booking && message && !menu && <p role="status" className="cib-message">{message}</p>}
   </PopupBerhasil>;
 }

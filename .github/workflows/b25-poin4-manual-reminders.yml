@@ -20,7 +20,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - name: Timed reminder pure and UI contracts
-        run: bun test scripts/poin4-manual-reminder-contract.test.ts
+        run: bun test scripts/poin4-manual-reminder-contract.test.ts scripts/smart-whatsapp-template.test.ts scripts/owner-four-wa-settings-contract.test.ts scripts/whatsapp-template-settings-ui.test.ts
       - name: Build app
         run: bun run build
       - name: TypeScript
