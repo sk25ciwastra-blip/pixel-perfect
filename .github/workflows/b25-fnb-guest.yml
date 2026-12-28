@@ -12,6 +12,7 @@ on:
       - src/lib/fnb-guest-cart.ts
       - src/lib/fnb-room-qr.ts
       - supabase/pending/20261226_fnb_guest_ordering_REVIEW_ONLY.sql
+      - supabase/pending/20261228_fnb_room_qr_session_REVIEW_ONLY.sql
       - scripts/fnb-guest-*
       - scripts/fnb-room-qr.test.mjs
       - .github/workflows/b25-fnb-guest.yml

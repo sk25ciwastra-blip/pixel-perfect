@@ -22,14 +22,20 @@ test('QR route mounts Outlet instead of operational providers',()=>{
  assert.match(staff,/<OperationalNotificationProvider>/);
  assert.match(staff,/<AccessGate><Outlet \/><\/AccessGate>/);
 });
-test('selection can occur before access; submitting remains access-gated',()=>{
+test('explicit checkout, category navigation and session protection',()=>{
  const page=read('src/routes/pesan-dapur.tsx');
  assert.match(page,/quantityLocked=!catalog\?\.accepting_orders\|\|busy\|\|!!pending/);
- assert.match(page,/aria-label=\{'Tambah '\+m\.name\}/);
- assert.match(page,/aria-label=\{'Kurangi '\+m\.name\}/);
  assert.match(page,/adjustGuestQuantity\(c,m\.id,-1\)/);
  assert.match(page,/adjustGuestQuantity\(c,m\.id,1\)/);
- assert.match(page,/!access&&\(itemCount>0\|\|stale\)/);
- assert.match(page,/if\(working\.current\|\|!catalog\|\|!room\|\|!access\|\|/);
- assert.match(page,/\{access&&<section className="fnb-guest-card"><h2><ShoppingBasket size=\{20\}\/> Pesanan baru/);
+ assert.match(page,/aria-label="Kategori menu"/);
+ assert.match(page,/TOTAL PEMBAYARAN/);
+ assert.match(page,/fnb-guest-cartbar/);
+ assert.match(page,/Lanjutkan pemesanan/);
+ assert.match(page,/m\.price\*\(cart\[m\.id\]\?\?0\)/);
+ assert.match(page,/crypto\.getRandomValues\(new Uint8Array\(32\)\)/);
+ assert.match(page,/sessionStorage/);
+ assert.match(page,/fnb_guest_open_room/);
+ assert.match(page,/!catalog\.room_qr_enabled&&!access/);
+ assert.match(page,/await ensureAccess\(\)/);
+ assert.match(page,/fnb_guest_create/);
 });
