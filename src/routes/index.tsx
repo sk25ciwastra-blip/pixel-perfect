@@ -1066,10 +1066,10 @@ function Ringkasan() {
                 </div>
                 <article className="db-stay-activity panel-mewah" aria-label="Rincian aktivitas hari ini">
                   <header className="db-kpi-heading"><Activity aria-hidden="true" /><h2>Rincian Aktivitas Hari Ini</h2></header>
-                  <div className="db-season-line" role="status" data-season={seasonToday.isSuccess ? seasonToday.data : 'unknown'}>
-                    {seasonToday.isSuccess ? <span className="db-season-wordmark">WEEK<span>{seasonToday.data === 'weekend' ? 'END' : 'DAY'}</span></span> : <span className="db-season-unavailable">Season belum tersedia</span>}
-                  </div>
                   <div className="db-activity-main db-transactions-main">
+                    <div className="db-season-line" role="status" data-season={seasonToday.isSuccess ? seasonToday.data : 'unknown'}>
+                      {seasonToday.isSuccess ? <span className="db-season-wordmark">WEEK<span>{seasonToday.data === 'weekend' ? 'END' : 'DAY'}</span></span> : <span className="db-season-unavailable">Season belum tersedia</span>}
+                    </div>
                     {transactionPercentage !== null && <OccupancyRing percentage={transactionPercentage} label="target transaksi" />}
                     <div className="db-occupancy-count">
                       <strong className="db-activity-total tabular-nums">
