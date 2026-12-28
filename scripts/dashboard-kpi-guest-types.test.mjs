@@ -79,14 +79,17 @@ assert.match(css,/\.db-season-line\s*\{[^}]*justify-content:flex-end/);
 assert.match(route,/className="db-season-wordmark">WEEK/);
 console.log('Three grouped room tiles, subtype detail and season wordmark: PASS');
 
-assert.match(route,/className="db-activity-main db-transactions-main">\s*<div className="db-season-line"/);
-assert.match(css,/\.db-transactions-main\s*\{[^}]*justify-content:flex-start/);
-assert.match(css,/\.db-season-line\s*\{[^}]*position:absolute/);
+assert.match(route,/className="db-kpi-heading db-activity-heading">[\s\S]*?<h2>Rincian Aktivitas Hari Ini<\/h2>\s*<div className="db-season-line"[\s\S]*?<\/header>\s*<div className="db-activity-main db-transactions-main">\s*\{transactionPercentage/);
+assert.match(css,/\.db-transactions-main\s*\{[^}]*justify-content:center/);
+assert.match(css,/\.db-season-line\s*\{[^}]*margin-inline-start:auto/);
+assert.doesNotMatch(css,/\.db-season-line\s*\{[^}]*position:absolute/);
+assert.doesNotMatch(css,/\.db-transactions-main\s*\{[^}]*padding-inline-start/);
+assert.doesNotMatch(css,/\.db-transactions-main \.db-occupancy-count\s*\{[^}]*padding-top/);
 assert.match(css,/\.db-occupancy-main \.db-occupancy-ring\s*\{\s*width: var\(--db-kpi-ring-size\); height: var\(--db-kpi-ring-size\)/);
 assert.match(css,/\.db-transactions-main \.db-occupancy-ring\s*\{\s*width:var\(--db-kpi-ring-size\); height:var\(--db-kpi-ring-size\)/);
 assert.match(css,/\.db-activity-splits > button > b\s*\{ color:var\(--foreground\)/);
 assert.match(css,/\.db-season-wordmark\s*\{[^}]*text-shadow:/);
-console.log('Matched ring dimensions, left alignment, inline season and guest color: PASS');
+console.log('Matched ring dimensions, centered group, header season and guest color: PASS');
 
 for (const [percent, color] of [[0,'#ef4444'],[12.5,'#f45c2d'],[25,'#f97316'],[50,'#facc15'],[75,'#84cc16'],[100,'#35c77b'],[101,'#7cff00'],[150,'#7cff00']]) {
   assert.equal(transactionProgressColor(percent),color);
@@ -95,7 +98,7 @@ assert.equal(transactionProgressColor(-5),'#ef4444');
 assert.match(route,/isTarget \? transactionProgressColor\(percentage\) : percentage >= 80/);
 assert.match(route,/stroke=\{emptyTarget \? color : "var\(--secondary\)"\}/);
 assert.match(route,/Math\.min\(100,percentage\)/);
-assert.match(css,/\.db-season-wordmark\s*\{[^}]*font-size:15px/);
-assert.match(css,/\.db-season-wordmark\s*\{\s*font-size:11px; letter-spacing/);
-assert.match(css,/\.db-season-wordmark\s*\{\s*font-size:10px/);
+assert.match(css,/\.db-season-wordmark\s*\{[^}]*font-size:13px/);
+assert.match(css,/\.db-season-wordmark\s*\{\s*font-size:10px; letter-spacing/);
+assert.match(css,/\.db-season-wordmark\s*\{\s*font-size:9px/);
 console.log('Continuous target-ring colors, zero/overflow behavior and compact season label: PASS');
