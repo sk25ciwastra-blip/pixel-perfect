@@ -118,74 +118,9 @@
 .db-room-status-indicators {
   row-gap: 6px;
 }
-/* The former 12px table bottom margin plus 28px footer put the text
- * visibly too low. Remove that gap and center inside one 40px footer instead:
- * total reserved height is unchanged, so the warm-white table is not smaller. */
-.db-room-operational-note {
-  box-sizing: border-box;
-  height: 40px;
-  min-height: 40px;
-  padding-block: 0;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  line-height: 1.2;
-  flex-shrink: 0;
-}
-.db-room-operational-note-heading {
-  background: linear-gradient(180deg, var(--gold-light), var(--gold));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  font-size: 11px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-/* The Info glyph already contains its own circular outline. Avoid a
- * second surrounding circle so the brand-gold icon stays crisp. */
-.db-room-operational-note-icon {
-  color: var(--gold-light);
-}
-.db-room-operational-note-icon svg {
-  stroke: currentColor;
-}
-.db-room-operational-colon {
-  color: var(--gold-light);
-  font-size: 11px;
-  font-weight: 700;
-}
-.db-room-operational-note-text {
-  color: color-mix(in oklab, var(--foreground) 74%, var(--muted-foreground));
-}
-.db-room-note-separator {
-  color: var(--gold-light);
-  font-style: normal;
-  font-weight: 700;
-  padding-inline: 3px;
-}
 @media (max-width: 640px) {
   .db-room-status-indicators {
     width: 100%;
-  }
-  .db-room-operational-note {
-    height: auto;
-    min-height: 40px;
-    padding-block: 4px;
-    font-size: 10px;
-  }
-}
-
-/* Activity footer follows the room legend: compact on desktop,
-   wrapping only if a small screen needs more space. */
-.db-activity-operational-note {
-  flex-shrink: 0;
-}
-.db-activity-legend-text {
-  white-space: nowrap;
-}
-@media (max-width: 640px) {
-  .db-activity-legend-text {
-    white-space: normal;
   }
 }
 

@@ -135,49 +135,19 @@ test('five real-time indicators live in Status Kamar header, not below the table
   assert.doesNotMatch(list, /Persiapan/);
 });
 
-test('gold info icon, title and slash centered vertically and horizontally with no extra prose', () => {
+test('operational note text is gone and the warm-white table sits evenly inside the panel', () => {
   const panel = page.slice(
     page.indexOf('<section className="panel-mewah db-panel-operasional db-room-status-panel'),
     page.indexOf('{/* Transaksi terbaru */}'),
   );
-  const noteIndex = panel.indexOf('className="db-room-operational-note');
-  assert(noteIndex > panel.indexOf('</table>'), 'Note stays beneath warm-white table');
-  const footer = panel.slice(noteIndex, noteIndex + 1150);
-  assert.match(footer, /role="note" aria-label="Informasi Operasional"/);
-  assert.match(footer, /db-room-operational-note flex h-10 min-w-0 flex-wrap items-center justify-center/);
-  assert.doesNotMatch(footer, /mt-auto/);
-  assert.match(panel, /db-room-status-table mx-4 mb-0 min-h-0/);
-  assert.doesNotMatch(panel, /db-room-status-table mx-4 mb-3 min-h-0/);
-  assert.match(footer, /gap-x-1\.5 gap-y-0\.5 px-3 py-0 max-sm:h-auto max-sm:min-h-10 max-sm:py-1/);
-  assert.match(footer, /className="db-room-operational-note-icon inline-flex size-5 shrink-0 items-center justify-center"/);
-  assert.doesNotMatch(footer, /db-room-operational-note-icon[^"]*rounded-full/);
-  assert.match(footer, /<Info className="size-4" strokeWidth=\{2\.2\}/);
-  assert.match(footer, /db-room-operational-note-heading shrink-0">Informasi Operasional<\/span>/);
-  assert.match(footer, /db-room-operational-colon shrink-0" aria-hidden="true">:<\/span>/);
-  assert.match(footer, /className="db-room-operational-note-text min-w-0 text-\[11px\] italic leading-snug"/);
-  assert.match(footer, /Booking ditampilkan mulai 24 jam sebelum jadwal check-in/);
-  assert.match(footer, /Masa toleransi check-out berlaku selama 15 menit\./);
-  assert.doesNotMatch(footer, /Check-in hanya dapat dilakukan/);
-  assert.equal((footer.match(/db-room-note-separator/g) ?? []).length, 1);
-  const noteCSS = declaration('.db-room-operational-note');
-  const headingCSS = declaration('.db-room-operational-note-heading');
-  const iconCSS = declaration('.db-room-operational-note-icon');
-  const colonCSS = declaration('.db-room-operational-colon');
-  const slashCSS = declaration('.db-room-note-separator');
-  assert.match(noteCSS, /justify-content:\s*center/);
-  assert.match(noteCSS, /align-items:\s*center/);
-  assert.match(noteCSS, /min-height:\s*40px/);
-  assert.match(noteCSS, /height:\s*40px/);
-  assert.match(noteCSS, /padding-block:\s*0/);
-  assert.match(noteCSS, /box-sizing:\s*border-box/);
-  assert.doesNotMatch(noteCSS, /margin-inline|border-top/);
-  assert.match(headingCSS, /linear-gradient\(180deg, var\(--gold-light\), var\(--gold\)\)/);
-  assert.doesNotMatch(iconCSS, /border:|background:/);
-  assert.match(iconCSS, /color:\s*var\(--gold-light\)/);
-  assert.doesNotMatch(iconCSS, /#fff|white/);
-  assert.match(declaration('.db-room-operational-note-icon svg'), /stroke:\s*currentColor/);
-  assert.match(colonCSS, /color:\s*var\(--gold-light\)/);
-  assert.match(slashCSS, /color:\s*var\(--gold-light\)/);
+  assert.doesNotMatch(panel, /db-room-operational-note/);
+  assert.doesNotMatch(panel, /Informasi Operasional/);
+  assert.doesNotMatch(panel, /Booking ditampilkan mulai 24 jam/);
+  assert.doesNotMatch(panel, /Masa toleransi check-out berlaku selama 15 menit/);
+  assert.match(panel, /db-room-status-table mx-4 mb-4 min-h-0/);
+  assert.match(panel, /db-room-status-empty mx-4 mb-4 flex/);
+  assert.doesNotMatch(css, /\.db-room-operational-note/);
+  assert.doesNotMatch(css, /\.db-room-note-separator/);
   assert.match(css, /\.db-room-status-indicators \{[\s\S]*?row-gap:\s*6px/);
 });
 
@@ -186,6 +156,5 @@ test('Status Kamar subtitle explains live actions without repeating 24h booking 
   assert(match, 'Status Kamar subtitle must exist');
   assert.equal(match[1], 'Pantau check-in, check-out, dan sisa waktu kamar');
   assert.doesNotMatch(match[1], /24 jam|Booking mulai/);
-  const note = page.slice(page.indexOf('db-room-operational-note flex h-10'), page.indexOf('{/* Transaksi terbaru */}'));
-  assert.match(note, /Booking ditampilkan mulai 24 jam sebelum jadwal check-in/);
+  assert.doesNotMatch(page, /Booking ditampilkan mulai 24 jam sebelum jadwal check-in/);
 });

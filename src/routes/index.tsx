@@ -1035,7 +1035,7 @@ function Ringkasan() {
                 </div>
               )}
               {roomReadState !== "ready" || statusKamarBaris.length === 0 ? (
-                <div className="db-room-status-empty mx-4 mb-3 flex min-w-0 flex-1 items-center justify-center rounded-xl border border-dashed border-gold/25 bg-navy-deep/50 px-4 py-8 text-center sm:mx-5 sm:px-6">
+                <div className="db-room-status-empty mx-4 mb-4 flex min-w-0 flex-1 items-center justify-center rounded-xl border border-dashed border-gold/25 bg-navy-deep/50 px-4 py-8 text-center sm:mx-5 sm:px-6">
                   <div className="flex max-w-xl flex-col items-center justify-center">
                     <BedDouble className="size-8 shrink-0 text-gold/60" strokeWidth={1.4} aria-hidden="true" />
                     <h3 role={roomReadState === "error" ? "alert" : "status"} className="mt-3 font-serif text-lg font-semibold leading-snug">
@@ -1049,7 +1049,7 @@ function Ringkasan() {
                   </div>
                 </div>
               ) : (
-                <div ref={roomTableScroll} className="db-room-status-table mx-4 mb-0 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-auto overflow-y-hidden rounded-lg tabel-krem shadow-lg" role="region" tabIndex={0} aria-label="Daftar kamar terisi dan booking hari ini, dapat digeser kiri dan kanan">
+                <div ref={roomTableScroll} className="db-room-status-table mx-4 mb-4 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-auto overflow-y-hidden rounded-lg tabel-krem shadow-lg" role="region" tabIndex={0} aria-label="Daftar kamar terisi dan booking hari ini, dapat digeser kiri dan kanan">
   <div className="db-room-status-table-inner flex min-h-0 w-full flex-1 flex-col">
     <div className="db-room-table-head shrink-0 overflow-hidden" aria-hidden="true">
       <table className="pemisah-kolom db-room-status-grid w-full table-fixed text-center text-xs font-semibold [&_th]:text-center [&_td]:text-center">
@@ -1280,19 +1280,6 @@ function Ringkasan() {
   </div>
 </div>
               )}
-              <div className="db-room-operational-note flex h-10 min-w-0 flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 px-3 py-0 max-sm:h-auto max-sm:min-h-10 max-sm:py-1" role="note" aria-label="Informasi Operasional">
-                <span className="db-room-operational-note-icon inline-flex size-5 shrink-0 items-center justify-center" aria-hidden="true">
-                  <Info className="size-4" strokeWidth={2.2} />
-                </span>
-                <span className="db-room-operational-note-heading shrink-0">Informasi Operasional</span>
-                <span className="db-room-operational-colon shrink-0" aria-hidden="true">:</span>
-                <p className="db-room-operational-note-text min-w-0 text-[11px] italic leading-snug">
-                  Booking ditampilkan mulai 24 jam sebelum jadwal check-in dan tetap dipantau sampai ditangani
-                  <span className="db-room-note-separator" aria-hidden="true"> / </span>
-                  Masa toleransi check-out berlaku selama 15 menit.
-                </p>
-              </div>
-
             </section>
 
             {/* Transaksi terbaru */}
@@ -1317,14 +1304,14 @@ function Ringkasan() {
                 </div>
               )}
               {activityReadState !== "ready" || transaksiTerbaru.length === 0 ? (
-                <div className="db-activity-empty mx-4 mb-0 flex min-w-0 flex-1 items-center justify-center rounded-xl border border-dashed border-gold/25 bg-navy-deep/50 px-4 py-8 text-center">
+                <div className="db-activity-empty mx-4 mb-4 flex min-w-0 flex-1 items-center justify-center rounded-xl border border-dashed border-gold/25 bg-navy-deep/50 px-4 py-8 text-center">
                   <div>
                     <Receipt className="mx-auto size-8 text-gold/60" strokeWidth={1.4} />
                     <p role={activityReadState === "error" ? "alert" : "status"} className="mt-3 text-sm text-muted-foreground">{activityReadState === "error" ? "Aktivitas belum dapat dimuat." : activityReadState === "loading" ? "Memuat aktivitas…" : "Belum ada aktivitas tercatat."}</p>
                   </div>
                 </div>
               ) : (
-                <div ref={activityTableScroll} className="db-activity-table mx-4 mb-0 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-auto overflow-y-hidden rounded-lg tabel-krem shadow-lg" role="region" tabIndex={0} aria-label="Daftar aktivitas terbaru, dapat digeser kiri dan kanan">
+                <div ref={activityTableScroll} className="db-activity-table mx-4 mb-4 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-auto overflow-y-hidden rounded-lg tabel-krem shadow-lg" role="region" tabIndex={0} aria-label="Daftar aktivitas terbaru, dapat digeser kiri dan kanan">
   <div className="db-activity-table-inner flex min-h-0 w-full flex-1 flex-col">
     <div className="db-activity-table-head shrink-0 overflow-hidden" aria-hidden="true">
       <table className="db-activity-grid w-full min-w-0 table-fixed text-center text-xs font-semibold pemisah-kolom [&_th]:text-center [&_td]:text-center">
@@ -1432,18 +1419,6 @@ function Ringkasan() {
   </div>
 </div>
               )}
-              <div className="db-room-operational-note db-activity-operational-note flex h-10 min-w-0 flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 px-3 py-0 max-sm:h-auto max-sm:min-h-10 max-sm:py-1" role="note" aria-label="Informasi Aktivitas">
-                <span className="db-room-operational-note-icon inline-flex size-5 shrink-0 items-center justify-center" aria-hidden="true">
-                  <Info className="size-4" strokeWidth={2.2} />
-                </span>
-                <span className="db-room-operational-note-heading shrink-0">Informasi Aktivitas</span>
-                <span className="db-room-operational-colon shrink-0" aria-hidden="true">:</span>
-                <p className="db-room-operational-note-text db-activity-legend-text min-w-0 text-[11px] italic leading-snug">
-                  Terbaru ditampilkan di atas
-                  <span className="db-room-note-separator" aria-hidden="true"> / </span>
-                  Klik baris untuk rincian.
-                </p>
-              </div>
             </section>
           </div>
 

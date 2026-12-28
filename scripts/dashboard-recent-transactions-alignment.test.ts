@@ -25,7 +25,7 @@ test('activity table reuses Status Kamar panel and warm-white table design', () 
     expect(css.slice(css.indexOf('.db-panel-operasional .db-room-status-heading h2 + p.db-analytics-matched-subtitle'))).toContain(rule);
   }
   expect(page).toContain('{sub && <p className="text-xs text-muted-foreground">{sub}</p>}');
-  expect(block).toContain('db-activity-table mx-4 mb-0');
+  expect(block).toContain('db-activity-table mx-4 mb-4');
   expect(block).toContain('rounded-lg tabel-krem shadow-lg');
   expect(block).toContain('db-activity-grid w-full min-w-0 table-fixed');
   expect(block).toContain('font-semibold pemisah-kolom');
@@ -51,15 +51,15 @@ test('activity table reuses Status Kamar panel and warm-white table design', () 
   expect(block).toContain('db-activity-table-scroll min-h-0 flex-1 overflow-y-auto');
   expect(block).not.toContain('className="sticky top-0 z-10"');
   expect(block).toContain('<thead className="sr-only">');
-  expect(block).toContain('Informasi Aktivitas');
-  expect(block).toContain('db-room-operational-note-icon');
-  expect(block).toContain('db-room-operational-note-heading');
-  expect(block).toContain('db-room-note-separator');
+  expect(block).not.toContain('Informasi Aktivitas');
+  expect(block).not.toContain('db-room-operational-note-icon');
+  expect(block).not.toContain('db-room-operational-note-heading');
+  expect(block).not.toContain('db-room-note-separator');
   expect(css).not.toContain('flex: 0 0 108px;');
   expect(css).not.toContain('height: 108px;');
   expect(block).not.toContain('Lihat semua');
-  expect(block).toContain('Terbaru ditampilkan di atas');
-  expect(block).toContain('Klik baris untuk rincian.');
+  expect(block).not.toContain('Terbaru ditampilkan di atas');
+  expect(block).not.toContain('Klik baris untuk rincian.');
   expect(block).not.toContain('Gulir hingga 20 aktivitas');
   expect(block).toContain('t.lokasi.split(" | ")');
   expect(block).toContain('db-activity-location-divider');
@@ -69,7 +69,7 @@ test('activity table reuses Status Kamar panel and warm-white table design', () 
   expect(secondLineCss).toContain('font-weight: 850;');
   expect(block).not.toContain('Hijau = pemasukan');
   expect(block).not.toContain('Merah = pengeluaran.');
-  expect(block).toContain('db-activity-legend-text');
+  expect(block).not.toContain('db-activity-legend-text');
   expect(block).not.toContain('db-activity-kind');
   expect(block).not.toContain('db-activity-methods');
   expect(block).toContain('metodeDitampilkan}</span>');
