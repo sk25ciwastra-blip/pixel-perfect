@@ -22,7 +22,7 @@ check("Room panel is flex-column with dedicated class", view.includes(
 check("No Agenda-labeled section in Status Kamar source (not browser UAT)", !/agenda/i.test(room));
 check("Empty state only renders when no room or booking row", room.includes("statusKamarBaris.length === 0 ? ("));
 check("Empty state stretches in flex column", room.includes(
-  'db-room-status-empty mx-4 mb-3 flex min-w-0 flex-1 items-center justify-center'
+  'db-room-status-empty mx-4 mb-4 flex min-w-0 flex-1 items-center justify-center'
 ));
 check("Icon, title, description are centered as one group", room.includes(
   '<div className="flex max-w-xl flex-col items-center justify-center">'
@@ -56,7 +56,7 @@ check("Transient alerts and overtime actions remain", room.includes("dashboardMe
   && room.includes("overtimePerluTindakan.length > 0 &&")
 );
 check("Populated room table fills remaining fixed-height viewport", room.includes(
-  'db-room-status-table mx-4 mb-0 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-auto overflow-y-hidden'
+  'db-room-status-table mx-4 mb-4 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-auto overflow-y-hidden'
 ) && !room.includes('max-h-[400px]'));
 check("Long room lists scroll without increasing paired card height",
   css.includes('.db-room-status-table {') &&
@@ -65,7 +65,7 @@ check("Long room lists scroll without increasing paired card height",
   css.includes('overflow-y: auto;') &&
   css.includes('overscroll-behavior: contain;') &&
   css.includes('height: 32rem;'));
-check("Empty state fills remainder before operational note", css.includes(
+check("Empty state fills remaining panel height", css.includes(
   ".db-room-status-empty {"
 ) && css.includes("flex: 1 1 auto;") && css.includes("min-height: 0;"));
 check("Mobile status panel is height-bounded", css.includes(
