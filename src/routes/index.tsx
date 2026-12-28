@@ -1024,6 +1024,7 @@ function Ringkasan() {
                       </div>
                       {roomReadState === 'ready' && <OccupancyRing percentage={persenTerisi} />}
                     </div>
+                    <p className="mb-1 text-[10px] leading-tight text-gold-light">Tidak terisi</p>
                     <div className="db-occupancy-tiles db-kpi-tiles" aria-label="Kamar tidak terisi menurut tipe (bukan jaminan siap disewa)" title="Kamar tidak terisi menurut tipe, termasuk yang belum siap disewa">
                       {occupancyTypeLabels.map((label, index) => <div key={label}>
                         <b className="tabular-nums">{kamarKosongPerTipe?.[index]?.count ?? '—'}</b>
