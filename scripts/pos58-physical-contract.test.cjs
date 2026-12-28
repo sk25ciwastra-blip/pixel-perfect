@@ -372,6 +372,7 @@ test('payment confirmation print honors physical gate for Receptionist and never
     './payment-confirmation-data': {},
     './payment-confirmation-actions': { CLOSED_CONFIRMATION:{},createPaymentConfirmationActions: d => d },
     './payment-confirmation-whatsapp': {},
+    './whatsapp': {openWhatsApp: () => {throw Error('Print must not open WhatsApp');}},
     './whatsapp-confirmation-template': {renderConfirmationTemplate: () => { throw Error('Print must not invoke WhatsApp template'); }},
     './payment-confirmation-access': {canUseConfirmationPdf: () => true},
     './reservation-offers': {readReservationGuestRequest: () => { throw Error('Print must not read reservation requests'); }},

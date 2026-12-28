@@ -14,16 +14,17 @@ const tests = [
   ['Only Owner logged in and not training can use template settings',
     source.includes("siap && masuk && posisiKode === 'owner' && !training.is_training") &&
     source.includes("if (!owner || !backendReady || busy || unchanged || validation.length) return;")],
-  ['Four approved UI categories retain their separate internal kinds',
+  ['Five approved UI categories retain their separate internal kinds',
     source.includes("key: 'PENAWARAN_RESERVASI', title: 'Konfirmasi Reservasi'") &&
-    source.includes("key: 'PENGINGAT_BOOKING_30_MENIT', title: 'Pengingat Booking'") &&
+    source.includes("key: 'KONFIRMASI_BOOKING', title: 'Konfirmasi Booking'") &&
+    source.includes("key: 'UCAPAN_TERIMA_KASIH', title: 'Ucapan Terima Kasih'") &&
     source.includes("key: 'PENGINGAT_WAKTU_HABIS', title: 'Pengingat Waktu Habis'") &&
     source.includes("key: 'PEMBERITAHUAN_OVERTIME', title: 'Pemberitahuan Overtime'")],
   ['Unpaid reservation remains distinct from paid booking and no TRX before payment',
     source.includes("belum ada TRX, kamar belum terkunci, dan belum menjadi Booking resmi") &&
     source.includes('OWNER_REVISED_UNPAID_RESERVATION_DRAFT')],
   ['Overtime still gated by real backend capability, no fallback save',
-    source.includes("if (selectedKind === 'PEMBERITAHUAN_OVERTIME')") &&
+    source.includes("if (selectedKind === 'PEMBERITAHUAN_OVERTIME' || selectedKind === 'UCAPAN_TERIMA_KASIH')") &&
     source.includes("'read_active_whatsapp_reminder_template'") &&
     source.includes("if (capabilityError)") &&
     source.includes("setBackendReady(false)") &&

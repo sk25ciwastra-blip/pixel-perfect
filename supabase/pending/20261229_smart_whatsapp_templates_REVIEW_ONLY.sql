@@ -2,7 +2,7 @@
 -- PENDING ONLY. DO NOT APPLY TO CLOUD WITHOUT SPECIFIC OWNER APPROVAL.
 -- Adds Overtime + Thank-you, new data tokens; never seeds active versions. No schedule jobs, WA sending,
 -- price calculation, charge events, refunds, or other finance writes.
--- Preflight based on LIVE read-only definitions inspected 26 November 2026.
+-- Preflight pinned to the verified LIVE definitions on 29 December 2026.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
@@ -38,6 +38,11 @@ BEGIN
     INTO save_body;
   SELECT pg_catalog.pg_get_functiondef('public.read_active_whatsapp_reminder_template(text)'::regprocedure)
     INTO read_body;
+  -- The exact function bodies match the audited repository baseline. Any drift must stop.
+  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid = 'public.owner_save_whatsapp_reminder_template(text,text)'::regprocedure) IS DISTINCT FROM '29e4c4eb3eda9957d632cccc536fced2'
+     OR (SELECT md5(prosrc) FROM pg_proc WHERE oid = 'public.read_active_whatsapp_reminder_template(text)'::regprocedure) IS DISTINCT FROM 'a94c71c4a716ce156d697b4771796fd6'
+     OR (SELECT md5(prosrc) FROM pg_proc WHERE oid = 'public.owner_save_whatsapp_template(text,text)'::regprocedure) IS DISTINCT FROM 'ffbcfcd4852a5acc926a8e6d677894e1'
+  THEN RAISE EXCEPTION 'STOP: baseline function source changed; re-audit before activation'; END IF;
   IF save_body NOT LIKE '%PENGINGAT_WAKTU_HABIS%'
     OR save_body NOT LIKE '%pg_advisory_xact_lock%'
     OR save_body NOT LIKE '%whatsapp_template_audit%'
