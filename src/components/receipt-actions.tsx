@@ -93,7 +93,7 @@ function ReceiptAction({ paymentIds, transactionNumber, label, oneReceipt = fals
 }
 
 export function ReceiptTransactionButton({ transactionNumber, label = 'Cetak Struk', onPrepared }: { transactionNumber: string; label?: string; onPrepared?: () => void }) {
-  return <ReceiptAction transactionNumber={transactionNumber} label={label} onPrepared={onPrepared} />;
+  return <ReceiptAction transactionNumber={transactionNumber} label={label} {...(onPrepared ? { onPrepared } : {})} />;
 }
 
 export function ReceiptPrintButton({ paymentId }: { paymentId: string }) {

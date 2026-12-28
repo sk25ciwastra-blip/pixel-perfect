@@ -1,0 +1,46 @@
+name: B25 Smart WhatsApp PostgreSQL Gate
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/pending/20261229_smart_whatsapp_templates_REVIEW_ONLY.sql'
+      - 'scripts/smart-whatsapp-postgres.test.sql'
+      - '.github/workflows/b25-smart-whatsapp-postgres.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test synthetic migration and permissions
+        run: |
+          set -euo pipefail
+          PGPASSWORD=postgres psql 'postgresql://postgres@127.0.0.1:5432/postgres' -X -v ON_ERROR_STOP=1 -f scripts/smart-whatsapp-postgres.test.sql
+      - name: Concurrent Owner revision lock
+        run: |
+          set -euo pipefail
+          export PGPASSWORD=postgres
+          db='postgresql://postgres@127.0.0.1:5432/postgres'
+          for n in 3 4; do
+            psql "$db" -X -v ON_ERROR_STOP=1 -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false); SELECT public.owner_save_whatsapp_reminder_template('UCAPAN_TERIMA_KASIH','Revisi $n [NAMA_TAMU]');" &
+            if [ "$n" = 3 ]; then p1=$!; else p2=$!; fi
+          done
+          wait "$p1"
+          wait "$p2"
+          psql "$db" -X -v ON_ERROR_STOP=1 -At -c "SELECT CASE WHEN (SELECT count(*) FROM public.whatsapp_template_versions WHERE kind='UCAPAN_TERIMA_KASIH')=4 AND (SELECT count(*) FROM public.whatsapp_template_versions WHERE kind='UCAPAN_TERIMA_KASIH' AND status='ACTIVE')=1 AND (SELECT max(revision) FROM public.whatsapp_template_versions WHERE kind='UCAPAN_TERIMA_KASIH')=4 AND (SELECT count(*) FROM public.whatsapp_template_audit WHERE kind='UCAPAN_TERIMA_KASIH')=7 THEN 'PASS concurrency' ELSE 'FAIL concurrency' END" | grep -x 'PASS concurrency'
