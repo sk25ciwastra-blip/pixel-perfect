@@ -2,7 +2,7 @@ import { test, expect } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { reservationCardFields, reservationCardFilename, RESERVATION_CARD_CAPTION } from '../src/lib/reservation-card';
-import { whatsAppReservationChatUrl, whatsAppReservationRecipient, whatsAppReservationWebUrl, whatsAppContactUrl, contextualTransactionDraft, isWindowsWhatsApp, whatsAppTargetLinks } from '../src/lib/whatsapp';
+import { whatsAppReservationChatUrl, whatsAppReservationRecipient, whatsAppReservationWebUrl, whatsAppContactUrl, contextualTransactionDraft, isWindowsWhatsApp, whatsAppTargetLinks, renderWhatsAppTarget } from '../src/lib/whatsapp';
 import type { OfferDetail } from '../src/lib/reservation-offers';
 import { renderPendingReservationMessage, pendingReservationMessageFingerprint } from '../src/lib/reservation-whatsapp-message';
 import { OWNER_APPROVED_QUOTE_TEMPLATE } from '../src/lib/whatsapp-template-approved';
@@ -179,11 +179,11 @@ test('transaction contact follows the clicked transaction, status and WIB timest
   }
 });
 
-test('Windows native and HTTPS recovery links retain the same normalized guest number without a long message',()=>{
+test('Windows official desktop and web links retain the normalized guest number without a long message',()=>{
   for(const phone of ['081234567890','+6281234567890','6281234567890','81234567890']) {
     const target=whatsAppTargetLinks(phone)!;
     expect(target.number).toBe('6281234567890');
-    expect(target.native).toBe('whatsapp://send?phone=6281234567890');
+    expect(Object.keys(target).sort()).toEqual(['number','official','web']);
     expect(target.web).toBe('https://web.whatsapp.com/send?phone=6281234567890');
     expect(target.official).toBe('https://wa.me/6281234567890');
   }
@@ -191,4 +191,67 @@ test('Windows native and HTTPS recovery links retain the same normalized guest n
   expect(isWindowsWhatsApp('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edg/158.0')).toBe(true);
   expect(isWindowsWhatsApp('Android Mobile')).toBe(false);
   expect(isWindowsWhatsApp('Macintosh')).toBe(false);
+});
+
+test('Windows contact modal uses the owner-confirmed HTTPS link first; never auto-launches a native protocol',()=>{
+  const source=readFileSync('src/lib/whatsapp.ts','utf8');
+  expect(source).not.toContain('window.location.assign(target.native)');
+  expect(source).not.toContain('whatsapp://send?phone=');
+  expect(source).toContain("makeLink('Buka WhatsApp Desktop (wa.me)',target.official,true)");
+  expect(source).toContain("makeLink('Buka chat di WhatsApp Web',target.web)");
+  expect(source).toContain("link.target = '_blank'; link.rel = 'noopener noreferrer'");
+  expect(source).toContain("copyButton('Salin nomor tujuan',number)");
+  expect(source).toContain("copyButton('Salin pesan sesuai transaksi',draft)");
+  expect(source).toContain('dialog.showModal()');
+});
+
+test('Windows recovery renders only exact HTTPS destinations, retains draft and closes without sending', async()=>{
+  let copied='', closed=false;
+  class FixtureNode {
+    children: FixtureNode[]=[];
+    style={cssText:''};
+    textContent='';
+    value='';
+    href='';
+    target='';
+    rel='';
+    listeners: Record<string,()=>unknown>={};
+    attrs: Record<string,string>={};
+    constructor(public tag: string){}
+    get ownerDocument(){return fixtureDoc;}
+    append(...nodes: FixtureNode[]){this.children.push(...nodes);}
+    appendChild(node: FixtureNode){this.children.push(node);return node;}
+    replaceChildren(...nodes: FixtureNode[]){this.children=nodes;}
+    setAttribute(key: string,value: string){this.attrs[key]=value;}
+    addEventListener(name: string,listener: ()=>unknown){this.listeners[name]=listener;}
+    select(){}
+  }
+  const fixtureDoc={
+    createElement:(tag: string)=>new FixtureNode(tag),
+    defaultView:{navigator:{clipboard:{writeText:async(value:string)=>{copied=value;}}}},
+  };
+  const root=new FixtureNode('root');
+  const target=whatsAppTargetLinks('081234567890')!;
+  renderWhatsAppTarget(root as unknown as HTMLElement,target,'Halo & uji transaksi',()=>{closed=true;});
+  const nodes=root.children[0]!.children;
+  const links=nodes.filter(node=>node.tag==='a');
+  expect(links.map(link=>[link.href,link.target,link.rel])).toEqual([
+    ['https://wa.me/6281234567890','_blank','noopener noreferrer'],
+    ['https://web.whatsapp.com/send?phone=6281234567890','_blank','noopener noreferrer'],
+  ]);
+  expect(nodes.find(node=>node.tag==='input')?.value).toBe('+6281234567890');
+  expect(nodes.find(node=>node.tag==='textarea')?.value).toBe('Halo & uji transaksi');
+  await nodes.find(node=>node.textContent==='Salin nomor tujuan')!.listeners.click!();
+  expect(copied).toBe('+6281234567890');
+  await nodes.find(node=>node.textContent==='Salin pesan sesuai transaksi')!.listeners.click!();
+  expect(copied).toBe('Halo & uji transaksi');
+  await nodes.find(node=>node.textContent==='Tutup')!.listeners.click!();
+  expect(closed).toBe(true);
+  renderWhatsAppTarget(root as unknown as HTMLElement,whatsAppTargetLinks('+6289876543210')!,undefined);
+  const next=root.children[0]!.children;
+  expect(next.find(node=>node.tag==='input')?.value).toBe('+6289876543210');
+  expect(next.find(node=>node.tag==='textarea')).toBeUndefined();
+  expect(next.filter(node=>node.tag==='a').map(node=>node.href)).toEqual([
+    'https://wa.me/6289876543210','https://web.whatsapp.com/send?phone=6289876543210',
+  ]);
 });
