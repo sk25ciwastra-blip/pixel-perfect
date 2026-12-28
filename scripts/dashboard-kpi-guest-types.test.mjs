@@ -22,3 +22,15 @@ rooms.push({id:'inactive',room_type_id:'0',active:false,status:'ready'});
 assert.deepEqual(unoccupiedRoomsByType(rooms,types).map(x=>x.count),[4,0,2,1]);
 assert.equal(unoccupiedRoomsByType(rooms,[]),null);
 console.log('Dashboard guest classification and unoccupied room types: PASS');
+
+// Center both metric groups; keep the ordered occupancy ring/count and tiles.
+import { readFileSync } from 'node:fs';
+const route = readFileSync(new URL('../src/routes/index.tsx', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../src/components/dashboard-stay-kpis.css', import.meta.url), 'utf8');
+const occupancy = route.slice(route.indexOf('<div className="db-occupancy-main">'), route.indexOf('aria-label="Kamar tidak terisi menurut tipe'));
+assert.ok(occupancy.indexOf('<OccupancyRing') < occupancy.indexOf('className="db-occupancy-count"'));
+assert.ok(occupancy.includes('db-occupancy-capacity') && occupancy.includes('Jumlah kamar'));
+assert.match(route, /className="db-activity-main">\s*<strong className="db-activity-total/);
+assert.match(css, /\.db-occupancy-main, \.db-activity-main\s*\{[^}]*justify-content: center;/);
+assert.match(css, /\.db-activity-main\s*\{[^}]*text-align: center;/);
+console.log('Dashboard centered KPI layout contract: PASS');
