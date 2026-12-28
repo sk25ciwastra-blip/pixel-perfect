@@ -705,6 +705,7 @@ function Get-MasterReceiptLines($data) {
     if($data.payment_components){$paymentAmount=[long]($parts|Measure-Object -Property amount -Sum).Sum}
     $charge=[string]$payment.charge_kind
     $booking=$data.transaction_type -ceq 'BOOKING'
+    $walkInRoom=$data.transaction_type -ceq 'WALK_IN' -and -not $charge
     $paid=$data.outstanding_balance -eq 0 -and $data.payment_status -cin @('PAID','PAID IN FULL')
     $dp=$payment.kind -cin @('dp','DEPOSIT')
     $priorDp=0
@@ -718,7 +719,7 @@ function Get-MasterReceiptLines($data) {
     $lines+=Master-Row 'Nama Tamu' (Master-Display $display.guest_name)
     if(-not $charge){$lines+=Master-Row 'No. WhatsApp' (Master-Display $display.guest_phone)}
     $lines+=Master-Row 'Tipe Kamar' $(if($charge -ceq 'room_transfer' -and $event){$event.target_type}else{$data.room_type})
-    $lines+=Master-Row 'No. Kamar' $(if($charge -ceq 'room_transfer' -and $event){$event.target_room}else{$data.room})
+    if(-not $walkInRoom){$lines+=Master-Row 'No. Kamar' $(if($charge -ceq 'room_transfer' -and $event){$event.target_room}else{$data.room})}
     if(-not $charge){
         $lines+=Master-Row 'Paket' (Master-Package $data.package_name)
         $lines+=Master-Row 'Season' $(if($display.day_mode -ceq 'weekday'){'Weekday'}elseif($display.day_mode -ceq 'weekend'){'Weekend'}else{'Tidak tercatat'})
@@ -756,6 +757,7 @@ function Get-MasterReceiptLines($data) {
     $secondLabel=if($charge -ceq 'extend' -and $event){'CO Baru'}elseif($charge -ceq 'extend'){'Extend'}elseif($charge -ceq 'overtime'){'Overtime'}else{'Check-out'}
     $firstValue=if($charge -cin @('extend','overtime') -and $event){Master-Time $event.deadline_before}elseif($charge -cin @('extend','overtime')){Master-Time $data.check_out}else{Master-Time $data.check_in}
     $secondValue=if($charge -ceq 'extend' -and $event){Master-Time $event.deadline_after}elseif($charge -cin @('extend','overtime')){Master-Time $payment.created_at}else{Master-Time $data.check_out}
+    if($walkInRoom){$firstLabel='No. Kamar';$firstValue=Master-Display $data.room}
     $lines+=(@('D',$firstLabel,$firstValue,$secondLabel,$secondValue) -join [char]9)
     $lines+=Master-Token B 'DETAIL PEMBAYARAN'
     if($charge){

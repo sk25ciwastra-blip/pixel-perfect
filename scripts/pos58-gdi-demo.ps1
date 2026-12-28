@@ -215,15 +215,19 @@ public static class Pos58GdiDemo
                 float cellWidth=width/2f-10, x1=6, x2=width/2f+4;
                 string[] v1=value1.EndsWith(" WIB")?new[]{value1.Substring(0,value1.Length-10),value1.Substring(value1.Length-9)}:new[]{value1,""};
                 string[] v2=value2.EndsWith(" WIB")?new[]{value2.Substring(0,value2.Length-10),value2.Substring(value2.Length-9)}:new[]{value2,""};
-                string[] left={label1,v1[0],v1[1]},rightText={label2,v2[0],v2[1]};
+                // Walk-in only: the room number occupies the left time cell.
+                // The right Check-out date/time retains the existing measured rows.
+                bool roomCell=!fnb && label1=="No. Kamar";
+                string[] left={label1,roomCell?"":v1[0],roomCell?value1:v1[1]},rightText={label2,v2[0],v2[1]};
                 for(int r=0;r<3;r++){
                     Font f=r==0?bold:r==1?dateCompact:headline;
                     if(r==1 && (measure.MeasureString(left[r],f).Width>cellWidth || measure.MeasureString(rightText[r],f).Width>cellWidth)) f=dateTight;
-                    float h=(float)Math.Ceiling(Math.Max(measure.MeasureString(left[r],f,(int)cellWidth,centered).Height,
+                    Font leftFont=roomCell && r==2?amount:f;
+                    float h=(float)Math.Ceiling(Math.Max(measure.MeasureString(left[r],leftFont,(int)cellWidth,centered).Height,
                         measure.MeasureString(rightText[r],f,(int)cellWidth,centered).Height))+1;
                     var rect1=new RectangleF(x1,y,cellWidth,h);var rect2=new RectangleF(x2,y,cellWidth,h);
                     string t1=left[r],t2=rightText[r];Font font=f;
-                    paint.Add(g=>{g.DrawString(t1,font,Brushes.Black,rect1,centered);g.DrawString(t2,font,Brushes.Black,rect2,centered);});
+                    paint.Add(g=>{g.DrawString(t1,leftFont,Brushes.Black,rect1,centered);g.DrawString(t2,font,Brushes.Black,rect2,centered);});
                     y+=h;
                 }
                 separator();

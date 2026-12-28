@@ -335,9 +335,11 @@ export function masterReceiptHtml(data:ReceiptPrintData,compact?:CompactExtraGue
   const time=(k:string,raw:unknown)=>{const t=masterTime(raw);return '<div class="master-time"><b>'+esc(k)+'</b><small>'+esc(t.date)+'</small><strong>'+esc(t.time)+'</strong></div>';};
   let info=pair('Nama Tamu',guest.name??guest.full_name??s.guest_name);
   if(!charge)info+=pair('No. WhatsApp',guest.phone??s.guest_phone);
-  info+=pair('Tipe Kamar',room.type)+pair('No. Kamar',room.number);
+  const walkInRoom=s.transaction_type==='WALK_IN'&&!charge;
+  info+=pair('Tipe Kamar',room.type)+(walkInRoom?'':pair('No. Kamar',room.number));
   const ci=s.actual_check_in??s.scheduled_check_in,co=s.estimated_check_out??s.scheduled_check_out??s.actual_check_out;
-  let times=time('Check-in',ci)+time('Check-out',co),details='',scope='';
+  const roomCell='<div class="master-time master-room"><b>No. Kamar</b><strong>'+esc(display(room.number))+'</strong></div>';
+  let times=(walkInRoom?roomCell:time('Check-in',ci))+time('Check-out',co),details='',scope='';
   const same=compact&&('kind' in compact?compact.kind===charge:charge==='extra_guest');
   const eventTotal=same?compact.chargeTotal:null;
   if(!charge){
@@ -500,7 +502,7 @@ export async function openReceiptPrintPreview(
     .master-issued{text-align:center;font-size:8.5px;line-height:1.17;margin-top:.35mm}
     .master-ticket .row{grid-template-columns:minmax(0,1fr) minmax(0,1.14fr);gap:1mm;margin:.35mm 0}
     .master-times{display:grid;grid-template-columns:1fr 1fr;gap:1mm;text-align:center;border-top:1px solid #000;border-bottom:1px solid #000;padding:1mm 0;margin:1mm 0}
-    .master-time b,.master-time small,.master-time strong{display:block}.master-time small{font-size:8px;white-space:nowrap}.master-time strong{font-size:13px;line-height:1.25}
+    .master-time b,.master-time small,.master-time strong{display:block}.master-time small{font-size:8px;white-space:nowrap}.master-time strong{font-size:13px;line-height:1.25}.master-room strong{font-size:24px;line-height:1.25;font-weight:800;margin-top:1mm}
     .master-bar{background:#000;color:#fff;text-align:center;padding:.7mm 0;margin:1mm 0 .6mm;font-size:10px;letter-spacing:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}
     .master-total{border-top:1px dashed #000;border-bottom:1px solid #000;text-align:center;padding:1mm 0;margin:1mm 0;break-inside:avoid}
     .master-total b,.master-total strong{display:block}.master-total strong{font-size:21px;line-height:1.1}

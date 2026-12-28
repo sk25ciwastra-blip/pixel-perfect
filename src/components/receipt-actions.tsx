@@ -6,13 +6,16 @@ import { featureFlags } from '@/lib/feature-flags';
 import { openReceiptPrintWindow, printReceiptBatch, receiptPaymentIds, printReceiptSelfTest } from '@/lib/receipt-print';
 import { openPos58OfficialPreview, openPos58OfficialPrint, openPos58OfficialCopies, hasPos58PhysicalRequests, selectPos58Inbox } from '@/lib/pos58-official-download';
 
-function ReceiptAction({ paymentIds, transactionNumber, label, oneReceipt = false, onPrepared }: {
+function ReceiptAction({ paymentIds, transactionNumber, label, oneReceipt = false, onPrepared, compact = false, disabled = false, onStatus }: {
   paymentIds?: string[];
   transactionNumber?: string;
   label: string;
   /** One confirmation = one official receipt; never the browser print path. */
   oneReceipt?: boolean;
   onPrepared?: () => void;
+  compact?: boolean;
+  disabled?: boolean;
+  onStatus?: (message: string) => void;
 }) {
   const askConfirmation = usePremiumConfirmation();
   const [busy, setBusy] = useState(false);
@@ -20,16 +23,23 @@ function ReceiptAction({ paymentIds, transactionNumber, label, oneReceipt = fals
   const [notice, setNotice] = useState('');
   const keys = useRef(new Map<string, string>());
   const inFlight = useRef(false);
-  if (!featureFlags.receipt58mm) return null;
+  if (!featureFlags.receipt58mm && !compact) return null;
+  const blocked = disabled || !featureFlags.receipt58mm || (!transactionNumber && !paymentIds?.length);
+  function report(message: string, failure = false) {
+    if (onStatus) onStatus(message);
+    else if (failure) setError(message);
+    else setNotice(message);
+  }
 
   async function print() {
-    if (inFlight.current) return;
+    if (blocked || inFlight.current) return;
     inFlight.current = true;
     let popup: Window | null = null;
     try {
       setBusy(true);
       setError('');
       setNotice('');
+      onStatus?.('');
       if (import.meta.env['VITE_POS58_OFFICIAL_PHYSICAL_ENABLED'] === 'true') {
         const folder = await selectPos58Inbox();
         const ids = transactionNumber ? await receiptPaymentIds(transactionNumber) : paymentIds ?? [];
@@ -57,7 +67,7 @@ function ReceiptAction({ paymentIds, transactionNumber, label, oneReceipt = fals
         if (copy) await openPos58OfficialCopies(ids, folder, true, undefined, oneReceipt);
         else await openPos58OfficialPrint(ids, folder, undefined, oneReceipt);
         onPrepared?.();
-        setNotice('Paket struk resmi dikirim ke unduhan. Periksa Pendamping POS58 dan hasil fisik. Klik Cetak Struk lagi untuk mengulangi permintaan atau membuat salinan.');
+        report('Paket struk resmi dikirim ke unduhan. Periksa Pendamping POS58 dan hasil fisik. Klik Cetak Struk lagi untuk mengulangi permintaan atau membuat salinan.');
         return;
       }
       if (import.meta.env['VITE_POS58_OFFICIAL_PREVIEW_ENABLED'] === 'true') {
@@ -65,7 +75,7 @@ function ReceiptAction({ paymentIds, transactionNumber, label, oneReceipt = fals
         const ids = transactionNumber ? await receiptPaymentIds(transactionNumber) : paymentIds ?? [];
         await openPos58OfficialPreview(ids, folder, undefined, oneReceipt);
         onPrepared?.();
-        setNotice('Paket dikirim ke folder Pendamping POS58 untuk pratinjau. Status fisik belum terverifikasi.');
+        report('Paket dikirim ke folder Pendamping POS58 untuk pratinjau. Status fisik belum terverifikasi.');
         return;
       }
       if (oneReceipt) throw new Error('Cetak resmi POS58 belum aktif di perangkat ini. Gunakan PDF A5; jangan ulangi pembayaran.');
@@ -76,15 +86,22 @@ function ReceiptAction({ paymentIds, transactionNumber, label, oneReceipt = fals
       onPrepared?.();
     } catch (failure) {
       if (popup && !popup.closed) popup.close();
-      setError(failure instanceof Error ? failure.message : 'Struk gagal disiapkan.');
+      report(failure instanceof Error ? failure.message : 'Struk gagal disiapkan.', true);
     } finally {
       inFlight.current = false;
       setBusy(false);
     }
   }
 
+  if (compact) return <span className="inline-flex shrink-0" title={blocked ? 'Cetak Struk tidak tersedia' : busy ? 'Menyiapkan struk…' : label}>
+    <Button type="button" variant="ghost" size="icon" aria-label={label} disabled={busy || blocked} onClick={() => void print()}
+      className="grid size-7 shrink-0 place-items-center rounded-lg border border-current/40 bg-[var(--pil-tombol,var(--secondary))] text-gold-light transition hover:border-current focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-30 disabled:grayscale">
+      <Printer className="size-4" />
+    </Button>
+  </span>;
+
   return <span className="inline-flex flex-wrap items-center gap-2">
-    <Button type="button" variant="outline" size="sm" disabled={busy || (!transactionNumber && !paymentIds?.length)} onClick={() => void print()}>
+    <Button type="button" variant="outline" size="sm" disabled={busy || blocked} onClick={() => void print()}>
       <Printer className="size-4" />{busy ? 'Menyiapkan…' : label}
     </Button>
     {error && <span role="alert" className="text-xs text-destructive">{error}</span>}
@@ -94,6 +111,10 @@ function ReceiptAction({ paymentIds, transactionNumber, label, oneReceipt = fals
 
 export function ReceiptTransactionButton({ transactionNumber, label = 'Cetak Struk', onPrepared }: { transactionNumber: string; label?: string; onPrepared?: () => void }) {
   return <ReceiptAction transactionNumber={transactionNumber} label={label} {...(onPrepared ? { onPrepared } : {})} />;
+}
+
+export function ReceiptDashboardButton({ transactionNumber, disabled, onStatus }: { transactionNumber: string; disabled: boolean; onStatus: (message: string) => void }) {
+  return <ReceiptAction transactionNumber={transactionNumber} label="Cetak Struk" compact disabled={disabled} onStatus={onStatus} />;
 }
 
 export function ReceiptPrintButton({ paymentId }: { paymentId: string }) {
