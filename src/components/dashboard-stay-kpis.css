@@ -347,7 +347,7 @@
 .db-season-line { display:flex; align-items:center; justify-content:flex-end; position:absolute; top:calc(50% - var(--db-kpi-ring-size) / 2); right:0; line-height:1; }
 .db-season-wordmark {
   display:inline-flex; align-items:center; color:#fff; font-family:var(--font-sans,Arial,sans-serif);
-  font-size:17px; font-weight:900; letter-spacing:.04em; white-space:nowrap;
+  font-size:15px; font-weight:900; letter-spacing:.04em; white-space:nowrap;
   text-shadow:0 2px 3px #000,0 0 8px rgba(255,255,255,.2);
 }
 .db-season-wordmark > span {
@@ -394,7 +394,7 @@
   .db-transactions-main .db-occupancy-value { font-size:14px; }
   .db-occupancy-main .db-occupancy-value { font-size:14px; }
   .db-transactions-main .db-occupancy-count { padding-top:14px; }
-  .db-season-wordmark { font-size:12px; letter-spacing:.03em; }
+  .db-season-wordmark { font-size:11px; letter-spacing:.03em; }
   .db-season-wordmark > span { padding:2px 3px; }
   .db-stay-activity .db-transactions-main .db-activity-total { font-size:18px; }
   .db-transactions-main .db-occupancy-capacity { font-size:12px; }
@@ -406,6 +406,6 @@
   .db-occupancy-main, .db-activity-main { --db-kpi-ring-size: 60px; min-height: 76px; }
   .db-transactions-main { gap:4px; }
   .db-stay-activity .db-transactions-main .db-activity-total { font-size:16px; }
-  .db-season-wordmark { font-size:11px; }
+  .db-season-wordmark { font-size:10px; }
 }
 @media(prefers-reduced-motion:reduce) { .db-kpi-tiles > button { transition:none!important; } .db-kpi-tiles > button:not(:disabled):active { transform:none; } }
