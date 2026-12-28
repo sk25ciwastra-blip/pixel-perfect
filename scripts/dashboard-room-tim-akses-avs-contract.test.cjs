@@ -69,7 +69,7 @@ assert.ok(css.includes('.db-room-status-table .db-room-actions') &&
   'Three icons stay compact, on one line with horizontal overflow fallback');
 
 assert.ok(row.includes('onClick={() => { if (item) void checkOut(item.id); }}'), 'Checkout action preserved');
-assert.ok(view.includes('db-room-status-table mx-4 mb-0 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-auto overflow-y-hidden') && view.includes('db-room-table-scroll min-h-0 flex-1 overflow-y-auto'), 'Table scroll and fixed panel preserved');
+assert.ok(view.includes('db-room-status-table mx-4 mb-4 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-auto overflow-y-hidden') && view.includes('db-room-table-scroll min-h-0 flex-1 overflow-y-auto'), 'Table scroll and fixed panel preserved');
 assert.ok(css.includes('.db-room-status-table .db-room-status-grid {\n  height: auto;'), 'Rows use natural height, never forced to expand');
 assert.ok(!css.includes('.db-room-status-grid[data-few-rooms="true"]'), 'No full-height short-row regression');
 for (const token of ['--premium-paper','--finance-paper-satin','--premium-ink','--premium-line','--premium-panel-shadow','--font-sans']) {
