@@ -5,16 +5,17 @@ const source = readFileSync('src/routes/pengaturan-template-whatsapp.tsx', 'utf8
 const selector = source.split('const kinds:')[1]?.split('const initialApprovedDraft:')[0] ?? '';
 
 describe('B25 Owner WhatsApp template settings', () => {
-  it('shows exactly four official selectable templates; historical payment kind is not a fifth tab', () => {
+  it('shows exactly five official selectable templates; historical payment kind remains hidden', () => {
     const keys = [...selector.matchAll(/key: '([A-Z0-9_]+)'/g)].map(match => match[1]);
     expect(keys).toEqual([
       'PENAWARAN_RESERVASI',
-      'PENGINGAT_BOOKING_30_MENIT',
+      'KONFIRMASI_BOOKING',
       'PENGINGAT_WAKTU_HABIS',
       'PEMBERITAHUAN_OVERTIME',
+      'UCAPAN_TERIMA_KASIH',
     ]);
     expect(selector).not.toContain('KONFIRMASI_PEMBAYARAN');
-    expect(selector).not.toContain('KONFIRMASI_BOOKING');
+    expect(selector).toContain('KONFIRMASI_BOOKING');
     expect(source).toContain("title: 'Konfirmasi Reservasi'");
     expect(source).toContain("title: 'Pemberitahuan Overtime'");
     expect(source).toContain('KONFIRMASI_PEMBAYARAN: OWNER_APPROVED_PAYMENT_CONFIRMATION');
@@ -35,7 +36,7 @@ describe('B25 Owner WhatsApp template settings', () => {
     expect(source).toContain('BELUM AKTIF');
     expect(source).toContain('Belum terverifikasi');
     expect(source).toContain('Riwayat belum dapat diverifikasi');
-    expect(source).toContain('Template berhasil disimpan, tetapi daftar versi belum dapat dimuat ulang');
+    expect(source).toContain('Penyimpanan sudah diterima sistem, tetapi daftar versi aktif belum berhasil diperiksa');
     expect(source).toContain('if (kind === item.key) return');
   });
 
@@ -43,7 +44,7 @@ describe('B25 Owner WhatsApp template settings', () => {
     expect(source).toContain("selectedKind === 'PEMBERITAHUAN_OVERTIME'");
     expect(source).toContain("'read_active_whatsapp_reminder_template'");
     expect(source).toContain('MENUNGGU BACKEND');
-    expect(source).toContain("setBody(OWNER_OVERTIME_NOTIFICATION_DRAFT)");
+    expect(source).toContain("setBody(smartDrafts[selectedKind] ?? OWNER_OVERTIME_NOTIFICATION_DRAFT)");
     expect(source).toContain('disabled={!backendReady || busy}');
     expect(source).toContain("kind === 'PEMBERITAHUAN_OVERTIME'");
   });
@@ -59,7 +60,7 @@ describe('B25 Owner WhatsApp template settings', () => {
   it('retains validation and manual dispatch, without touching customer template texts', () => {
     expect(source).toContain('validateWhatsAppTemplate(kind, body)');
     expect(source).toContain('disabled={!backendReady || busy || unchanged || validation.length > 0}');
-    expect(source).toContain('Tidak ada pengiriman otomatis.');
+    expect(source).toContain('Pengiriman tetap manual.');
     expect(source).toContain('Mengubah template tidak mengirim WhatsApp, mengunci kamar, membuat Booking, ataupun menagih overtime.');
   });
 });

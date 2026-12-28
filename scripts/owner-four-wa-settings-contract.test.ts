@@ -60,9 +60,10 @@ describe('Owner four WhatsApp kinds — unpaid reservation and manual overtime',
     expect(sql).not.toContain('pg_cron');
   });
 
-  it('keeps post-payment confirmation for compatibility without exposing a fifth tab', () => {
+  it('exposes Booking and thank-you while retaining historical payment compatibility', () => {
     const selected = settings.split('const kinds:')[1]?.split('const initialApprovedDraft:')[0] ?? '';
-    expect(selected).not.toContain('KONFIRMASI_BOOKING');
+    expect(selected).toContain('KONFIRMASI_BOOKING');
+    expect(selected).toContain('UCAPAN_TERIMA_KASIH');
     expect(selected).not.toContain('KONFIRMASI_PEMBAYARAN');
     expect(settings).toContain('KONFIRMASI_BOOKING: OWNER_APPROVED_BOOKING_CONFIRMATION');
     expect(settings).toContain('KONFIRMASI_PEMBAYARAN: OWNER_APPROVED_PAYMENT_CONFIRMATION');

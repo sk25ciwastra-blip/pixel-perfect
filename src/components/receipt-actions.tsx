@@ -6,12 +6,13 @@ import { featureFlags } from '@/lib/feature-flags';
 import { openReceiptPrintWindow, printReceiptBatch, receiptPaymentIds, printReceiptSelfTest } from '@/lib/receipt-print';
 import { openPos58OfficialPreview, openPos58OfficialPrint, openPos58OfficialCopies, hasPos58PhysicalRequests, selectPos58Inbox } from '@/lib/pos58-official-download';
 
-function ReceiptAction({ paymentIds, transactionNumber, label, oneReceipt = false }: {
+function ReceiptAction({ paymentIds, transactionNumber, label, oneReceipt = false, onPrepared }: {
   paymentIds?: string[];
   transactionNumber?: string;
   label: string;
   /** One confirmation = one official receipt; never the browser print path. */
   oneReceipt?: boolean;
+  onPrepared?: () => void;
 }) {
   const askConfirmation = usePremiumConfirmation();
   const [busy, setBusy] = useState(false);
@@ -55,6 +56,7 @@ function ReceiptAction({ paymentIds, transactionNumber, label, oneReceipt = fals
         }
         if (copy) await openPos58OfficialCopies(ids, folder, true, undefined, oneReceipt);
         else await openPos58OfficialPrint(ids, folder, undefined, oneReceipt);
+        onPrepared?.();
         setNotice('Paket struk resmi dikirim ke unduhan. Periksa Pendamping POS58 dan hasil fisik. Klik Cetak Struk lagi untuk mengulangi permintaan atau membuat salinan.');
         return;
       }
@@ -62,6 +64,7 @@ function ReceiptAction({ paymentIds, transactionNumber, label, oneReceipt = fals
         const folder = await selectPos58Inbox();
         const ids = transactionNumber ? await receiptPaymentIds(transactionNumber) : paymentIds ?? [];
         await openPos58OfficialPreview(ids, folder, undefined, oneReceipt);
+        onPrepared?.();
         setNotice('Paket dikirim ke folder Pendamping POS58 untuk pratinjau. Status fisik belum terverifikasi.');
         return;
       }
@@ -70,6 +73,7 @@ function ReceiptAction({ paymentIds, transactionNumber, label, oneReceipt = fals
       popup = openReceiptPrintWindow();
       const ids = transactionNumber ? await receiptPaymentIds(transactionNumber) : paymentIds ?? [];
       await printReceiptBatch(ids, popup, keys.current);
+      onPrepared?.();
     } catch (failure) {
       if (popup && !popup.closed) popup.close();
       setError(failure instanceof Error ? failure.message : 'Struk gagal disiapkan.');
@@ -88,8 +92,8 @@ function ReceiptAction({ paymentIds, transactionNumber, label, oneReceipt = fals
   </span>;
 }
 
-export function ReceiptTransactionButton({ transactionNumber, label = 'Cetak Struk' }: { transactionNumber: string; label?: string }) {
-  return <ReceiptAction transactionNumber={transactionNumber} label={label} />;
+export function ReceiptTransactionButton({ transactionNumber, label = 'Cetak Struk', onPrepared }: { transactionNumber: string; label?: string; onPrepared?: () => void }) {
+  return <ReceiptAction transactionNumber={transactionNumber} label={label} {...(onPrepared ? { onPrepared } : {})} />;
 }
 
 export function ReceiptPrintButton({ paymentId }: { paymentId: string }) {

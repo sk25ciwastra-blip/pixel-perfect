@@ -49,7 +49,7 @@ check("Status indicators stay in the header, excluding retired Persiapan and Per
 check("Existing room and booking action targets remain", room.includes(
   'onClick={() => setDetailTransactionId(item.id)}'
 ) && room.includes("onClick={() => { if (item) void checkOut(item.id); }}")
-  && room.includes("openWhatsApp(guest.phone,")
+  && room.includes('void contactRoom(item, "room")') && room.includes("else openWhatsApp(guest.phone)") && view.includes("openWhatsApp(target.phone,target.message)")
 );
 check("Transient alerts and overtime actions remain", room.includes("dashboardMessage &&")
   && room.includes("bookingPeringatan.length > 0 &&")

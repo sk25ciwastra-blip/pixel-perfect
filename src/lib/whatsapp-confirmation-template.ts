@@ -42,6 +42,7 @@ export function confirmationTemplateValues(
       CHECKOUT_WIB: times.scheduledCheckOut,
       JUMLAH_TAMU: String(document.guests.total),
       TOTAL_TAGIHAN: confirmationMoney(totals.bill),
+      TOTAL_DIBAYAR_BERSIH: confirmationMoney(totals.netPaid),
       // Refund entries do not uniquely identify which DP payment they reverse.
       // Never label gross DP as "received" after any refund; omit the token
       // until a transaction-scoped net DP allocation can be verified.
