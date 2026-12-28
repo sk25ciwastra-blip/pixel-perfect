@@ -332,3 +332,60 @@
   .db-occupancy-tiles > div > span { font-size: 11px; min-height: 0; }
   .db-kpi-tiles > div > span { font-size: 11px; }
 }
+
+/* Owner 28 Dec: single heading treatment for Dapur, occupancy and activity. */
+.db-stay-kpis .db-kpi-heading, .db-top-kpi-desktop .db-kpi-heading {
+  display:flex; align-items:center; gap:7px; min-height:30px; padding:0 0 8px;
+  border-bottom:1px solid color-mix(in oklab,var(--gold) 25%,transparent);
+}
+.db-kpi-heading > svg { width:18px; height:18px; flex-shrink:0; color:var(--gold); stroke-width:1.7; }
+.db-stay-kpis .db-kpi-heading h2,.db-top-kpi-desktop .db-kpi-heading h2 {
+  margin:0; color:var(--foreground); font-size:14px; line-height:1.2; font-weight:650;
+}
+.db-stay-kpis .db-fnb-summary, .db-top-kpi-desktop .db-fnb-summary { padding:14px; gap:8px; }
+.db-season-line { display:flex; align-items:center; justify-content:center; gap:6px; margin-top:5px; font-size:11px; font-weight:650; color:var(--muted-foreground); }
+.db-season-line > span { width:8px; height:8px; border-radius:50%; background:currentColor; }
+.db-season-line[data-season=weekday] { color:#7bd6a2; }
+.db-season-line[data-season=weekend] { color:var(--gold-light); }
+.db-season-line:not([data-season=unknown]) > span { box-shadow:0 0 6px currentColor; }
+.db-transactions-main { flex-direction:row; gap:12px; text-align:left; min-height:86px; }
+.db-stay-activity .db-transactions-main .db-activity-total { font-size:24px; white-space:nowrap; }
+.db-transactions-main .db-activity-caption { color:var(--foreground); }
+.db-transactions-main .db-occupancy-ring { width:76px; height:76px; }
+.db-transactions-main .db-occupancy-value { font-size:15px; }
+.db-kpi-tiles > button {
+  display:flex; flex-direction:column; justify-content:center; align-items:center;
+  gap:6px; min-width:0; min-height:49px; padding:6px 3px; text-align:center;
+  border:1px solid color-mix(in oklab,var(--gold) 30%,var(--border)); border-radius:8px;
+  background:color-mix(in oklab,var(--gold) 3%,var(--background));
+  transition:transform 150ms ease,background 150ms ease,border-color 150ms ease,box-shadow 150ms ease;
+}
+.db-kpi-tiles > button:not(:disabled) { cursor:pointer; }
+.db-kpi-tiles > button:not(:disabled):hover { border-color:var(--gold); background:color-mix(in oklab,var(--gold) 13%,var(--background)); }
+.db-kpi-tiles > button:not(:disabled):active { transform:scale(.96); box-shadow:0 0 10px color-mix(in oklab,var(--gold) 35%,transparent); }
+.db-kpi-tiles > button:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+.db-kpi-tiles > button:disabled { cursor:default; opacity:.66; }
+.db-kpi-tiles > button > span { display:flex; align-items:center; justify-content:center; gap:4px; font-size:11px; line-height:1.15; color:var(--foreground); }
+.db-kpi-tiles > button > span svg { color:var(--gold); width:14px; height:14px; flex-shrink:0; }
+.db-kpi-tiles > button > b { font-size:17px; color:var(--gold-light); line-height:1.15; overflow-wrap:anywhere; }
+.db-occupancy-tiles > button > span { min-height:2.2em; font-size:10px; }
+.db-occupancy-tiles > button > b { font-size:13px; }
+.db-kpi-popup { width:calc(100% - 24px); max-height: min(85dvh,680px); overflow:auto; border-color:color-mix(in oklab,var(--gold) 45%,var(--border)); border-radius:14px; }
+.db-kpi-popup-scroll { overflow:auto; max-height:55dvh; border:1px solid var(--premium-line); border-radius:8px; }
+.db-kpi-popup table { width:100%; border-collapse:collapse; background:var(--premium-paper); color:var(--premium-ink); font-size:13px; text-align:left; }
+.db-kpi-popup th,.db-kpi-popup td { padding:9px 10px; border-bottom:1px solid var(--premium-line); vertical-align:middle; }
+.db-kpi-popup th { position:sticky; top:0; z-index:1; background:var(--premium-highlight); white-space:nowrap; font-weight:700; }
+.db-guest-kpi-popup td:nth-child(2),.db-guest-kpi-popup td:nth-child(4),.db-guest-kpi-popup td:nth-child(5),.db-guest-kpi-popup td:nth-child(6) { white-space:nowrap; }
+.db-kpi-popup td small { display:block; opacity:.7; }
+@media(max-width:767px) {
+  .db-stay-kpis .db-kpi-heading h2 { font-size:12px; }
+  .db-transactions-main { gap:7px; }
+  .db-transactions-main .db-occupancy-ring { width:50px; height:50px; }
+  .db-transactions-main .db-occupancy-value { font-size:12px; }
+  .db-stay-activity .db-transactions-main .db-activity-total { font-size:18px; }
+  .db-transactions-main .db-occupancy-capacity { font-size:12px; }
+  .db-transactions-main .db-activity-caption { font-size:10px; }
+  .db-kpi-tiles > button > span { flex-wrap:wrap; }
+  .db-guest-kpi-popup table { min-width:600px; }
+}
+@media(prefers-reduced-motion:reduce) { .db-kpi-tiles > button { transition:none!important; } .db-kpi-tiles > button:not(:disabled):active { transform:none; } }
