@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="id">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>B25 Baturaden 25 WhatsApp PWA</title><link rel="stylesheet" href="popup.css"></head>
+<body>
+<h1>Baturaden 25 WhatsApp PWA</h1>
+<p id="status" role="status">Memeriksa jendela WhatsApp...</p>
+<button type="button" id="refresh">Periksa ulang jendela</button>
+<form id="form">
+<label for="phone">Nomor tujuan</label>
+<input id="phone" inputmode="tel" maxlength="30" required placeholder="08... atau +628..." autocomplete="off">
+<label class="check"><input id="safe" type="checkbox" required> Draf chat sebelumnya aman untuk ditinggalkan.</label>
+<button id="go" disabled>Buka chat pada jendela yang ada</button>
+</form>
+<script src="popup.js" type="module"></script>
+</body></html>
