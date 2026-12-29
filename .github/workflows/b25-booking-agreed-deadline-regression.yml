@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'supabase/pending/20261218_booking_lock_agreed_checkout.sql'
+      - 'supabase/pending/20261229_booking_early_duration_REVIEW_ONLY.sql'
       - 'scripts/booking-lock-agreed-checkout-pg.test.cjs'
       - 'src/routes/booking.tsx'
       - 'src/components/dashboard-booking-checkin.tsx'
