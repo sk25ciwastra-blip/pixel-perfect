@@ -34,20 +34,27 @@ export const manageEmployee = createServerFn({method:'POST'}).middleware([requir
  const {data:employee,error:readError}=await context.supabase.from('employees').select('user_id,active').eq('id',data.id).single();
  if(readError||!employee)throw new Error('Karyawan tidak ditemukan');
  if(!data.name.trim())throw new Error('Periksa data karyawan.');
- const {error}=await context.supabase.from('employees').update({name:data.name.trim(),position:data.position,active:data.active}).eq('id',data.id);
- if(error)throw new Error(error.message);
+ const {data:saved,error}=await context.supabase.from('employees').update({name:data.name.trim(),position:data.position}).eq('id',data.id).eq('active',data.active).select('id').maybeSingle();
+ if(error||!saved)throw new Error('Data atau status karyawan berubah. Muat ulang daftar.');
+ return {ok:true};
+});
 
- let welcomeEmail: import('./email-templates/b25-welcome.server').WelcomeStatus = 'disabled';
- if(process.env['B25_WELCOME_EMAIL_ENABLED']==='true' && data.active && !employee.active && employee.user_id){
-   try {
-     const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
-     const {data:account,error:accountError}=await supabaseAdmin.auth.admin.getUserById(employee.user_id);
-     if(accountError || !account.user?.email) welcomeEmail='failed';
-     else {
-       const {notifyEmployeeWelcome}=await import('./email-templates/b25-welcome.server');
-       welcomeEmail=await notifyEmployeeWelcome({userId:employee.user_id,email:account.user.email,wasActive:false,isActive:true});
-     }
-   } catch { welcomeEmail='failed'; }
- }
- return {ok:true,welcomeEmail};
+function statusInput(data:{id:string;active:boolean;expectedActive:boolean}){
+ if(!/^[0-9a-f-]{36}$/i.test(data.id)||typeof data.active!=='boolean'||typeof data.expectedActive!=='boolean'||data.active===data.expectedActive)throw new Error('Permintaan status tidak valid.');return data;
+}
+export const setEmployeeAccountStatus=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(statusInput).handler(async({data,context})=>{
+ const {data:owner,error:roleError}=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'owner'});
+ if(roleError||!owner)throw new Error('Akses ditolak.');
+ const client=context.supabase as unknown as {rpc(name:string,args:Record<string,unknown>):Promise<{data:import('./email-templates/b25-employee-status.server').EmployeeStatusEvent|null;error:{message:string;code?:string}|null}>};
+ const {data:event,error}=await client.rpc('set_employee_account_status',{_id:data.id,_expected_active:data.expectedActive,_active:data.active});
+ if(error||!event)throw new Error(error?.code==='PGRST202'?'Fungsi perubahan status belum diaktifkan.':error?.message??'Status belum dapat dipastikan.');
+ let emailStatus:import('./email-templates/b25-employee-status.server').NoticeStatus='failed';
+ try{const {notifyEmployeeStatus}=await import('./email-templates/b25-employee-status.server');emailStatus=await notifyEmployeeStatus(event);}catch{/* Never roll back a committed deactivation for email failure. */}
+ return {active:event.active,emailStatus};
+});
+export const resendEmployeeStatusNotice=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((data:{id:string})=>{if(!/^[0-9a-f-]{36}$/i.test(data.id))throw new Error('ID tidak valid.');return data;}).handler(async({data,context})=>{
+ const {data:owner,error:roleError}=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'owner'});if(roleError||!owner)throw new Error('Akses ditolak.');
+ const client=context.supabase as unknown as {rpc(name:string,args:Record<string,unknown>):Promise<{data:import('./email-templates/b25-employee-status.server').EmployeeStatusEvent|null;error:{message:string}|null}>};
+ const {data:event,error}=await client.rpc('read_employee_account_status_event',{_employee_id:data.id});if(error||!event)throw new Error('Belum ada perubahan status akun yang dapat dikirim ulang.');
+ const {notifyEmployeeStatus}=await import('./email-templates/b25-employee-status.server');return {emailStatus:await notifyEmployeeStatus(event)};
 });
