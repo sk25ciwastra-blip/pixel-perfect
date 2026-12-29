@@ -148,10 +148,19 @@ public static class Pos58GdiDemo
     {
         const int width=352;
         bool fnb=details.Length>0 && details[0]=="@FNB2";
+        bool masterV1=details.Length>0 && details[0]=="@MASTER-V1";
         // Owner-supplied Dapur Baturaden logo; trimmed to actual ink and rasterized at native size.
         using(var dapurBytes=fnb?new System.IO.MemoryStream(Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAQgAAAB0CAMAAABOv1zDAAAABlBMVEX///8AAABVwtN+AAAD/0lEQVR42u2b27bbIAxE0f//dFe7EluXkcBpHBnQvNQHMIw25mKctpYseinbx0Mw7E6ChLLdPIJD25kEGWU7KhBPA7EZiSNoAGIjHjZskJJt8rccAIkzIdvnb0HQviDggIA8sp2mcmjsItvq7SCGle21QBSIAlEgCkS6ikOB+JBEts+nkMh2+RQS2R5/iYIBaXtisCSavMh29/VQu9kYxMeVPlHdZxznhvdMOW66w/2VpWeG+I75SAwN+GurxcjQeaD6wV1bOKddU/qxXQEx8eLaj05lBUXn3mR0O1oyMIkXanq4mPPBRz54cNq8HBpeHgMKqJDJmY+DH0vIwS+THcd3SZCT3C+RHcU3UbQREjJ7zm11j0SjLgl9z3pvo2IJ8Vjw9DlfLS6gsG8LeI5E6cvoFVgvvsFiU+s1MqIY34/D6j8M6MyBbFRkO/0FCO9ggU8Oi4NgawHeUK+7WjggLAqJYXUSct/AwjUY1gZhdpJsqYy2mcsJv18Qzsg2m0ECoci2+hQS2UbTSNBq5zDfQZHtMZnEVv9dI0YRfv1cUgGKrRT9Rj/b2y8xuJuorVAEm6itSMh4t0URb6O2QeEEvBuKKNyNSPQj3QTFYITrgyiVSqVSqVQqlfZQtLFHv38Tfx7XoAhsRCdDH+Ll/MzsNRGGpNJ4pjgYaeCHGzLhLNxUTYoIRoqytFN0eMVyz2ZBE8arDulM0/555aAyDEJEbTrjKOKAaD6Is6P+/dtvIuo0GNJhXIJhtVs0piT3OALCkEAgnBMJ2MvaIgIB7wT9zu4gUbscLWdlsrkbQMhJ4n9AgF/0mhrB8+6CaN8CoTn4IDrT0p0g+DAPQNANIJTZz0GY+5oxay7FXHk0Ty4IknWbLDgNsTJwbUPrHgxoBASaWsZAmAnSrCSoAswITayDILRZE/jtIJp6Is4n1QdhuvC9gHdcOt/19cBy9kaDQwOuGeSZk4+wXTIpBqGNAc+uS3eyRA18AMLsR/w4gl0SZ6ij1wtKGwMh04ZAYHsGhOo/vEL7myd3kyQMQBC2mA9CxeTudj4F0caa4CGNgCBZJQCBbgJXJjZtHAwOUj3pVEuYC5gGwbAh7N/eadkets3SIvLklbCpp1OnsG7CKeneJxNEUVSVjYinGeSsImWANcKfRa+fWX2oHRsQgQbOUpZ21AQH0QsJdYV64kqlUqlUKpVKpVKpNJ3+vg8e10fK+zWWHZuuLnGa9z46JTqoNE2CnSKZ93maGBp84ZcH+s2cPwhw8oZpBY8+9KEvAkEWxMTPg5gjEBMI4igTH/POJfDxoQOCBU+mkjVAeIE5XwhR2BODUIvFkXgGpj9Z6cmSnxnPDMJ+oZEfrdwja4qquEN/ABSpD0lVRcsjAAAAAElFTkSuQmCC")):null)
         using(var logo=fnb?Image.FromStream(dapurBytes):Image.FromFile(logoPath))
         using(var thermalLogo=RenderThermalLogo(logo,264))
+        using(var idItalic=new Font("Courier New",7.0f,FontStyle.Bold|FontStyle.Italic))
+        using(var pairDetail=new Font("Arial",6.4f,FontStyle.Bold))
+        using(var pairDetailTight=new Font("Arial",5.8f,FontStyle.Bold))
+        using(var pairLabel=new Font("Arial",6.6f,FontStyle.Bold))
+        using(var roomLarge=new Font("Arial",20f,FontStyle.Bold))
+        using(var timeLarge=new Font("Arial",14f,FontStyle.Bold))
+        using(var oldValue=new Font("Arial",10f,FontStyle.Bold))
+        using(var longDuration=new Font("Arial",11f,FontStyle.Bold))
         using(var regular=new Font("Arial",7.6f))
         using(var bold=new Font("Arial",7.6f,FontStyle.Bold))
         using(var headline=new Font("Arial",9.5f,FontStyle.Bold))
@@ -183,11 +192,11 @@ public static class Pos58GdiDemo
             Action<string,Font,StringFormat> line=(value,font,format)=>{
                 float h=(float)Math.Ceiling(measure.MeasureString(value,font,width-12,format).Height)+1;
                 var area=new RectangleF(6,y,width-12,h);
-                paint.Add(g=>g.DrawString(value,font,Brushes.Black,area,format));y+=h;
+                paint.Add(g=>g.DrawString(value,font,Brushes.Black,area,format));y+=masterV1?h-2:h;
             };
             Action separator=()=>{
                 int sy=(int)Math.Ceiling(y)+1;
-                paint.Add(g=>g.FillRectangle(Brushes.Black,6,sy,width-12,fnb?4:1));y+=fnb?7:5;
+                if(masterV1){paint.Add(g=>{for(int sx=6;sx<width-6;sx+=12)g.FillRectangle(Brushes.Black,sx,sy,Math.Min(8,width-6-sx),2);});y+=5;}else{paint.Add(g=>g.FillRectangle(Brushes.Black,6,sy,width-12,fnb?4:1));y+=fnb?7:5;}
             };
             Action<string,string> row=(label,value)=>{
                 // Allocate both columns from the measured, unwrapped text.
@@ -209,7 +218,7 @@ public static class Pos58GdiDemo
                     measure.MeasureString(value,bold,(int)rightWidth,right).Height))+1;
                 var l=new RectangleF(6,y,leftWidth,h);var r=new RectangleF(12+leftWidth,y,rightWidth,h);
                 Font drawLabel=labelFont;
-                paint.Add(g=>{g.DrawString(label,drawLabel,Brushes.Black,l);g.DrawString(value,bold,Brushes.Black,r,right);});y+=h;
+                paint.Add(g=>{g.DrawString(label,drawLabel,Brushes.Black,l);g.DrawString(value,bold,Brushes.Black,r,right);});y+=masterV1?h-2:h;
             };
             Action<string,string,string,string> timePair=(label1,value1,label2,value2)=>{
                 float cellWidth=width/2f-10, x1=6, x2=width/2f+4;
@@ -245,16 +254,16 @@ public static class Pos58GdiDemo
                 }
                 y+=lineHeight;
             };
-            if(!fnb)line("Jl. Baturaden Raya No. 25",small,centered); else line("Jl. Baturaden Raya No. 25 Bandung",fnbAddress,centered);
+            if(masterV1)line("Jl. Baturaden Raya No. 25 Bandung",fnbAddress,centered); else if(!fnb)line("Jl. Baturaden Raya No. 25",small,centered); else line("Jl. Baturaden Raya No. 25 Bandung",fnbAddress,centered);
             if(!physicalPrint)line("PRATINJAU - BELUM DICETAK",small,centered);
             if(!String.IsNullOrEmpty(copyLabel))line(copyLabel,bold,centered);
-            if(!fnb)separator();
+            if(!fnb && !masterV1)separator();
             for(int i=1;i<details.Length;i++){
                 string[] fields=details[i].Split('\t');
                 string kind=fields[0],value=fields.Length>1?fields[1]:"";
                 switch(kind){
                     case "X": {
-                        if(!fnb || fields.Length!=2)throw new InvalidOperationException("F&B boxed title invalid.");
+                        if((!fnb && !masterV1) || fields.Length!=2)throw new InvalidOperationException("Boxed title invalid.");
                         float xh=(float)Math.Ceiling(measure.MeasureString(value,headline,width-24,centered).Height)+10;
                         var xr=new RectangleF(6,y+1,width-13,xh);
                         var xt=new RectangleF(12,y+5,width-24,xh-3);
@@ -263,7 +272,7 @@ public static class Pos58GdiDemo
                         y+=xh+6;break;
                     }
                     case "V": {
-                        if(!fnb || fields.Length!=3)throw new InvalidOperationException("Date/time row invalid.");
+                        if((!fnb && !masterV1) || fields.Length!=3)throw new InvalidOperationException("Date/time row invalid.");
                         string dval=fields[1], tval=fields[2];
                         float tw=(float)Math.Ceiling(measure.MeasureString(tval,dateCompact).Width)+4; float dateWidth=width-12-tw-8; float vh=(float)Math.Ceiling(Math.Max(measure.MeasureString(dval,dateCompact,(int)dateWidth).Height,measure.MeasureString(tval,dateCompact,(int)tw,right).Height))+3;
                         
@@ -287,10 +296,86 @@ public static class Pos58GdiDemo
                         paint.Add(g=>{for(int j=0;j<jr.Length;j++)g.DrawString(jtext[j],jf,Brushes.Black,jr[j],jfms[j]);});
                         y+=jh;break;
                     }
+                    // Q: two cells, each label/detail/value/unit/style.
+                    case "Q": {
+                        if(!masterV1 || fields.Length!=11)throw new InvalidOperationException("Pair data invalid.");
+                        float cw=166, x1=8,x2=178;
+                        int boxTop=(int)Math.Ceiling(y)-4;
+                        for(int stage=0;stage<3;stage++){
+                            string a=fields[1+stage],b=fields[6+stage];
+                            Font fa=stage==0?bold:stage==1?pairDetail:stage==3?small:
+                                fields[5]=="room"?roomLarge:fields[5]=="old"?oldValue:fields[5]=="duration"?longDuration:timeLarge;
+                            Font fb=stage==0?bold:stage==1?pairDetail:stage==3?small:
+                                fields[10]=="room"?roomLarge:fields[10]=="old"?oldValue:fields[10]=="duration"?longDuration:timeLarge;
+                            if(stage==0 && (measure.MeasureString(a,fa).Width>cw || measure.MeasureString(b,fb).Width>cw)){fa=pairLabel;fb=pairLabel;}
+                            if(stage==1 && (measure.MeasureString(a,fa).Width>cw || measure.MeasureString(b,fb).Width>cw)){fa=pairDetailTight;fb=pairDetailTight;}
+                            if(a.Length==0 && b.Length==0)continue;
+                            float ah=a.Length==0?0:measure.MeasureString(a,fa,(int)cw,centered).Height;
+                            float bh2=b.Length==0?0:measure.MeasureString(b,fb,(int)cw,centered).Height;
+                            if(stage==2 && (measure.MeasureString(a,fa).Width>cw || measure.MeasureString(b,fb).Width>cw))
+                                throw new InvalidOperationException("Prominent value would wrap: "+a+" / "+b);
+                            float h=(float)Math.Ceiling(Math.Max(ah,bh2))+1;
+                            var ar=new RectangleF(x1,y+(h-ah)/2,cw,ah+1);var br=new RectangleF(x2,y+(h-bh2)/2,cw,bh2+1);
+                            Font f1=fa,f2=fb;string t1=a,t2=b;
+                            if(stage==2){
+                                string[] vals={t1,t2};string[] units={fields[4],fields[9]};Font[] fonts={f1,f2};
+                                float[] xs={x1,x2};float[] hs={ah,bh2};
+                                for(int k=0;k<2;k++){
+                                    string main=vals[k],unit=units[k];Font mf=fonts[k];
+                                    if(unit.Length==0){
+                                        var rect=new RectangleF(xs[k],y+(h-hs[k])/2,cw,hs[k]+1);
+                                        paint.Add(g=>g.DrawString(main,mf,Brushes.Black,rect,centered));continue;
+                                    }
+                                    float mw=measure.MeasureString(main,mf,1000,words).Width;
+                                    float uw=measure.MeasureString(unit,small,1000,words).Width;
+                                    float total=mw+4+uw;
+                                    if(total>cw)throw new InvalidOperationException("Value plus unit would wrap: "+main+" "+unit+" / "+total);
+                                    float left=xs[k]+(cw-total)/2;
+                                    float lineY=y+(h-hs[k])/2;
+                                    float unitY=lineY+Math.Max(0,(hs[k]-small.GetHeight(measure))*0.75f);
+                                    var mp=new PointF(left,lineY);var up=new PointF(left+mw+4,unitY);
+                                    paint.Add(g=>{g.DrawString(main,mf,Brushes.Black,mp,words);g.DrawString(unit,small,Brushes.Black,up,words);});
+                                }
+                            }else paint.Add(g=>{if(t1.Length>0)g.DrawString(t1,f1,Brushes.Black,ar,centered);if(t2.Length>0)g.DrawString(t2,f2,Brushes.Black,br,centered);});
+                            y+=h;
+                        }
+                        int boxBottom=(int)Math.Ceiling(y)+1;
+                        paint.Add(g=>{
+                            for(int by=boxTop;by<=boxBottom;by+=12){
+                                int length=Math.Min(8,boxBottom-by+1);
+                                g.FillRectangle(Brushes.Black,6,by,2,length);
+                                g.FillRectangle(Brushes.Black,175,by,2,length);
+                                g.FillRectangle(Brushes.Black,344,by,2,length);
+                            }
+                        });
+                        separator();break;
+                    }
+                    case "E": {
+                        if(!masterV1)throw new InvalidOperationException("Master divider invalid.");
+                        int sy=(int)Math.Ceiling(y)+1;
+                        paint.Add(g=>g.FillRectangle(Brushes.Black,6,sy,width-12,3));y+=7;break;
+                    }
+                    case "Z": {
+                        if(!masterV1 || fields.Length!=3)throw new InvalidOperationException("Special row invalid.");
+                        string lval=fields[1],rval=fields[2];
+                        Font rf=lval=="ID Transaksi"?idItalic:amount;
+                        Font lf=lval=="ID Transaksi"?regular:bold;
+                        float rw=(float)Math.Ceiling(measure.MeasureString(rval,rf).Width)+4;
+                        float lw=width-18-rw;
+                        if(lw<measure.MeasureString(lval,lf).Width+2){
+                            // Unusually long historical IDs use a second line, never truncate.
+                            line(lval,lf,centered);line(rval,rf,centered);
+                        }else{
+                            float zh=(float)Math.Ceiling(Math.Max(measure.MeasureString(lval,lf,(int)lw).Height,measure.MeasureString(rval,rf,(int)rw,right).Height))+1;
+                            var zl=new RectangleF(6,y,lw,zh);var zr=new RectangleF(width-6-rw,y,rw,zh);
+                            paint.Add(g=>{g.DrawString(lval,lf,Brushes.Black,zl);g.DrawString(rval,rf,Brushes.Black,zr,right);});y+=zh;
+                        }
+                        break;
+                    }
                     case "R":if(fields.Length!=3)throw new InvalidOperationException("Master row invalid.");row(value,fields[2]);break;
                     case "S":
-                        if(i==4 || (i==5 && details[4].StartsWith("H\t",StringComparison.Ordinal)) ||
-                           (i+1<details.Length && details[i+1].StartsWith("F\t",StringComparison.Ordinal))){
+                        if(!masterV1 && (i==4 || (i==5 && details[4].StartsWith("H\t",StringComparison.Ordinal)) ||
+                           (i+1<details.Length && details[i+1].StartsWith("F\t",StringComparison.Ordinal)))){
                             // Header and footer: two whole black dots on the native 203dpi raster.
                             int sy=(int)Math.Ceiling(y)+1;
                             paint.Add(g=>g.FillRectangle(Brushes.Black,6,sy,width-12,fnb?4:2));
@@ -362,7 +447,7 @@ public static class Pos58GdiDemo
 
     private static Bitmap RenderReceipt(string logoPath, string[] details, string copyLabel, bool officialPreview, bool physicalPrint)
     {
-        if (officialPreview && details.Length>0 && (details[0]=="@MASTER1" || details[0]=="@FNB2"))
+        if (officialPreview && details.Length>0 && (details[0]=="@MASTER1" || details[0]=="@MASTER-V1" || details[0]=="@FNB2"))
             return RenderMasterReceipt(logoPath,details,copyLabel,physicalPrint);
         const int width = 352;
         using (var logo = Image.FromFile(logoPath))

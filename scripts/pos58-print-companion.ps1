@@ -695,7 +695,7 @@ function Get-FnbServiceReceiptLines($data) {
     return $lines
 }
 
-function Get-MasterReceiptLines($data) {
+function Get-LegacyMasterReceiptLines($data) {
     if($data.layout -ceq 'fnb_service_v2'){ return (Get-FnbServiceReceiptLines $data) }
     if($data.layout -ceq 'fnb_order'){ return (Get-FnbReceiptLines $data) }
     if($data.stay_actions){ return (Get-StayReceiptLines $data) }
@@ -791,6 +791,144 @@ function Get-MasterReceiptLines($data) {
     $lines+=Master-Token M ('Print #'+$data.print_no)
     $lines+='S'
     $lines+=Master-Token F $(if($booking){'Thank you for your booking'}else{'Thank you for your visit'})
+    return $lines
+}
+
+
+# Homestay V1 presentation only. Signed snapshot remains the source of truth;
+# no live-room reads, inferred events, payment writes, or receipt requests.
+function Master-V1Money([long]$value) { 'Rp. '+$value.ToString('N0',$culture) }
+function Master-V1TimeCell($label,$value,$style) {
+    if(-not $value){return @($label,'Tidak tercatat','','',$style)}
+    $t=[DateTimeOffset]::Parse($value,[Globalization.CultureInfo]::InvariantCulture).ToOffset([TimeSpan]::FromHours(7))
+    return @($label,$t.ToString("dddd, dd'/'MM'/'yyyy",$culture),$t.ToString('HH.mm'),'WIB',$style)
+}
+function Master-V1RoomCell($label,$type,$number,$style) {
+    return @($label,(Master-Display $type),(Master-Display $number),'',$style)
+}
+function Master-V1Pair($left,$right) {
+    return ((@('Q')+@($left)+@($right)) -join [char]9)
+}
+function Get-MasterReceiptLines($data) {
+    # F&B and old unverified historical payloads retain their existing path.
+    if($data.layout -ceq 'fnb_service_v2'){return (Get-FnbServiceReceiptLines $data)}
+    if($data.layout -ceq 'fnb_order'){return (Get-FnbReceiptLines $data)}
+    $payment=$data.current_payment
+    $charge=[string]$payment.charge_kind
+    $booking=$data.transaction_type -ceq 'BOOKING'
+    $event=$data.charge_details
+    $actions=@()
+    if($data.stay_actions){$actions=@($data.stay_actions)}
+    elseif($event){$actions=@($event)}
+    if($charge -and -not $actions.Count){return (Get-LegacyMasterReceiptLines $data)}
+    $parts=@($payment)
+    if($data.payment_components){$parts=@($data.payment_components)}
+    $nowPaid=[long]($parts|Measure-Object -Property amount -Sum).Sum
+    $history=@($data.payment_history | Where-Object { $null -ne $_ })
+    $methodTotals=@{Transfer=[long]0;Cash=[long]0;QRIS=[long]0}
+    $scopePayments=$parts
+    $net=[long]$data.total_paid
+    $refund=[long]$data.refund_total
+    $priorDp=[long]0
+    if(-not $charge){
+        $scopePayments=@($history)+@($parts)
+        foreach($old in $history){if($old.kind -cin @('dp','DEPOSIT')){$priorDp+=[long]$old.amount}}
+        # Some legacy snapshots omit parts of their payment history. Do not
+        # invent allocation across payment methods; keep the proven old receipt.
+        if([long]($scopePayments|Measure-Object -Property amount -Sum).Sum -ne ($net+$refund)){return (Get-LegacyMasterReceiptLines $data)}
+    }
+    foreach($p in $scopePayments){
+        if(-not $methodTotals.ContainsKey([string]$p.method)){return (Get-LegacyMasterReceiptLines $data)}
+        $methodTotals[[string]$p.method]+=[long]$p.amount
+    }
+    $move=$null;$extend=$null;$guest=$null;$overtime=$null
+    foreach($a in $actions){
+        switch -CaseSensitive ($a.kind){
+            'room_transfer' {$move=$a}
+            'extend' {$extend=$a}
+            'extra_guest' {$guest=$a}
+            'overtime' {$overtime=$a}
+            default {throw 'Rincian tindakan tidak dikenal.'}
+        }
+    }
+    $paid=[long]$data.outstanding_balance -eq 0 -and $data.payment_status -cin @('PAID','PAID IN FULL')
+    $isBookingDp=$booking -and -not $charge -and -not $paid
+    $status=if($booking -and -not $charge){'Booking'}elseif($extend){'Extend'}elseif($move){'Pindah Kamar'}elseif($guest){'Tambah Tamu'}elseif($overtime){'Overtime'}else{'Walk-In'}
+    $title=if($isBookingDp){'STRUK BOOKING'}else{'STRUK PEMBAYARAN'}
+    $t=Master-V1TimeCell '' $payment.created_at time
+    $display=$data.display_details
+    $lines=@('@MASTER-V1',(Master-Token X $title),(@('Z','ID Transaksi',$data.transaction_number)-join [char]9),(Master-Row 'Status' $status),(@('V',$t[1],($t[2]+' WIB'))-join [char]9),'S')
+    $lines+=Master-Row 'Nama Tamu' (Master-Display $display.guest_name)
+    $lines+=Master-Row 'Whatsapp' (Master-Display $display.guest_phone)
+    if($guest -and -not $move -and -not $extend){
+        $lines+=Master-Row 'Kamar' ((Master-Display $data.room_type)+' '+[char]0x00B7+' '+(Master-Display $data.room))
+    }else{$lines+=Master-Row 'Paket' (Master-Package $data.package_name)}
+    if((-not $move -and -not $guest) -or $extend){
+        $lines+=Master-Row 'Season' $(if($display.day_mode -ceq 'weekday'){'Weekday'}elseif($display.day_mode -ceq 'weekend'){'Weekend'}else{'Tidak tercatat'})
+        if(-not $guest){$lines+=Master-Row 'Jumlah Tamu' $(if($display.guest_count -gt 0){([string]$display.guest_count+' Orang')}else{'Tidak tercatat'})}
+    }
+    $lines+=Master-Row 'Served by' (Master-Display $display.served_by_name)
+    $lines+='S'
+    if(-not $charge){
+        $roomCell=Master-V1RoomCell 'Kamar' $data.room_type $data.room room
+        if($isBookingDp){$lines+=Master-V1Pair (Master-V1TimeCell 'Check-In' $data.check_in time) $roomCell}
+        else{$lines+=Master-V1Pair $roomCell (Master-V1TimeCell 'Check-Out' $data.check_out time)}
+    }else{
+        if($extend){$lines+=Master-V1Pair (Master-V1TimeCell 'Check-Out Lama' $extend.deadline_before old) (Master-V1TimeCell 'Check-Out Baru' $extend.deadline_after time)}
+        if($move){$lines+=Master-V1Pair (Master-V1RoomCell 'Kamar Lama' $move.source_type $move.source_room old) (Master-V1RoomCell 'Kamar Baru' $move.target_type $move.target_room room)}
+        if($guest){$lines+=Master-V1Pair @('Tamu Sebelumnya','',[string]$guest.previous_guest_count,'Orang','old') @('Tamu Sekarang','',[string]$guest.current_guest_count,'Orang','room')}
+        if($overtime){
+            $seconds=[long][Math]::Floor(([DateTimeOffset]::Parse($payment.created_at)-[DateTimeOffset]::Parse($overtime.deadline_before)).TotalSeconds)
+            if($seconds -lt 0){throw 'Waktu overtime snapshot tidak valid.'}
+            $duration=('{0:00}:{1:00}:{2:00}' -f [Math]::Floor($seconds/3600),[Math]::Floor(($seconds%3600)/60),($seconds%60))
+            $lines+=Master-V1Pair (Master-V1TimeCell 'Check-Out' $overtime.deadline_before time) @('Overtime','Durasi Melebihi',$duration,'','duration')
+        }
+    }
+    $lines+=Master-Token B 'DETAIL PEMBAYARAN'
+    if($charge){
+        $bill=[long]($actions|Measure-Object -Property event_amount -Sum).Sum
+        if($extend){$lines+=Master-Row 'Extend' (Master-V1Money $extend.event_amount)}
+        if($move){$lines+=Master-Row $(if($extend){'Selisih Harga Kamar'}else{'Pindah Kamar'}) (Master-V1Money $move.event_amount)}
+        if($guest){$lines+=Master-Row 'Tamu Tambahan' (Master-V1Money $guest.event_amount)}
+        if($overtime){$lines+=Master-Row 'Overtime' (Master-V1Money $overtime.event_amount)}
+        if($bill -lt $nowPaid){throw 'Pembayaran tindakan melebihi snapshot.'}
+        $lines+=Master-Row 'Total Tagihan' (Master-V1Money $bill)
+        $totalShown=$nowPaid
+        # For an old split charge the remaining action balance is unknown
+        # without the full event-linked payment set. Never claim it is settled.
+        $balance=if($bill -eq $nowPaid){Master-V1Money 0}else{'Tidak tercatat'}
+        $paymentStatus=if($bill -eq $nowPaid){'LUNAS'}else{'DITERIMA'}
+    }else{
+        $bill=[long]$data.total_bill
+        $base=$bill-[long]$data.extra_guest_charge-[long]$data.room_transfer_charge-[long]$data.extend_charge-[long]$data.overtime_charge
+        if($base -lt 0){throw 'Rincian tagihan snapshot tidak cocok.'}
+        $lines+=Master-Row 'Harga kamar' (Master-V1Money $base)
+        $lines+=Master-Row 'Tamu Tambahan' (Master-V1Money $data.extra_guest_charge)
+        foreach($spec in @(@{Key='room_transfer_charge';Label='Pindah Kamar'},@{Key='extend_charge';Label='Extend'},@{Key='overtime_charge';Label='Overtime'})){
+            if($data.($spec.Key) -gt 0){$lines+=Master-Row $spec.Label (Master-V1Money $data.($spec.Key))}
+        }
+        $lines+=Master-Row 'Total Tagihan' (Master-V1Money $bill)
+        if($booking -and $priorDp -gt 0){
+            $lines+=Master-Row 'DP Sebelumnya' (Master-V1Money $priorDp)
+            $lines+=Master-Row $(if($paid){'Pelunasan Saat Ini'}else{'Pembayaran Saat Ini'}) (Master-V1Money $nowPaid)
+        }elseif($history.Count){$lines+=Master-Row 'Pembayaran Saat Ini' (Master-V1Money $nowPaid)}
+        $totalShown=$net
+        $balance=Master-V1Money $data.outstanding_balance
+        $paymentStatus=if($paid){'LUNAS'}elseif($isBookingDp -and $bill -gt 0 -and $refund -eq 0){
+            'DP '+([decimal]100*$net/$bill).ToString('0.#',$culture)+'%'
+        }else{Master-Display $data.payment_status}
+    }
+    foreach($method in @('Transfer','Cash','QRIS')){$lines+=Master-Row $method (Master-V1Money $methodTotals[$method])}
+    if(-not $charge -and $refund -gt 0){$lines+=Master-Row 'Refund' (Master-V1Money $refund)}
+    $lines+=Master-Row 'Sisa Tagihan' $balance
+    $lines+='S'
+    $lines+=(@('Z','TOTAL DIBAYAR',(Master-V1Money $totalShown))-join [char]9)
+    $lines+='S'
+    $methods=@('Transfer','Cash','QRIS' | Where-Object {$methodTotals[$_] -gt 0})
+    $lines+=Master-Row 'Metode Bayar' $(if($methods.Count){$methods -join ' & '}else{'Tidak tercatat'})
+    $lines+=Master-Row 'Payment Status' $paymentStatus
+    $lines+='E'
+    $lines+=Master-Token F 'Terima kasih'
     return $lines
 }
 
