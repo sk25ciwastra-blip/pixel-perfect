@@ -11,3 +11,12 @@ export function EmailChangedEmail() {
 export function AccountSecurityEmail() {
   return <B25Email title="Pemberitahuan Keamanan Akun" category="KEAMANAN AKUN"><p>Manajemen mendeteksi perubahan pengaturan keamanan akun Anda. Jika Anda tidak mengenali perubahan tersebut, segera hubungi manajemen.</p><EmailButton href={APP_LOGIN}>Buka Aplikasi Resmi</EmailButton></B25Email>;
 }
+
+export type EmployeeStatusEmailData = { name:string; employeeCode:string; position:string; changedAt:string };
+function EmployeeStatusEmail({active,name,employeeCode,position,changedAt}:EmployeeStatusEmailData&{active:boolean}) {
+ const status=active?'AKTIF':'NONAKTIF';
+ const when=new Date(changedAt).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'long',timeStyle:'short'})+' WIB';
+ return <B25Email title={active?'Pemberitahuan Pengaktifan Kembali Akun':'Pemberitahuan Penonaktifan Akun'} category="AKUN KARYAWAN"><p>Yth. {name},</p><p>Kami informasikan bahwa akun Anda pada sistem Baturaden 25 Management telah {active?'diaktifkan kembali':'dinonaktifkan'}.</p><p><strong>Informasi akun</strong></p><p>ID Karyawan: {employeeCode}<br/>Nama: {name}<br/>Jabatan: {position.charAt(0).toUpperCase()+position.slice(1)}<br/>Status Akun: <strong>{status}</strong><br/>Waktu perubahan: {when}</p><p>{active?'Anda dapat kembali mengakses aplikasi sesuai hak akses Anda.':'Akses Anda terhadap sistem Baturaden 25 Management tidak lagi tersedia.'}</p>{active&&<EmailButton href={APP_LOGIN}>Buka Aplikasi</EmailButton>}<p>Untuk informasi lebih lanjut, silakan menghubungi pihak manajemen Baturaden 25 Homestay.</p><p>Terima kasih.</p></B25Email>;
+}
+export function EmployeeDeactivatedEmail(props:EmployeeStatusEmailData){return <EmployeeStatusEmail {...props} active={false}/>;}
+export function EmployeeReactivatedEmail(props:EmployeeStatusEmailData){return <EmployeeStatusEmail {...props} active={true}/>;}
