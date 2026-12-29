@@ -6,7 +6,7 @@
  * Never infer a deadline from the package name or the device clock.
  *
  * On Booking arrival, the database prevents ends_at from moving beyond the
- * agreed scheduled_check_out (P12/P24 keep that agreed deadline).
+ * agreed scheduled_check_out (P12/P24 early arrival may have an earlier stored deadline).
  * Read the stored ends_at rather than recalculate it from actual arrival:
  * separately authorized stay-time actions may legitimately update the deadline.
  * The existing midnight-cap compatibility behavior is retained here.

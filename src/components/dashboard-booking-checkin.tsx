@@ -248,7 +248,7 @@ export function DashboardBookingCheckIn({ transactionId, onClose, onSuccess, onU
             </div>)}
         </dl>
         {!invalidSchedule && !expired && <p className="text-xs text-muted-foreground">
-          Batas Check-out tetap mengikuti jadwal Booking. Keterlambatan Check-in tidak memperpanjang waktu sewa.
+          Check-in lebih awal untuk P12/P24 dihitung dari waktu aktual, tanpa melebihi jadwal Booking. Saat terlambat, Batas Check-out tetap mengikuti jadwal Booking.
         </p>}
         {invalidSchedule || expired ? <p role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm font-semibold text-red-600">
           PERLU TINDAKAN · {invalidSchedule ? 'Jadwal Booking belum valid.' : 'Batas Check-out Booking sudah terlewati.'}
