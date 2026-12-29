@@ -4049,6 +4049,25 @@ export type Database = {
         Returns: string
       }
       fnb_finance_day: { Args: { _date: string }; Returns: Json }
+      fnb_general_catalog: { Args: Record<PropertyKey, never>; Returns: Json }
+      fnb_general_create: {
+        Args: {
+          _code: string
+          _guest_name: string
+          _items: Json
+          _method: string
+          _note: string
+          _request_id: string
+          _total: number
+        }
+        Returns: string
+      }
+      fnb_general_feedback: {
+        Args: { _code: string; _feedback: string; _order: string }
+        Returns: boolean
+      }
+      fnb_general_open: { Args: { _token: string }; Returns: boolean }
+      fnb_general_orders: { Args: { _code: string }; Returns: Json }
       fnb_guest_catalog: { Args: { _room: string }; Returns: Json }
       fnb_guest_create: {
         Args: {
