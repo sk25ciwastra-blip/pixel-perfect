@@ -5,10 +5,11 @@ import {supabase} from '@/integrations/supabase/client';
 import {fnbCall,errorMessage,money,validImage,type GuestCatalog,type GuestOrder,type GuestStatus} from '@/lib/fnb-guest';
 import {FnbGuestPhoto} from '@/components/fnb-guest-photo';
 import {adjustGuestQuantity,MAX_GUEST_QUANTITY} from '@/lib/fnb-guest-cart';
+import {normalizeGuestQrSearch} from '@/lib/fnb-room-qr';
 import '@/components/fnb-guest.css';
 export const Route=createFileRoute('/pesan-dapur')({
  head:()=>({meta:[{title:'Dapur Baturaden · Pemesanan'},{name:'robots',content:'noindex,nofollow'},{name:'referrer',content:'no-referrer'}]}),
- validateSearch:(s:Record<string,unknown>)=>({room:typeof s['room']==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s['room'])?s['room']:undefined,general:s['general']===1||s['general']==='1'?true:undefined}),
+ validateSearch:normalizeGuestQrSearch,
  component:GuestEntry,
 });
 const statuses:Record<GuestStatus,string>={WAITING_PAYMENT:'Menunggu pembayaran',RECEIVED:'Diterima dapur',PREPARING:'Sedang disiapkan',READY:'Siap diantar',COMPLETE:'Selesai',CANCELLED:'Dibatalkan'};
