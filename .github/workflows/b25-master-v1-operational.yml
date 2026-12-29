@@ -1,0 +1,55 @@
+name: B25 Master V1 operational GDI gate
+on:
+  pull_request:
+    paths:
+      - 'scripts/pos58-gdi-demo.ps1'
+      - 'scripts/pos58-print-companion.ps1'
+      - 'scripts/pos58-master-v1-integration.test.ps1'
+      - '.github/workflows/b25-master-v1-operational.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compare production mapper and renderer to approved images
+        shell: powershell
+        run: ./scripts/pos58-master-v1-integration.test.ps1
+      - name: Check installer shortcut in temporary directory
+        shell: powershell
+        run: ./scripts/pos58-install-tray.ps1 -SelfTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: B25-Master-V1-operational-proof
+          path: artifacts-v1/
+          if-no-files-found: warn
+      - name: Stage verified update bundle
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $null=New-Item -ItemType Directory -Force release
+          foreach($name in 'pos58-print-companion.ps1','pos58-gdi-demo.ps1','pos58-install-tray.ps1','Pendamping-POS58-Cetak-Resmi.cmd','UPDATE-POS58-Part30.cmd'){
+            Copy-Item (Join-Path scripts $name) release
+          }
+          Rename-Item release/UPDATE-POS58-Part30.cmd UPDATE-POS58-Master-V1.cmd
+          @(
+            'B25 Master Struk Homestay V1.0 - update untuk instalasi resmi POS58 D:\scripts.'
+            '1. Ekstrak ZIP ke folder terpisah. Jangan langsung ekstrak ke D:\scripts.'
+            '2. Tunggu antrean kosong, tutup Pendamping dari ikon tray.'
+            '3. Jalankan UPDATE-POS58-Master-V1.cmd. Installer membuat backup dan memulai ulang tray.'
+            '4. Cek ikon POS58 siap. Uji pada cetak resmi / salinan dari transaksi nyata yang memang diperlukan.'
+            '5. Jangan mencetak transaksi fiktif. Bila ada masalah, hentikan tray dan gunakan backup installer.'
+            'Tidak mengubah driver, printer, key pairing, jurnal, data pembayaran, database atau F&B.'
+            'Hasil CI bukan pengujian cetak fisik. Layout browser legacy/PDF tetap tidak berubah.'
+          ) | Set-Content release/BACA-DULU.txt -Encoding UTF8
+          Get-ChildItem release -File | Get-FileHash | ForEach-Object { $_.Hash+'  '+(Split-Path -Leaf $_.Path) } | Set-Content release/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: B25-POS58-Master-V1-Update
+          path: release/
+          if-no-files-found: error
