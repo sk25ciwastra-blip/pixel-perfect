@@ -1,0 +1,25 @@
+name: B25 Master V1 native design proof
+on:
+  pull_request:
+    paths:
+      - 'scripts/pos58-master-v1-preview.ps1'
+      - '.github/workflows/b25-master-v1-preview.yml'
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Render native GDI without printer
+        shell: powershell
+        run: ./scripts/pos58-master-v1-preview.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: B25-Master-V1-native-proof
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 30
