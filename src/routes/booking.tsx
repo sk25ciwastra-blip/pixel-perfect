@@ -1164,7 +1164,7 @@ function judulTanggal(value: string) {
               </Button>
             )}
             <p className="mt-2 text-xs text-muted-foreground">
-              Batas Check-out tetap mengikuti jadwal Booking. Keterlambatan Check-in tidak memperpanjang waktu sewa.
+              Check-in lebih awal untuk P12/P24 dihitung dari waktu aktual, tanpa melebihi jadwal Booking. Saat terlambat, Batas Check-out tetap mengikuti jadwal Booking.
             </p>
 
             <p className="mt-5 rounded-xl bg-secondary px-3 py-2 text-sm">
