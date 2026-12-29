@@ -27,3 +27,21 @@
 .fnb-tabs button:focus-visible, .fnb-buka:focus-visible { outline:2px solid var(--gold-krem); outline-offset:3px; }
 @media(max-width:1200px) { .fnb-ringkasan { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:600px) { .fnb-kepala { padding:14px; gap:10px; flex-wrap:wrap; } .fnb-kepala > div { flex:1; min-width:0; } .fnb-kepala h2 { font-size:20px; } .fnb-info { margin-left:58px; white-space:normal; } .fnb-panel { padding:14px; } .fnb-tabs { gap:6px; } .fnb-tabs button { padding:9px 12px; } .fnb-ringkasan { gap:8px; } .fnb-kpi { align-items:flex-start; flex-direction:column; padding:12px; gap:8px; } .fnb-kpi p { font-size:13px; } }
+
+/* Extend the Tim & Akses navigation across the full F&B content width. */
+.fnb-halaman .fnb-tabs { display:flex; flex-wrap:wrap; gap:8px; width:100%; overflow:visible; }
+.fnb-halaman .fnb-tabs button { flex:1 1 110px; min-width:0; height:42px; padding:0 8px; display:flex; align-items:center; justify-content:center; gap:7px; white-space:nowrap; font-size:13px; }
+.fnb-tabs button svg { width:16px; height:16px; flex:none; }
+.fnb-stage-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.fnb-stage-card,.fnb-kitchen-column { border:1px solid var(--premium-line); border-radius:8px; background:var(--finance-paper-satin); padding:12px; box-shadow:var(--finance-paper-relief); }
+.fnb-stage-card { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; font-weight:600; }
+.fnb-stage-card strong { font-size:24px; }
+.fnb-kitchen-column { display:flex; flex-direction:column; gap:10px; }
+.fnb-progress { display:flex; gap:3px; width:120px; margin:0 auto 5px; }
+.fnb-progress span { flex:1; height:6px; border-radius:3px; background:var(--premium-line); }
+.fnb-progress span[data-done=true] { background:#af8b42; }
+.fnb-progress span[data-done=true][data-stage=READY] { background:#23845a; }
+.fnb-pay-status { font-weight:600; color:#946019; }
+.fnb-pay-status[data-paid=true] { color:#167046; }
+.fnb-order-table td { white-space:normal; }
+@media(max-width:600px) { .fnb-halaman .fnb-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; } .fnb-halaman .fnb-tabs button:last-child:nth-child(odd){grid-column:1/-1;} .fnb-stage-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .fnb-stage-card { padding:9px; } }
