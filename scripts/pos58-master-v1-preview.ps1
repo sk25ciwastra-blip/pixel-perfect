@@ -1,0 +1,150 @@
+# Preview only: compiles a modified copy of the native GDI renderer in memory.
+# Does not execute printer companion, spool jobs, or read operational records.
+param([string]$OutputDirectory='artifacts')
+$ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.Drawing
+$source=Get-Content (Join-Path $PSScriptRoot 'pos58-gdi-demo.ps1') -Raw
+$start="Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'"
+$i=$source.IndexOf($start)
+if($i -lt 0){throw 'Native renderer not found'}
+$tail=$source.Substring($i+$start.Length)
+$cs=$tail.Substring(0,$tail.IndexOf("'@"))
+function Replace-Exact([string]$old,[string]$new){
+    if(!$script:cs.Contains($old)){throw "Native source changed: $old"}
+    $script:cs=$script:cs.Replace($old,$new)
+}
+Replace-Exact 'if(!fnb)line("Jl. Baturaden Raya No. 25",small,centered);' 'if(!fnb)line("Jl. Baturaden Raya No. 25 Bandung",fnbAddress,centered);'
+Replace-Exact 'if(!fnb)separator();' 'if(!fnb && details[0]!="@MASTER-V1-PROOF")separator();'
+Replace-Exact 'if(!fnb || fields.Length!=2)throw new InvalidOperationException("F&B boxed title invalid.");' 'if(fields.Length!=2)throw new InvalidOperationException("Boxed title invalid.");'
+Replace-Exact 'if(!fnb || fields.Length!=3)throw new InvalidOperationException("Date/time row invalid.");' 'if(fields.Length!=3)throw new InvalidOperationException("Date/time row invalid.");'
+Replace-Exact 'using(var regular=new Font("Arial",7.6f))' @'
+        using(var idItalic=new Font("Courier New",8.2f,FontStyle.Bold|FontStyle.Italic))
+        using(var roomLarge=new Font("Arial",20f,FontStyle.Bold))
+        using(var timeLarge=new Font("Arial",14f,FontStyle.Bold))
+        using(var oldValue=new Font("Arial",10f,FontStyle.Bold))
+        using(var longDuration=new Font("Arial",11f,FontStyle.Bold))
+        using(var regular=new Font("Arial",7.6f))
+'@
+Replace-Exact 'case "R":if(fields.Length!=3)' @'
+                    // Q: two cells, each label/detail/value/unit/style.
+                    case "Q": {
+                        if(fields.Length!=11)throw new InvalidOperationException("Pair data invalid.");
+                        float cw=166, x1=6,x2=180;
+                        for(int stage=0;stage<4;stage++){
+                            string a=fields[1+stage],b=fields[6+stage];
+                            Font fa=stage==0?bold:stage==1?dateCompact:stage==3?small:
+                                fields[5]=="room"?roomLarge:fields[5]=="old"?oldValue:fields[5]=="duration"?longDuration:timeLarge;
+                            Font fb=stage==0?bold:stage==1?dateCompact:stage==3?small:
+                                fields[10]=="room"?roomLarge:fields[10]=="old"?oldValue:fields[10]=="duration"?longDuration:timeLarge;
+                            if(stage==1 && (measure.MeasureString(a,fa).Width>cw || measure.MeasureString(b,fb).Width>cw)){fa=dateTight;fb=dateTight;}
+                            if(a.Length==0 && b.Length==0)continue;
+                            float ah=a.Length==0?0:measure.MeasureString(a,fa,(int)cw,centered).Height;
+                            float bh2=b.Length==0?0:measure.MeasureString(b,fb,(int)cw,centered).Height;
+                            if(stage==2 && (measure.MeasureString(a,fa).Width>cw || measure.MeasureString(b,fb).Width>cw))
+                                throw new InvalidOperationException("Prominent value would wrap: "+a+" / "+b);
+                            float h=(float)Math.Ceiling(Math.Max(ah,bh2))+1;
+                            var ar=new RectangleF(x1,y+(h-ah)/2,cw,ah+1);var br=new RectangleF(x2,y+(h-bh2)/2,cw,bh2+1);
+                            Font f1=fa,f2=fb;string t1=a,t2=b;
+                            paint.Add(g=>{if(t1.Length>0)g.DrawString(t1,f1,Brushes.Black,ar,centered);if(t2.Length>0)g.DrawString(t2,f2,Brushes.Black,br,centered);});
+                            y+=h;
+                        }
+                        separator();break;
+                    }
+                    case "Z": {
+                        if(fields.Length!=3)throw new InvalidOperationException("Special row invalid.");
+                        string lval=fields[1],rval=fields[2];
+                        Font rf=lval=="ID Transaksi"?idItalic:amount;
+                        Font lf=lval=="ID Transaksi"?regular:bold;
+                        float rw=(float)Math.Ceiling(measure.MeasureString(rval,rf).Width)+4;
+                        float lw=width-18-rw;
+                        if(lw<measure.MeasureString(lval,lf).Width+2){
+                            if(lval=="ID Transaksi")throw new InvalidOperationException("Transaction ID too wide.");
+                            line(lval,lf,centered);line(rval,rf,centered);
+                        }else{
+                            float zh=(float)Math.Ceiling(Math.Max(measure.MeasureString(lval,lf,(int)lw).Height,measure.MeasureString(rval,rf,(int)rw,right).Height))+1;
+                            var zl=new RectangleF(6,y,lw,zh);var zr=new RectangleF(width-6-rw,y,rw,zh);
+                            paint.Add(g=>{g.DrawString(lval,lf,Brushes.Black,zl);g.DrawString(rval,rf,Brushes.Black,zr,right);});y+=zh;
+                        }
+                        break;
+                    }
+                    case "R":if(fields.Length!=3)
+'@
+Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition $cs
+$null=New-Item -ItemType Directory -Force $OutputDirectory
+$out=(Resolve-Path $OutputDirectory).Path
+$logo=(Resolve-Path (Join-Path $PSScriptRoot '../src/assets/receipt-thermal-logo-monochrome.png')).Path
+function T { $args -join [char]9 }
+function Initial([string]$status,[bool]$dp=$false,[string]$identity='normal'){
+    '@MASTER-V1-PROOF'
+    T X $(if($dp){'STRUK BOOKING'}else{'STRUK PEMBAYARAN'})
+    T Z 'ID Transaksi' 'BTRDTRX-000130'
+    T R Status $status
+    T V 'Selasa, 29/12/2026' '10.00 WIB'
+    T S
+    T R 'Nama Tamu' 'Tamu Contoh'
+    T R Whatsapp '081234567890'
+    if($identity -eq 'guest'){T R Kamar 'Superior A / 11'}else{T R Paket '6 Jam'}
+    if($identity -eq 'normal'){T R Season Weekend;T R 'Jumlah Tamu' '2 Orang'}
+    T R 'Served by' 'Staf Contoh'
+    T S
+}
+function RoomOut {T Q Kamar 'Superior B' '03' '' room 'Check-Out' 'Selasa, 29/12/2026' '21.00' WIB time}
+function TimeChange {T Q 'Check-Out Lama' 'Selasa, 29/12/2026' '12.00' WIB old 'Check-Out Baru' 'Selasa, 29/12/2026' '16.00' WIB time}
+function RoomChange {T Q 'Kamar Lama' 'Superior B' '03' '' old 'Kamar Baru' Deluxe '05' '' room}
+function GuestChange {T Q 'Tamu Sebelumnya' '' '2' Orang old 'Tamu Sekarang' '' '3' Orang room}
+function Price([long]$n){'Rp. '+$n.ToString('N0',[Globalization.CultureInfo]::GetCultureInfo('id-ID'))}
+function Pay([string[]]$charges,[long]$bill,[long]$transfer,[long]$cash,[long]$qris,[string]$status,[long]$dpPrior=0){
+    $paid=$transfer+$cash+$qris
+    if($paid -gt $bill){throw 'Fixture overpaid'}
+    T B 'DETAIL PEMBAYARAN'
+    foreach($c in $charges){$p=$c.Split('|');T R $p[0] (Price ([long]$p[1]))}
+    T R 'Total Tagihan' (Price $bill)
+    if($dpPrior -gt 0){T R 'DP Sebelumnya' (Price $dpPrior);T R 'Pelunasan Saat Ini' (Price ($paid-$dpPrior))}
+    T R Transfer (Price $transfer)
+    T R Cash (Price $cash)
+    T R QRIS (Price $qris)
+    T R 'Sisa Tagihan' (Price ($bill-$paid))
+    T S
+    T Z 'TOTAL DIBAYAR' (Price $paid)
+    T S
+    $methods=@(if($transfer -gt 0){'Transfer'};if($cash -gt 0){'Cash'};if($qris -gt 0){'QRIS'})
+    T R 'Metode Bayar' ($methods -join ' & ')
+    T R 'Payment Status' $status
+    T S
+    T F 'Terima kasih'
+}
+$cases=[ordered]@{}
+$cases['01-WALK-IN']=@(Initial Walk-In;RoomOut;Pay @('Harga kamar|90000','Tamu Tambahan|0') 90000 0 40000 50000 LUNAS)
+$cases['02-BOOKING-DP']=@(Initial Booking $true;T Q 'Check-In' 'Rabu, 30/12/2026' '10.00' WIB time Kamar Deluxe '05' '' room;Pay @('Harga kamar|100000','Tamu Tambahan|0') 100000 0 0 50000 'DP 50%')
+$cases['03-BOOKING-LUNAS']=@(Initial Booking;RoomOut;Pay @('Harga kamar|100000','Tamu Tambahan|0') 100000 100000 0 0 LUNAS)
+$cases['04-BOOKING-PELUNASAN']=@(Initial Booking;RoomOut;Pay @('Harga kamar|100000','Tamu Tambahan|0') 100000 0 50000 50000 LUNAS 50000)
+$cases['05-EXTEND']=@(Initial Extend;TimeChange;Pay @('Extend|50000') 50000 0 50000 0 LUNAS)
+$cases['06-EXTEND-PINDAH']=@(Initial Extend;TimeChange;RoomChange;Pay @('Extend|50000','Selisih Harga Kamar|20000') 70000 0 0 70000 LUNAS)
+$cases['07-OVERTIME']=@(Initial Overtime;T Q 'Check-Out' 'Senin, 28/12/2026' '18.49' WIB time Overtime 'Durasi Melebihi' '15:10:05' '' duration;Pay @('Overtime|750000') 750000 0 750000 0 LUNAS)
+$cases['08-PINDAH-KAMAR']=@(Initial 'Pindah Kamar' $false 'move';RoomChange;Pay @('Pindah Kamar|15000') 15000 0 15000 0 LUNAS)
+$cases['09-TAMBAH-TAMU']=@(Initial 'Tambah Tamu' $false 'guest';GuestChange;Pay @('Tamu Tambahan|50000') 50000 0 0 50000 LUNAS)
+$cases['10-EXTEND-TAMBAH']=@(Initial Extend;TimeChange;GuestChange;Pay @('Extend|50000','Tamu Tambahan|50000') 100000 0 100000 0 LUNAS)
+$cases['11-PINDAH-TAMBAH']=@(Initial 'Pindah Kamar' $false 'move';RoomChange;GuestChange;Pay @('Pindah Kamar|15000','Tamu Tambahan|50000') 65000 0 0 65000 LUNAS)
+$cases['12-EXTEND-PINDAH-TAMBAH']=@(Initial Extend;TimeChange;RoomChange;GuestChange;Pay @('Extend|50000','Selisih Harga Kamar|20000','Tamu Tambahan|50000') 120000 0 60000 60000 LUNAS)
+# Stress fixture only tests shape, not ledger. Keep all payment values consistent.
+$cases['13-STRESS-NAMA-NOMINAL']=@(Initial Walk-In | ForEach-Object {if($_ -eq (T R 'Nama Tamu' 'Tamu Contoh')){T R 'Nama Tamu' 'Nama Tamu Contoh Sangat Panjang Sekali'}else{$_}};RoomOut;Pay @('Harga kamar|12345678','Tamu Tambahan|0') 12345678 0 12345678 0 LUNAS)
+$metrics=@()
+foreach($key in $cases.Keys){
+    $path=Join-Path $out ($key+'.png')
+    [Pos58GdiDemo]::RenderMasterPhysicalLayoutImage($logo,$path,[string[]]$cases[$key],'')
+    $bmp=[Drawing.Bitmap]::new($path)
+    try{
+        if($bmp.Width -ne 352 -or [Math]::Abs($bmp.HorizontalResolution-203) -gt 0.1){throw "Unexpected dimensions: $key"}
+        $first=$bmp.Height;$last=-1;$minX=$bmp.Width;$maxX=-1
+        for($y=0;$y -lt $bmp.Height;$y++){for($x=0;$x -lt $bmp.Width;$x++){
+            if($bmp.GetPixel($x,$y).ToArgb() -ne [Drawing.Color]::White.ToArgb()){
+                $first=[Math]::Min($first,$y);$last=$y;$minX=[Math]::Min($minX,$x);$maxX=[Math]::Max($maxX,$x)
+            }
+        }}
+        if($first -ne 2 -or $bmp.Height-$last-1 -ne 24 -or $minX -lt 1 -or $maxX -ge 351){throw "Incorrect raster margins: $key"}
+        $metrics+=[pscustomobject]@{case=$key;width_px=$bmp.Width;height_px=$bmp.Height;dpi=203;raster_mm=[Math]::Round($bmp.Height*25.4/203,1);estimated_physical_mm=[Math]::Round(($last-$first+1)*25.4/203+24,1);top_blank_px=$first;bottom_blank_px=$bmp.Height-$last-1;left_ink_px=$minX;right_ink_px=$maxX}
+    }finally{$bmp.Dispose()}
+}
+$metrics | Export-Csv (Join-Path $out 'measurements.csv') -NoTypeInformation
+$metrics | Format-Table -AutoSize
+'Proof only. Windows GDI 203 dpi, 352 dots, synthetic records. Physical length is estimated using prior measured 12 mm margins, not a hardware test. Do not install or print as receipts.' | Set-Content (Join-Path $out 'README.txt')
