@@ -18,7 +18,7 @@ Replace-Exact 'if(!fnb)separator();' 'if(!fnb && details[0]!="@MASTER-V1-PROOF")
 Replace-Exact 'if(!fnb || fields.Length!=2)throw new InvalidOperationException("F&B boxed title invalid.");' 'if(fields.Length!=2)throw new InvalidOperationException("Boxed title invalid.");'
 Replace-Exact 'if(!fnb || fields.Length!=3)throw new InvalidOperationException("Date/time row invalid.");' 'if(fields.Length!=3)throw new InvalidOperationException("Date/time row invalid.");'
 Replace-Exact 'using(var regular=new Font("Arial",7.6f))' @'
-        using(var idItalic=new Font("Courier New",8.2f,FontStyle.Bold|FontStyle.Italic))
+        using(var idItalic=new Font("Courier New",7.0f,FontStyle.Bold|FontStyle.Italic))
         using(var roomLarge=new Font("Arial",20f,FontStyle.Bold))
         using(var timeLarge=new Font("Arial",14f,FontStyle.Bold))
         using(var oldValue=new Font("Arial",10f,FontStyle.Bold))
@@ -58,7 +58,7 @@ Replace-Exact 'case "R":if(fields.Length!=3)' @'
                         float rw=(float)Math.Ceiling(measure.MeasureString(rval,rf).Width)+4;
                         float lw=width-18-rw;
                         if(lw<measure.MeasureString(lval,lf).Width+2){
-                            if(lval=="ID Transaksi")throw new InvalidOperationException("Transaction ID too wide.");
+                            if(lval=="ID Transaksi")throw new InvalidOperationException("Transaction ID too wide: "+lw+" / "+measure.MeasureString(lval,lf).Width);
                             line(lval,lf,centered);line(rval,rf,centered);
                         }else{
                             float zh=(float)Math.Ceiling(Math.Max(measure.MeasureString(lval,lf,(int)lw).Height,measure.MeasureString(rval,rf,(int)rw,right).Height))+1;
@@ -83,7 +83,7 @@ function Initial([string]$status,[bool]$dp=$false,[string]$identity='normal'){
     T S
     T R 'Nama Tamu' 'Tamu Contoh'
     T R Whatsapp '081234567890'
-    if($identity -eq 'guest'){T R Kamar 'Superior A / 11'}else{T R Paket '6 Jam'}
+    if($identity -eq 'guest'){T R Kamar ('Superior A '+[char]0x00B7+' 11')}else{T R Paket '6 Jam'}
     if($identity -eq 'normal'){T R Season Weekend;T R 'Jumlah Tamu' '2 Orang'}
     T R 'Served by' 'Staf Contoh'
     T S
