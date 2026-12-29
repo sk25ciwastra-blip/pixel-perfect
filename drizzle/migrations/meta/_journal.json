@@ -351,6 +351,13 @@
       "when": 1798526589468,
       "tag": "0049_employee_account_status",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798541819920,
+      "tag": "0050_booking_early_duration",
+      "breakpoints": true
     }
   ]
 }
