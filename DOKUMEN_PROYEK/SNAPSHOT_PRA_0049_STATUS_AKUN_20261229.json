@@ -1,0 +1,1471 @@
+{
+    "tables": [
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=arwdxtm/postgres,authenticated=arwdxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "activity_logs"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "b25_homestay_profile"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "b25_homestay_profile_audit"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "booking_owner_events"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "dashboard_turnover_targets"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=arwdxtm/postgres,authenticated=arwdxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "employee_profiles"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=arwxtm/postgres,authenticated=arwxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "employees"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_bank_accounts"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_carry_remittance_offsets"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_cash_sessions"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_charge_events"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_closing_count_audit"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_commission_configs"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_commission_retro_adjustments"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_commission_session_reconciliation"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_deposits"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_drawer_handoffs"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_expense_changes"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_expense_option_aliases"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres,authenticated=arwd/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_expense_options"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_expenses"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_payment_batch_idempotency"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_refund_allocations"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_refunds"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_reservation_idempotency"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_session_allocations"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_session_continuation_authorizations"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_settings"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_training_assignments"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "finance_training_audit"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres,authenticated=r/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "fnb_categories"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres,authenticated=r/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "fnb_menu_items"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,authenticated=rm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "guest_notes"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres,authenticated=r/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "guest_profile_history"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=arwdxtm/postgres,authenticated=arwdxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "guests"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,sandbox_exec=ar/postgres,authenticated=r/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "hk_issue_reports"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres,authenticated=r/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "hk_linen_inspections"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "hk_linen_policy_config"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,sandbox_exec=ar/postgres,authenticated=r/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "hk_operational_events"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,sandbox_exec=ar/postgres,authenticated=r/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "hk_supply_items"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "housekeeping_checklists"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "housekeeping_history"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "housekeeping_jobs"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "housekeeping_maintenance"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "housekeeping_transaction_resolutions"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=arwdxtm/postgres,authenticated=arwdxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "operational_announcements"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=xtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "operational_calendar"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "owner_booking_completion_audit"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=arwdxtm/postgres,authenticated=arwdxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "package_price_history"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "package_room_type_prices"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=arwdxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "packages"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "payment_receipts"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=arwdxtm/postgres,authenticated=arwdxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "payments"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "receipt_print_requests"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rxtm/postgres,authenticated=rxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "receipt_template_versions"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "reservation_offer_events"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "reservation_offers"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres,authenticated=r/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "room_overtime_owner_releases"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,authenticated=rDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "room_transfer_events"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=arwdxtm/postgres,authenticated=arwdxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "room_types"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=arwdxtm/postgres,authenticated=arwdxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "rooms"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "stay_checkout_release_guard"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "stay_time_actions"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres,authenticated=r/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "transaction_extra_guest_events"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=rwxtm/postgres,authenticated=rwxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "transactions"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,anon=arwdxtm/postgres,authenticated=arwdxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "user_roles"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres,authenticated=r/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "whatsapp_template_audit"
+        },
+        {
+            "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,sandbox_exec=ar/postgres,authenticated=r/postgres}",
+            "rls": true,
+            "force": false,
+            "owner": "postgres",
+            "table": "whatsapp_template_versions"
+        }
+    ],
+    "policies": [
+        {
+            "cmd": "SELECT",
+            "qual": "has_role(auth.uid(), 'owner'::app_role)",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "activity_logs",
+            "permissive": "PERMISSIVE",
+            "policyname": "logs_owner_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(EXISTS ( SELECT 1\n   FROM employees e\n  WHERE ((e.id = employee_profiles.employee_id) AND (e.user_id = auth.uid()) AND (e.active = true))))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "employee_profiles",
+            "permissive": "PERMISSIVE",
+            "policyname": "Karyawan lihat profil sendiri",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "ALL",
+            "qual": "has_role(auth.uid(), 'owner'::app_role)",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "employee_profiles",
+            "permissive": "PERMISSIVE",
+            "policyname": "Owner kelola profil karyawan",
+            "schemaname": "public",
+            "with_check": "has_role(auth.uid(), 'owner'::app_role)"
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(has_role(auth.uid(), 'owner'::app_role) OR (user_id = auth.uid()))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "employees",
+            "permissive": "PERMISSIVE",
+            "policyname": "employee_owner_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "INSERT",
+            "qual": null,
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "employees",
+            "permissive": "PERMISSIVE",
+            "policyname": "employees_owner_insert",
+            "schemaname": "public",
+            "with_check": "has_role(auth.uid(), 'owner'::app_role)"
+        },
+        {
+            "cmd": "UPDATE",
+            "qual": "has_role(auth.uid(), 'owner'::app_role)",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "employees",
+            "permissive": "PERMISSIVE",
+            "policyname": "employees_owner_update",
+            "schemaname": "public",
+            "with_check": "has_role(auth.uid(), 'owner'::app_role)"
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "has_employee_position(auth.uid(), ARRAY['supervisor'::employee_position])",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "employees",
+            "permissive": "PERMISSIVE",
+            "policyname": "employees_supervisor_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(has_role(auth.uid(), 'owner'::app_role) OR is_receptionist(auth.uid()))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "finance_bank_accounts",
+            "permissive": "PERMISSIVE",
+            "policyname": "finance_bank_accounts_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "has_employee_position(auth.uid(), ARRAY['supervisor'::employee_position])",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "finance_bank_accounts",
+            "permissive": "PERMISSIVE",
+            "policyname": "finance_bank_accounts_supervisor_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(((opened_by = auth.uid()) AND (NOT finance_training_current_user_is_restricted())) OR finance_is_owner_or_supervisor(auth.uid()) OR finance_training_current_user_can_read_session(id))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "finance_cash_sessions",
+            "permissive": "PERMISSIVE",
+            "policyname": "finance_sessions_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "finance_training_current_user_can_read_session(id)",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "finance_cash_sessions",
+            "permissive": "PERMISSIVE",
+            "policyname": "finance_training_session_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "((processed_by = auth.uid()) OR finance_is_owner_or_supervisor(auth.uid()))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "finance_charge_events",
+            "permissive": "PERMISSIVE",
+            "policyname": "finance_charges_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "has_role(auth.uid(), 'owner'::app_role)",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "finance_commission_configs",
+            "permissive": "PERMISSIVE",
+            "policyname": "finance_commission_configs_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "((submitted_by = auth.uid()) OR finance_is_owner_or_supervisor(auth.uid()))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "finance_deposits",
+            "permissive": "PERMISSIVE",
+            "policyname": "finance_deposits_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "((recipient_user_id = auth.uid()) OR finance_is_owner_or_supervisor(auth.uid()))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "finance_drawer_handoffs",
+            "permissive": "PERMISSIVE",
+            "policyname": "finance_drawer_handoffs_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(can_operate(auth.uid()) OR has_role(auth.uid(), 'owner'::app_role) OR has_employee_position(auth.uid(), ARRAY['supervisor'::employee_position]))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "finance_expense_option_aliases",
+            "permissive": "PERMISSIVE",
+            "policyname": "finance_expense_alias_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "DELETE",
+            "qual": "has_role(auth.uid(), 'owner'::app_role)",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "finance_expense_options",
+            "permissive": "PERMISSIVE",
+            "policyname": "expense_options_owner_delete",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "INSERT",
+            "qual": null,
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "finance_expense_options",
+            "permissive": "PERMISSIVE",
+            "policyname": "expense_options_owner_insert",
+            "schemaname": "public",
+            "with_check": "(has_role(auth.uid(), 'owner'::app_role) AND (created_by = auth.uid()))"
+        },
+        {
+            "cmd": "UPDATE",
+            "qual": "has_role(auth.uid(), 'owner'::app_role)",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "finance_expense_options",
+            "permissive": "PERMISSIVE",
+            "policyname": "expense_options_owner_update",
+            "schemaname": "public",
+            "with_check": "has_role(auth.uid(), 'owner'::app_role)"
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(can_operate(auth.uid()) OR has_role(auth.uid(), 'owner'::app_role))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "finance_expense_options",
+            "permissive": "PERMISSIVE",
+            "policyname": "expense_options_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "((recorded_by = auth.uid()) OR finance_is_owner_or_supervisor(auth.uid()))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "finance_expenses",
+            "permissive": "PERMISSIVE",
+            "policyname": "finance_expenses_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "((created_by = auth.uid()) OR finance_is_owner_or_supervisor(auth.uid()))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "finance_payment_batch_idempotency",
+            "permissive": "PERMISSIVE",
+            "policyname": "finance_payment_batch_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(EXISTS ( SELECT 1\n   FROM finance_refunds r\n  WHERE ((r.id = finance_refund_allocations.refund_id) AND (has_role(auth.uid(), 'owner'::app_role) OR (r.created_by = auth.uid())))))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "finance_refund_allocations",
+            "permissive": "PERMISSIVE",
+            "policyname": "finance_refund_allocations_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(has_role(auth.uid(), 'owner'::app_role) OR (created_by = auth.uid()))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "finance_refunds",
+            "permissive": "PERMISSIVE",
+            "policyname": "finance_refunds_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "((created_by = auth.uid()) OR finance_is_owner_or_supervisor(auth.uid()))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "finance_reservation_idempotency",
+            "permissive": "PERMISSIVE",
+            "policyname": "finance_reservation_idempotency_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(EXISTS ( SELECT 1\n   FROM finance_cash_sessions s\n  WHERE ((s.id = finance_session_allocations.session_id) AND ((s.opened_by = auth.uid()) OR finance_is_owner_or_supervisor(auth.uid())))))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "finance_session_allocations",
+            "permissive": "PERMISSIVE",
+            "policyname": "finance_allocations_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "has_role(auth.uid(), 'owner'::app_role)",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "finance_settings",
+            "permissive": "PERMISSIVE",
+            "policyname": "finance_settings_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "((trainee_user_id = auth.uid()) OR (supervisor_user_id = auth.uid()) OR has_role(auth.uid(), 'owner'::app_role))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "finance_training_assignments",
+            "permissive": "PERMISSIVE",
+            "policyname": "finance_training_assignments_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "((operator_id = auth.uid()) OR (supervisor_id = auth.uid()) OR has_role(auth.uid(), 'owner'::app_role))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "finance_training_audit",
+            "permissive": "PERMISSIVE",
+            "policyname": "finance_training_audit_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "INSERT",
+            "qual": null,
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "fnb_categories",
+            "permissive": "PERMISSIVE",
+            "policyname": "fnb_category_insert",
+            "schemaname": "public",
+            "with_check": "( SELECT b25_fnb_private.is_owner() AS is_owner)"
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "( SELECT b25_fnb_private.can_read() AS can_read)",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "fnb_categories",
+            "permissive": "PERMISSIVE",
+            "policyname": "fnb_category_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "UPDATE",
+            "qual": "( SELECT b25_fnb_private.is_owner() AS is_owner)",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "fnb_categories",
+            "permissive": "PERMISSIVE",
+            "policyname": "fnb_category_update",
+            "schemaname": "public",
+            "with_check": "( SELECT b25_fnb_private.is_owner() AS is_owner)"
+        },
+        {
+            "cmd": "INSERT",
+            "qual": null,
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "fnb_menu_items",
+            "permissive": "PERMISSIVE",
+            "policyname": "fnb_menu_insert",
+            "schemaname": "public",
+            "with_check": "( SELECT b25_fnb_private.is_owner() AS is_owner)"
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(( SELECT b25_fnb_private.can_read() AS can_read) AND ((status <> 'INACTIVE'::text) OR ( SELECT b25_fnb_private.is_owner() AS is_owner)))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "fnb_menu_items",
+            "permissive": "PERMISSIVE",
+            "policyname": "fnb_menu_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "UPDATE",
+            "qual": "(( SELECT b25_fnb_private.is_owner() AS is_owner) OR (( SELECT b25_fnb_private.can_stock() AS can_stock) AND (status <> 'INACTIVE'::text)))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "fnb_menu_items",
+            "permissive": "PERMISSIVE",
+            "policyname": "fnb_menu_update",
+            "schemaname": "public",
+            "with_check": "(( SELECT b25_fnb_private.is_owner() AS is_owner) OR (( SELECT b25_fnb_private.can_stock() AS can_stock) AND (status <> 'INACTIVE'::text)))"
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(EXISTS ( SELECT 1\n   FROM guests g\n  WHERE (g.id = guest_notes.guest_id)))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "guest_notes",
+            "permissive": "PERMISSIVE",
+            "policyname": "guest_notes_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(EXISTS ( SELECT 1\n   FROM guests g\n  WHERE (g.id = guest_profile_history.guest_id)))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "guest_profile_history",
+            "permissive": "PERMISSIVE",
+            "policyname": "guest_profile_history_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(can_frontdesk(auth.uid()) OR has_employee_position(auth.uid(), ARRAY['inspector'::employee_position]))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "guests",
+            "permissive": "PERMISSIVE",
+            "policyname": "guests_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "has_employee_position(auth.uid(), ARRAY['supervisor'::employee_position])",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "guests",
+            "permissive": "PERMISSIVE",
+            "policyname": "guests_supervisor_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "ALL",
+            "qual": "can_frontdesk(auth.uid())",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "guests",
+            "permissive": "PERMISSIVE",
+            "policyname": "guests_write",
+            "schemaname": "public",
+            "with_check": "can_frontdesk(auth.uid())"
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "( SELECT can_housekeeping(auth.uid()) AS can_housekeeping)",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "hk_issue_reports",
+            "permissive": "PERMISSIVE",
+            "policyname": "hk_issue_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "can_housekeeping(auth.uid())",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "hk_linen_inspections",
+            "permissive": "PERMISSIVE",
+            "policyname": "hk_linen_inspections_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "( SELECT can_housekeeping(auth.uid()) AS can_housekeeping)",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "hk_operational_events",
+            "permissive": "PERMISSIVE",
+            "policyname": "hk_event_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "( SELECT can_housekeeping(auth.uid()) AS can_housekeeping)",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "hk_supply_items",
+            "permissive": "PERMISSIVE",
+            "policyname": "hk_supply_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(can_housekeeping(auth.uid()) OR has_employee_position(auth.uid(), ARRAY['inspector'::employee_position]))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "housekeeping_checklists",
+            "permissive": "PERMISSIVE",
+            "policyname": "housekeeping_checklists_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(can_housekeeping(auth.uid()) OR has_employee_position(auth.uid(), ARRAY['inspector'::employee_position]))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "housekeeping_history",
+            "permissive": "PERMISSIVE",
+            "policyname": "housekeeping_history_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(can_housekeeping(auth.uid()) OR has_employee_position(auth.uid(), ARRAY['inspector'::employee_position]))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "housekeeping_jobs",
+            "permissive": "PERMISSIVE",
+            "policyname": "housekeeping_jobs_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "can_view_operations(auth.uid())",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "housekeeping_maintenance",
+            "permissive": "PERMISSIVE",
+            "policyname": "housekeeping_maintenance_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(can_housekeeping(auth.uid()) OR has_employee_position(auth.uid(), ARRAY['inspector'::employee_position]))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "housekeeping_transaction_resolutions",
+            "permissive": "PERMISSIVE",
+            "policyname": "housekeeping_transaction_resolutions_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "DELETE",
+            "qual": "has_role(auth.uid(), 'owner'::app_role)",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "operational_announcements",
+            "permissive": "PERMISSIVE",
+            "policyname": "announcements_owner_delete",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "INSERT",
+            "qual": null,
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "operational_announcements",
+            "permissive": "PERMISSIVE",
+            "policyname": "announcements_owner_insert",
+            "schemaname": "public",
+            "with_check": "has_role(auth.uid(), 'owner'::app_role)"
+        },
+        {
+            "cmd": "UPDATE",
+            "qual": "has_role(auth.uid(), 'owner'::app_role)",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "operational_announcements",
+            "permissive": "PERMISSIVE",
+            "policyname": "announcements_owner_update",
+            "schemaname": "public",
+            "with_check": "has_role(auth.uid(), 'owner'::app_role)"
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "can_view_operations(auth.uid())",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "operational_announcements",
+            "permissive": "PERMISSIVE",
+            "policyname": "announcements_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "((( SELECT auth.uid() AS uid) IS NOT NULL) AND can_frontdesk(( SELECT auth.uid() AS uid)))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "operational_calendar",
+            "permissive": "PERMISSIVE",
+            "policyname": "Operational staff can read operational calendar",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "has_role(auth.uid(), 'owner'::app_role)",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "package_price_history",
+            "permissive": "PERMISSIVE",
+            "policyname": "price_history_owner_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "can_view_operations(auth.uid())",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "package_room_type_prices",
+            "permissive": "PERMISSIVE",
+            "policyname": "package_room_type_prices_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(can_view_operations(auth.uid()) OR can_view_finance(auth.uid()))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "packages",
+            "permissive": "PERMISSIVE",
+            "policyname": "packages_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "ALL",
+            "qual": "has_role(auth.uid(), 'owner'::app_role)",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "packages",
+            "permissive": "PERMISSIVE",
+            "policyname": "packages_write",
+            "schemaname": "public",
+            "with_check": "has_role(auth.uid(), 'owner'::app_role)"
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "can_frontdesk(auth.uid())",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "payment_receipts",
+            "permissive": "PERMISSIVE",
+            "policyname": "payment_receipts_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(can_frontdesk(auth.uid()) OR has_employee_position(auth.uid(), ARRAY['inspector'::employee_position]))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "payments",
+            "permissive": "PERMISSIVE",
+            "policyname": "payments_staff_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "has_employee_position(auth.uid(), ARRAY['supervisor'::employee_position])",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "payments",
+            "permissive": "PERMISSIVE",
+            "policyname": "payments_supervisor_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "((requested_by = auth.uid()) OR can_frontdesk(auth.uid()))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "receipt_print_requests",
+            "permissive": "PERMISSIVE",
+            "policyname": "receipt_print_requests_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(has_role(auth.uid(), 'owner'::app_role) OR (status = 'ACTIVE'::text))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "receipt_template_versions",
+            "permissive": "PERMISSIVE",
+            "policyname": "receipt_templates_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(has_role(auth.uid(), 'owner'::app_role) AND (NOT finance_training_current_user_is_restricted()))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "room_overtime_owner_releases",
+            "permissive": "PERMISSIVE",
+            "policyname": "room_overtime_releases_owner_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "finance_is_booking_operator(auth.uid())",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "room_transfer_events",
+            "permissive": "PERMISSIVE",
+            "policyname": "room_transfer_events_staff_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(can_view_operations(auth.uid()) OR can_view_finance(auth.uid()))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "room_types",
+            "permissive": "PERMISSIVE",
+            "policyname": "room_types_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "ALL",
+            "qual": "has_role(auth.uid(), 'owner'::app_role)",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "room_types",
+            "permissive": "PERMISSIVE",
+            "policyname": "room_types_write",
+            "schemaname": "public",
+            "with_check": "has_role(auth.uid(), 'owner'::app_role)"
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(can_view_operations(auth.uid()) OR can_view_finance(auth.uid()))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "rooms",
+            "permissive": "PERMISSIVE",
+            "policyname": "rooms_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "ALL",
+            "qual": "has_role(auth.uid(), 'owner'::app_role)",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "rooms",
+            "permissive": "PERMISSIVE",
+            "policyname": "rooms_write",
+            "schemaname": "public",
+            "with_check": "has_role(auth.uid(), 'owner'::app_role)"
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(finance_is_booking_operator(auth.uid()) AND (NOT finance_training_is_restricted(auth.uid())))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "transaction_extra_guest_events",
+            "permissive": "PERMISSIVE",
+            "policyname": "extra_guest_event_operator_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(can_frontdesk(auth.uid()) OR has_employee_position(auth.uid(), ARRAY['inspector'::employee_position]))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "transactions",
+            "permissive": "PERMISSIVE",
+            "policyname": "transactions_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "has_employee_position(auth.uid(), ARRAY['supervisor'::employee_position])",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "transactions",
+            "permissive": "PERMISSIVE",
+            "policyname": "transactions_supervisor_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "(user_id = auth.uid())",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "user_roles",
+            "permissive": "PERMISSIVE",
+            "policyname": "role_self_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "((auth.uid() IS NOT NULL) AND has_role(auth.uid(), 'owner'::app_role))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "whatsapp_template_audit",
+            "permissive": "PERMISSIVE",
+            "policyname": "whatsapp_template_audit_owner_read",
+            "schemaname": "public",
+            "with_check": null
+        },
+        {
+            "cmd": "SELECT",
+            "qual": "((auth.uid() IS NOT NULL) AND has_role(auth.uid(), 'owner'::app_role))",
+            "roles": [
+                "authenticated"
+            ],
+            "tablename": "whatsapp_template_versions",
+            "permissive": "PERMISSIVE",
+            "policyname": "whatsapp_template_owner_read",
+            "schemaname": "public",
+            "with_check": null
+        }
+    ],
+    "triggers": [
+        {
+            "name": "audit_employees",
+            "table": "employees",
+            "enabled": "O",
+            "definition": "CREATE TRIGGER audit_employees AFTER INSERT OR UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION audit_changes()"
+        },
+        {
+            "name": "owner_delete_protect_employee",
+            "table": "employees",
+            "enabled": "O",
+            "definition": "CREATE TRIGGER owner_delete_protect_employee BEFORE INSERT OR DELETE OR UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION owner_delete_private.protect_employee()"
+        },
+        {
+            "name": "touch_employees",
+            "table": "employees",
+            "enabled": "O",
+            "definition": "CREATE TRIGGER touch_employees BEFORE UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION touch_updated_at()"
+        },
+        {
+            "name": "finance_final_session_guard_trigger",
+            "table": "finance_cash_sessions",
+            "enabled": "O",
+            "definition": "CREATE TRIGGER finance_final_session_guard_trigger BEFORE DELETE OR UPDATE ON public.finance_cash_sessions FOR EACH ROW EXECUTE FUNCTION finance_final_session_guard()"
+        },
+        {
+            "name": "finance_training_session_guard_trigger",
+            "table": "finance_cash_sessions",
+            "enabled": "O",
+            "definition": "CREATE TRIGGER finance_training_session_guard_trigger BEFORE INSERT OR DELETE OR UPDATE ON public.finance_cash_sessions FOR EACH ROW EXECUTE FUNCTION finance_training_session_guard()"
+        },
+        {
+            "name": "owner_delete_guard_cash",
+            "table": "finance_cash_sessions",
+            "enabled": "O",
+            "definition": "CREATE TRIGGER owner_delete_guard_cash BEFORE INSERT OR UPDATE OF opened_by ON public.finance_cash_sessions FOR EACH ROW EXECUTE FUNCTION owner_delete_private.guard_archived_employee_assignment()"
+        },
+        {
+            "name": "owner_delete_guard_training",
+            "table": "finance_training_assignments",
+            "enabled": "O",
+            "definition": "CREATE TRIGGER owner_delete_guard_training BEFORE INSERT OR UPDATE OF trainee_user_id, supervisor_user_id ON public.finance_training_assignments FOR EACH ROW EXECUTE FUNCTION owner_delete_private.guard_archived_employee_assignment()"
+        }
+    ],
+    "functions": [
+        {
+            "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+            "owner": "postgres",
+            "body_md5": "3af301213dbb46f177c75271323979fc",
+            "signature": "b25_read_homestay_profile()",
+            "definition": "CREATE OR REPLACE FUNCTION public.b25_read_homestay_profile()\n RETURNS TABLE(business_name text, address text, phone text, whatsapp text, updated_at timestamp with time zone)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nBEGIN\n IF auth.uid() IS NULL THEN\n   RAISE EXCEPTION 'Login diperlukan untuk membaca profil';\n END IF;\n RETURN QUERY SELECT p.business_name,p.address,p.phone,p.whatsapp,p.updated_at\n FROM public.b25_homestay_profile p WHERE p.id=true;\nEND;\n$function$\n"
+        },
+        {
+            "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "owner": "postgres",
+            "body_md5": "d75010cdd60777f3fc957e917c192e38",
+            "signature": "finance_commission_at(timestamp with time zone)",
+            "definition": "CREATE OR REPLACE FUNCTION public.finance_commission_at(_at timestamp with time zone)\n RETURNS TABLE(mode text, rate numeric, per_room_amount numeric, rounding_rule text)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n  SELECT c.mode, c.rate, c.per_room_amount, c.rounding_rule\n  FROM public.finance_commission_configs c\n  WHERE c.effective_from <= _at\n  ORDER BY c.effective_from DESC, c.created_at DESC\n  LIMIT 1;\n$function$\n"
+        },
+        {
+            "acl": "{postgres=X/postgres,service_role=X/postgres}",
+            "owner": "postgres",
+            "body_md5": "2b00047c0f04ec36450bc76374832604",
+            "signature": "finance_training_session_is_valid(uuid,uuid)",
+            "definition": "CREATE OR REPLACE FUNCTION public.finance_training_session_is_valid(_user_id uuid, _session_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\n  SELECT EXISTS (\n    SELECT 1\n    FROM public.finance_training_assignments a\n    JOIN public.finance_cash_sessions s\n      ON s.id = _session_id\n     AND s.opened_by = a.supervisor_user_id\n     AND s.status = 'OPEN'\n    WHERE a.trainee_user_id = _user_id\n      AND a.status = 'ACTIVE'\n      AND ((now() AT TIME ZONE 'Asia/Jakarta')::date BETWEEN a.starts_on AND a.ends_on)\n      AND (\n        public.has_role(a.supervisor_user_id, 'owner')\n        OR public.has_employee_position(\n          a.supervisor_user_id,\n          ARRAY['supervisor'::public.employee_position]\n        )\n      )\n  );\n$function$\n"
+        },
+        {
+            "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "owner": "postgres",
+            "body_md5": "58b58fae6e7236775b90e760847416c6",
+            "signature": "get_finance_training_context()",
+            "definition": "CREATE OR REPLACE FUNCTION public.get_finance_training_context()\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nDECLARE\n  assignment record;\n  operational_date date := (now() AT TIME ZONE 'Asia/Jakarta')::date;\n  current_session uuid;\n  current_status text;\nBEGIN\n  SELECT *\n  INTO assignment\n  FROM public.finance_training_assignment_for(auth.uid());\n\n  IF assignment.id IS NULL THEN\n    RETURN jsonb_build_object('status', 'NONE', 'is_training', false);\n  END IF;\n\n  current_status := CASE\n    WHEN assignment.status <> 'ACTIVE' THEN assignment.status\n    WHEN operational_date < assignment.starts_on THEN 'PENDING'\n    WHEN operational_date > assignment.ends_on THEN 'EXPIRED_PENDING_OWNER'\n    ELSE 'ACTIVE'\n  END;\n\n  SELECT s.id\n  INTO current_session\n  FROM public.finance_cash_sessions s\n  WHERE s.opened_by = assignment.supervisor_user_id\n    AND s.status = 'OPEN'\n    AND public.finance_training_session_is_valid(auth.uid(), s.id)\n  ORDER BY s.opened_at DESC\n  LIMIT 1;\n\n  RETURN jsonb_build_object(\n    'status', current_status,\n    'is_training', assignment.status <> 'PASSED',\n    'can_transact', current_status = 'ACTIVE' AND current_session IS NOT NULL,\n    'assignment_id', assignment.id,\n    'trainee_user_id', assignment.trainee_user_id,\n    'supervisor_user_id', assignment.supervisor_user_id,\n    'starts_on', assignment.starts_on,\n    'ends_on', assignment.ends_on,\n    'label', assignment.label,\n    'session_id', current_session\n  );\nEND;\n$function$\n"
+        },
+        {
+            "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "owner": "postgres",
+            "body_md5": "329c61a02658089cb1486c876cc6405d",
+            "signature": "has_role(uuid,app_role)",
+            "definition": "CREATE OR REPLACE FUNCTION public.has_role(_user_id uuid, _role app_role)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$ SELECT EXISTS (SELECT 1 FROM public.user_roles WHERE user_id = _user_id AND role = _role) $function$\n"
+        },
+        {
+            "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "owner": "postgres",
+            "body_md5": "f39009d5b77635fe767f716d73e55c05",
+            "signature": "resolve_housekeeping_transaction(uuid)",
+            "definition": "CREATE OR REPLACE FUNCTION public.resolve_housekeeping_transaction(_room_id uuid)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nDECLARE\n  candidate_count integer;\n  candidate_id uuid;\nBEGIN\n  SELECT COUNT(*)::integer\n  INTO candidate_count\n  FROM public.housekeeping_transaction_resolutions r\n  WHERE r.room_id = _room_id\n    AND EXISTS (\n      SELECT 1\n      FROM public.activity_logs l\n      WHERE l.id = r.checkout_activity_log_id\n        AND l.action IN ('check_out', 'check_out_owner_reconciled')\n        AND l.entity_id = r.transaction_id\n        AND NOT EXISTS (\n          SELECT 1\n          FROM public.housekeeping_history h2\n          WHERE h2.room_id = _room_id\n            AND h2.created_at > l.created_at\n        )\n    )\n    AND NOT EXISTS (\n      SELECT 1\n      FROM public.housekeeping_history h\n      WHERE h.transaction_id = r.transaction_id\n    )\n    AND NOT EXISTS (\n      SELECT 1\n      FROM public.housekeeping_jobs j\n      WHERE j.transaction_id = r.transaction_id\n    );\n\n  IF candidate_count = 1 THEN\n    SELECT r.transaction_id\n    INTO candidate_id\n    FROM public.housekeeping_transaction_resolutions r\n    WHERE r.room_id = _room_id\n      AND EXISTS (\n        SELECT 1\n        FROM public.activity_logs l\n        WHERE l.id = r.checkout_activity_log_id\n          AND l.action IN ('check_out', 'check_out_owner_reconciled')\n          AND l.entity_id = r.transaction_id\n          AND NOT EXISTS (\n            SELECT 1\n            FROM public.housekeeping_history h2\n            WHERE h2.room_id = _room_id\n              AND h2.created_at > l.created_at\n          )\n      )\n      AND NOT EXISTS (\n        SELECT 1\n        FROM public.housekeeping_history h\n        WHERE h.transaction_id = r.transaction_id\n      )\n      AND NOT EXISTS (\n        SELECT 1\n        FROM public.housekeeping_jobs j\n        WHERE j.transaction_id = r.transaction_id\n      )\n    ORDER BY r.created_at DESC\n    LIMIT 1;\n\n    RETURN candidate_id;\n  END IF;\n\n  IF candidate_count > 1 THEN\n    RAISE EXCEPTION\n      'Lebih dari satu pengaitan transaksi Housekeeping masih menunggu verifikasi';\n  END IF;\n\n  SELECT COUNT(*)::integer\n  INTO candidate_count\n  FROM public.transactions t\n  WHERE t.room_id = _room_id\n    AND t.status = 'check_out'\n    AND t.checked_out_at IS NOT NULL\n    AND EXISTS (\n      SELECT 1\n      FROM public.activity_logs l\n      WHERE l.action IN ('check_out', 'check_out_owner_reconciled')\n        AND l.entity_id = t.id\n        AND (l.created_at >= t.checked_out_at OR (\n          l.action = 'check_out'\n          AND l.entity_type = 'transaction'\n          AND l.created_at = t.updated_at\n          AND l.created_at < t.checked_out_at\n          AND t.demo_archived_at IS NULL\n          AND EXISTS (\n            SELECT 1 FROM public.rooms rm\n            WHERE rm.id = t.room_id AND rm.active AND rm.status = 'dirty'\n              AND rm.updated_at = l.created_at\n          )\n          AND EXISTS (\n            SELECT 1 FROM public.activity_logs w\n            WHERE w.entity_id = t.id AND w.entity_type = 'transaction'\n              AND w.action = 'owner_overtime_waiver'\n              AND w.created_at = l.created_at AND w.user_id = l.user_id\n          )\n          AND NOT EXISTS (\n            SELECT 1 FROM public.transactions newer\n            WHERE newer.room_id = t.room_id AND newer.id <> t.id\n              AND newer.demo_archived_at IS NULL\n              AND (newer.status = 'check_in'\n                   OR (newer.status = 'check_out' AND newer.checked_out_at >= t.checked_out_at))\n          )\n        ))\n        AND NOT EXISTS (\n          SELECT 1\n          FROM public.housekeeping_history h2\n          WHERE h2.room_id = _room_id\n            AND h2.created_at > l.created_at\n        )\n    )\n    AND NOT EXISTS (\n      SELECT 1\n      FROM public.housekeeping_history h\n      WHERE h.transaction_id = t.id\n    )\n    AND NOT EXISTS (\n      SELECT 1\n      FROM public.housekeeping_jobs j\n      WHERE j.transaction_id = t.id\n    );\n\n  IF candidate_count = 0 THEN\n    RAISE EXCEPTION\n      'Transaksi checkout untuk pekerjaan Housekeeping tidak dapat dipastikan';\n  END IF;\n\n  IF candidate_count > 1 THEN\n    RAISE EXCEPTION\n      'Lebih dari satu transaksi checkout belum terhubung ke Housekeeping';\n  END IF;\n\n  SELECT t.id\n  INTO candidate_id\n  FROM public.transactions t\n  WHERE t.room_id = _room_id\n    AND t.status = 'check_out'\n    AND t.checked_out_at IS NOT NULL\n    AND EXISTS (\n      SELECT 1\n      FROM public.activity_logs l\n      WHERE l.action IN ('check_out', 'check_out_owner_reconciled')\n        AND l.entity_id = t.id\n        AND (l.created_at >= t.checked_out_at OR (\n          l.action = 'check_out'\n          AND l.entity_type = 'transaction'\n          AND l.created_at = t.updated_at\n          AND l.created_at < t.checked_out_at\n          AND t.demo_archived_at IS NULL\n          AND EXISTS (\n            SELECT 1 FROM public.rooms rm\n            WHERE rm.id = t.room_id AND rm.active AND rm.status = 'dirty'\n              AND rm.updated_at = l.created_at\n          )\n          AND EXISTS (\n            SELECT 1 FROM public.activity_logs w\n            WHERE w.entity_id = t.id AND w.entity_type = 'transaction'\n              AND w.action = 'owner_overtime_waiver'\n              AND w.created_at = l.created_at AND w.user_id = l.user_id\n          )\n          AND NOT EXISTS (\n            SELECT 1 FROM public.transactions newer\n            WHERE newer.room_id = t.room_id AND newer.id <> t.id\n              AND newer.demo_archived_at IS NULL\n              AND (newer.status = 'check_in'\n                   OR (newer.status = 'check_out' AND newer.checked_out_at >= t.checked_out_at))\n          )\n        ))\n        AND NOT EXISTS (\n          SELECT 1\n          FROM public.housekeeping_history h2\n          WHERE h2.room_id = _room_id\n            AND h2.created_at > l.created_at\n        )\n    )\n    AND NOT EXISTS (\n      SELECT 1\n      FROM public.housekeeping_history h\n      WHERE h.transaction_id = t.id\n    )\n    AND NOT EXISTS (\n      SELECT 1\n      FROM public.housekeeping_jobs j\n      WHERE j.transaction_id = t.id\n    );\n\n  RETURN candidate_id;\nEND;\n$function$\n"
+        }
+    ],
+    "captured_at": "2026-12-29T06:42:55.554857+00:00"
+}

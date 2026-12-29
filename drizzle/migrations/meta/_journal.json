@@ -344,6 +344,13 @@
       "when": 1798440807002,
       "tag": "0048_fnb_room_qr_session",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798526589468,
+      "tag": "0049_employee_account_status",
+      "breakpoints": true
     }
   ]
 }

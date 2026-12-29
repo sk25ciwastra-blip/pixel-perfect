@@ -186,6 +186,54 @@ export type Database = {
         }
         Relationships: []
       }
+      employee_account_status_events: {
+        Row: {
+          active: boolean
+          actor_id: string
+          created_at: string
+          email_status: string
+          employee_code: string
+          employee_id: string
+          employee_name: string
+          id: string
+          position: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active: boolean
+          actor_id: string
+          created_at?: string
+          email_status?: string
+          employee_code: string
+          employee_id: string
+          employee_name: string
+          id?: string
+          position: string
+          user_id: string
+        }
+        Update: {
+          active?: boolean
+          actor_id?: string
+          created_at?: string
+          email_status?: string
+          employee_code?: string
+          employee_id?: string
+          employee_name?: string
+          id?: string
+          position?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employee_account_status_events_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       employee_profiles: {
         Row: {
           address: string
@@ -3505,6 +3553,10 @@ export type Database = {
         Args: { _package_id: string; _package_name: string }
         Returns: undefined
       }
+      b25_account_not_disabled: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       b25_add_guest_categorized_note: {
         Args: { p_body: string; p_guest_id: string; p_note_type?: string }
         Returns: string
@@ -4301,6 +4353,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      read_employee_account_status_event: {
+        Args: { _employee_id: string }
+        Returns: Json
+      }
       read_finance_expense_changes: {
         Args: { _expense_id?: string }
         Returns: Json
@@ -4375,6 +4431,10 @@ export type Database = {
       reconcile_limited_walkin: {
         Args: { _quote_id: string; _request_key: string }
         Returns: Json
+      }
+      record_employee_account_status_email: {
+        Args: { _event: string; _status: string }
+        Returns: undefined
       }
       record_finance_expense: {
         Args: {
@@ -4599,6 +4659,10 @@ export type Database = {
           id: string
           phone: string
         }[]
+      }
+      set_employee_account_status: {
+        Args: { _active: boolean; _expected_active: boolean; _id: string }
+        Returns: Json
       }
       set_finance_commission_config: {
         Args: { _mode: string; _per_room_amount: number; _rate: number }
