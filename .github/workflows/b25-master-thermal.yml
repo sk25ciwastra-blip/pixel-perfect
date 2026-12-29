@@ -99,7 +99,7 @@ jobs:
               $d.check_out=$null
               $d.charge_details=[pscustomobject]@{kind='overtime';event_amount=50000;deadline_before='2026-12-17T11:40:00+07:00';hours_billed=1;hourly_rate=50000}
             }
-            $lines=@(Get-MasterReceiptLines $d)
+            $lines=@(Get-LegacyMasterReceiptLines $d)
             if($title -eq 'CHECK-IN'){
               $roomTime=(@('D','No. Kamar','04','Check-out','Kamis, 17/12/2026 16.04 WIB') -join [char]9)
               if($lines -cnotcontains $roomTime -or $lines -ccontains (Master-Row 'No. Kamar' '04')){throw 'Walk-in room cell incorrect or duplicated'}
@@ -143,7 +143,7 @@ jobs:
               # Render the true physical geometry without calling the spooler.
               foreach($n in 1,2){
                 $d.print_no=$n
-                $physicalLines=@(Get-MasterReceiptLines $d)
+                $physicalLines=@(Get-LegacyMasterReceiptLines $d)
                 $copyLabel=if($n -eq 2){'SALINAN 1'}else{''}
                 $imagePath=Join-Path (Resolve-Path artifacts).Path ('PHYSICAL-'+$title.Replace(' ','-')+'-'+$n+'.png')
                 [Pos58GdiDemo]::RenderMasterPhysicalLayoutImage($logo,$imagePath,$physicalLines,$copyLabel)
