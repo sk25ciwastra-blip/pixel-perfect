@@ -371,7 +371,7 @@ CREATE TRIGGER b25_guard_disabled_cash_open BEFORE INSERT OR UPDATE OF opened_by
 
 -- Serialize new active training assignments against deactivation. No historical
 -- assignments are modified; Owner may be the supervisor without an employee row.
-CREATE FUNCTION public.b25_guard_disabled_training() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+CREATE FUNCTION public.b25_guard_disabled_training() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 BEGIN
  IF NEW.status='ACTIVE' THEN
    PERFORM 1 FROM public.employees e WHERE e.user_id IN (NEW.trainee_user_id,NEW.supervisor_user_id) ORDER BY e.id FOR SHARE;
@@ -380,7 +380,7 @@ BEGIN
    END IF;
  END IF;
  RETURN NEW;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION public.b25_guard_disabled_training() FROM PUBLIC,anon,authenticated;
 CREATE TRIGGER b25_guard_disabled_training BEFORE INSERT OR UPDATE OF trainee_user_id,supervisor_user_id,status ON public.finance_training_assignments
  FOR EACH ROW EXECUTE FUNCTION public.b25_guard_disabled_training();
