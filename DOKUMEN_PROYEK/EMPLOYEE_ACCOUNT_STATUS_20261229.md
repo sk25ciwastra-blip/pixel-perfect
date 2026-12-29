@@ -23,3 +23,8 @@ Owner approved 29 Dec 2026. No live account changes or email sends.
 - **Postflight:** 69/69 tabel public RLS; 67 guard RESTRICTIVE (semua selain `employees` dan `user_roles`); 3 trigger aktif; isi 13 fungsi cocok dengan sumber; fungsi baru tidak dapat dijalankan anon; pencatat email hanya service_role; 0 event. Data karyawan, role, sesi kas dan konfigurasi komisi identik; 1 sesi kas tetap OPEN; policy dan fungsi lain tidak berubah.
 - **Email:** secret server `B25_EMPLOYEE_STATUS_EMAIL_ENABLED=true` ditetapkan setelah postflight lulus. Tidak ada email uji.
 - **Belum dilakukan:** Publish dan UAT status akun/email dengan akun uji khusus.
+
+## UAT Owner — 29 Des 2026
+- **Publish dan tombol ON/OFF: PASS berdasarkan laporan langsung Owner.** Owner menyatakan tombol berhasil, tanpa rincian pengujian tiap role/sesi; jangan menganggap blokir token lama atau delivery email telah diuji LIVE.
+- Email status: flag aktif, penerimaan belum diketahui; Owner mengizinkan melanjutkan pekerjaan sebelumnya tanpa menunggu UAT email. Jangan kirim email uji atau ubah akun untuk membuktikannya tanpa izin khusus.
+- Status pekerjaan Tim & Akses ditutup secara operasional sementara, email UAT pending bila ada laporan kendala. Native migration 0049 tetap aktif.
