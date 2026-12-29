@@ -32,7 +32,7 @@ async function call<T>(name:string,args?:Record<string,unknown>):Promise<T>{
 }
 function message(e:unknown){return e instanceof Error?e.message:'Tindakan belum dapat diselesaikan.';}
 
-export function FnbOrders({onClose,onOrderChanged}:{onClose?:()=>void;onOrderChanged?:()=>void}={}){
+export function FnbOrders({onClose,onOrderChanged,mode='orders',onNewOrder}:{onClose?:()=>void;onOrderChanged?:()=>void;mode?:'orders'|'dashboard'|'kitchen';onNewOrder?:()=>void}={}){
  const confirm=usePremiumConfirmation();
  const [ctx,setCtx]=useState<Context|null>(null);
  const [guestDetails,setGuestDetails]=useState<GuestStaffDetail[]>([]);
@@ -48,6 +48,9 @@ export function FnbOrders({onClose,onOrderChanged}:{onClose?:()=>void;onOrderCha
  const [payment,setPayment]=useState<{id:string;method:string;amount:string;confirmed:boolean}|null>(null);
  const [createdOrderId,setCreatedOrderId]=useState<string|null>(null);
  const [view,setView]=useState<'new'|'payment'|'kitchen'|'history'>('new');
+ const [selectedOrder,setSelectedOrder]=useState<string|null>(null);
+ const [now,setNow]=useState(()=>Date.now());
+ useEffect(()=>{if(mode!=='dashboard')return;const timer=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(timer);},[mode]);
  const inFlight=useRef(false), generation=useRef(0), alive=useRef(true);
  const refresh=useCallback(async()=>{
   const sequence=++generation.current;
@@ -70,6 +73,10 @@ export function FnbOrders({onClose,onOrderChanged}:{onClose?:()=>void;onOrderCha
  const waiting=displayedOrders.filter(o=>o.status==='WAITING_PAYMENT');
  const kitchen=displayedOrders.filter(o=>['RECEIVED','PREPARING','READY'].includes(o.status));
  const history=displayedOrders.filter(o=>['COMPLETE','CANCELLED'].includes(o.status));
+ const active=[...waiting,...kitchen].sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at));
+ const stages:Status[]=['WAITING_PAYMENT','RECEIVED','PREPARING','READY'];
+ const visibleOrders=onClose?displayedOrders:mode==='dashboard'?active.filter(o=>o.id===selectedOrder):view==='payment'?waiting:view==='kitchen'?kitchen:history;
+ const elapsed=(o:Order)=>{const start=Date.parse(o.created_at);if(!Number.isFinite(start))return '—';const seconds=Math.max(0,Math.floor((now-start)/1000));return [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(v=>String(v).padStart(2,'0')).join(':');};
  async function run(action:()=>Promise<void>){
   if(inFlight.current)return;
   inFlight.current=true;setBusy(true);setNotice('');setError('');
@@ -104,13 +111,22 @@ export function FnbOrders({onClose,onOrderChanged}:{onClose?:()=>void;onOrderCha
  const wrap=(content:ReactNode)=>onClose?<Dialog open onOpenChange={()=>{}}><DialogContent hideCloseButton onInteractOutside={e=>e.preventDefault()} onEscapeKeyDown={e=>e.preventDefault()} className="checkin-reference fnb-dashboard-order w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-1.5rem)] overflow-y-auto gap-0 p-0 rounded-xl border border-gold/30"><div className="ci-header"><DialogDescription className="text-white/85">FOOD &amp; BEVERAGE / DAPUR BATURADEN</DialogDescription><div className="ci-header-title"><DialogTitle asChild><h2>Form Order</h2></DialogTitle><span className="ci-header-id">{view==='new'?'Order baru':'Rincian pesanan'}</span></div></div><div className="ci-form">{content}<footer className="ci-footer fnb-dashboard-footer"><p className="ci-reminder">{pending?'Selesaikan pemeriksaan pengiriman sebelum menutup.':view==='new'?'Pastikan kamar, menu dan jumlah pesanan sudah sesuai.':'Pembayaran hanya dicatat setelah benar-benar diterima.'}</p><div className="ci-footer-actions"><button type="button" className={button} disabled={busy||!!pending} onClick={onClose}>{view==='new'?'Batal':'Tutup'}</button>{view==='new'&&ctx&&<button type="button" className="fnb-buka fnb-order-submit" disabled={busy||(!pending&&(!stay||stale||!selected.length||selected.length>50))} onClick={create}>{busy?'Menyimpan…':pending?'Ulangi pengiriman':'Simpan pesanan'}</button>}</div></footer></div></DialogContent></Dialog>:content;
  if(!ctx)return wrap(<div className="space-y-3"><p role="status">{error?'Pesanan F&B belum dapat diakses. Backend mungkin belum diaktifkan atau koneksi terputus.':'Memuat pesanan F&B…'}</p>{error&&<p role="alert" className="text-sm">{error}</p>}<button className={button} onClick={()=>void refresh()}>Muat ulang</button></div>);
  return wrap(<div className={'space-y-4 min-w-0'+(onClose?' fnb-order-content':'')}>
-  {!onClose&&<div className="flex flex-wrap gap-2" aria-label="Alur pesanan">
+  {mode==='dashboard'&&<section className="space-y-3">
+   <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Pesanan aktif</h3><div className="flex gap-2"><button className={button} disabled={busy} onClick={()=>void refresh()}>Muat ulang</button><button className={primary} disabled={busy} onClick={onNewOrder}>+ Order baru</button></div></div>
+   <div className="fnb-stage-grid">{stages.map(status=><div key={status} className="fnb-stage-card"><span>{labels[status]}</span><strong>{active.filter(o=>o.status===status).length}</strong></div>)}</div>
+   <div className="ta-table-scroll"><table className="ta-table fnb-order-table"><thead><tr>{['ID Pesanan','Sumber / Pemesan','Waktu masuk','Durasi','Progres','Pembayaran','Total','Aksi'].map(label=><th key={label}>{label}</th>)}</tr></thead><tbody>
+   {active.map(o=><tr key={o.id}><td><span className="ta-id">{o.id.slice(0,8).toUpperCase()}</span></td><td><b>{o.room_number==='UMUM'?'Umum':'Kamar '+(o.current_room??o.room_number)}</b><div>{o.guest_name}</div></td><td>{time(o.created_at)} WIB</td><td className="tabular-nums">{elapsed(o)}</td><td><div className="fnb-progress" aria-label={labels[o.status]}>{stages.map((stage,i)=><span key={stage} data-done={i<=stages.indexOf(o.status)} data-stage={stage}/>)}</div><span>{labels[o.status]}</span></td><td><span className="fnb-pay-status" data-paid={!!o.paid_at}>{o.paid_at?'Lunas':'Belum lunas'}</span>{o.payment_method&&<div>{o.payment_method}</div>}</td><td>{money(o.total)}</td><td><button type="button" className={button} disabled={busy} aria-expanded={selectedOrder===o.id} onClick={()=>{setSelectedOrder(selectedOrder===o.id?null:o.id);setPayment(null);}}>{selectedOrder===o.id?'Tutup':'Detail / Aksi'}</button></td></tr>)}
+   {!active.length&&<tr><td colSpan={8}>Belum ada pesanan aktif.</td></tr>}
+   </tbody></table></div>
+  </section>}
+  {mode==='kitchen'&&<section className="space-y-3"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">Antrean dapur</h3><button className={button} disabled={busy} onClick={()=>void refresh()}>Muat ulang</button></div><div className="grid gap-3 lg:grid-cols-3">{(['RECEIVED','PREPARING','READY'] as const).map(status=><section key={status} className="fnb-kitchen-column"><h4 className="font-semibold">{labels[status]} ({kitchen.filter(o=>o.status===status).length})</h4>{kitchen.filter(o=>o.status===status).map(o=><article key={o.id} className="space-y-2 rounded-lg border border-[var(--premium-line)] bg-[var(--premium-paper)] p-3"><strong>{o.room_number==='UMUM'?'Umum':'Kamar '+(o.current_room??o.room_number)} · {o.guest_name}</strong><p className="text-xs">{o.id.slice(0,8).toUpperCase()} · {time(o.created_at)} WIB</p>{o.room_number!=='UMUM'&&o.current_room!==o.room_number&&<p className="text-sm font-semibold">Verifikasi lokasi pengantaran dengan receptionist.</p>}<ul className="space-y-1 text-sm">{o.items.map((item,i)=><li key={i}>{item.quantity} × {item.name}</li>)}</ul>{o.note&&<p className="text-sm break-words">Catatan: {o.note}</p>}{status!=='READY'?<button className={primary} disabled={busy} onClick={()=>advance(o,next[status]!)}>{labels[next[status]!]}</button>:<p className="text-sm">Penyelesaian melalui Dashboard atau Pesanan.</p>}</article>)}{!kitchen.some(o=>o.status===status)&&<p className="text-sm">Tidak ada pesanan.</p>}</section>)}</div></section>}
+  {!onClose&&mode==='orders'&&<div className="flex flex-wrap gap-2" aria-label="Alur pesanan">
    {([['new','Order baru'],['payment','Menunggu bayar ('+waiting.length+')'],['kitchen','Antrean dapur ('+kitchen.length+')'],['history','Riwayat']] as const).map(([v,label])=><button key={v} type="button" aria-pressed={view===v} className={view===v?primary:button} disabled={busy||!!pending} onClick={()=>switchView(v)}>{label}</button>)}
    <button className={button} disabled={busy} onClick={()=>void refresh()}>Muat ulang</button>
   </div>}
   {error&&<p role="alert" className="rounded-lg border border-red-500/40 p-3 text-sm">{error}</p>}
   {notice&&<p role="status" className="rounded-lg border border-green-600/40 p-3 text-sm">{notice}</p>}
-  {view==='new'?<div className={onClose?'ci-grid fnb-order-grid':'grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'}>
+  {mode==='kitchen'?null:mode==='orders'&&view==='new'?<div className={onClose?'ci-grid fnb-order-grid':'grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'}>
    <section className={onClose?"ci-pane fnb-order-pane space-y-3":"space-y-3"}>
     {onClose?<h3><BedDouble aria-hidden="true"/>Identitas Tamu</h3>:<h4 className="font-semibold">Tamu menginap</h4>}
     <PremiumSelect aria-label="Kamar dan tamu menginap" className={field} value={stayId} disabled={busy||!!pending} onChange={e=>setStayId(e.target.value)}>
@@ -142,12 +158,12 @@ export function FnbOrders({onClose,onOrderChanged}:{onClose?:()=>void;onOrderCha
    </section>
   </div>:<div className="space-y-3">
    {pending&&<div className="space-y-2"><p className="text-sm">Pengiriman sebelumnya belum terkonfirmasi. Jangan membuat pesanan pengganti.</p><button className={button} onClick={()=>setView('new')}>Kembali ke pengiriman</button></div>}
-   {(onClose?displayedOrders:(view==='payment'?waiting:view==='kitchen'?kitchen:history)).map(o=><article key={o.id} className="space-y-3 rounded-xl border border-[var(--premium-line)] p-4">
+   {visibleOrders.map(o=><article key={o.id} className="space-y-3 rounded-xl border border-[var(--premium-line)] p-4">
     <header className="flex flex-wrap justify-between gap-2"><div><h4 className="font-semibold">{o.room_number==='UMUM'?'UMUM':'Kamar '+(o.current_room??o.room_number)} · {o.guest_name}</h4><p className="text-xs">{o.id.slice(0,8).toUpperCase()} · {time(o.created_at)} WIB</p></div><strong>{labels[o.status]}</strong></header>
-    {o.current_room!==o.room_number&&<p role="status" className="text-sm font-semibold">{o.current_room?'Kamar pindah dari '+o.room_number+'. Verifikasi lokasi pengantaran.':'Tamu tidak lagi check-in. Koordinasikan dengan petugas.'}</p>}
+    {o.room_number!=='UMUM'&&o.current_room!==o.room_number&&<p role="status" className="text-sm font-semibold">{o.current_room?'Kamar pindah dari '+o.room_number+'. Verifikasi lokasi pengantaran.':'Tamu tidak lagi check-in. Koordinasikan dengan petugas.'}</p>}
     <ul className="space-y-1 text-sm">{o.items.map((m,i)=><li key={i} className="flex justify-between gap-2"><span>{m.quantity} × {m.name}</span><span>{money(m.price*m.quantity)}</span></li>)}</ul>
     {o.note&&<p className="text-sm break-words">Catatan: {o.note}</p>}
-    {guestDetail(o.id)&&<div className="rounded-lg border border-[var(--premium-line)] p-3 text-sm"><strong>Pesanan QR kamar · {guestDetail(o.id)?.method}</strong>{o.status==='WAITING_PAYMENT'&&<p>Pastikan pesanan benar berasal dari tamu kamar sebelum diterima dapur.</p>}{guestDetail(o.id)?.method==='QRIS'&&(guestDetail(o.id)?.proof_path?<FnbGuestPhoto bucket="fnb-guest-proofs" path={guestDetail(o.id)?.proof_path??null} alt="Bukti bayar QRIS dari tamu – periksa uang masuk" className="mt-2 max-h-80 max-w-full object-contain"/>:<p>Bukti pembayaran belum diunggah.</p>)}{guestDetail(o.id)?.feedback&&<p>Kritik/saran: {guestDetail(o.id)?.feedback}</p>}</div>}
+    {guestDetail(o.id)&&<div className="rounded-lg border border-[var(--premium-line)] p-3 text-sm"><strong>Pesanan QR {o.room_number==='UMUM'?'umum':'kamar'} · {guestDetail(o.id)?.method}</strong>{o.status==='WAITING_PAYMENT'&&<p>Pastikan pesanan dan pembayaran sesuai sebelum diterima dapur.</p>}{guestDetail(o.id)?.method==='QRIS'&&(guestDetail(o.id)?.proof_path?<FnbGuestPhoto bucket="fnb-guest-proofs" path={guestDetail(o.id)?.proof_path??null} alt="Bukti bayar QRIS dari tamu – periksa uang masuk" className="mt-2 max-h-80 max-w-full object-contain"/>:<p>Bukti pembayaran belum diunggah.</p>)}{guestDetail(o.id)?.feedback&&<p>Kritik/saran: {guestDetail(o.id)?.feedback}</p>}</div>}
     <p className="font-semibold">Total {money(o.total)} {o.payment_method&&'· '+o.payment_method}</p>
     {serviceReady&&o.status!=='WAITING_PAYMENT'&&o.status!=='CANCELLED'&&<FnbServiceTickets orderId={o.id} revision={o.revision}/>}
     {o.payment_method==='CASH'&&!o.paid_at&&<p className="text-sm font-semibold">CASH · BELUM LUNAS — tagih {money(o.total)} saat diantar</p>}
@@ -171,8 +187,8 @@ export function FnbOrders({onClose,onOrderChanged}:{onClose?:()=>void;onOrderCha
     }}>{o.status==='READY'&&!o.paid_at?'Konfirmasi CASH & Selesai':labels[next[o.status]!]}</button>}
     <details className="text-sm"><summary>Riwayat dan petugas</summary><ol className="mt-2 space-y-1">{o.events.map((e,i)=><li key={i}>{labels[e.status]} · {e.actor_name} · {time(e.occurred_at)} WIB</li>)}</ol></details>
    </article>)}
-   {!(onClose?displayedOrders:(view==='payment'?waiting:view==='kitchen'?kitchen:history)).length&&<p className="text-sm">Belum ada pesanan pada bagian ini.</p>}
-   {view==='history'&&<p className="text-xs">Menampilkan hingga 100 pesanan selesai atau dibatalkan terbaru.</p>}
+   {mode==='orders'&&!visibleOrders.length&&<p className="text-sm">Belum ada pesanan pada bagian ini.</p>}
+   {mode==='orders'&&view==='history'&&<p className="text-xs">Menampilkan hingga 100 pesanan selesai atau dibatalkan terbaru.</p>}
   </div>}
  </div>);
 }
