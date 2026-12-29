@@ -19,6 +19,8 @@ Replace-Exact 'if(!fnb || fields.Length!=2)throw new InvalidOperationException("
 Replace-Exact 'if(!fnb || fields.Length!=3)throw new InvalidOperationException("Date/time row invalid.");' 'if(fields.Length!=3)throw new InvalidOperationException("Date/time row invalid.");'
 Replace-Exact 'using(var regular=new Font("Arial",7.6f))' @'
         using(var idItalic=new Font("Courier New",7.0f,FontStyle.Bold|FontStyle.Italic))
+        using(var pairDetail=new Font("Arial",6.4f,FontStyle.Bold))
+        using(var pairDetailTight=new Font("Arial",5.8f,FontStyle.Bold))
         using(var pairLabel=new Font("Arial",6.6f,FontStyle.Bold))
         using(var roomLarge=new Font("Arial",20f,FontStyle.Bold))
         using(var timeLarge=new Font("Arial",14f,FontStyle.Bold))
@@ -30,15 +32,16 @@ Replace-Exact 'case "R":if(fields.Length!=3)' @'
                     // Q: two cells, each label/detail/value/unit/style.
                     case "Q": {
                         if(fields.Length!=11)throw new InvalidOperationException("Pair data invalid.");
-                        float cw=166, x1=6,x2=180;
+                        float cw=166, x1=8,x2=178;
+                        int boxTop=(int)Math.Ceiling(y)-4;
                         for(int stage=0;stage<3;stage++){
                             string a=fields[1+stage],b=fields[6+stage];
-                            Font fa=stage==0?bold:stage==1?dateCompact:stage==3?small:
+                            Font fa=stage==0?bold:stage==1?pairDetail:stage==3?small:
                                 fields[5]=="room"?roomLarge:fields[5]=="old"?oldValue:fields[5]=="duration"?longDuration:timeLarge;
-                            Font fb=stage==0?bold:stage==1?dateCompact:stage==3?small:
+                            Font fb=stage==0?bold:stage==1?pairDetail:stage==3?small:
                                 fields[10]=="room"?roomLarge:fields[10]=="old"?oldValue:fields[10]=="duration"?longDuration:timeLarge;
                             if(stage==0 && (measure.MeasureString(a,fa).Width>cw || measure.MeasureString(b,fb).Width>cw)){fa=pairLabel;fb=pairLabel;}
-                            if(stage==1 && (measure.MeasureString(a,fa).Width>cw || measure.MeasureString(b,fb).Width>cw)){fa=dateTight;fb=dateTight;}
+                            if(stage==1 && (measure.MeasureString(a,fa).Width>cw || measure.MeasureString(b,fb).Width>cw)){fa=pairDetailTight;fb=pairDetailTight;}
                             if(a.Length==0 && b.Length==0)continue;
                             float ah=a.Length==0?0:measure.MeasureString(a,fa,(int)cw,centered).Height;
                             float bh2=b.Length==0?0:measure.MeasureString(b,fb,(int)cw,centered).Height;
@@ -69,7 +72,20 @@ Replace-Exact 'case "R":if(fields.Length!=3)' @'
                             }else paint.Add(g=>{if(t1.Length>0)g.DrawString(t1,f1,Brushes.Black,ar,centered);if(t2.Length>0)g.DrawString(t2,f2,Brushes.Black,br,centered);});
                             y+=h;
                         }
+                        int boxBottom=(int)Math.Ceiling(y)+1;
+                        paint.Add(g=>{
+                            for(int by=boxTop;by<=boxBottom;by+=12){
+                                int length=Math.Min(8,boxBottom-by+1);
+                                g.FillRectangle(Brushes.Black,6,by,2,length);
+                                g.FillRectangle(Brushes.Black,175,by,2,length);
+                                g.FillRectangle(Brushes.Black,344,by,2,length);
+                            }
+                        });
                         separator();break;
+                    }
+                    case "E": {
+                        int sy=(int)Math.Ceiling(y)+1;
+                        paint.Add(g=>g.FillRectangle(Brushes.Black,6,sy,width-12,3));y+=7;break;
                     }
                     case "Z": {
                         if(fields.Length!=3)throw new InvalidOperationException("Special row invalid.");
@@ -94,6 +110,13 @@ Replace-Exact 'case "R":if(fields.Length!=3)' @'
 # rectangles unchanged (the paint rectangles retain their measured height).
 Replace-Exact 'paint.Add(g=>g.DrawString(value,font,Brushes.Black,area,format));y+=h;' 'paint.Add(g=>g.DrawString(value,font,Brushes.Black,area,format));y+=h-2;'
 Replace-Exact 'g.DrawString(value,bold,Brushes.Black,r,right);});y+=h;' 'g.DrawString(value,bold,Brushes.Black,r,right);});y+=h-2;'
+# Use deterministic, two-native-dot dashes, not anti-aliased thin strokes.
+Replace-Exact 'paint.Add(g=>g.FillRectangle(Brushes.Black,6,sy,width-12,fnb?4:1));y+=fnb?7:5;' @'
+                paint.Add(g=>{for(int sx=6;sx<width-6;sx+=12)g.FillRectangle(Brushes.Black,sx,sy,Math.Min(8,width-6-sx),2);});y+=5;
+'@
+# This preview uses dashed separators for every S token; only E is solid.
+Replace-Exact 'if(i==4 || (i==5 && details[4].StartsWith("H\t",StringComparison.Ordinal)) ||' 'if(details[0]!="@MASTER-V1-PROOF" && (i==4 || (i==5 && details[4].StartsWith("H\t",StringComparison.Ordinal)) ||'
+Replace-Exact '(i+1<details.Length && details[i+1].StartsWith("F\t",StringComparison.Ordinal))){' '(i+1<details.Length && details[i+1].StartsWith("F\t",StringComparison.Ordinal)))){'
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition $cs
 $null=New-Item -ItemType Directory -Force $OutputDirectory
 $out=(Resolve-Path $OutputDirectory).Path
@@ -136,7 +159,7 @@ function Pay([string[]]$charges,[long]$bill,[long]$transfer,[long]$cash,[long]$q
     $methods=@(if($transfer -gt 0){'Transfer'};if($cash -gt 0){'Cash'};if($qris -gt 0){'QRIS'})
     T R 'Metode Bayar' ($methods -join ' & ')
     T R 'Payment Status' $status
-    T S
+    T E
     T F 'Terima kasih'
 }
 $cases=[ordered]@{}
