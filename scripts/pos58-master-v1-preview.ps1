@@ -19,6 +19,7 @@ Replace-Exact 'if(!fnb || fields.Length!=2)throw new InvalidOperationException("
 Replace-Exact 'if(!fnb || fields.Length!=3)throw new InvalidOperationException("Date/time row invalid.");' 'if(fields.Length!=3)throw new InvalidOperationException("Date/time row invalid.");'
 Replace-Exact 'using(var regular=new Font("Arial",7.6f))' @'
         using(var idItalic=new Font("Courier New",7.0f,FontStyle.Bold|FontStyle.Italic))
+        using(var pairLabel=new Font("Arial",6.6f,FontStyle.Bold))
         using(var roomLarge=new Font("Arial",20f,FontStyle.Bold))
         using(var timeLarge=new Font("Arial",14f,FontStyle.Bold))
         using(var oldValue=new Font("Arial",10f,FontStyle.Bold))
@@ -30,12 +31,13 @@ Replace-Exact 'case "R":if(fields.Length!=3)' @'
                     case "Q": {
                         if(fields.Length!=11)throw new InvalidOperationException("Pair data invalid.");
                         float cw=166, x1=6,x2=180;
-                        for(int stage=0;stage<4;stage++){
+                        for(int stage=0;stage<3;stage++){
                             string a=fields[1+stage],b=fields[6+stage];
                             Font fa=stage==0?bold:stage==1?dateCompact:stage==3?small:
                                 fields[5]=="room"?roomLarge:fields[5]=="old"?oldValue:fields[5]=="duration"?longDuration:timeLarge;
                             Font fb=stage==0?bold:stage==1?dateCompact:stage==3?small:
                                 fields[10]=="room"?roomLarge:fields[10]=="old"?oldValue:fields[10]=="duration"?longDuration:timeLarge;
+                            if(stage==0 && (measure.MeasureString(a,fa).Width>cw || measure.MeasureString(b,fb).Width>cw)){fa=pairLabel;fb=pairLabel;}
                             if(stage==1 && (measure.MeasureString(a,fa).Width>cw || measure.MeasureString(b,fb).Width>cw)){fa=dateTight;fb=dateTight;}
                             if(a.Length==0 && b.Length==0)continue;
                             float ah=a.Length==0?0:measure.MeasureString(a,fa,(int)cw,centered).Height;
@@ -45,7 +47,26 @@ Replace-Exact 'case "R":if(fields.Length!=3)' @'
                             float h=(float)Math.Ceiling(Math.Max(ah,bh2))+1;
                             var ar=new RectangleF(x1,y+(h-ah)/2,cw,ah+1);var br=new RectangleF(x2,y+(h-bh2)/2,cw,bh2+1);
                             Font f1=fa,f2=fb;string t1=a,t2=b;
-                            paint.Add(g=>{if(t1.Length>0)g.DrawString(t1,f1,Brushes.Black,ar,centered);if(t2.Length>0)g.DrawString(t2,f2,Brushes.Black,br,centered);});
+                            if(stage==2){
+                                string[] vals={t1,t2};string[] units={fields[4],fields[9]};Font[] fonts={f1,f2};
+                                float[] xs={x1,x2};float[] hs={ah,bh2};
+                                for(int k=0;k<2;k++){
+                                    string main=vals[k],unit=units[k];Font mf=fonts[k];
+                                    if(unit.Length==0){
+                                        var rect=new RectangleF(xs[k],y+(h-hs[k])/2,cw,hs[k]+1);
+                                        paint.Add(g=>g.DrawString(main,mf,Brushes.Black,rect,centered));continue;
+                                    }
+                                    float mw=measure.MeasureString(main,mf,1000,words).Width;
+                                    float uw=measure.MeasureString(unit,small,1000,words).Width;
+                                    float total=mw+4+uw;
+                                    if(total>cw)throw new InvalidOperationException("Value plus unit would wrap: "+main+" "+unit+" / "+total);
+                                    float left=xs[k]+(cw-total)/2;
+                                    float lineY=y+(h-hs[k])/2;
+                                    float unitY=lineY+Math.Max(0,(hs[k]-small.GetHeight(measure))*0.75f);
+                                    var mp=new PointF(left,lineY);var up=new PointF(left+mw+4,unitY);
+                                    paint.Add(g=>{g.DrawString(main,mf,Brushes.Black,mp,words);g.DrawString(unit,small,Brushes.Black,up,words);});
+                                }
+                            }else paint.Add(g=>{if(t1.Length>0)g.DrawString(t1,f1,Brushes.Black,ar,centered);if(t2.Length>0)g.DrawString(t2,f2,Brushes.Black,br,centered);});
                             y+=h;
                         }
                         separator();break;
@@ -69,6 +90,10 @@ Replace-Exact 'case "R":if(fields.Length!=3)' @'
                     }
                     case "R":if(fields.Length!=3)
 '@
+# Compact only the native master line spacing; keep glyphs, font sizes and wrap
+# rectangles unchanged (the paint rectangles retain their measured height).
+Replace-Exact 'paint.Add(g=>g.DrawString(value,font,Brushes.Black,area,format));y+=h;' 'paint.Add(g=>g.DrawString(value,font,Brushes.Black,area,format));y+=h-2;'
+Replace-Exact 'g.DrawString(value,bold,Brushes.Black,r,right);});y+=h;' 'g.DrawString(value,bold,Brushes.Black,r,right);});y+=h-2;'
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition $cs
 $null=New-Item -ItemType Directory -Force $OutputDirectory
 $out=(Resolve-Path $OutputDirectory).Path
@@ -79,7 +104,7 @@ function Initial([string]$status,[bool]$dp=$false,[string]$identity='normal'){
     T X $(if($dp){'STRUK BOOKING'}else{'STRUK PEMBAYARAN'})
     T Z 'ID Transaksi' 'BTRDTRX-000130'
     T R Status $status
-    T V 'Selasa, 29/12/2026' '10.00 WIB'
+    T V 'Selasa, 29/12/2026' $(if($status -eq 'Walk-In'){'15.00 WIB'}else{'10.00 WIB'})
     T S
     T R 'Nama Tamu' 'Tamu Contoh'
     T R Whatsapp '081234567890'
