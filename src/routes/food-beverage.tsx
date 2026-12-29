@@ -36,7 +36,7 @@ function HalamanFnb(){
   const owner=canManageFnbCatalog(peran);
   const stock=canChangeFnbStock(peran,posisiKode,training.is_training);
   const allowed=tabs.filter(t=>stock||t.label==='Daftar Menu');
-  const current=allowed.some(t=>t.label===tab)?tab:allowed[0].label;
+  const current=allowed.some(t=>t.label===tab)?tab:(allowed[0]?.label??'Daftar Menu');
   const identity=peran+':'+posisiKode+':'+nama;
   return <Kerangka judul="Food & Beverage" keterangan="Kelola katalog makanan dan minuman Baturaden 25 Homestay.">
     <section className="fnb-halaman ta-halaman">
