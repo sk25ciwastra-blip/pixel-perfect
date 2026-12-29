@@ -98,7 +98,7 @@ export function PeranProvider({ children }: { children: ReactNode }) {
 
       const { data: employee, error: employeeError } = await supabase
         .from('employees')
-        .select('name, position, active')
+        .select('name, position, active, deleted_at')
         .eq('user_id', user.id)
         .maybeSingle();
 
@@ -118,7 +118,7 @@ export function PeranProvider({ children }: { children: ReactNode }) {
         posisi: posisiKode ? labelPosisi[posisiKode] : '',
         posisiKode,
         siap: true,
-        masuk: role?.role === 'employee' && !!employee?.active,
+        masuk: role?.role === 'employee' && !!employee?.active && !employee?.deleted_at,
         training,
       });
     }
@@ -130,12 +130,18 @@ export function PeranProvider({ children }: { children: ReactNode }) {
     refreshQueue.schedule();
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') {
+      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED') {
         refreshQueue.schedule();
       }
     });
 
+    // Revalidate an already-open staff session after Owner changes access.
+    const recheck=()=>{if(document.visibilityState==='visible')refreshQueue.schedule();};
+    const timer=window.setInterval(recheck,15000);
+    window.addEventListener('focus',recheck);
+    document.addEventListener('visibilitychange',recheck);
     return () => {
+      window.clearInterval(timer);window.removeEventListener('focus',recheck);document.removeEventListener('visibilitychange',recheck);
       refreshQueue.dispose();
       subscription.unsubscribe();
     };

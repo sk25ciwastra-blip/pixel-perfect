@@ -29,9 +29,16 @@ function Auth() {
         // Select persistent or tab-only token storage BEFORE Supabase saves
         // the authenticated session; never store the entered password.
         await configureRememberMeLogin(rememberMe);
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) setError('Alamat email atau kata sandi tidak sesuai.');
-        else { setPassword(''); await navigate({ to: '/' }); }
+        else if(data.user){
+          const {data:role,error:roleError}=await supabase.from('user_roles').select('role').eq('user_id',data.user.id).maybeSingle();
+          if(roleError||role?.role!=='owner'){
+            const {data:employee,error:employeeError}=await supabase.from('employees').select('active,deleted_at').eq('user_id',data.user.id).maybeSingle();
+            if(roleError||employeeError||role?.role!=='employee'||!employee?.active||employee.deleted_at){await supabase.auth.signOut({scope:'local'});setPassword('');setError('Akun tidak aktif atau akses belum tersedia. Silakan hubungi manajemen.');setBusy(false);return;}
+          }
+          setPassword(''); await navigate({ to: '/' });
+        }
       } catch {
         setError('Sesi login belum dapat disiapkan. Periksa penyimpanan browser lalu coba lagi.');
       }

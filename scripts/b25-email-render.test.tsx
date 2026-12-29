@@ -31,4 +31,4 @@ for(const entry of Object.values(TEMPLATES)){
  assert.ok(plain.includes('hello@baturaden25.com'));
  assert.doesNotMatch(html,/<script|<iframe/i);
 }
-console.log('PASS: 6 auth and 4 app email HTML/plain-text render checks, invalid link and invalid token rejection');
+console.log('PASS: 6 auth and 6 app email HTML/plain-text render checks, invalid link and invalid token rejection');

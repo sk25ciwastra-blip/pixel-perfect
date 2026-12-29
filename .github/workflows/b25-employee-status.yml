@@ -1,0 +1,27 @@
+name: B25 Employee Status PostgreSQL Gate
+on:
+  pull_request:
+    paths:
+      - 'supabase/pending/20261229_employee_account_status_REVIEW_ONLY.sql'
+      - 'scripts/employee-status-pg.test.mjs'
+      - 'src/lib/employee.functions.ts'
+      - 'src/routes/karyawan.tsx'
+      - '.github/workflows/b25-employee-status.yml'
+permissions:
+  contents: read
+jobs:
+  status:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: bun install --frozen-lockfile
+      - run: npm install --prefix node_modules/.employee-status-test-tools --no-audit --no-fund embedded-postgres@17.12.0-beta.19
+      - run: node scripts/employee-status-pg.test.mjs
+      - run: bunx tsc --noEmit
