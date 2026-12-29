@@ -811,7 +811,8 @@ function Master-V1Pair($left,$right) {
 }
 function Get-MasterReceiptLines($data) {
     # F&B and old unverified historical payloads retain their existing path.
-    if($data.layout -cin @('fnb_service_v2','fnb_order')){return (Get-LegacyMasterReceiptLines $data)}
+    if($data.layout -ceq 'fnb_service_v2'){return (Get-FnbServiceReceiptLines $data)}
+    if($data.layout -ceq 'fnb_order'){return (Get-FnbReceiptLines $data)}
     $payment=$data.current_payment
     $charge=[string]$payment.charge_kind
     $booking=$data.transaction_type -ceq 'BOOKING'
