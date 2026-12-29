@@ -150,6 +150,40 @@ try{
  assert.equal((await snapshot(qr,'DELIVERY')).paid,true);await advance(qr,'COMPLETE');
  assert.equal((await report()).sales.filter(x=>x.order_id===qr).length,1);
  assert.equal((await sql`select count(*)::int n from public.transactions`)[0].n,3);
+
+ // QR Umum regression: no stay, isolated devices, manual payment before kitchen.
+ await sql.begin(async tx=>tx.unsafe(await readFile('supabase/pending/20261229_fnb_general_qr_REVIEW_ONLY.sql','utf8')));
+ const anon=fn=>as(null,fn,'anon'),token='b'.repeat(64),other='c'.repeat(64);
+ const gc=(await anon(tx=>tx`select public.fnb_general_catalog() as d`))[0].d;
+ assert.equal(gc.room_number,'UMUM');assert.equal(gc.cash_on_delivery,false);
+ await anon(tx=>tx`select public.fnb_general_open(${token})`);
+ await anon(tx=>tx`select public.fnb_general_open(${other})`);
+ const req=randomUUID();
+ const generalCreate=(method,key=req,name='Pemesan Uji')=>anon(async tx=>(await tx`select public.fnb_general_create(${token},${name},${key},${tx.json([line])},'',24000,${method}) as id`)[0].id);
+ await assert.rejects(()=>generalCreate('CASH',randomUUID(),'  '),/Nama pemesan/);
+ const general=await generalCreate('CASH');assert.equal(await generalCreate('CASH'),general);
+ await assert.rejects(()=>generalCreate('CASH',req,'Nama berbeda'),/sudah digunakan/);
+ assert.equal((await anon(tx=>tx`select public.fnb_general_orders(${other}) as d`))[0].d.length,0);
+ await assert.rejects(()=>anon(tx=>tx`select public.fnb_guest_orders(${room},${token})`),/Kode akses/);
+ const generalRow=(await sql`select transaction_id,room_id,room_number,guest_name from b25_fnb_private.orders where id=${general}`)[0];
+ assert.equal(generalRow.transaction_id,null);assert.equal(generalRow.room_id,null);assert.equal(generalRow.room_number,'UMUM');assert.equal(generalRow.guest_name,'Pemesan Uji');
+ assert.equal((await order(general)).current_room,'UMUM');
+ await assert.rejects(()=>advance(general,'RECEIVED','CASH'),/Konfirmasi pembayaran UMUM/);
+ await advance(general,'RECEIVED','CASH',24000);
+ const gt=await snapshot(general,'KITCHEN');assert.equal(gt.room,'UMUM');assert.equal(gt.guest_name,'Pemesan Uji');assert.equal(gt.paid,true);
+ await advance(general,'PREPARING');await advance(general,'READY');await advance(general,'COMPLETE');
+ assert.equal((await report()).sales.filter(x=>x.order_id===general).length,1);
+ const qrGeneral=await generalCreate('QRIS',randomUUID());
+ await assert.rejects(()=>advance(qrGeneral,'RECEIVED','QRIS',24000),/Bukti pembayaran/);
+ const generalProof=(await sql`select proof_path from b25_fnb_private.orders where id=${qrGeneral}`)[0].proof_path;
+ await anon(tx=>tx`insert into storage.objects(bucket_id,name) values('fnb-guest-proofs',${generalProof})`);
+ await advance(qrGeneral,'RECEIVED','QRIS',24000);
+ await advance(qrGeneral,'PREPARING');await advance(qrGeneral,'READY');await advance(qrGeneral,'COMPLETE');
+ assert.equal((await report()).sales.filter(x=>x.order_id===qrGeneral).length,1);
+ await owner(tx=>tx`select public.fnb_guest_save_settings(false,15,'fixture-qris.png')`);
+ await assert.rejects(()=>generalCreate('CASH',randomUUID()),/Pemesanan atau metode/);
+ assert.equal((await sql`select count(*)::int n from public.transactions`)[0].n,3);
+ console.log('PASS: general QR, no stay, device isolation, payment, tickets, sales, closed ordering');
  console.log('PASS: COD sale only on actual receipt, QRIS guard, same transaction number across tickets, immutable states, stable first print, copy and ACL');
  console.log('PASS: paid backfill, new payment once, unpaid excluded, independent ledger, WIB midnight, role restrictions, idempotent expenses/reversal, bank masking, separate print streams');
 }finally{

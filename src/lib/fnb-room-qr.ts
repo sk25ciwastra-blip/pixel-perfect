@@ -30,3 +30,6 @@ export function roomQrSvg(value:string){const matrix=roomQrMatrix(value);const p
 export function permanentRoomQrLink(roomId:string):string{
  return 'https://app.baturaden25.com/pesan-dapur?room='+encodeURIComponent(roomId);
 }
+
+/** Permanent QR for orders within the homestay area, without a room. */
+export function permanentGeneralQrLink():string{return 'https://app.baturaden25.com/pesan-dapur?general=1';}
