@@ -109,7 +109,8 @@ function Initial([string]$status,[bool]$dp=$false,[string]$identity='normal'){
     T R 'Nama Tamu' 'Tamu Contoh'
     T R Whatsapp '081234567890'
     if($identity -eq 'guest'){T R Kamar ('Superior A '+[char]0x00B7+' 11')}else{T R Paket '6 Jam'}
-    if($identity -eq 'normal'){T R Season Weekend;T R 'Jumlah Tamu' '2 Orang'}
+    if($identity -eq 'normal' -or $identity -eq 'extend-guest'){T R Season Weekend}
+    if($identity -eq 'normal'){T R 'Jumlah Tamu' '2 Orang'}
     T R 'Served by' 'Staf Contoh'
     T S
 }
@@ -148,9 +149,9 @@ $cases['06-EXTEND-PINDAH']=@(Initial Extend;TimeChange;RoomChange;Pay @('Extend|
 $cases['07-OVERTIME']=@(Initial Overtime;T Q 'Check-Out' 'Senin, 28/12/2026' '18.49' WIB time Overtime 'Durasi Melebihi' '15:10:05' '' duration;Pay @('Overtime|750000') 750000 0 750000 0 LUNAS)
 $cases['08-PINDAH-KAMAR']=@(Initial 'Pindah Kamar' $false 'move';RoomChange;Pay @('Pindah Kamar|15000') 15000 0 15000 0 LUNAS)
 $cases['09-TAMBAH-TAMU']=@(Initial 'Tambah Tamu' $false 'guest';GuestChange;Pay @('Tamu Tambahan|50000') 50000 0 0 50000 LUNAS)
-$cases['10-EXTEND-TAMBAH']=@(Initial Extend;TimeChange;GuestChange;Pay @('Extend|50000','Tamu Tambahan|50000') 100000 0 100000 0 LUNAS)
+$cases['10-EXTEND-TAMBAH']=@(Initial Extend $false 'extend-guest';TimeChange;GuestChange;Pay @('Extend|50000','Tamu Tambahan|50000') 100000 0 100000 0 LUNAS)
 $cases['11-PINDAH-TAMBAH']=@(Initial 'Pindah Kamar' $false 'move';RoomChange;GuestChange;Pay @('Pindah Kamar|15000','Tamu Tambahan|50000') 65000 0 0 65000 LUNAS)
-$cases['12-EXTEND-PINDAH-TAMBAH']=@(Initial Extend;TimeChange;RoomChange;GuestChange;Pay @('Extend|50000','Selisih Harga Kamar|20000','Tamu Tambahan|50000') 120000 0 60000 60000 LUNAS)
+$cases['12-EXTEND-PINDAH-TAMBAH']=@(Initial Extend $false 'extend-guest';TimeChange;RoomChange;GuestChange;Pay @('Extend|50000','Selisih Harga Kamar|20000','Tamu Tambahan|50000') 120000 0 60000 60000 LUNAS)
 # Stress fixture only tests shape, not ledger. Keep all payment values consistent.
 $cases['13-STRESS-NAMA-NOMINAL']=@(Initial Walk-In | ForEach-Object {if($_ -eq (T R 'Nama Tamu' 'Tamu Contoh')){T R 'Nama Tamu' 'Nama Tamu Contoh Sangat Panjang Sekali'}else{$_}};RoomOut;Pay @('Harga kamar|12345678','Tamu Tambahan|0') 12345678 0 12345678 0 LUNAS)
 $metrics=@()
