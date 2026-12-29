@@ -33,3 +33,13 @@ export function permanentRoomQrLink(roomId:string):string{
 
 /** Permanent QR for orders within the homestay area, without a room. */
 export function permanentGeneralQrLink():string{return 'https://app.baturaden25.com/pesan-dapur?general=1';}
+
+/** Preserve the public QR's canonical numeric parameter across router validation,
+ * serialization, and a second validation (SSR/client hydration or reload).
+ * The prior boolean output was rejected on the next validation pass.
+ */
+export function normalizeGuestQrSearch(s:Record<string,unknown>){
+ const room=typeof s['room']==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s['room'])?s['room']:undefined;
+ const general=s['general']===1||s['general']==='1'||s['general']===true?1 as const:undefined;
+ return {room,general};
+}
