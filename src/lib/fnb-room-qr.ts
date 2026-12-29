@@ -25,3 +25,8 @@ export function roomQrMatrix(value:string):boolean[][]{
  return matrix;
 }
 export function roomQrSvg(value:string){const matrix=roomQrMatrix(value);const path=matrix.flatMap((row,y)=>row.flatMap((on,x)=>on?['M'+(x+4)+' '+(y+4)+'h1v1h-1z']:[])).join('');return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 57 57" shape-rendering="crispEdges"><rect width="57" height="57" fill="white"/><path d="'+path+'" fill="black"/></svg>';}
+
+/** Permanent room labels always target the official guest app, including in editor preview. */
+export function permanentRoomQrLink(roomId:string):string{
+ return 'https://app.baturaden25.com/pesan-dapur?room='+encodeURIComponent(roomId);
+}
