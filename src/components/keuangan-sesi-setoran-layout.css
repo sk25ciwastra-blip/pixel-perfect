@@ -896,3 +896,21 @@
 @media(max-width:740px) {
   .kf-closing-history-dialog .kf-closing-carry-lineage { padding: 12px; }
 }
+
+/* Closing archive only: transparent stamped decisions, consistent with F&B. */
+.kf-closing-stamp {
+  display:inline-block; padding:4px 7px; border:3px double currentColor;
+  border-radius:3px; font-size:10px; line-height:1.15; font-weight:900;
+  letter-spacing:.045em; transform:rotate(-5deg); white-space:nowrap;
+  color:#746b5c; background:transparent;
+}
+.kf-closing-stamp[data-status="DISETUJUI"] { color:#177b43; }
+.kf-closing-stamp[data-status="MENUNGGU"] { color:#976510; }
+.kf-closing-stamp[data-status="DITOLAK"] { color:#b72e2e; }
+.kf-halaman .kf-closing-history-table .kf-closing-id {
+  padding:5px 9px; border:1px solid #d8c6a7; border-radius:999px;
+  background:#fdf8ef; color:#584425; font-family:monospace; white-space:nowrap;
+  font-size:11px; font-weight:700; box-shadow:none;
+}
+.kf-halaman .kf-closing-history-table .kf-closing-id:hover { background:#f3e6cb; }
+.kf-closing-history-dialog .kf-closing-stamp { font-size:12px; }
