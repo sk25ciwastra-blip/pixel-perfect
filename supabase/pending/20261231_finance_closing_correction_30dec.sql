@@ -190,6 +190,6 @@ BEGIN
   ) INTO result;
   RETURN result;
 END;
-$function$
+$function$;
 
 COMMIT;
