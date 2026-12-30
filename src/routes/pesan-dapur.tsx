@@ -2,7 +2,8 @@ import {createFileRoute} from '@tanstack/react-router';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {UtensilsCrossed,ShoppingBasket,Clock3,ChevronDown,ChevronUp,ArrowRight,Search,ReceiptText} from 'lucide-react';
 import {supabase} from '@/integrations/supabase/client';
-import {fnbCall,errorMessage,money,validImage,type GuestCatalog,type GuestOrder,type GuestStatus} from '@/lib/fnb-guest';
+import {fnbCall,errorMessage,money,validImage,type GuestCatalog,type GuestOrder} from '@/lib/fnb-guest';
+import {FnbProgress,progressLabel} from '@/components/fnb-progress';
 import {FnbGuestPhoto} from '@/components/fnb-guest-photo';
 import {adjustGuestQuantity,MAX_GUEST_QUANTITY} from '@/lib/fnb-guest-cart';
 import {normalizeGuestQrSearch} from '@/lib/fnb-room-qr';
@@ -12,7 +13,6 @@ export const Route=createFileRoute('/pesan-dapur')({
  validateSearch:normalizeGuestQrSearch,
  component:GuestEntry,
 });
-const statuses:Record<GuestStatus,string>={WAITING_PAYMENT:'Menunggu pembayaran',RECEIVED:'Diterima dapur',PREPARING:'Sedang disiapkan',READY:'Siap diantar',COMPLETE:'Selesai',CANCELLED:'Dibatalkan'};
 type Request={_room:string;_guest_name?:string;_code:string;_request_id:string;_items:{id:string;revision:string;quantity:number;price:number}[];_note:string;_total:number;_method:string};
 function GuestEntry(){const {room,general}=Route.useSearch();const scope=general?(room?undefined:"general"):room;return <GuestPage key={scope??"none"} room={scope}/>;}
 function roomTokenKey(room:string){return 'b25-fnb-room-session:'+room;}
@@ -115,7 +115,7 @@ function GuestPage({room}:{room:string|undefined}){
  </>}
  </section>}
  {access&&<section ref={ordersRef} className="fnb-guest-card"><div className="fnb-guest-line"><h2><ReceiptText size={20}/> Pesanan saya</h2><button type="button" disabled={busy} onClick={()=>void run(async()=>{await loadOrders(access);})}>Muat ulang</button></div>
- {!orders.length&&<p>Belum ada pesanan.</p>}{orders.map(o=><article className="fnb-guest-order" key={o.id}><div className="fnb-guest-line"><b>{o.transaction_number??('#'+o.id.slice(0,8).toUpperCase())}</b><strong>{catalog.cash_on_delivery&&o.status==='WAITING_PAYMENT'&&o.method==='CASH'?'Menunggu penerimaan dapur':statuses[o.status]}</strong></div>
+ {!orders.length&&<p>Belum ada pesanan.</p>}{orders.map(o=><article className="fnb-guest-order" key={o.id}><div className="fnb-guest-line"><b>{o.transaction_number??('#'+o.id.slice(0,8).toUpperCase())}</b><strong>{progressLabel(o.status)}</strong></div><FnbProgress status={o.status} guest/>
  {o.items.map((m,i)=><div key={i} className="fnb-guest-line"><span>{m.quantity} × {m.name}</span><span>{money(m.quantity*m.price)}</span></div>)}<p><strong>{money(o.total)} · {o.method}</strong></p>
  {o.status==='WAITING_PAYMENT'&&(o.method==='CASH'?<p>{catalog.cash_on_delivery?'Tunggu penerimaan pesanan. Siapkan uang Cash sesuai nominal untuk dibayar saat makanan diantar.':'Serahkan pembayaran Cash kepada petugas dan tunggu konfirmasi.'}</p>:<><p>Bayar tepat {money(o.total)} ke QRIS resmi Dapur Baturaden. Jangan membayar jika QRIS tidak tampil.</p><FnbGuestPhoto bucket="fnb-guest-assets" path={catalog.qris_path} alt="QRIS resmi Dapur Baturaden" className="fnb-guest-qris"/>{o.proof_received?<p>Bukti terkirim; menunggu pemeriksaan petugas.</p>:o.proof_path&&<label>Unggah bukti pembayaran<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>upload(o,e.target.files?.[0])}/></label>}</>)}
  {o.paid===false&&o.method==='CASH'&&['RECEIVED','PREPARING','READY'].includes(o.status)&&<p>Bayar {money(o.total)} saat makanan diantar.</p>}{o.status==='COMPLETE'&&!o.feedback&&<><label>Kritik dan saran<textarea maxLength={500} value={feedback[o.id]??''} onChange={e=>setFeedback(f=>({...f,[o.id]:e.target.value}))}/></label><button disabled={busy||!(feedback[o.id]??'').trim()} onClick={()=>void run(async()=>{await (general?fnbCall('fnb_general_feedback',{_code:access,_order:o.id,_feedback:feedback[o.id]}):fnbCall('fnb_guest_feedback',{_room:room,_code:access,_order:o.id,_feedback:feedback[o.id]}));await loadOrders(access);setNotice('Terima kasih atas saran Anda.');})}>Kirim saran</button></>}{o.feedback&&<p>Terima kasih atas saran Anda.</p>}

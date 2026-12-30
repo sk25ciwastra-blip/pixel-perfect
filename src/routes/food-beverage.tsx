@@ -8,6 +8,7 @@ import {Kerangka} from '@/components/kerangka';
 import {FnbGuestAdmin} from '@/components/fnb-guest-admin';
 import {FnbFinance} from '@/components/fnb-finance';
 import {FnbOrders} from '@/components/fnb-orders';
+import type {FnbStage} from '@/components/fnb-progress';
 import {FnbCatalog} from '@/components/fnb-catalog';
 import {meta} from '@/lib/meta';
 import {usePeran} from '@/lib/peran';
@@ -32,6 +33,7 @@ function HalamanFnb(){
   const {masuk,peran,posisiKode,training,nama}=usePeran();
   const {order}=Route.useSearch();
   const [tab,setTab]=useState<Tab>(order?'Pesanan':'Dashboard');
+  const [orderFilter,setOrderFilter]=useState<FnbStage|null|undefined>(undefined);
   if(!masuk||!canViewFnbPlaceholder(peran,posisiKode))return null;
   const owner=canManageFnbCatalog(peran);
   const stock=canChangeFnbStock(peran,posisiKode,training.is_training);
@@ -41,13 +43,13 @@ function HalamanFnb(){
   return <Kerangka judul="Food & Beverage" keterangan="Kelola katalog makanan dan minuman Baturaden 25 Homestay.">
     <section className="fnb-halaman ta-halaman">
       <nav aria-label="Navigasi F&B" className="ta-tabs fnb-tabs" role="tablist">
-        {allowed.map(({label,icon:Icon})=><Button key={label} type="button" variant={current===label?'default':'outline'} aria-selected={current===label} role="tab" onClick={()=>setTab(label)}><Icon aria-hidden="true"/>{label}</Button>)}
+        {allowed.map(({label,icon:Icon})=><Button key={label} type="button" variant={current===label?'default':'outline'} aria-selected={current===label} role="tab" onClick={()=>{setOrderFilter(undefined);setTab(label);}}><Icon aria-hidden="true"/>{label}</Button>)}
       </nav>
       <section className="fnb-panel ta-isi" role="tabpanel" aria-label={current}>
         {current==='Dashboard'&&stock?<div className="space-y-4">
           <FnbFinance owner={owner} summary key={identity+':daily'}/>
-          <FnbOrders mode="dashboard" onNewOrder={()=>setTab('Pesanan')} key={identity+':dashboard'}/>
-        </div>:current==='Pesanan'&&stock?<FnbOrders key={identity+':orders'}/>:current==='Dapur'&&stock?<FnbOrders mode="kitchen" key={identity+':kitchen'}/>:current==='Pengeluaran'&&stock?<FnbFinance owner={owner} section="expenses" key={identity+':expenses'}/>:current==='Laporan'&&stock?<FnbFinance owner={owner} section="report" key={identity+':report'}/>:current==='Pengaturan'&&stock?<div className="space-y-6"><FnbGuestAdmin key={identity} owner={owner}/>{owner&&<FnbFinance owner section="settings" key={identity+':settings'}/>}</div>:<FnbCatalog key={identity} owner={owner} stock={stock}/>}
+          <FnbOrders mode="dashboard" onNewOrder={()=>{setOrderFilter(undefined);setTab('Pesanan');}} onViewAll={stage=>{setOrderFilter(stage);setTab('Pesanan');}} key={identity+':dashboard'}/>
+        </div>:current==='Pesanan'&&stock?<FnbOrders initialFilter={orderFilter} key={identity+':orders'}/>:current==='Dapur'&&stock?<FnbOrders mode="kitchen" key={identity+':kitchen'}/>:current==='Pengeluaran'&&stock?<FnbFinance owner={owner} section="expenses" key={identity+':expenses'}/>:current==='Laporan'&&stock?<FnbFinance owner={owner} section="report" key={identity+':report'}/>:current==='Pengaturan'&&stock?<div className="space-y-6"><FnbGuestAdmin key={identity} owner={owner}/>{owner&&<FnbFinance owner section="settings" key={identity+':settings'}/>}</div>:<FnbCatalog key={identity} owner={owner} stock={stock}/>}
       </section>
     </section>
   </Kerangka>;

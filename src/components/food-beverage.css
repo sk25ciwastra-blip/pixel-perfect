@@ -45,3 +45,9 @@
 .fnb-pay-status[data-paid=true] { color:#167046; }
 .fnb-order-table td { white-space:normal; }
 @media(max-width:600px) { .fnb-halaman .fnb-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; } .fnb-halaman .fnb-tabs button:last-child:nth-child(odd){grid-column:1/-1;} .fnb-stage-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .fnb-stage-card { padding:9px; } }
+
+.fnb-stage-card[aria-pressed=true]{outline:2px solid #b4934f;background:var(--premium-highlight)}
+.fnb-stage-card svg{color:#b4934f;flex:none}
+.fnb-stage-card span{flex:1;text-align:left}
+.fnb-order-table{min-width:1150px}
+.fnb-order-table .fnb-buka{padding:6px 10px;min-height:34px;font-size:12px}
