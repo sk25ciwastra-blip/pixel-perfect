@@ -3,7 +3,7 @@ import { rpc } from "@/lib/data-live";
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Wallet, Banknote, QrCode, Landmark, Percent, RotateCcw, ArrowUpRight, ArrowDownLeft, ClipboardCheck, CalendarDays, ReceiptText, Coins, Check, Search, SlidersHorizontal, Send, BadgeCheck, Clock, Upload, Info, ChartNoAxesCombined, ChevronRight, Layers, ShieldCheck, LockKeyhole, type LucideIcon } from 'lucide-react';
+import { Wallet, Banknote, QrCode, Landmark, Percent, RotateCcw, ArrowUpRight, ArrowDownLeft, ClipboardCheck, CalendarDays, ReceiptText, Coins, Check, Search, SlidersHorizontal, Send, BadgeCheck, Clock, Upload, Info, ChartNoAxesCombined, ChevronRight, ChevronLeft, Layers, ShieldCheck, LockKeyhole, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter } from '@/components/ui/alert-dialog';
 import { Kerangka } from '@/components/kerangka';
@@ -28,6 +28,7 @@ import { closingCommissionFigures, useFinalClosingCommission } from '@/lib/finan
 import { closingCarryLineage, ownerDepositStatusText } from '@/lib/finance-closing-carry-lineage';
 import { calculateClosingAllocation, type ClosingAllocationPriority, type ClosingRemittanceMethod } from '@/lib/finance-closing-allocation';
 import { canRequestLegacyRemittance, legacyRemittanceErrorMessage } from '@/lib/finance-legacy-remittance-ui';
+import { HeaderDetail, BagianDetail } from '@/components/detail-premium';
 import '@/components/keuangan.css';
 import '@/components/keuangan-tim-akses.css';
 import '@/components/keuangan-sesi-setoran-layout.css';
@@ -172,15 +173,17 @@ function HalamanKeuangan() {
   const [handoffActual, setHandoffActual] = useState('');
   const [handoffReason, setHandoffReason] = useState('');
 
-  const sessions = useTable('finance_cash_sessions');
-  const deposits = useTable('finance_deposits');
+  const sessions = useTable('finance_cash_sessions', true, undefined, false, true);
+  const closingNumbers = useTable('finance_closing_identifiers', tab === 'Riwayat' && !isTraining, undefined, false, true);
+  const [closingPage, setClosingPage] = useState(0);
+  const deposits = useTable('finance_deposits', true, undefined, false, true);
   const pendingDepositForSession = selectedSession
     ? deposits.rows.find(item => item.session_id === selectedSession.id && item.status === 'MENUNGGU_KONFIRMASI_OWNER')
     : undefined;
   const banks = useTable('finance_bank_accounts');
   const employees = useTable('employees');
   const handoffs = useTable('finance_drawer_handoffs');
-  const expenses = useTable('finance_expenses');
+  const expenses = useTable('finance_expenses', true, undefined, false, true);
   const transactions = useTable('transactions');
   const [detailTrx, setDetailTrx] = useState<string | null>(null);
   const [closingDetailSessionId, setClosingDetailSessionId] = useState<string | null>(null);
@@ -739,6 +742,22 @@ function HalamanKeuangan() {
   const nomorTrx = (id: string) => {
     const trx = transactions.rows.find(row => row.id === id) ?? jejakTrx.data?.find(row => row.id === id);
     return trx ? nomorDenganArsip(trx) : 'Transaksi';
+  };
+  const finalClosings = sessions.rows.filter(row => row.status === 'FINAL').sort((a,b) => b.operational_date.localeCompare(a.operational_date) || (b.closed_at ?? '').localeCompare(a.closed_at ?? '') || b.id.localeCompare(a.id));
+  const lastClosingPage = Math.max(0, Math.ceil(finalClosings.length / 15) - 1);
+  const currentClosingPage = Math.min(closingPage, lastClosingPage);
+  const closingNumber = (id: string) => closingNumbers.rows.find(row => row.session_id === id)?.closing_number as string | undefined;
+  const closingDate = (day: string) => new Date(day+'T00:00:00+07:00').toLocaleDateString('id-ID',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Asia/Jakarta'});
+  const closingAllocation = (snapshot: Record<string,unknown> | null) => snapshot?.['allocation_mode'] === 'SETOR_DIBAWA' ? snapshot['setoran_terencana'] : snapshot?.['setor_cash'];
+  const closingReceived = (id: string) => deposits.loading || deposits.error ? null : deposits.rows.filter(d=>d.session_id===id && d.status==='DITERIMA' && (d.method==='CASH'||d.method==='Transfer')).reduce((sum,d)=>sum+Number(d.amount),0);
+  const closingApproval = (id: string, planned: unknown) => {
+    if (deposits.loading || deposits.error) return 'BELUM TERVERIFIKASI';
+    const rows = deposits.rows.filter(d=>d.session_id===id);
+    if (rows.some(d=>d.status==='MENUNGGU_KONFIRMASI_OWNER')) return 'MENUNGGU';
+    const received = closingReceived(id);
+    if (planned != null && Number(planned)>0 && received != null && received>=Number(planned)) return 'DISETUJUI';
+    if (rows.some(d=>d.status==='DITOLAK')) return 'DITOLAK';
+    return 'MENUNGGU';
   };
   // Read-only detail for a historical FINAL session. No Closing mutation.
   const closingDetailSession = sessions.rows.find(row => row.id === closingDetailSessionId && row.status === 'FINAL');
@@ -1317,96 +1336,68 @@ function HalamanKeuangan() {
               </div>}
             </Panel>
           )}
-          {tab === 'Sesi Kas' && sessions.rows.some(session => session.status === 'FINAL') && (
-            <Panel judul="Riwayat Closing" sub="Arsip sesi FINAL. Klik Lihat untuk memeriksa rincian kas, komisi, alokasi, dan selisih.">
-              <div className="kf-closing-history-table" role="region" aria-label="Daftar Closing FINAL" tabIndex={0}>
-                <table className="w-full min-w-[900px] text-left text-sm">
+          {tab === 'Riwayat' && !isTraining && (
+            <Panel judul="Riwayat Closing">
+              <div className="kf-closing-history-table" role="region" aria-label="Riwayat Closing" tabIndex={0}>
+                <table className="w-full min-w-[1150px] text-left text-sm">
                   <thead><tr>
-                    <th>Tanggal Sesi</th>
-                    <th>Waktu FINAL (WIB)</th>
-                    <th className="text-right">Cash Diharapkan</th>
-                    <th className="text-right">Komisi Resmi</th>
-                    <th className="text-right">Alokasi Setoran</th>
-                    <th className="text-right">Diterima Owner</th>
-                    <th>Status</th><th className="text-center">Detail</th>
+                    <th>HARI/TANGGAL</th><th>ID CLOSING</th><th>ADMIN</th>
+                    <th className="text-right">OMZET KOTOR</th><th className="text-right">UANG TUNAI</th>
+                    <th className="text-right">KOMISI</th><th className="text-right">ALOKASI SETORAN</th>
+                    <th className="text-center">STATUS</th><th className="text-right">DITERIMA OWNER</th>
                   </tr></thead>
-                  <tbody>{sessions.rows.filter(session => session.status === 'FINAL')
-                    .sort((a,b) => new Date(b.closed_at ?? 0).getTime() - new Date(a.closed_at ?? 0).getTime())
-                    .slice(0,15).map(session => {
-                      const snapshot = session.closing_snapshot && typeof session.closing_snapshot === 'object'
-                        && !Array.isArray(session.closing_snapshot) ? session.closing_snapshot as Record<string, unknown> : null;
-                      const automatic = snapshot?.['settlement_mode'] === 'SYSTEM_CALCULATED';
-                      const commission = closingCommissionFigures(
-                        snapshot,commissionHistory.data?.[session.id]?.amount ?? null,
-                        expenses.rows.filter(row=>row.session_id===session.id),
-                        !expenses.loading && !expenses.error,
-                      );
-                      const amount=(key:string)=>{
-                        const raw=snapshot?.[key];
-                        return raw===null||raw===undefined||!Number.isFinite(Number(raw)) ? '—' : rupiah(Number(raw));
-                      };
-                      const allocated = automatic && snapshot?.['allocation_mode'] === 'SETOR_DIBAWA'
-                        ? amount('setoran_terencana') : amount('setor_cash');
-                      const pendingDeposit = !deposits.loading && !deposits.error
-                        ? deposits.rows.find(d => d.session_id === session.id && d.status === 'MENUNGGU_KONFIRMASI_OWNER')
-                        : undefined;
-                      const received = deposits.error || deposits.loading ? null : deposits.rows
-                        .filter(d => d.session_id === session.id && d.status === 'DITERIMA'
-                          && (d.method === 'CASH' || d.method === 'Transfer'))
-                        .reduce((sum,d) => sum + Number(d.amount),0);
-                      return <tr key={session.id}>
-                        <td className="kf-closing-history-date">
-                          <strong>{session.operational_date}</strong>
-                          <small>{automatic ? 'Closing otomatis' : 'Closing manual'}</small>
-                        </td>
-                        <td className="whitespace-nowrap">{session.closed_at
-                          ? new Date(session.closed_at).toLocaleString('id-ID', {timeZone:'Asia/Jakarta',dateStyle:'medium',timeStyle:'short'}) + ' WIB'
-                          : '—'}</td>
-                        <td className="text-right tabular-nums">{amount('expected_cash')}</td>
-                        <td className="text-right tabular-nums font-bold">{commission.official === null ? 'Belum terverifikasi' : rupiah(commission.official)}</td>
-                        <td className="text-right tabular-nums">{allocated}</td>
-                        <td className="text-right tabular-nums">{received===null?'Belum terverifikasi':rupiah(received)}</td>
-                        <td>
-                          <span className="kf-closing-history-final">{automatic?'FINAL · SISTEM':'FINAL'}</span>
-                          {pendingDeposit && <small className="kf-closing-pending-label">Setoran menunggu Owner</small>}
-                        </td>
-                        <td className="text-center">
-                          <div className="kf-closing-history-actions">
-                            <Button type="button" variant="outline" size="sm"
-                              aria-label={`Lihat rincian Closing sesi ${session.operational_date}`}
-                              onClick={()=>setClosingDetailSessionId(session.id)}>Lihat</Button>
-                            {isOwner && pendingDeposit && <Button type="button" size="sm"
-                              className="kf-closing-pending-review" disabled={busy}
-                              aria-label={`Periksa Setoran sesi ${session.operational_date}`}
-                              onClick={() => setOwnerDepositReviewId(pendingDeposit.id)}>
-                              <ClipboardCheck size={15} aria-hidden="true"/> Periksa Setoran
-                            </Button>}
-                          </div>
-                        </td>
-                      </tr>;
-                    })}</tbody>
+                  <tbody>
+                    {sessions.loading || sessions.error ? <tr><td colSpan={9} role="status" className="text-center">{sessions.error?'Riwayat Closing gagal dimuat.':'Memuat Riwayat Closing…'}</td></tr> :
+                      finalClosings.length===0 ? <tr><td colSpan={9} className="text-center">Belum ada Closing.</td></tr> :
+                      finalClosings.slice(currentClosingPage*15,currentClosingPage*15+15).map(session=>{
+                        const snapshot = session.closing_snapshot && typeof session.closing_snapshot === 'object' && !Array.isArray(session.closing_snapshot) ? session.closing_snapshot as Record<string,unknown> : null;
+                        const commission=closingCommissionFigures(snapshot,commissionHistory.data?.[session.id]?.amount ?? null,expenses.rows.filter(row=>row.session_id===session.id),!expenses.loading&&!expenses.error);
+                        const money=(raw:unknown)=>raw==null||raw===''||!Number.isFinite(Number(raw))?'—':rupiah(Number(raw));
+                        const allocated=closingAllocation(snapshot);
+                        const received=closingReceived(session.id);
+                        const status=closingApproval(session.id,allocated);
+                        return <tr key={session.id}>
+                          <td className="kf-closing-history-date"><strong>{closingDate(session.operational_date)}</strong></td>
+                          <td><button type="button" className="kf-closing-id" onClick={()=>setClosingDetailSessionId(session.id)} aria-label={`Detail Closing ${closingNumber(session.id) ?? session.operational_date}`}>{closingNumber(session.id) ?? 'Lihat detail'}</button></td>
+                          <td>{nama(session.opened_by)}</td>
+                          <td className="text-right tabular-nums font-semibold whitespace-nowrap">{money(snapshot?.['total_gross'])}</td>
+                          <td className="text-right tabular-nums whitespace-nowrap">{money(snapshot?.['cash'])}</td>
+                          <td className="text-right tabular-nums font-semibold whitespace-nowrap">{money(commission.official)}</td>
+                          <td className="text-right tabular-nums whitespace-nowrap">{money(allocated)}</td>
+                          <td className="text-center"><span className="kf-closing-stamp" data-status={status}>{status}</span></td>
+                          <td className="text-right tabular-nums whitespace-nowrap">{money(received)}</td>
+                        </tr>;
+                      })}
+                  </tbody>
                 </table>
+              </div>
+              {closingNumbers.error && <p role="status" className="mt-2 text-xs text-muted-foreground">ID Closing belum aktif; rincian tetap dapat dibuka.</p>}
+              <div className="kf-setoran-history-pager">
+                <span>{finalClosings.length ? currentClosingPage*15+1 : 0}–{Math.min((currentClosingPage+1)*15,finalClosings.length)} dari {finalClosings.length} Closing</span>
+                <div className="flex items-center gap-2">
+                  <Button type="button" variant="outline" size="sm" aria-label="Halaman sebelumnya" disabled={currentClosingPage===0||sessions.loading} onClick={()=>setClosingPage(currentClosingPage-1)}><ChevronLeft size={16}/></Button>
+                  <span>{currentClosingPage+1} / {lastClosingPage+1}</span>
+                  <Button type="button" variant="outline" size="sm" aria-label="Halaman berikutnya" disabled={currentClosingPage>=lastClosingPage||sessions.loading} onClick={()=>setClosingPage(currentClosingPage+1)}><ChevronRight size={16}/></Button>
+                </div>
               </div>
               <AlertDialog open={Boolean(closingDetailSession)} onOpenChange={open=>{if(!open)setClosingDetailSessionId(null);}}>
                 <AlertDialogContent className="kf-closing-history-dialog w-[calc(100vw-2rem)] max-w-[790px] max-h-[90dvh] overflow-y-auto">
-                  <div className="kf-closing-history-heading">
-                    <span className="kf-closing-history-heading-icon"><Layers size={25} aria-hidden="true"/></span>
-                    <div>
-                      <AlertDialogTitle>Rincian Closing · {closingDetailSession?.operational_date??'—'}</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Arsip FINAL berdasarkan snapshot sesi dan catatan pembayaran. Hanya untuk pemeriksaan.
-                      </AlertDialogDescription>
-                    </div>
-                  </div>
+                  <AlertDialogTitle className="sr-only">Detail Closing</AlertDialogTitle>
+                  <AlertDialogDescription className="sr-only">Rincian kas, komisi, alokasi dan penerimaan Owner.</AlertDialogDescription>
+                  <HeaderDetail title="Detail Closing" nomor={closingDetailSession ? closingNumber(closingDetailSession.id) ?? closingDetailSession.id : '—'} onClose={()=>setClosingDetailSessionId(null)} panorama/>
                   {closingDetailSession && <div className="kf-closing-history-detail">
                     <div className="kf-closing-history-detail-status">
-                      <span className="kf-closing-history-final"><BadgeCheck size={17} aria-hidden="true"/>{closingDetailAutomatic?'FINAL · SISTEM':'FINAL'}</span>
+                      <span className="kf-closing-stamp" data-status={closingApproval(closingDetailSession.id,closingAllocation(closingDetailSnapshot))}>{closingApproval(closingDetailSession.id,closingAllocation(closingDetailSnapshot))}</span>
                       <strong><CalendarDays size={17} aria-hidden="true"/>{closingDetailSession.closed_at
                         ? new Date(closingDetailSession.closed_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'medium',timeStyle:'short'})+' WIB'
                         : 'Waktu FINAL tidak tersedia'}</strong>
                     </div>
-                    <dl className="kf-closing-history-ledger">
+                    <BagianDetail title="Informasi Closing" icon={Layers}><div className="flex flex-wrap gap-x-6 gap-y-2 text-sm"><span>Hari/Tanggal: <strong>{closingDate(closingDetailSession.operational_date)}</strong></span><span>Admin: <strong>{nama(closingDetailSession.opened_by)}</strong></span></div></BagianDetail>
+                    <BagianDetail title="Rincian Keuangan" icon={Wallet}><dl className="kf-closing-history-ledger">
                       {([
+                        ['Omzet Kotor',closingDetailAmount('total_gross'),Coins],
+                        ['Uang Tunai',closingDetailAmount('cash'),Banknote],
+                        ['Pengeluaran Cash Nonkomisi',closingDetailAmount('cash_expenses_noncommission'),ArrowUpRight],
                         ['Cash Diharapkan',closingDetailAmount('expected_cash'),Coins],
                         ['Komisi Resmi',closingDetailCommission?.official===null||!closingDetailCommission?'Belum terverifikasi':rupiah(closingDetailCommission.official),Percent],
                         ['Komisi Dibayar Cash (Tercatat)',closingDetailCommission?.cashPaid===null||!closingDetailCommission?'Belum terverifikasi':rupiah(closingDetailCommission.cashPaid),Wallet],
@@ -1428,7 +1419,7 @@ function HalamanKeuangan() {
                         <span className="kf-closing-history-row-icon"><RowIcon size={19} aria-hidden="true"/></span>
                         <dt>{label}</dt><dd className="tabular-nums">{value}</dd>
                       </div>)}
-                    </dl>
+                    </dl></BagianDetail>
                     {(closingDetailCarry.incoming || closingDetailCarry.outgoing) && (
                       <section className="kf-closing-carry-lineage" aria-label="Jejak saldo antar sesi">
                         <h3>Jejak Saldo Antar Sesi</h3>
@@ -1458,7 +1449,7 @@ function HalamanKeuangan() {
                       {isOwner && !deposits.loading && !deposits.error &&
                         deposits.rows.some(row => row.session_id === closingDetailSession.id && row.status === 'MENUNGGU_KONFIRMASI_OWNER') && (
                         <div className="kf-closing-detail-pending">
-                          <p>Setoran dari sesi ini masih menunggu keputusan Owner. Closing FINAL tidak memerlukan persetujuan ulang.</p>
+                          <p>Setoran dari sesi ini masih menunggu keputusan Owner. Konfirmasi hanya dilakukan setelah setoran benar-benar diterima.</p>
                           <Button type="button" className="kf-closing-pending-review"
                             onClick={() => {
                               const pending = deposits.rows.find(row => row.session_id === closingDetailSession.id && row.status === 'MENUNGGU_KONFIRMASI_OWNER');
