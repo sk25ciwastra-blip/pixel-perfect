@@ -74,22 +74,22 @@ export function recordedSeasonCode(input: {mode: unknown; start: unknown; record
 }
 export function receiptSeasonCode(s: Record<string,unknown>) {
   const read = (raw: unknown) => raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string,unknown> : {};
-  const current = read(s.current_payment);
-  const history = Array.isArray(s.payment_history) ? s.payment_history.map(read) : [];
+  const current = read(s['current_payment']);
+  const history = Array.isArray(s['payment_history']) ? s['payment_history'].map(read) : [];
   // First original payment, including DP, not a later settlement or reprint time.
-  const timestamps = [...history,current].filter(p=>!p.charge_kind).map(p=>p.created_at).concat(s.verified_transaction_created_at)
+  const timestamps = [...history,current].filter(p=>!p['charge_kind']).map(p=>p['created_at']).concat(s['verified_transaction_created_at'])
     .filter((v):v is string=>typeof v==='string'&&Number.isFinite(Date.parse(v))).sort((a,b)=>Date.parse(a)-Date.parse(b));
-  const amount = s.total_bill;
-  const charges = [s.extra_guest_charge??0,s.room_transfer_charge??0,s.extend_charge??0,s.overtime_charge??0];
+  const amount = s['total_bill'];
+  const charges = [s['extra_guest_charge']??0,s['room_transfer_charge']??0,s['extend_charge']??0,s['overtime_charge']??0];
   const basePrice = typeof amount==='number' && charges.every(v=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0)
     ? amount-(charges as number[]).reduce((a,b)=>a+b,0) : undefined;
-  const actions=Array.isArray(s.verified_stay_actions)?s.verified_stay_actions.map(read):[read(s.verified_charge_details)];
-  const extend=actions.find(a=>a.kind==='extend');
+  const actions=Array.isArray(s['verified_stay_actions'])?s['verified_stay_actions'].map(read):[read(s['verified_charge_details'])];
+  const extend=actions.find(a=>a['kind']==='extend');
   if(extend) {
-    const move=actions.find(a=>a.kind==='room_transfer');
-    return recordedSeasonCode({mode:s.day_mode??s.season,start:extend.deadline_before,recordedAt:current.created_at,
-      packageName:extend.extend_package,roomType:move?.target_type??read(s.room).type,basePrice:extend.event_amount});
+    const move=actions.find(a=>a['kind']==='room_transfer');
+    return recordedSeasonCode({mode:s['day_mode']??s['season'],start:extend['deadline_before'],recordedAt:current['created_at'],
+      packageName:extend['extend_package'],roomType:move?.['target_type']??read(s['room'])['type'],basePrice:extend['event_amount']});
   }
-  return recordedSeasonCode({mode:s.day_mode??s.season,start:s.transaction_type==='BOOKING'?s.scheduled_check_in:s.actual_check_in,
-    recordedAt:timestamps[0],packageName:s.package,roomType:read(s.room).type,basePrice});
+  return recordedSeasonCode({mode:s['day_mode']??s['season'],start:s['transaction_type']==='BOOKING'?s['scheduled_check_in']:s['actual_check_in'],
+    recordedAt:timestamps[0],packageName:s['package'],roomType:read(s['room'])['type'],basePrice});
 }
