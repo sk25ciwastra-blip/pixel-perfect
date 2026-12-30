@@ -1,0 +1,30 @@
+name: B25 Closing History PostgreSQL Release Gate
+on:
+  pull_request:
+    paths:
+      - 'supabase/pending/20261231_finance_closing_*.sql'
+      - 'scripts/finance-closing-history-disposable.test.py'
+      - '.github/workflows/b25-finance-closing-history-pg.yml'
+  workflow_dispatch:
+jobs:
+  disposable:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable-local-only
+          POSTGRES_DB: closing_history_test
+        ports:
+          - 55439:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run exact pending migrations against disposable local fixtures
+        run: python3 scripts/finance-closing-history-disposable.test.py
