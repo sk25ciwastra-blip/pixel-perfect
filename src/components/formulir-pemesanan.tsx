@@ -1,4 +1,4 @@
-import { yearEndRoomPrice, isNewYearPricing } from '@/lib/year-end-pricing';
+import { yearEndRoomPrice, quotedSeason, NEW_YEAR_SEASON } from '@/lib/year-end-pricing';
 import { PremiumDateTime } from '@/components/premium-date-time';
 import { PremiumSelect } from '@/components/premium-select';
 import { usePremiumConfirmation } from '@/components/premium-confirmation';
@@ -901,9 +901,9 @@ export function FormulirPemesanan({
         {!savedNumber ? <div className="ci-header">
           <div className="ci-header-top">
             <p>{isOffer || isDirect ? 'OPERASIONAL / PERMINTAAN RESERVASI' : 'OPERASIONAL / TRANSAKSI BARU'}</p>
-            {mode === 'check_in' && dayModeReady && <span className="ci-header-season" data-season={dayMode}
+            {mode === 'check_in' && dayModeReady && !offer && <span className="ci-header-season" data-season={dayMode}
               role="status" aria-label="Season berdasarkan tanggal check-in">
-              {isNewYearPricing(scheduled ? quoteCheckInWib(scheduledDate, scheduledTime) : clockMs) ? 'TARIF TAHUN BARU' : dayMode.toUpperCase()}
+              {quotedSeason(scheduled ? quoteCheckInWib(scheduledDate, scheduledTime) : clockMs, selectedPackage?.name, dayMode) ?? dayMode.toUpperCase()}
             </span>}
           </div>
           <div className="ci-header-title"><h2>{isOffer || isDirect ? 'Buat Reservasi' : mode === 'booking' ? 'Reservasi' : 'Check-in Langsung'}</h2><span className="ci-header-id">{isOffer ? 'Belum mengunci kamar' : 'ID otomatis setelah disimpan'}</span></div>
@@ -1004,7 +1004,7 @@ export function FormulirPemesanan({
                 </div></Bidang>}
                 <Bidang label="Harga Kamar"><div className={readClass} aria-readonly="true">
                   {selectedPrice>0&&!selectedRoomUnavailable&&!selectedPackageUnavailable?rupiah(selectedPrice):'—'}
-                  {!offer && isNewYearPricing(scheduled ? quoteCheckInWib(scheduledDate, scheduledTime) : clockMs) && <span className="ml-2 text-xs font-medium">Tarif Tahun Baru</span>}
+                  {!offer && quotedSeason(scheduled ? quoteCheckInWib(scheduledDate, scheduledTime) : clockMs, selectedPackage?.name, dayMode) === NEW_YEAR_SEASON && <span className="ml-2 text-xs font-medium">{NEW_YEAR_SEASON}</span>}
                 </div></Bidang>
                 {(mode==='check_in'||isDirect)&&<Bidang label="Tamu Tambahan">
                   <div className="ci-extra-guest-input">

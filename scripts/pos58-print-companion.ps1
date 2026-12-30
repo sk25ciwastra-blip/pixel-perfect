@@ -261,7 +261,7 @@ function Assert-OfficialPreview($data, [switch]$Physical) {
             } elseif ($name -ceq 'guest_count') {
                 if (($details.guest_count -isnot [int] -and $details.guest_count -isnot [long]) -or $details.guest_count -lt 1 -or $details.guest_count -gt 1000) { throw 'Jumlah tamu struk tidak valid.' }
             } elseif ($name -ceq 'day_mode') {
-                if ($details.day_mode -isnot [string] -or $details.day_mode -cnotin @('weekday','weekend')) { throw 'Season struk tidak valid.' }
+                if ($details.day_mode -isnot [string] -or $details.day_mode -cnotin @('weekday','weekend','new_year')) { throw 'Season struk tidak valid.' }
             } else { throw 'Kolom informasi struk tidak dikenal.' }
         }
     }
@@ -722,7 +722,7 @@ function Get-LegacyMasterReceiptLines($data) {
     if(-not $walkInRoom){$lines+=Master-Row 'No. Kamar' $(if($charge -ceq 'room_transfer' -and $event){$event.target_room}else{$data.room})}
     if(-not $charge){
         $lines+=Master-Row 'Paket' (Master-Package $data.package_name)
-        $lines+=Master-Row 'Season' $(if($display.day_mode -ceq 'weekday'){'Weekday'}elseif($display.day_mode -ceq 'weekend'){'Weekend'}else{'Tidak tercatat'})
+        $lines+=Master-Row 'Season' $(if($display.day_mode -ceq 'weekday'){'Weekday'}elseif($display.day_mode -ceq 'weekend'){'Weekend'}elseif($display.day_mode -ceq 'new_year'){'New Year Edition'}else{'Tidak tercatat'})
         $lines+=Master-Row 'Jumlah Tamu' $(if($display.guest_count -gt 0){([string]$display.guest_count+' Orang')}else{'Tidak tercatat'})
     }elseif($charge -ceq 'extra_guest'){
         $lines+=Master-Row 'Tamu sebelumnya' $(if($event){([string]$event.previous_guest_count+' Orang')}else{'Tidak tercatat'})
@@ -864,7 +864,7 @@ function Get-MasterReceiptLines($data) {
         $lines+=Master-Row 'Kamar' ((Master-Display $data.room_type)+' '+[char]0x00B7+' '+(Master-Display $data.room))
     }else{$lines+=Master-Row 'Paket' (Master-Package $data.package_name)}
     if((-not $move -and -not $guest) -or $extend){
-        $lines+=Master-Row 'Season' $(if($display.day_mode -ceq 'weekday'){'Weekday'}elseif($display.day_mode -ceq 'weekend'){'Weekend'}else{'Tidak tercatat'})
+        $lines+=Master-Row 'Season' $(if($display.day_mode -ceq 'weekday'){'Weekday'}elseif($display.day_mode -ceq 'weekend'){'Weekend'}elseif($display.day_mode -ceq 'new_year'){'New Year Edition'}else{'Tidak tercatat'})
         if(-not $guest){$lines+=Master-Row 'Jumlah Tamu' $(if($display.guest_count -gt 0){([string]$display.guest_count+' Orang')}else{'Tidak tercatat'})}
     }
     $lines+=Master-Row 'Served by' (Master-Display $display.served_by_name)

@@ -181,7 +181,7 @@ function signPos58Official(input: unknown, terminalId: string, privateKeyPem: st
   }
   const count = z.number().int().min(1).max(1000).safeParse(receipt.guest_count);
   if(count.success) displayDetails['guest_count']=count.data;
-  if(receipt.day_mode==='weekday'||receipt.day_mode==='weekend') displayDetails['day_mode']=receipt.day_mode;
+  if(receipt.day_mode==='weekday'||receipt.day_mode==='weekend'||receipt.day_mode==='new_year') displayDetails['day_mode']=receipt.day_mode;
   const payload = {
     schema: mode === 'preview' ? 'pos58-official-preview-v1' : 'pos58-official-print-v1',
     ...(layout === 'compact_charge' ? { layout } : {}),

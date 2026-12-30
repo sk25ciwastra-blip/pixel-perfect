@@ -78,6 +78,11 @@ foreach($key in $cases.Keys){
     }finally{$bmp.Dispose()}
     $idx++
 }
+$ny=Fixture WALK_IN 150000 150000 Cash
+$ny.display_details.day_mode='new_year'
+$nyLines=@(Get-MasterReceiptLines $ny)
+if($nyLines -cnotcontains (Master-Row 'Season' 'New Year Edition')){throw 'New Year Edition missing from official mapper'}
+[Pos58GdiDemo]::RenderMasterPhysicalLayoutImage($logo,(Join-Path $out '14-NEW-YEAR-EDITION.png'),[string[]]$nyLines,'')
 $copy=Join-Path $out 'COPY-WALK-IN.png'
 [Pos58GdiDemo]::RenderMasterPhysicalLayoutImage($logo,$copy,[string[]]@(Get-MasterReceiptLines $cases['01-WALK-IN']),'SALINAN 1')
 $a=Fixture BOOKING 100000 100000 Cash;$a.current_payment.amount=50000

@@ -1,5 +1,5 @@
 import { rpc } from "@/lib/data-live";
-import { recordedOvertimeBreakdown } from "./year-end-pricing";
+import { recordedOvertimeBreakdown, receiptSeasonCode, seasonLabel } from "./year-end-pricing";
 import { featureFlags } from "@/lib/feature-flags";
 import { supabase } from "@/integrations/supabase/client";
 import thermalLogo from "../assets/receipt-thermal-logo-monochrome.png?inline";
@@ -346,8 +346,8 @@ export function masterReceiptHtml(data:ReceiptPrintData,compact?:CompactExtraGue
   const eventTotal=same?compact.chargeTotal:null;
   if(!charge){
     const eg=Number(s.extra_guest_charge??0),rt=Number(s.room_transfer_charge??0),et=Number(s.extend_charge??0),ot=Number(s.overtime_charge??0);
-    const season=String(s.day_mode??s.season??'').toLowerCase();
-    info+=pair('Paket',display(s.package).replace(/^Paket\s+/i,''))+pair('Season',season==='weekday'?'Weekday':season==='weekend'?'Weekend':'-')+pair('Jumlah Tamu',Number.isSafeInteger(s.guest_count)&&s.guest_count>0?s.guest_count+' Orang':'-');
+    const season=seasonLabel(receiptSeasonCode(s));
+    info+=pair('Paket',display(s.package).replace(/^Paket\s+/i,''))+pair('Season',season??'-')+pair('Jumlah Tamu',Number.isSafeInteger(s.guest_count)&&s.guest_count>0?s.guest_count+' Orang':'-');
     details=cost('Harga Kamar',bill-eg-rt-et-ot)+cost('Tamu Tambahan',eg,true);
     for(const [k,v] of [['Pindah Kamar',rt],['Extend',et],['Overtime',ot]] as const)if(v)details+=cost(k,v);
     details+=cost('Total Tagihan',bill);

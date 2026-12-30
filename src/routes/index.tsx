@@ -1,3 +1,4 @@
+import { isNewYearPricing, NEW_YEAR_SEASON } from '@/lib/year-end-pricing';
 import { Donat } from "@/components/dashboard-income-composition";
 import { MobileDashboardGreeting } from "@/components/adaptive-header";
 import { PremiumSelect } from '@/components/premium-select';
@@ -1094,8 +1095,8 @@ function Ringkasan() {
                 <article className="db-stay-activity panel-mewah" aria-label="Rincian aktivitas hari ini">
                   <header className="db-kpi-heading db-activity-heading">
                     <Activity aria-hidden="true" /><h2>Rincian Aktivitas Hari Ini</h2>
-                    <div className="db-season-line" role="status" data-season={seasonToday.isSuccess ? seasonToday.data : 'unknown'}>
-                      {seasonToday.isSuccess ? <span className="db-season-wordmark">WEEK<span>{seasonToday.data === 'weekend' ? 'END' : 'DAY'}</span></span> : <span className="db-season-unavailable">Season belum tersedia</span>}
+                    <div className="db-season-line" role="status" data-season={seasonToday.isSuccess ? (isNewYearPricing(hariAktivitas.key+'T00:00:00+07:00')?'new_year':seasonToday.data) : 'unknown'}>
+                      {seasonToday.isSuccess ? (isNewYearPricing(hariAktivitas.key+'T00:00:00+07:00') ? <span className="db-season-wordmark">{NEW_YEAR_SEASON}</span> : <span className="db-season-wordmark">WEEK<span>{seasonToday.data === 'weekend' ? 'END' : 'DAY'}</span></span>) : <span className="db-season-unavailable">Season belum tersedia</span>}
                     </div>
                   </header>
                   <div className="db-activity-main db-transactions-main">

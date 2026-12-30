@@ -1,3 +1,4 @@
+import { receiptSeasonCode } from './year-end-pricing';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { z } from 'zod';
@@ -12,13 +13,13 @@ export async function withVerifiedPos58Season(bound: Record<string, unknown>, cl
   const raw=bound['receipt_snapshot'];
   if (!raw || typeof raw!=='object' || Array.isArray(raw)) return bound;
   const s=raw as Record<string,unknown>;
-  if (s['day_mode']==='weekday'||s['day_mode']==='weekend') return bound;
+  const frozenSeason=s['day_mode']==='weekday'||s['day_mode']==='weekend';
   try {
     const paymentId=bound['payment_id'];
     if(typeof paymentId!=='string')return bound;
     const p=await client.from('payments').select('transaction_id').eq('id',paymentId).maybeSingle();
     if(p.error||!p.data?.transaction_id)return bound;
-    const t=await client.from('transactions').select('transaction_number,day_mode,scheduled_check_in,started_at').eq('id',p.data.transaction_id).maybeSingle();
+    const t=await client.from('transactions').select('transaction_number,day_mode,scheduled_check_in,started_at,created_at').eq('id',p.data.transaction_id).maybeSingle();
     if(t.error||!t.data||t.data.transaction_number!==bound['transaction_number'])return bound;
     const season=t.data.day_mode;
     if(season!=='weekday'&&season!=='weekend')return bound;
@@ -26,12 +27,22 @@ export async function withVerifiedPos58Season(bound: Record<string, unknown>, cl
     const original=booked?s['scheduled_check_in']:s['actual_check_in'];
     const current=booked?t.data.scheduled_check_in:t.data.started_at;
     if(typeof original!=='string'||!current||!Number.isFinite(Date.parse(original))||Date.parse(original)!==Date.parse(current))return bound;
-    return {...bound,receipt_snapshot:{...s,day_mode:season}};
+    return {...bound,receipt_snapshot:{...s,day_mode:frozenSeason?s['day_mode']:season,...(t.data.created_at?{verified_transaction_created_at:t.data.created_at}:{})}};
   } catch { return bound; } // Denied/unavailable enrichment must not consume another print request.
 }
 
 // The RPC authorizes the payment/actor/terminal first. Only a verified charge
 // may use the server-only client for its exact operational event.
+// Send the added enum only to an explicitly upgraded terminal. No changes to
+// request schemas, pairing, signature, idempotency or legacy terminals.
+function seasonForTerminal(bound: Record<string,unknown>, terminal: string) {
+  const allowed=(process.env['POS58_NEW_YEAR_SEASON_TERMINALS']??'').split(',').map(x=>x.trim());
+  const snapshot=bound['receipt_snapshot'];
+  if(allowed.includes(terminal)&&snapshot&&typeof snapshot==='object'&&!Array.isArray(snapshot)&&receiptSeasonCode(snapshot as Record<string,unknown>)==='new_year') {
+    return {...bound,receipt_snapshot:{...snapshot,day_mode:'new_year'}};
+  }
+  return bound;
+}
 async function completePos58Receipt(bound: Record<string, unknown>, client: SupabaseClient<Database>) {
   const prepared=await withVerifiedPos58Season(bound,client);
   const raw=prepared['receipt_snapshot'];
@@ -179,7 +190,7 @@ export const downloadPos58OfficialPreview = createServerFn({ method: 'POST' })
       throw new Error('Binding pembayaran atau operator tidak cocok.');
     }
     const { signPos58OfficialPreview } = await import('./pos58-official-package.server');
-    return { contents: signPos58OfficialPreview(await attachVerifiedGroup(await completePos58Receipt(bound,context.supabase),group), terminal, key, Date.now(), data.layout) };
+    return { contents: signPos58OfficialPreview(seasonForTerminal(await attachVerifiedGroup(await completePos58Receipt(bound,context.supabase),group),terminal), terminal, key, Date.now(), data.layout) };
   });
 
 
@@ -226,5 +237,5 @@ export const downloadPos58OfficialPhysical = createServerFn({ method: 'POST' })
     if (bound['payment_id'] !== data.paymentId.toLowerCase() || bound['actor_id'] !== context.userId) {
       throw new Error('Pembayaran atau identitas operator tidak sesuai.');
     }
-    return { contents: signPos58OfficialPhysical(await attachVerifiedGroup(await completePos58Receipt(bound,context.supabase),group), terminal, signingKey, Date.now(), data.layout) };
+    return { contents: signPos58OfficialPhysical(seasonForTerminal(await attachVerifiedGroup(await completePos58Receipt(bound,context.supabase),group),terminal), terminal, signingKey, Date.now(), data.layout) };
   });

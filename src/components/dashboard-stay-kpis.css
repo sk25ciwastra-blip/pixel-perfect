@@ -412,3 +412,5 @@
   .db-stay-kpis .db-activity-heading h2 { font-size:11px; }
 }
 @media(prefers-reduced-motion:reduce) { .db-kpi-tiles > button { transition:none!important; } .db-kpi-tiles > button:not(:disabled):active { transform:none; } }
+
+.db-season-line[data-season=new_year] .db-season-wordmark { font-size:clamp(9px,1vw,12px); letter-spacing:0; white-space:normal; text-align:right; color:#f7df9e; }
