@@ -3,8 +3,8 @@ export const NY_START = Date.parse('2026-12-31T00:00:00+07:00');
 export const NY_END = Date.parse('2027-01-02T00:00:00+07:00');
 const rates: Record<number, readonly [number, number, number]> = {
   120: [100000, 110000, 120000],
-  240: [120000, 130000, 140000],
-  360: [140000, 150000, 160000],
+  240: [140000, 150000, 160000],
+  360: [180000, 190000, 200000],
   720: [340000, 350000, 360000],
   1440: [440000, 450000, 460000],
   600: [290000, 300000, 310000],
@@ -70,7 +70,9 @@ export function recordedSeasonCode(input: {mode: unknown; start: unknown; record
   const duration = newYearPackageDuration(input.packageName);
   const group = roomPricingGroup(input.roomType);
   const expected = yearEndRoomPrice(duration, group, start, -1);
-  return Number.isSafeInteger(input.basePrice) && expected > 0 && input.basePrice === expected ? 'new_year' : fallback;
+  const legacyIndex = group === 'standard' ? 0 : group === 'superior' ? 1 : group === 'deluxe' ? 2 : -1;
+  const legacy = duration === 240 ? [120000,130000,140000][legacyIndex] : duration === 360 ? [140000,150000,160000][legacyIndex] : undefined;
+  return Number.isSafeInteger(input.basePrice) && expected > 0 && (input.basePrice === expected || input.basePrice === legacy) ? 'new_year' : fallback;
 }
 export function receiptSeasonCode(s: Record<string,unknown>) {
   const read = (raw: unknown) => raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string,unknown> : {};
