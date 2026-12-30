@@ -153,3 +153,30 @@ DO $legacy$
 BEGIN
  IF (SELECT count(*) FROM transactions WHERE transaction_number IN ('FIXTURE-OLD-P4','FIXTURE-OLD-P6') AND status='check_in' AND ends_at='2027-01-01 02:00+07' AND price_snapshot=CASE WHEN transaction_number='FIXTURE-OLD-P4' THEN 120000 ELSE 140000 END)<>2 THEN RAISE EXCEPTION 'Existing P4/P6 booking compatibility failed'; END IF;
 END $legacy$;
+
+-- Execute the exact new Extend predicates from all four audited RPC bodies.
+DO $extend_windows$
+DECLARE r record; guard text; d date; m integer; duration integer; s timestamptz; denied boolean; expected boolean;
+BEGIN
+ FOR r IN SELECT * FROM (VALUES
+ ('public.quote_stay_time_action(uuid,text,uuid)','priced','stay.ends_at'),
+ ('public.resolve_stay_time_action(uuid,text,uuid,numeric,jsonb,uuid,uuid)','package_record','stay.ends_at'),
+ ('stay_actions_private.extend_stay(uuid,text,uuid,numeric,jsonb,uuid,uuid)','package_record','stay.ends_at'),
+ ('stay_actions_private.quote(uuid,uuid,uuid,integer)','p','t.ends_at')
+ ) AS v(signature,pkg,starts) LOOP
+ SELECT split_part(split_part(prosrc,'IF '||r.starts||' >= timestamptz ''2026-12-31 00:00:00+07''',2),' THEN RAISE EXCEPTION ''Extend di luar jam paket New Year Edition''',1) INTO guard FROM pg_proc WHERE oid=to_regprocedure(r.signature);
+ IF guard IS NULL OR guard='' THEN RAISE EXCEPTION 'Extend window guard missing: %',r.signature; END IF;
+ guard:=r.starts||' >= timestamptz ''2026-12-31 00:00:00+07'''||guard;
+ guard:=replace(replace(guard,r.pkg||'.duration_minutes','$1'),r.starts,'$2');
+ FOREACH duration IN ARRAY ARRAY[120,240,360] LOOP
+ FOR d IN SELECT generate_series(date '2026-12-30',date '2027-01-02',interval '1 day')::date LOOP
+ FOREACH m IN ARRAY ARRAY[0,239,240,299,300,1140,1141,1260,1261,1439] LOOP
+ s:=(d::timestamp+m*interval '1 minute') AT TIME ZONE 'Asia/Jakarta';
+ expected:=d BETWEEN date '2026-12-31' AND date '2027-01-01' AND ((duration=240 AND m NOT BETWEEN 240 AND 1260) OR (duration=360 AND m NOT BETWEEN 300 AND 1140));
+ EXECUTE 'SELECT '||guard INTO denied USING duration,s;
+ IF denied IS DISTINCT FROM expected THEN RAISE EXCEPTION 'Extend window mismatch: %, %, %',r.signature,duration,s; END IF;
+ END LOOP;
+ END LOOP;
+ END LOOP;
+ END LOOP;
+END $extend_windows$;
