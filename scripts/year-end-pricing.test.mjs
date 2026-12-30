@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isNewYearPricing, yearEndRoomPrice, yearEndOvertimeHourlyRate, recordedOvertimeBreakdown } from '../src/lib/year-end-pricing.ts';
+import { isNewYearPricing, yearEndRoomPrice, yearEndOvertimeHourlyRate, recordedOvertimeBreakdown, quotedSeason, recordedSeasonCode, seasonLabel, receiptSeasonCode } from '../src/lib/year-end-pricing.ts';
 const rates = [[120,100000,110000,120000],[240,120000,130000,140000],[360,140000,150000,160000],[720,340000,350000,360000],[1440,440000,450000,460000],[600,290000,300000,310000],[450,270000,280000,290000],[1380,380000,390000,400000]];
 const groups = ['standard','superior','deluxe'];
 test('WIB boundaries (inclusive start; exclusive end)',()=>{
@@ -29,4 +29,26 @@ test('overtime rate frozen at grace expiry and recorded amounts not repriced',()
   assert.deepEqual(recordedOvertimeBreakdown(140000,2),{hours:2,hourlyRate:70000});
   assert.deepEqual(recordedOvertimeBreakdown(100000,2),{hours:2,hourlyRate:50000});
   assert.equal(recordedOvertimeBreakdown(350000,undefined),null);
+});
+
+test('display season is scoped to paid tariff, not print date or current season',()=>{
+  const b={mode:'weekend',start:'2027-01-01T08:30:00+07:00',recordedAt:'2026-12-30T23:00:00+07:00',packageName:'Paket Pagi',roomType:'Superior B',basePrice:280000};
+  assert.equal(seasonLabel(recordedSeasonCode(b)),'New Year Edition');
+  assert.equal(recordedSeasonCode({...b,recordedAt:'2026-12-29T10:00:00+07:00',basePrice:135000}),'weekend');
+  assert.equal(recordedSeasonCode({...b,recordedAt:'2026-12-29T10:00:00+07:00'}),'weekend');
+  assert.equal(recordedSeasonCode({...b,basePrice:135000}),'weekend');
+  assert.equal(recordedSeasonCode({...b,recordedAt:null}),'weekend');
+  assert.equal(recordedSeasonCode({...b,packageName:'Paket Mingguan'}),'weekend');
+  assert.equal(recordedSeasonCode({...b,start:'2027-01-02T00:00:00+07:00'}),'weekend');
+  assert.equal(recordedSeasonCode({...b,start:'2026-12-31T08:30:00+07:00',recordedAt:'2026-12-29T10:00:00+07:00'}),'new_year');
+  assert.equal(quotedSeason('2027-01-01T23:59:59+07:00','Paket 24 Jam','weekend'),'New Year Edition');
+  assert.equal(quotedSeason('2027-01-01T10:00:00+07:00','Paket Mingguan','weekend'),'Weekend');
+});
+test('receipt uses earliest original payment, base price and original booking date',()=>{
+ const s={day_mode:'weekend',transaction_type:'BOOKING',scheduled_check_in:'2027-01-01T08:30:00+07:00',package:'Paket Pagi',room:{type:'Superior A'},total_bill:330000,extra_guest_charge:50000,current_payment:{created_at:'2027-01-01T08:00:00+07:00'}};
+ assert.equal(receiptSeasonCode(s),'new_year');
+ assert.equal(receiptSeasonCode({...s,verified_transaction_created_at:'2026-12-29T10:00:00+07:00'}),'weekend');
+ assert.equal(receiptSeasonCode({...s,payment_history:[{created_at:'2026-12-29T10:00:00+07:00'}]}),'weekend');
+ assert.equal(receiptSeasonCode({...s,total_bill:185000}),'weekend');
+ assert.equal(receiptSeasonCode({...s,verified_charge_details:{kind:'extend',extend_package:'Paket 2 Jam',deadline_before:'2027-01-01T16:00:00+07:00',event_amount:110000}}),'new_year');
 });

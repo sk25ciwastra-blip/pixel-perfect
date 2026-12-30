@@ -1,4 +1,4 @@
-import { isNewYearPricing } from '@/lib/year-end-pricing';
+import { quotedSeason, recordedSeasonCode, seasonLabel } from '@/lib/year-end-pricing';
 import { rupiah } from '@/lib/data-contoh';
 import { normalizeWhatsAppNumber } from '@/lib/whatsapp';
 
@@ -30,6 +30,7 @@ export type BookingQuoteDraft = {
   minimumDp: number | null;
   dpMode: string | undefined;
   dpValue: number | undefined;
+  recordedAt?: string;
 };
 
 const dateWib = new Intl.DateTimeFormat('id-ID', {
@@ -62,6 +63,10 @@ export function validateBookingQuote(draft: BookingQuoteDraft) {
   return '';
 }
 
+export function bookingQuoteSeason(draft: BookingQuoteDraft) {
+  return draft.recordedAt ? seasonLabel(recordedSeasonCode({mode:draft.dayMode,start:draft.checkIn,recordedAt:draft.recordedAt,packageName:draft.packageName,roomType:draft.roomType,basePrice:draft.roomPrice})) : quotedSeason(draft.checkIn,draft.packageName,draft.dayMode);
+}
+
 export function formatBookingQuote(draft: BookingQuoteDraft, schedule: { scheduled_check_in: string; scheduled_check_out: string }) {
   const error = validateBookingQuote(draft);
   if (error) throw new Error(error);
@@ -90,7 +95,7 @@ export function formatBookingQuote(draft: BookingQuoteDraft, schedule: { schedul
     `Jumlah Tamu : ${draft.guestCount} Orang`,
     '',
     '*RINCIAN PEMBAYARAN*',
-    `Harga Kamar (${isNewYearPricing(draft.checkIn) && /^(2 Jam|4 Jam|6 Jam|12 Jam|24 Jam|Malam|Pagi|Harian)$/i.test(packageLabel) ? 'Tahun Baru' : draft.dayMode === 'weekday' ? 'Weekday' : 'Weekend'}) : ${rupiah(draft.roomPrice)}`,
+    `Harga Kamar (${bookingQuoteSeason(draft) ?? '-'}) : ${rupiah(draft.roomPrice)}`,
     `Biaya Tambahan : ${rupiah(draft.extraCharge)}`,
     `*Total Tagihan : ${rupiah(draft.total)}*`,
     '',

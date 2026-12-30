@@ -1,4 +1,4 @@
-import { recordedOvertimeBreakdown } from './year-end-pricing';
+import { recordedOvertimeBreakdown, recordedSeasonCode, seasonLabel } from './year-end-pricing';
 import { generateMasterSupplementPdf, masterDateFromIso } from './payment-proof-master-a5';
 import { confirmationStayDisplayTimes } from './payment-confirmation';
 import { paymentProofFilename } from './payment-confirmation-filename';
@@ -68,7 +68,7 @@ export async function downloadStayTimeMiniPdf(input: StayTimeMiniPdfInput) {
   const hours=breakdown?.hours??null;
   if(input.kind==='overtime'&&input.billedHours!==undefined&&!breakdown)throw Error('Jam Overtime tidak cocok dengan pembayaran tercatat.');
   const {logoPng,fontBytes}=await loadConfirmationPdfAssets();
-  const details:[string,string][]=input.kind==='extend'?[['Paket sebelumnya',document.package.name],['Paket tambahan',input.extendPackage??'-'],['Durasi tambahan',minutes===null?'-':Math.floor(minutes/60)+' Jam '+minutes%60+' Menit'],['Season',document.season??'-']]:[['Durasi keterlambatan',minutes===null?'-':minutes+' Menit'],['Toleransi','15 Menit'],['Overtime tertagih',hours===null?'-':hours+' Jam'],['Tarif per jam',breakdown?formatRupiah(breakdown.hourlyRate):'-']];
+  const details:[string,string][]=input.kind==='extend'?[['Paket sebelumnya',document.package.name],['Paket tambahan',input.extendPackage??'-'],['Durasi tambahan',minutes===null?'-':Math.floor(minutes/60)+' Jam '+minutes%60+' Menit'],['Season',seasonLabel(recordedSeasonCode({mode:document.season==='Weekday'?'weekday':document.season==='Weekend'?'weekend':null,start:previous,recordedAt:eventAt,packageName:input.extendPackage,roomType:document.room.type,basePrice:paymentTotal}))??'-']]:[['Durasi keterlambatan',minutes===null?'-':minutes+' Menit'],['Toleransi','15 Menit'],['Overtime tertagih',hours===null?'-':hours+' Jam'],['Tarif per jam',breakdown?formatRupiah(breakdown.hourlyRate):'-']];
   const bytes=await generateMasterSupplementPdf(document,{
     code:input.kind==='extend'?'ET':'OT',title:'BUKTI PEMBAYARAN '+input.kind.toUpperCase(),section:input.kind==='extend'?'Informasi Perpanjangan':'Informasi Overtime',
     details,times:[['Batas Check-out Sebelumnya',previousValid?masterDateFromIso(previous!):'-'],[input.kind==='extend'?'Batas Check-out Baru':'Waktu Pencatatan Overtime',input.kind==='extend'?masterDateFromIso(input.newDeadline):eventValid?masterDateFromIso(eventAt!):history[history.length-1]!.date]],

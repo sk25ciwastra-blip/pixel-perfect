@@ -45,7 +45,7 @@ export function offerWhatsApp(offer: OfferDetail) {
     name: offer.guest_name, phone: canonicalIndonesianWhatsApp(offer.phone) ?? offer.phone, roomNumber: offer.room_number,
     roomType: offer.room_type, packageName: offer.package_name, checkIn: offer.scheduled_check_in,
     guestCount: offer.guest_count, dayMode: offer.day_mode, roomPrice: offer.total, extraCharge: 0,
-    total: offer.total, minimumDp: offer.minimum_dp, dpMode: offer.minimum_dp_mode, dpValue: offer.minimum_dp_value,
+    total: offer.total, minimumDp: offer.minimum_dp, dpMode: offer.minimum_dp_mode, dpValue: offer.minimum_dp_value, recordedAt:offer.created_at,
   }, offer);
   return { ...quote, url: whatsAppDraftUrl(quote.phone, quote.message) };
 }

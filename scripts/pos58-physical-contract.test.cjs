@@ -15,6 +15,7 @@ function load(file, mocks = {}, globals = {}) {
   }).outputText;
   const context = { exports: {}, Buffer, require(name) {
     if (Object.hasOwn(mocks, name)) return mocks[name];
+    if(name==='./year-end-pricing')return load('src/lib/year-end-pricing.ts');
     if(name==='./receipt-payment-groups.functions')return {listReceiptPaymentGroups:async({data})=>data.paymentIds.map(id=>({anchor:id,paymentIds:[id]}))};
     if(name==='./receipt-payment-groups.server')return {resolvePaymentReceiptGroups:async(_client,ids)=>({groups:ids.map(id=>({anchor:id,paymentIds:[id]})),rows:[]})};
     return require(name);
@@ -569,6 +570,9 @@ test('signed receipt carries only validated frozen presentation data; old snapsh
   assert.deepEqual(packet.payload.display_details,{guest_name:'Fixture Guest',guest_phone:'081234567890',served_by_name:'Fixture Staff',guest_count:2,day_mode:'weekday'});
   assert(verify('RSA-SHA256',packet.raw,printKeys.publicKey,packet.signatureBytes));
   assert.equal(unpack(signature.signPos58OfficialPhysical(fixture,terminal,printPem,0)).payload.display_details,undefined);
+  const special=unpack(signature.signPos58OfficialPhysical({...fixture,receipt_snapshot:{...s,day_mode:'new_year'}},terminal,printPem,0));
+  assert.equal(special.payload.display_details.day_mode,'new_year');
+  assert(verify('RSA-SHA256',special.raw,printKeys.publicKey,special.signatureBytes));
   const invalid=unpack(signature.signPos58OfficialPhysical({...fixture,receipt_snapshot:{...s,guest:{name:'Bad\nName',phone:'<bad>'},guest_count:-1,day_mode:'other'}},terminal,printPem,0));
   assert.deepEqual(invalid.payload.display_details,{served_by_name:'Fixture Staff'});
 });

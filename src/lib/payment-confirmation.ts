@@ -1,3 +1,4 @@
+import { recordedSeasonCode, seasonLabel } from './year-end-pricing';
 import type { Database } from '@/integrations/supabase/types';
 import { batasCheckoutTransaksi } from './transaction-checkout-deadline';
 import { hitungRincianTransaksi, type DetailCharge, type DetailChargeKind } from './detail-transaksi-finance';
@@ -7,7 +8,7 @@ export type ConfirmationTransaction = Pick<Tables['transactions']['Row'],
   'id' | 'transaction_number' | 'status' | 'guest_id' | 'room_id' | 'package_id' |
   'price_snapshot' | 'base_price_snapshot' | 'extra_guest_charge' | 'extra_guest_count' |
   'extra_guest_unit_price' | 'guest_count' | 'scheduled_check_in' | 'scheduled_check_out' |
-  'started_at' | 'ends_at' | 'checked_out_at' | 'updated_at'> & { day_mode?: string | null };
+  'started_at' | 'ends_at' | 'checked_out_at' | 'updated_at'> & { day_mode?: string | null; created_at?: string | null };
 export type ConfirmationPayment = Pick<Tables['payments']['Row'],
   'id' | 'transaction_id' | 'amount' | 'created_at' | 'kind' | 'method'> & { charge_event_id?: string | null; servedBy?: string | null };
 export type ConfirmationRefund = Pick<Tables['finance_refunds']['Row'],
@@ -130,7 +131,7 @@ export function buildPaymentConfirmation(input: ConfirmationInput) {
     origin: t.scheduled_check_in ? 'BOOKING' as const : 'WALK_IN' as const,
     generatedAt: confirmationDate(input.generatedAt), business: { ...input.business },
     guest: { name: input.guest.full_name, phone: input.canReadGuestPhone ? input.guest.phone : null, address: input.canReadGuestPhone ? input.guest.address ?? '' : '' },
-    season: t.day_mode?.toLowerCase()==='weekday'?'Weekday':t.day_mode?.toLowerCase()==='weekend'?'Weekend':null,
+    season: seasonLabel(recordedSeasonCode({mode:t.day_mode?.toLowerCase(),start:t.scheduled_check_in??t.started_at,recordedAt:t.created_at,packageName:input.package.name,roomType:input.roomType.name,basePrice:base/100})),
     room: { number: input.room.room_number, type: input.roomType.name },
     package: { code: packageCodes[input.package.name] ?? '', name: input.package.name },
     guests: { total: t.guest_count, extra: t.extra_guest_count, unitPrice: unit / 100 },
