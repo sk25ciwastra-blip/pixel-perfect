@@ -33,7 +33,7 @@ async function call<T>(name:string,args?:Record<string,unknown>):Promise<T>{
 }
 function message(e:unknown){return e instanceof Error?e.message:'Tindakan belum dapat diselesaikan.';}
 
-export function FnbOrders({onClose,onOrderChanged,mode='orders',onNewOrder,onViewAll,initialFilter}:{onClose?:()=>void;onOrderChanged?:()=>void;mode?:'orders'|'dashboard'|'kitchen';onNewOrder?:()=>void;onViewAll?:(stage:FnbStage|null)=>void;initialFilter?:FnbStage|null}={}){
+export function FnbOrders({onClose,onOrderChanged,mode='orders',onNewOrder,onViewAll,initialFilter}:{onClose?:()=>void;onOrderChanged?:()=>void;mode?:'orders'|'dashboard'|'kitchen';onNewOrder?:()=>void;onViewAll?:(stage:FnbStage|null)=>void;initialFilter?:FnbStage|null|undefined}={}){
  const confirm=usePremiumConfirmation();
  const [ctx,setCtx]=useState<Context|null>(null);
  const [guestDetails,setGuestDetails]=useState<GuestStaffDetail[]>([]);
