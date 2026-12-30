@@ -27,6 +27,7 @@ import { Toaster } from "../components/ui/sonner";
 import { registerOfflineSafePwa } from "../lib/pwa";
 import { PremiumConfirmationProvider } from "@/components/premium-confirmation";
 import { OperationalNotificationProvider } from "../components/notifikasi-operasional";
+import { ModeTampilanProvider } from "../components/mode-tampilan";
 
 function NotFoundComponent() {
   return (
@@ -161,7 +162,7 @@ function RootComponent() {
   // opening animations or staff document effects, even with an existing staff session.
   return (
     <QueryClientProvider client={queryClient}>
-      {guestRoute ? <Outlet /> : <OperationalRoot />}
+      <ModeTampilanProvider>{guestRoute ? <Outlet /> : <OperationalRoot />}</ModeTampilanProvider>
     </QueryClientProvider>
   );
 }

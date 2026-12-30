@@ -47,6 +47,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { bacaTargetOmzet, KUNCI_TARGET_TAHAPAN, progresOmzetBonus, validasiTargetOmzet, zonaTargetOmzet, type TargetOmzetTahapan } from "@/lib/target-omzet";
 import { readSharedTurnover, saveSharedTurnover } from "@/lib/dashboard-turnover-shared";
 import panorama from "@/assets/panorama-kota-malam.png.asset.json";
+import panoramaPagi from "@/assets/panorama-kota-pagi.webp.asset.json";
+import { useModeTampilan } from "@/components/mode-tampilan";
 import { FormulirPemesanan } from "@/components/formulir-pemesanan";
 import { OfferQueue } from "@/components/reservation-offer-queue";
 import { canPreviewBookingQuote } from "@/lib/booking-quote";
@@ -994,6 +996,7 @@ function Ringkasan() {
     .formatToParts(new Date(sekarang))
     .map((bagian) => bagian.type === "month" ? bulanSingkat[Number(bagian.value) - 1] : bagian.value.replaceAll("/", " "))
     .join("");
+  const { mode: modeTampilan } = useModeTampilan();
   const cari = kataCari.trim().toLowerCase();
   const hasilTransaksi = cari ? transaksi.filter((t) => {
     const tamu = guests.rows.find((g) => g.id === t.guest_id);
@@ -1007,9 +1010,9 @@ function Ringkasan() {
       <div className="relative isolate">
         {/* Panorama kota malam selebar layar, menyatu ke latar */}
         <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[440px] overflow-hidden sm:h-[520px]" aria-hidden="true">
-          <img src={panorama.url} alt="" width={1672} height={941} className="h-full w-full object-cover object-center" />
+          <img data-testid="panorama-dashboard" src={modeTampilan === 'pagi' ? panoramaPagi.url : panorama.url} alt="" fetchPriority="high" width={1672} height={941} className="h-full w-full object-cover object-center" />
           <div className="db-panorama-text-overlay absolute inset-0" />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_55%_at_72%_62%,oklch(0.76_0.115_82/0.22),transparent_70%)] mix-blend-screen" />
+          <div className="db-panorama-halo absolute inset-0 mix-blend-screen" />
           <div className="absolute inset-0 bg-gradient-to-b from-background/30 via-transparent to-transparent" />
           <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-b from-transparent via-background/70 to-background" />
         </div>

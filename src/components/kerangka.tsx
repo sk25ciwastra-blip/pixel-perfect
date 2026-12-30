@@ -13,6 +13,8 @@ import { EmployeeAvatar } from "@/components/employee-avatar";
 import { supabase } from "@/integrations/supabase/client";
 import { LatarHeader } from "@/components/latar-header";
 import gedungSate from "@/assets/gedung-sate-malam.jpg";
+import gedungSatePagi from "@/assets/gedung-sate-pagi.webp.asset.json";
+import { useModeTampilan } from "@/components/mode-tampilan";
 import logoBaturaden from "@/assets/logo-baturaden-25.png.asset.json";
 import { konteksHeader } from "@/lib/konteks-header";
 import { PengumumanSidebar } from "@/components/pengumuman-sidebar";
@@ -125,6 +127,7 @@ export function Kerangka({
   penuh?: boolean;
 }) {
   const { peran, nama, posisi, posisiKode } = usePeran();
+  const { mode } = useModeTampilan();
   const [lainnya, setLainnya] = useState(false);
   const lokasi = useRouterState({ select: (r) => ({ path: r.location.pathname }) });
   const menu = semuaMenu.filter((m) => bolehAksesMenu(m.ke, peran, posisiKode));
@@ -139,7 +142,7 @@ export function Kerangka({
         className="fixed inset-y-0 left-0 z-30 hidden w-[228px] flex-col overflow-hidden border-r border-gold/15 text-foreground lg:flex"
         style={{ background: "var(--sidebar-mewah)" }}
       >
-        <img src={gedungSate} alt="" aria-hidden="true" width={768} height={1024} className="pointer-events-none absolute inset-x-0 bottom-0 h-80 w-full object-cover object-[50%_40%] opacity-55 [mask-image:linear-gradient(to_top,black_35%,transparent)]" />
+        <img src={mode === 'pagi' ? gedungSatePagi.url : gedungSate} alt="" aria-hidden="true" width={768} height={1024} className="pointer-events-none absolute inset-x-0 bottom-0 h-80 w-full object-cover object-[50%_40%] opacity-55 [mask-image:linear-gradient(to_top,black_35%,transparent)]" />
         <div className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-gold/40 via-gold/10 to-transparent" />
         <div className="b25-sidebar-brand relative px-5"><Logo /></div>
         <div className="relative mx-5 h-px bg-gradient-to-r from-transparent via-gold/35 to-transparent" />

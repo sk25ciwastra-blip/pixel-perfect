@@ -346,3 +346,7 @@
 ## Food & Beverage — tampilan Tim & Akses, 26 Desember 2026
 - [x] Panel warm white–emas berelief, teks/kolom lebih jelas, sisi konten mengikuti Kerangka tanpa pembatas lebar tambahan; hanya tampilan F&B.
 - [x] Browser sesi Owner: Ringkasan dan Daftar Menu terbuka, desktop 1280×1800 serta HP 393/320 tanpa luber; build OK. Tidak menyimpan katalog, mengubah Cloud atau Publish.
+
+## Mode Pagi dan Malam — 31 Desember 2026
+- [x] Tema manual seluruh halaman operasional, pemilih hanya di Pengaturan; login/QR publik tidak diubah. Dua gambar pagi ringan, header fitur memakai foto lama bernuansa biru; Mode Malam dan susunan logo HP tetap.
+- [x] Browser Owner desktop 1280×1800/HP 390×844: pilih Pagi/Malam, panorama termuat, reload mempertahankan pilihan, navigasi Kamar/Booking/Keuangan dan HP tanpa luber PASS; build OK. Angka operasional masih menunjukkan keadaan pemuatan pada tangkapan layar; validasi data tidak termasuk perubahan tema. Tidak menyimpan transaksi, mengubah Cloud atau Publish.
