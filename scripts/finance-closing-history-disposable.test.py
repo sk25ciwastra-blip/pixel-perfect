@@ -96,7 +96,7 @@ scalar(actor(A)+f"SELECT public.get_finance_session_summary('{S}')->'snapshot'->
 sql(actor(B)+f"SELECT public.get_finance_session_summary('{S}');", 'Akses sesi ditolak')
 sql(f"SELECT public.get_finance_session_summary('{S}');", 'Akses sesi ditolak')
 # Original payment amounts and recorded commission still intact.
-scalar(f"SELECT sum(commission_amount) FROM public.payments WHERE cash_session_id='{S}'",130550)
+scalar(f"SELECT sum(commission_amount) = 130550::numeric FROM public.payments WHERE cash_session_id='{S}'","t")
 # Rejected pending deposit can be resubmitted at corrected amount only.
 sql(f"UPDATE public.finance_deposits SET status='DITOLAK' WHERE session_id='{S}';")
 sql(actor(A)+f"SELECT public.create_finance_auto_deposit('{S}','88888888-8888-4888-8888-888888888888');")
