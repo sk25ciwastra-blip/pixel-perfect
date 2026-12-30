@@ -1,0 +1,17 @@
+# Revisi Keuangan 31 Desember 2026 — draft PR #574
+
+Owner approved layout and named Admin as receptionist (session opened_by). UI: Riwayat Closing, nine columns, 15 rows, stamp actual receipt decision, permanent ID pending migration, premium detail popup.
+
+## Live read-only preflight
+- 30 Dec: FINAL, gross 1,865,000; cash 1,075,000; QRIS 790,000; expenses 289,000; 15 payments 7%, raw 130,550, payable 130,000. One pending cash deposit/allocation 656,000. No existing retro/reconciliation or refunds. At 8% raw 149,200, floor 149,000; deposit 637,000. No accepted deposit.
+- 31 Dec: OPEN, one payment 110,000 at 7%, raw 7,700 (10% target 11,000). Re-run immediately before activation; live receipts can increase.
+- Owner approved 31 Dec and 1 Jan 10%, 2 Jan onward 8%, configurable (never hardcode rates).
+- Current deployed commission configs latest 7%; no data changed in this PR.
+
+## Activation blocks
+1. Runtime-test both pending migrations with disposable PostgreSQL; verify RLS, identifier sequence, immutable FINAL, duplicate activation, role denial, changed deposit/source and refunds. Apply migrations only through project-approved activation process and coordinate publication so corrected amount never displays stale snapshot.
+2. Correction RPC explicitly authenticated Owner. Audit original pending deposit/allocation and retain original FINAL snapshot. UI overlays correction; physical receipt remains pending. Test deposit rejection/re-request paths, owner approval and reports.
+3. Schedule 10% 2026-12-31 00:00 WIB (2026-12-30 17:00 UTC), 8% 2027-01-02 00:00 WIB (2027-01-01 17:00 UTC). Existing config has effective_from; UI now filters active date. However deployed payment trigger copies rates from transaction or charge snapshots, and refund allocates using transaction snapshot. Do not merely insert future configs or mutate payment/refund/FINAL records. Design/test ledger rate selection by operational_date plus effective config, including payment across midnight, DP/booking from before rate change, extend/overtime, combined method, refund with mixed rates, correction for payment(s) already made 31 Dec, and Owner-configured future changes. Preserve prior bookings/price snapshots.
+4. Run complete CI and actual controlled runtime verification (not live synthetic writes). Do not publish draft or spend Lovable credits on development.
+
+No production changes made. Approval from Owner for requested intent already given; remaining gate is technical readiness/activation.
