@@ -86,7 +86,7 @@ export function FnbOrders({onClose,onOrderChanged,mode='orders',onNewOrder,onVie
  const visibleOrders=onClose?displayedOrders:mode==='dashboard'?filteredToday:view==='payment'?waiting:view==='kitchen'?kitchen:view==='all'?displayedOrders.filter(o=>!filter||stageOf(o.status)===filter):history;
  const detailOrder=selectedOrder?orders.find(o=>o.id===selectedOrder):undefined;
  const officialNumber=(o:Order)=>o.status==='WAITING_PAYMENT'||o.status==='CANCELLED'?'Belum bernomor':numbers[o.id]??(numbers[o.id]===null?'ID belum tersedia':'Memuat ID…');
- const firstName=(name:string)=>{const first=name.trim().split(/\s+/)[0];return first?first[0].toLocaleUpperCase('id-ID')+first.slice(1).toLocaleLowerCase('id-ID'):'—';};
+ const firstName=(name:string)=>{const first=name.trim().split(/\s+/)[0];return first?first.charAt(0).toLocaleUpperCase('id-ID')+first.slice(1).toLocaleLowerCase('id-ID'):'—';};
  const orderSource=(o:Order)=>o.room_number==='UMUM'?'Umum':'Kamar '+(o.current_room??o.room_number);
  const methodLabel=(o:Order)=>o.payment_method??guestDetail(o.id)?.method??'—';
  // Numbers are assigned by the server at RECEIVED. Read the existing ticket/receipt snapshots only.
