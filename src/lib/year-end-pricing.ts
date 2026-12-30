@@ -95,3 +95,12 @@ export function receiptSeasonCode(s: Record<string,unknown>) {
   return recordedSeasonCode({mode:s['day_mode']??s['season'],start:s['transaction_type']==='BOOKING'?s['scheduled_check_in']:s['actual_check_in'],
     recordedAt:timestamps[0],packageName:s['package'],roomType:read(s['room'])['type'],basePrice});
 }
+
+/** Extend starts at the previous checkout deadline, not the current clock. */
+export function newYearExtendAllowed(minutes: number, deadline: string | null): boolean {
+  if (!deadline || !Number.isFinite(Date.parse(deadline))) return false;
+  if (!isNewYearPricing(deadline)) return true;
+  const wib = new Date(Date.parse(deadline) + 7 * 3600000);
+  const minute = wib.getUTCHours() * 60 + wib.getUTCMinutes();
+  return minutes === 240 ? minute >= 240 && minute <= 1260 : minutes === 360 ? minute >= 300 && minute <= 1140 : true;
+}
