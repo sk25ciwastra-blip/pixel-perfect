@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ImageOff, RefreshCw, Plus, Pencil, UtensilsCrossed } from 'lucide-react';
+import { ImageOff, Plus, Pencil, UtensilsCrossed } from 'lucide-react';
 import { rpc } from '@/lib/data-live';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -124,7 +124,7 @@ export function FnbCatalog({owner,stock}:{owner:boolean;stock:boolean}){
    void mutate(async()=>{await request('fnb_set_availability',{_id:item.id,_revision:item.revision,_status:item.status==='AVAILABLE'?'SOLD_OUT':'AVAILABLE'});},'Ketersediaan berhasil diperbarui.');
  }
  if(loading)return <p role="status" className="mt-3 text-sm">Memuat katalog...</p>;
- if(!catalog)return <div className="mt-3 space-y-3"><p role="alert" className="text-sm">{readError}</p><Button type="button" variant="outline" onClick={()=>void reload()}><RefreshCw className="size-4"/> Muat Ulang</Button></div>;
+ if(!catalog)return <div className="mt-3 space-y-3"><p role="alert" className="text-sm">{readError}</p><p className="text-xs">Akan mencoba kembali secara otomatis.</p></div>;
  const categoryName=(id:string)=>catalog.categories.find(c=>c.id===id)?.name??'Kategori';
  const visible=catalog.items.filter(i=>(!preview||i.status!=='INACTIVE')&&(!category||i.category_id===category)&&(!filter||i.status===filter)&&(!search||[i.name,i.description,categoryName(i.category_id)].join(' ').toLowerCase().includes(search.trim().toLowerCase())));
  return <div className="fnb-catalog mt-4 space-y-4">
@@ -132,7 +132,7 @@ export function FnbCatalog({owner,stock}:{owner:boolean;stock:boolean}){
      <p className="text-sm text-[var(--premium-muted)]">{catalog.items.length} menu · {catalog.categories.length} kategori</p>
      <div className="flex flex-wrap gap-2">
        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>{setFilter('');setPreview(v=>!v);setDraft(null);setCatDraft(null);setFile(null);}}>{preview?'Kembali ke Daftar':'Pratinjau Katalog'}</Button>
-       <Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>void reload()}><RefreshCw className="size-4"/> Muat Ulang</Button>
+       
        {canManage&&!preview&&<Button type="button" size="sm" disabled={busy||!catalog.categories.length} onClick={()=>beginItem()}><Plus className="size-4"/> Tambah Menu</Button>}
      </div>
    </div>
