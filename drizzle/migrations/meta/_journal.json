@@ -372,6 +372,13 @@
       "when": 1798643270808,
       "tag": "0052_year_end_extended_overtime",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798659864541,
+      "tag": "0053_year_end_24h_hours",
+      "breakpoints": true
     }
   ]
 }
