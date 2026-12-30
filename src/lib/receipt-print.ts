@@ -383,7 +383,8 @@ export function masterReceiptHtml(data:ReceiptPrintData,compact?:CompactExtraGue
       const m=typeof deadline==='string'?Math.floor((Date.parse(c.created_at)-Date.parse(deadline))/60000):NaN;
       info+=pair('Keterlambatan tercatat',Number.isFinite(m)&&m>=0?m+' Menit':'-')+pair('Toleransi','15 Menit');
       const breakdown=eventTotal!==null?recordedOvertimeBreakdown(eventTotal,x?.billedHours):null;
-      if(breakdown)info+=pair('Overtime tertagih',breakdown.hours+' Jam')+cost('Tarif per jam',breakdown.hourlyRate);
+      if(breakdown)info+=pair('Overtime tertagih',breakdown.hours+' Jam');
+      info+=breakdown?cost('Tarif per jam',breakdown.hourlyRate):pair('Tarif per jam','-');
       times=time('Check-out',deadline)+time('Overtime',c.created_at);
     }
     if(charge==='room_transfer')info+=pair('Paket',display(s.package).replace(/^Paket\s+/i,''))+pair('Kamar asal',s.room_transfer?.source_room)+pair('Kamar tujuan',s.room_transfer?.target_room);

@@ -355,3 +355,16 @@ test('receipt renderer refuses negative or non-integer base after charge breakdo
   data.receipt_snapshot.room_transfer_charge=-1;
   assert.throws(()=>receiptHtml(data),/Snapshot rincian tagihan struk tidak konsisten/);
 });
+
+test('overtime receipt reports recorded Rp70k or Rp50k without guessing historical hours',()=>{
+  for(const rate of [50000,70000]){
+    const d=fixture();
+    d.receipt_snapshot.current_payment.charge_kind='overtime';
+    d.receipt_snapshot.current_payment.amount=rate;
+    d.receipt_snapshot.current_payment.created_at='2027-01-01T12:24:00+07:00';
+    const summary={kind:'overtime',newDeadline:'2027-01-01T12:00:00+07:00',chargeTotal:rate,paymentCount:1,billedHours:1};
+    const html=masterReceiptHtml(d,summary);
+    assert.match(html,/Overtime tertagih[^]*1 Jam/);
+    assert.match(html,new RegExp('Tarif per jam[^]*Rp'+(rate/1000)+'\\.000'));
+  }
+});
