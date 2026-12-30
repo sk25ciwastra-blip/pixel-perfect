@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isNewYearPricing, yearEndRoomPrice, yearEndOvertimeHourlyRate, recordedOvertimeBreakdown, quotedSeason, recordedSeasonCode, seasonLabel, receiptSeasonCode } from '../src/lib/year-end-pricing.ts';
+import { newYearExtendAllowed, isNewYearPricing, yearEndRoomPrice, yearEndOvertimeHourlyRate, recordedOvertimeBreakdown, quotedSeason, recordedSeasonCode, seasonLabel, receiptSeasonCode } from '../src/lib/year-end-pricing.ts';
 const rates = [[120,100000,110000,120000],[240,140000,150000,160000],[360,180000,190000,200000],[720,340000,350000,360000],[1440,440000,450000,460000],[600,290000,300000,310000],[450,270000,280000,290000],[1380,380000,390000,400000]];
 const groups = ['standard','superior','deluxe'];
 test('WIB boundaries (inclusive start; exclusive end)',()=>{
@@ -56,4 +56,16 @@ test('receipt uses earliest original payment, base price and original booking da
 test('legacy New Year 4h and 6h receipts retain season label',()=>{
  const b={mode:'weekend',start:'2026-12-31T10:00:00+07:00',recordedAt:'2026-12-31T08:00:00+07:00',roomType:'Standard'};
  for(const [packageName,basePrice] of [['Paket 4 Jam',120000],['Paket 4 Jam',140000],['Paket 6 Jam',140000],['Paket 6 Jam',180000]]) assert.equal(recordedSeasonCode({...b,packageName,basePrice}),'new_year');
+});
+
+test('Extend availability uses previous checkout in WIB and leaves regular season unchanged',()=>{
+ for(const date of ['2026-12-31','2027-01-01']) for(const [time,p4,p6] of [['03:59',false,false],['04:00',true,false],['04:59',true,false],['05:00',true,true],['19:00',true,true],['19:01',true,false],['21:00',true,false],['21:01',false,false]]){
+  const deadline=date+'T'+time+':00+07:00';
+  assert.equal(newYearExtendAllowed(120,deadline),true);
+  assert.equal(newYearExtendAllowed(240,deadline),p4);
+  assert.equal(newYearExtendAllowed(360,deadline),p6);
+ }
+ for(const date of ['2026-12-30','2027-01-02']) for(const duration of [120,240,360]) assert.equal(newYearExtendAllowed(duration,date+'T23:59:00+07:00'),true);
+ assert.equal(newYearExtendAllowed(240,null),false);
+ assert.equal(newYearExtendAllowed(360,'invalid'),false);
 });
