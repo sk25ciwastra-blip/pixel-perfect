@@ -32,7 +32,7 @@ const kinds: { key: WhatsAppTemplateKind; title: string; description: string }[]
   { key: 'PENAWARAN_RESERVASI', title: 'Konfirmasi Reservasi', description: 'Rincian permintaan sebelum pembayaran: belum ada TRX, kamar belum terkunci, dan belum menjadi Booking resmi.' },
   { key: 'KONFIRMASI_BOOKING', title: 'Konfirmasi Booking', description: 'Setelah Booking berhasil, Cetak Struk dan Unduh PDF, tombol Selesai membuka draf WhatsApp.' },
   { key: 'PENGINGAT_WAKTU_HABIS', title: 'Pengingat Waktu Habis', description: 'Tampil ketika batas Check-out tiba; sampaikan toleransi 15 menit, tanpa otomatis menagih overtime.' },
-  { key: 'PEMBERITAHUAN_OVERTIME', title: 'Pemberitahuan Overtime', description: 'Setelah toleransi 15 menit, hubungi admin untuk konfirmasi Rp50.000/jam atau perpanjangan. Tidak membuat charge otomatis.' },
+  { key: 'PEMBERITAHUAN_OVERTIME', title: 'Pemberitahuan Overtime', description: 'Setelah toleransi 15 menit, hubungi admin untuk konfirmasi tarif overtime yang berlaku atau perpanjangan. Tidak membuat charge otomatis.' },
   { key: 'UCAPAN_TERIMA_KASIH', title: 'Ucapan Terima Kasih', description: 'Draf otomatis setelah Check-out berhasil. Pengiriman tetap manual.' },
 ];
 const initialApprovedDraft: Record<WhatsAppTemplateKind, string> = {

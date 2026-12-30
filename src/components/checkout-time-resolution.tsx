@@ -229,7 +229,7 @@ export function CheckoutTimeResolution({
         </PremiumSelect>
       </label>}
       {mode === 'overtime' && <p className="co-time-info">
-        Overtime dikenakan Rp50.000 per jam berjalan setelah toleransi 15 menit.
+        Overtime dikenakan {quote && quote.hours_billed > 0 ? rupiah(quote.charge / quote.hours_billed)+' ' : ''}per jam berjalan setelah toleransi 15 menit.
         Server menghitung selisih yang belum dibayar.
       </p>}
       {loading && <p className="co-time-info" role="status">Memeriksa tarif resmi…</p>}

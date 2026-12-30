@@ -1,4 +1,5 @@
 import { rpc } from "@/lib/data-live";
+import { recordedOvertimeBreakdown } from "./year-end-pricing";
 import { featureFlags } from "@/lib/feature-flags";
 import { supabase } from "@/integrations/supabase/client";
 import thermalLogo from "../assets/receipt-thermal-logo-monochrome.png?inline";
@@ -29,6 +30,7 @@ export type CompactStayTimePrint = {
   paymentCount: number;
   newDeadline: string;
   previousDeadline?: string | undefined;
+  billedHours?: number | undefined;
   extendPackage?: string | undefined;
 };
 function esc(value: unknown) {
@@ -380,8 +382,9 @@ export function masterReceiptHtml(data:ReceiptPrintData,compact?:CompactExtraGue
       const deadline=x?.newDeadline??co;
       const m=typeof deadline==='string'?Math.floor((Date.parse(c.created_at)-Date.parse(deadline))/60000):NaN;
       info+=pair('Keterlambatan tercatat',Number.isFinite(m)&&m>=0?m+' Menit':'-')+pair('Toleransi','15 Menit');
-      if(eventTotal!==null&&eventTotal%50000===0)info+=pair('Overtime tertagih',eventTotal/50000+' Jam');
-      info+=cost('Tarif per jam',50000);
+      const breakdown=eventTotal!==null?recordedOvertimeBreakdown(eventTotal,x?.billedHours):null;
+      if(breakdown)info+=pair('Overtime tertagih',breakdown.hours+' Jam');
+      info+=breakdown?cost('Tarif per jam',breakdown.hourlyRate):pair('Tarif per jam','-');
       times=time('Check-out',deadline)+time('Overtime',c.created_at);
     }
     if(charge==='room_transfer')info+=pair('Paket',display(s.package).replace(/^Paket\s+/i,''))+pair('Kamar asal',s.room_transfer?.source_room)+pair('Kamar tujuan',s.room_transfer?.target_room);

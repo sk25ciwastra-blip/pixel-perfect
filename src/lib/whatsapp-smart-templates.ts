@@ -1,4 +1,5 @@
-import { checkoutTimeWindow, OVERTIME_HOURLY_RUPIAH } from './checkout-time-policy';
+import { checkoutTimeWindow } from './checkout-time-policy';
+import { yearEndOvertimeHourlyRate } from './year-end-pricing';
 import { manualReminderEligibility, reminderTimeWib, type ReminderCandidate } from './whatsapp-manual-reminders';
 import { renderWhatsAppTemplate } from './whatsapp-template-core';
 
@@ -59,10 +60,18 @@ export function renderRoomContact(t: ReminderCandidate, name: string, room: stri
   if (!kind) throw Error('Kondisi kamar telah berubah.');
   const window = checkoutTimeWindow(t.ends_at, now);
   if (!window.known || !window.graceEnd) throw Error('Batas waktu belum terverifikasi.');
-  return renderWhatsAppTemplate(kind, body, {
+  const hourlyRate = yearEndOvertimeHourlyRate(t.ends_at);
+  // Keep the Owner's saved template/version unchanged. Replace only its explicit
+  // per-hour tariff in the outgoing draft (never unrelated room/guest charges).
+  const effectiveBody = body.replace(/Rp\s*50[.,]000(?=\s*(?:\/\s*jam|per\s+jam)\b)/gi,
+    'Rp'+hourlyRate.toLocaleString('id-ID'));
+  const draft = hourlyRate === 70_000 && !/Rp\s*70[.,]000/i.test(effectiveBody)
+    ? effectiveBody+'\n\n_Tarif overtime edisi khusus: Rp70.000/jam._'
+    : effectiveBody;
+  return renderWhatsAppTemplate(kind, draft, {
     NAMA_TAMU: name, NOMOR_TRANSAKSI: t.transaction_number, NOMOR_KAMAR: room,
     BATAS_CHECKOUT_WIB: reminderTimeWib(t.ends_at), BATAS_TOLERANSI_WIB: reminderTimeWib(window.graceEnd),
     DURASI_OVERTIME: window.overdue ? Math.ceil((now-Date.parse(t.ends_at!))/60000)+' menit' : null,
-    BIAYA_OVERTIME: window.overdue ? new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(window.startedHours*OVERTIME_HOURLY_RUPIAH) : null,
+    BIAYA_OVERTIME: window.overdue ? new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(window.startedHours*hourlyRate) : null,
   });
 }
