@@ -43,6 +43,11 @@ export function packageStayWindow(pkg:BookablePackage,startMs:number):StayWindow
   const startTime=minuteOfDay(pkg.checkin_start_time);
   const endTime=minuteOfDay(pkg.checkin_end_time);
   const midnight=localMidnight(startMs);
+  // New Year check-in windows; full duration remains available across midnight.
+  if(isNewYearPricing(startMs)){
+    if(duration===240&&!timeInWindow(startLocalMin,240,1260))return null;
+    if(duration===360&&!timeInWindow(startLocalMin,300,1140))return null;
+  }
   let endMs=NaN;
   if(mode==='duration'||(mode==='duration_midnight_cap'&&[120,240,360].includes(duration)&&isNewYearPricing(startMs))){
     if(!Number.isFinite(duration)||duration<=0)return null;
