@@ -770,3 +770,9 @@ Owner melaporkan setelah menekan pemindaian ulang Lovable: peringatan `Whoever s
 - Progres tiga tahap: ikon aktif dan centang hijau terang, garis solid berjeda dari lingkaran, tahap belum tercapai abu; label tetap. Tabel memakai nama depan saja tanpa mengubah data/detail, metode normal tanpa label Lunas, nominal tebal. Pembayaran belum terverifikasi tetap diberi tanda Belum dibayar. Status cap CSS SELESAI hijau, PROSES amber, DIBATALKAN merah; Lihat Semua teks dan panah tanpa bingkai.
 - Tombol Muat ulang administrasi dihapus; polling read-only tetap berjalan pada Dashboard/Pesanan/Dapur/Katalog, ditambahkan ke laporan/pengeluaran/rekening/QR settings; input pengaturan tidak ditimpa polling. Tetap pertahankan tindakan pemulihan cetak/transaksi dan konfirmasi pembayaran. Tidak mengubah backend, role, data, QR, printer, atau status/saldo.
 - Source menunggu CI dan preview visual; tidak ada izin publish LIVE.
+
+
+### 30 Desember 2026 — F&B 4.1 Aksi Cepat dan detail polish
+- Owner meminta Lihat Semua rapat ke tabel, lingkaran progres transparan mengikuti dasar tabel dengan garis/ikon hijau, label ketiga tahap hitam. CSS guest dark tidak dipaksa hitam. Pertahankan cap status, garis solid terpisah, nama depan, ID modal dan nominal tebal.
+- Tambah panel Aksi Cepat di atas ringkasan Dashboard F&B (akses stock yang sudah ada). Order Baru memakai modal FnbOrders yang sama dengan Dashboard Homestay, tanpa duplikasi RPC; peristiwa orderChanged menyegarkan tabel/ringkasan. Catat Pengeluaran menuju formulir tab existing, tidak menambah mutation path. Tombol order dekat Status Pesanan tidak tampil ganda di Dashboard F&B. Tidak mengubah backend atau izin, pembayaran/struk/QR tetap.
+- Status source menunggu CI dan preview; tidak ada izin publish LIVE.

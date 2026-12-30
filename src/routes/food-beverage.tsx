@@ -1,6 +1,6 @@
 import {createFileRoute} from '@tanstack/react-router';
-import {useState} from 'react';
-import {LayoutDashboard,ClipboardList,ChefHat,UtensilsCrossed,Wallet,ChartNoAxesCombined,Settings} from 'lucide-react';
+import {useCallback,useState} from 'react';
+import {LayoutDashboard,ClipboardList,ChefHat,UtensilsCrossed,Wallet,ChartNoAxesCombined,Settings,BellRing,ReceiptText} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import '@/components/tim-akses.css';
 import '@/components/food-beverage.css';
@@ -34,6 +34,9 @@ function HalamanFnb(){
   const {order}=Route.useSearch();
   const [tab,setTab]=useState<Tab>(order?'Pesanan':'Dashboard');
   const [orderFilter,setOrderFilter]=useState<FnbStage|null|undefined>(undefined);
+  const [quickOrder,setQuickOrder]=useState(false);
+  const [refreshSignal,setRefreshSignal]=useState(0);
+  const orderChanged=useCallback(()=>setRefreshSignal(v=>v+1),[]);
   if(!masuk||!canViewFnbPlaceholder(peran,posisiKode))return null;
   const owner=canManageFnbCatalog(peran);
   const stock=canChangeFnbStock(peran,posisiKode,training.is_training);
@@ -47,8 +50,16 @@ function HalamanFnb(){
       </nav>
       <section className="fnb-panel ta-isi" role="tabpanel" aria-label={current}>
         {current==='Dashboard'&&stock?<div className="space-y-4">
-          <FnbFinance owner={owner} summary key={identity+':daily'}/>
-          <FnbOrders mode="dashboard" onNewOrder={()=>{setOrderFilter(undefined);setTab('Pesanan');}} onViewAll={stage=>{setOrderFilter(stage);setTab('Pesanan');}} key={identity+':dashboard'}/>
+          <section className="fnb-quick-panel" aria-labelledby="fnb-quick-heading">
+            <h3 className="fnb-quick-heading" id="fnb-quick-heading"><BellRing aria-hidden="true"/>Aksi Cepat</h3>
+            <div className="fnb-quick-actions">
+              <button type="button" className="fnb-quick-action" data-primary="true" onClick={()=>setQuickOrder(true)}><UtensilsCrossed aria-hidden="true"/>Order Baru</button>
+              <button type="button" className="fnb-quick-action" onClick={()=>{setOrderFilter(undefined);setTab('Pengeluaran');}}><ReceiptText aria-hidden="true"/>Catat Pengeluaran</button>
+            </div>
+          </section>
+          <FnbFinance owner={owner} summary key={identity+':daily:'+refreshSignal}/>
+          <FnbOrders mode="dashboard" refreshSignal={refreshSignal} onViewAll={stage=>{setOrderFilter(stage);setTab('Pesanan');}} key={identity+':dashboard'}/>
+          {quickOrder&&<FnbOrders key={identity+':quick-order'} onClose={()=>{setQuickOrder(false);orderChanged();}} onOrderChanged={orderChanged}/>} 
         </div>:current==='Pesanan'&&stock?<FnbOrders initialFilter={orderFilter} key={identity+':orders'}/>:current==='Dapur'&&stock?<FnbOrders mode="kitchen" key={identity+':kitchen'}/>:current==='Pengeluaran'&&stock?<FnbFinance owner={owner} section="expenses" key={identity+':expenses'}/>:current==='Laporan'&&stock?<FnbFinance owner={owner} section="report" key={identity+':report'}/>:current==='Pengaturan'&&stock?<div className="space-y-6"><FnbGuestAdmin key={identity} owner={owner}/>{owner&&<FnbFinance owner section="settings" key={identity+':settings'}/>}</div>:<FnbCatalog key={identity} owner={owner} stock={stock}/>}
       </section>
     </section>
