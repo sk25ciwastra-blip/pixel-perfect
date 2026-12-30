@@ -365,6 +365,13 @@
       "when": 1798560588245,
       "tag": "0051_fnb_general_qr",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1798643270808,
+      "tag": "0052_year_end_extended_overtime",
+      "breakpoints": true
     }
   ]
 }
