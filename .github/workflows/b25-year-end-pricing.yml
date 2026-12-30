@@ -8,6 +8,8 @@ on:
       - 'src/lib/booking-quote.ts'
       - 'drizzle/migrations/0032_year_end_pricing_2026.sql'
       - 'scripts/year-end-pricing*'
+      - 'scripts/year-end-extended*'
+      - 'supabase/pending/20261230_year_end_extended_overtime_REVIEW_ONLY.sql'
       - '.github/workflows/b25-year-end-pricing.yml'
 jobs:
   rates:
@@ -36,3 +38,12 @@ jobs:
         run: |
           sed '/^--> statement-breakpoint/,$d' drizzle/migrations/0032_year_end_pricing_2026.sql > /tmp/b25-year-end-helper.sql
           psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f scripts/year-end-pricing.sql
+      - name: Guarded extended tariff patch, SQL rate and ACL regression
+        env:
+          PGPASSWORD: fixture-only
+        run: |
+          createdb -h localhost -U postgres b25_extended_fixture
+          psql -h localhost -U postgres -d b25_extended_fixture -v ON_ERROR_STOP=1 -f scripts/year-end-extended.sql
+          if psql -h localhost -U postgres -d b25_extended_fixture -v ON_ERROR_STOP=1 -f supabase/pending/20261230_year_end_extended_overtime_REVIEW_ONLY.sql; then
+            echo "ERROR: stale preflight was accepted"; exit 1
+          fi

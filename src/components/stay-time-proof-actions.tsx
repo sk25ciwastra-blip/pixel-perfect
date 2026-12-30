@@ -60,6 +60,7 @@ export function StayTimeProofActions({ transactionId, transactionNumber, result,
         newDeadline: result.newDeadline,
         chargeTotal: result.charge,
         paymentCount: ids.length,
+        billedHours: result.billedHours,
         previousDeadline: result.previousDeadline,
         extendPackage: result.extendPackage,
       });

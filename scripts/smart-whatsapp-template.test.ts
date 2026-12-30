@@ -42,3 +42,14 @@ test('Contact wiring follows actual success, no send or billing side effects',()
   expect(contact).toContain('read_active_whatsapp_reminder_template');
   expect(contact).not.toMatch(/\.insert\(|\.update\(|\.delete\(/);
 });
+
+test('special-period room drafts show Rp70k and preserve a regular saved template',()=>{
+  const special={...stay,ends_at:'2027-01-01T23:30:00+07:00'};
+  const start=Date.parse(special.ends_at);
+  expect(renderRoomContact(special,'Tamu Uji','09',SMART_GRACE,start+60000)).toContain('Rp70.000/jam');
+  const late=renderRoomContact(special,'Tamu Uji','09',SMART_OVERTIME,start+900001+3600000);
+  expect(late).toContain('Rp70.000/jam');
+  expect(late).toContain('140.000');
+  expect(late).not.toContain('50.000');
+  expect(renderRoomContact(stay,'Tamu Uji','09',SMART_GRACE,end+60000)).toContain('Rp50.000/jam');
+});
