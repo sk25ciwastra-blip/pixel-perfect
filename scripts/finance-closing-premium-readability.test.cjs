@@ -37,7 +37,8 @@ test('User-approved hierarchy has grouped summaries and prominent final cash',()
 
 test('FINAL archive remains snapshot-only and commissioned/accepted deposit data unchanged',()=>{
   assert.match(archive,/kf-closing-history-dialog/);
-  assert.match(archive,/kf-closing-history-heading/);
+  assert.match(archive,/<HeaderDetail title="Detail Closing" nomor=\{closingDetailSession \? closingNumber\(closingDetailSession.id\)/);
+  assert.match(archive,/<AlertDialogTitle className="sr-only">Detail Closing<\/AlertDialogTitle>/);
   assert.match(archive,/kf-closing-history-detail-status/);
   assert.match(archive,/kf-closing-history-ledger/);
   assert.match(archive,/kf-closing-history-highlight/);

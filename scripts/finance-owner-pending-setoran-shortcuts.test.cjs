@@ -5,7 +5,7 @@ const page=readFileSync('src/routes/keuangan.tsx','utf8');
 const css=readFileSync('src/components/keuangan-sesi-setoran-layout.css','utf8');
 const dialog=readFileSync('src/components/owner-deposit-approval-dialog.tsx','utf8');
 const banner=page.slice(page.indexOf('{isOwner && (tab === \'Sesi Kas\' || tab === \'Closing\')'),page.indexOf('{isOwner && tab === \'Ringkasan\''));
-const history=page.slice(page.indexOf('<Panel judul="Riwayat Closing"'),page.indexOf('{tab === \'Sesi Kas\' && sessions.rows.some',page.indexOf('<Panel judul="Riwayat Closing"'))+0);
+const history=page.slice(page.indexOf('<Panel judul="Riwayat Closing"'),page.indexOf('</AlertDialog>',page.indexOf('<Panel judul="Riwayat Closing"')));
 
 test('Owner can find pending Setoran directly from Sesi Kas and Closing, not only Setoran tab',()=>{
   assert.match(banner,/isOwner && \(tab === 'Sesi Kas' \|\| tab === 'Closing'\)/);
@@ -20,16 +20,18 @@ test('Owner can find pending Setoran directly from Sesi Kas and Closing, not onl
 });
 
 test('FINAL Closing remains read-only while pending Setoran is clearly indicated',()=>{
-  assert.match(page,/className="kf-closing-pending-label">Setoran menunggu Owner/);
-  assert.match(page,/const pendingDeposit = !deposits\.loading && !deposits\.error/);
-  assert.match(page,/d\.session_id === session\.id && d\.status === 'MENUNGGU_KONFIRMASI_OWNER'/);
-  assert.match(page,/isOwner && pendingDeposit && <Button/);
-  assert.match(page,/setOwnerDepositReviewId\(pendingDeposit\.id\)/);
+  assert.match(page,/tab === 'Riwayat' && !isTraining/);
+  assert.match(history,/className="kf-closing-stamp" data-status=\{status\}/);
+  assert.match(page,/rows.some\(d=>d.status==='MENUNGGU_KONFIRMASI_OWNER'\)\) return 'MENUNGGU'/);
+  assert.match(history,/onClick=\{\(\)=>setClosingDetailSessionId\(session.id\)\}/);
+  assert.match(history,/isOwner && !deposits.loading && !deposits.error/);
+  assert.match(history,/row.session_id === closingDetailSession.id && row.status === 'MENUNGGU_KONFIRMASI_OWNER'/);
+  assert.doesNotMatch(history,/rpc\(|\.insert\(|\.update\(|\.delete\(/);
   assert.match(page,/kf-closing-detail-pending/);
   assert.match(page,/Closing FINAL tidak memerlukan persetujuan ulang/);
   assert.match(page,/setClosingDetailSessionId\(null\)/);
   assert.match(page,/setOwnerDepositReviewId\(pending\.id\)/);
-  assert.match(page,/<AlertDialogTitle>Rincian Closing ·/);
+  assert.match(history,/<AlertDialogTitle className="sr-only">Detail Closing<\/AlertDialogTitle>/);
 });
 
 test('Only explicit Owner review dialog can decide; no automatic acceptance or mutation',()=>{

@@ -66,7 +66,7 @@ export function useTable<T extends string>(
         else if (table !== 'finance_settings') query = query.order('created_at', { ascending: true });
         if (scopeColumn && scopeValue) query = query.eq(scopeColumn, scopeValue);
         if (filterArsip) query = query.is('demo_archived_at', null);
-        if (offset !== undefined) query = query.order('id', { ascending: true }).range(offset, offset + 499);
+        if (offset !== undefined) query = query.order(table === 'finance_closing_identifiers' ? 'session_id' : 'id', { ascending: true }).range(offset, offset + 499);
         return query.abortSignal(signal);
       };
       // Opt-in for dashboard expenses: avoid silently truncating the most

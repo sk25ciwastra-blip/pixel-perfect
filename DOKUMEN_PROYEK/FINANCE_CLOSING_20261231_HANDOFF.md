@@ -15,3 +15,8 @@ Owner approved layout and named Admin as receptionist (session opened_by). UI: R
 4. Run complete CI and actual controlled runtime verification (not live synthetic writes). Do not publish draft or spend Lovable credits on development.
 
 No production changes made. Approval from Owner for requested intent already given; remaining gate is technical readiness/activation.
+
+## Part 33 — follow-up audit (31 Dec WIB)
+- Verified PR #574 open draft, base main c2e518d, head 7335a41; 43/48 workflows passed, 5 failed (two share the closing readability assertion). No Cloud/Publish changes.
+- Fix: identifiers use session_id as stable paging key (table has no id); preserve accepted-deposit accounting checks and update obsolete source contracts to Riwayat, permanent clickable ID and Owner-only detail review. Restore browser timer/listener mock in auth regression, not production auth behavior.
+- Commission release remains gated: snapshot-based payment trigger and transaction-level refund allocation require separate mixed-rate ledger tests and fresh read-only preflight before any production correction.

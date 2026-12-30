@@ -1384,7 +1384,7 @@ function HalamanKeuangan() {
                 <AlertDialogContent className="kf-closing-history-dialog w-[calc(100vw-2rem)] max-w-[790px] max-h-[90dvh] overflow-y-auto">
                   <AlertDialogTitle className="sr-only">Detail Closing</AlertDialogTitle>
                   <AlertDialogDescription className="sr-only">Rincian kas, komisi, alokasi dan penerimaan Owner.</AlertDialogDescription>
-                  <HeaderDetail title="Detail Closing" nomor={closingDetailSession ? closingNumber(closingDetailSession.id) ?? closingDetailSession.id : '—'} onClose={()=>setClosingDetailSessionId(null)} panorama/>
+                  <HeaderDetail title="Detail Closing" nomor={closingDetailSession ? closingNumber(closingDetailSession.id) ?? 'Belum tersedia' : '—'} onClose={()=>setClosingDetailSessionId(null)} panorama/>
                   {closingDetailSession && <div className="kf-closing-history-detail">
                     <div className="kf-closing-history-detail-status">
                       <span className="kf-closing-stamp" data-status={closingApproval(closingDetailSession.id,closingAllocation(closingDetailSnapshot))}>{closingApproval(closingDetailSession.id,closingAllocation(closingDetailSnapshot))}</span>
@@ -1449,7 +1449,7 @@ function HalamanKeuangan() {
                       {isOwner && !deposits.loading && !deposits.error &&
                         deposits.rows.some(row => row.session_id === closingDetailSession.id && row.status === 'MENUNGGU_KONFIRMASI_OWNER') && (
                         <div className="kf-closing-detail-pending">
-                          <p>Setoran dari sesi ini masih menunggu keputusan Owner. Konfirmasi hanya dilakukan setelah setoran benar-benar diterima.</p>
+                          <p>Setoran dari sesi ini masih menunggu keputusan Owner. Closing FINAL tidak memerlukan persetujuan ulang. Konfirmasi hanya dilakukan setelah setoran benar-benar diterima.</p>
                           <Button type="button" className="kf-closing-pending-review"
                             onClick={() => {
                               const pending = deposits.rows.find(row => row.session_id === closingDetailSession.id && row.status === 'MENUNGGU_KONFIRMASI_OWNER');
