@@ -40,7 +40,7 @@ function HalamanPengaturanKeuangan() {
 
   useEffect(() => {
     const setting = financeSettings.rows[0];
-    const config = [...commissionConfigs.rows].sort((a, b) => new Date(b.effective_from).getTime() - new Date(a.effective_from).getTime())[0];
+    const config = commissionConfigs.rows.filter(row=>new Date(row.effective_from).getTime() <= Date.now()).sort((a, b) => new Date(b.effective_from).getTime() - new Date(a.effective_from).getTime())[0];
     if (setting) { setMinimumDpMode(setting.minimum_dp_mode); setMinimumDpValue(String(setting.minimum_dp_value)); }
     if (config) { setCommissionMode(config.mode); setCommissionRate(String(config.rate)); setPerRoomAmount(String(config.per_room_amount)); }
   }, [commissionConfigs.rows, financeSettings.rows]);
@@ -69,6 +69,7 @@ function HalamanPengaturanKeuangan() {
               .select('minimum_dp_mode, minimum_dp_value').limit(1),
             supabase.from('finance_commission_configs')
               .select('mode, rate, per_room_amount')
+              .lte('effective_from', new Date().toISOString())
               .order('effective_from', { ascending: false }).limit(1),
           ]);
           if (financeRead.error || commissionRead.error) {
