@@ -13,7 +13,7 @@ BEGIN
  END IF;
   IF pkg.time_mode = 'duration' OR$new$),
  ('public.check_in_booking(uuid)','de9b6174f423c5cb9d4e0d7a1bcd9b7e',
- $old$     AND server_now >= timestamptz '2027-01-02 00:00+07'$old$,
+ $old$     AND server_now >= timestamptz '2027-01-02 00:00:00+07'$old$,
  $new$     AND (server_now >= timestamptz '2027-01-02 00:00+07' OR (
  server_now >= selected_transaction.scheduled_check_in AND
  ((selected_package.duration_minutes=240 AND date_trunc('minute',server_now AT TIME ZONE 'Asia/Jakarta')::time NOT BETWEEN time '04:00' AND time '21:00') OR
