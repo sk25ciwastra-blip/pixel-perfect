@@ -84,6 +84,34 @@ BEGIN
   END LOOP;
  END LOOP;
 END $test$;
+\i supabase/pending/20261231_new_year_revised_rates_REVIEW_ONLY.sql
+\i supabase/pending/20261231_new_year_revised_hours_REVIEW_ONLY.sql
+DO $revised$
+DECLARE p record; d date; m integer; e timestamptz; s timestamptz; denied boolean; g text; expected integer; i integer;
+BEGIN
+ FOR p IN SELECT * FROM packages WHERE duration_minutes IN (240,360) LOOP
+  FOR d IN SELECT generate_series(date '2026-12-31',date '2027-01-01',interval '1 day')::date LOOP
+   FOREACH m IN ARRAY CASE WHEN p.duration_minutes=240 THEN ARRAY[240,1260] ELSE ARRAY[300,1140] END LOOP
+    s:=(d::timestamp+m*interval '1 minute') AT TIME ZONE 'Asia/Jakarta';
+    SELECT ends_at INTO e FROM public.calculate_package_stay_times(p.id,s);
+    IF e IS DISTINCT FROM s+p.duration_minutes*interval '1 minute' THEN RAISE EXCEPTION 'Revised duration failed'; END IF;
+   END LOOP;
+   FOREACH m IN ARRAY CASE WHEN p.duration_minutes=240 THEN ARRAY[239,1261] ELSE ARRAY[299,1141] END LOOP
+    s:=(d::timestamp+m*interval '1 minute') AT TIME ZONE 'Asia/Jakarta';
+    denied:=false;
+    BEGIN PERFORM * FROM public.calculate_package_stay_times(p.id,s); EXCEPTION WHEN raise_exception THEN denied:=true; END;
+    IF NOT denied THEN RAISE EXCEPTION 'Revised hour guard failed'; END IF;
+   END LOOP;
+  END LOOP;
+  i:=0;
+  FOREACH g IN ARRAY ARRAY['standard','superior','deluxe'] LOOP
+   expected:=CASE WHEN p.duration_minutes=240 THEN 140000 ELSE 180000 END+i*10000;
+   IF reservation_offer_private.year_end_room_price(p.duration_minutes,g,'2026-12-31 10:00+07',1) IS DISTINCT FROM expected::numeric THEN RAISE EXCEPTION 'Revised price failed'; END IF;
+   i:=i+1;
+  END LOOP;
+ END LOOP;
+END $revised$;
+
 -- Clock override only on disposable fixture AFTER exact migration hashes are validated.
 DO $clock$
 DECLARE d text;
