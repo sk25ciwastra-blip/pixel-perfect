@@ -34,7 +34,7 @@ async function call<T>(name:string,args?:Record<string,unknown>):Promise<T>{
 }
 function message(e:unknown){return e instanceof Error?e.message:'Tindakan belum dapat diselesaikan.';}
 
-export function FnbOrders({onClose,onOrderChanged,mode='orders',onNewOrder,onViewAll,initialFilter}:{onClose?:()=>void;onOrderChanged?:()=>void;mode?:'orders'|'dashboard'|'kitchen';onNewOrder?:()=>void;onViewAll?:(stage:FnbStage|null)=>void;initialFilter?:FnbStage|null|undefined}={}){
+export function FnbOrders({onClose,onOrderChanged,mode='orders',onNewOrder,onViewAll,initialFilter,refreshSignal=0}:{onClose?:()=>void;onOrderChanged?:()=>void;mode?:'orders'|'dashboard'|'kitchen';onNewOrder?:()=>void;onViewAll?:(stage:FnbStage|null)=>void;initialFilter?:FnbStage|null|undefined;refreshSignal?:number}={}){
  const confirm=usePremiumConfirmation();
  const [ctx,setCtx]=useState<Context|null>(null);
  const [guestDetails,setGuestDetails]=useState<GuestStaffDetail[]>([]);
@@ -67,7 +67,7 @@ export function FnbOrders({onClose,onOrderChanged,mode='orders',onNewOrder,onVie
     catch{if(alive.current&&sequence===generation.current)setServiceReady(false);}}}
   catch(e){if(alive.current&&sequence===generation.current){setCtx(null);setError(message(e));}}
  },[]);
- useEffect(()=>{alive.current=true;void refresh();const timer=window.setInterval(()=>{if(!inFlight.current)void refresh();},15000);return()=>{alive.current=false;generation.current++;window.clearInterval(timer);};},[refresh]);
+ useEffect(()=>{alive.current=true;void refresh();const timer=window.setInterval(()=>{if(!inFlight.current)void refresh();},15000);return()=>{alive.current=false;generation.current++;window.clearInterval(timer);};},[refresh,refreshSignal]);
  const stay=ctx?.stays.find(s=>s.id===stayId);
  const selected=(ctx?.menu??[]).filter(m=>(quantities[m.id]??0)>0);
  const stale=Object.keys(quantities).some(id=>(quantities[id]??0)>0&&!ctx?.menu.some(m=>m.id===id));
@@ -176,7 +176,7 @@ export function FnbOrders({onClose,onOrderChanged,mode='orders',onNewOrder,onVie
  if(!ctx)return wrap(<div className="space-y-3"><p role="status">{error?'Pesanan F&B belum dapat diakses. Backend mungkin belum diaktifkan atau koneksi terputus.':'Memuat pesanan F&B…'}</p>{error&&<p role="alert" className="text-sm">{error}</p>}{error&&<p className="text-xs">Akan mencoba kembali secara otomatis.</p>}</div>);
  return wrap(<div className={'space-y-4 min-w-0'+(onClose?' fnb-order-content':'')}>
   {mode==='dashboard'&&<section className="space-y-3">
-   <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Status Pesanan</h3><div className="flex gap-2"><button className={primary} disabled={busy} onClick={onNewOrder}>+ Order baru</button></div></div>
+   <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Status Pesanan</h3>{onNewOrder&&<div className="flex gap-2"><button className={primary} disabled={busy} onClick={onNewOrder}>+ Order baru</button></div>}</div>
    <div className="fnb-stage-grid">{fnbStages.map(stage=>{const Icon=stageIcons[stage];return <button type="button" key={stage} className="fnb-stage-card" aria-pressed={filter===stage} onClick={()=>{setFilter(filter===stage?null:stage);setSelectedOrder(null);setPayment(null);}}><Icon size={20} aria-hidden="true"/><span>{stageLabels[stage]}</span><strong>{todayOrders.filter(o=>stageOf(o.status)===stage).length}</strong></button>;})}</div>
    <div className="fnb-activity-heading flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">Aktivitas Pesanan</h3><p className="text-xs">{new Date(now).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'full'})}{filter?' · '+stageLabels[filter]:''}</p></div><button type="button" className="fnb-view-all" onClick={()=>onViewAll?.(filter)}>Lihat Semua <ArrowRight size={15} aria-hidden="true"/></button></div>
    {orderTable(filteredToday)}{history.length>=100&&<p className="text-xs">Riwayat yang tersedia dibatasi 100 pesanan selesai/dibatalkan terbaru.</p>}
