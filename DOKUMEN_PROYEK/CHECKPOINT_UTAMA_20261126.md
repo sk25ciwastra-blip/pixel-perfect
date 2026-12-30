@@ -757,3 +757,10 @@ Owner melaporkan setelah menekan pemindaian ulang Lovable: peringatan `Whoever s
 - Dashboard Aktivitas Pesanan hanya aktivitas hari WIB, pesanan aktif dahulu; timer terminal berhenti berdasarkan event resmi, tab Pesanan menyimpan antrean/riwayat lintas tanggal. Panel status filter tabel; Lihat Semua membawa filter ke Pesanan. Context backend tetap memiliki batas 100 riwayat terminal.
 - Halaman pelanggan memakai aset 4 pose Little Chef berbasis poster QR milik Owner, status dari RPC milik sesi yang sama dengan polling 15 detik sebelumnya. Tidak mengubah akses QR, penyimpanan, transaksi, cetak, role, atau SQL.
 - Status: implementasi source menunggu CI dan preview visual; tidak ada izin publish atau mutasi LIVE.
+
+### 30 Desember 2026 — F&B final polish tabel dan detail
+- PR #567 merged 94cb063d9da05bc8c209ce597443165508985a75 (25/25 CI, source Lovable sinkron); Owner memberikan revisi dari screenshot.
+- Progres tiga ikon (Masuk, Disiapkan, Siap Diantar), garis solid hijau cerah dan centang setelah tahap dilewati; selesai tetap tahap operasional/karakter keempat dan status tersendiri, bukan ikon keempat. Panel filter 4 status tetap. Tabel Dashboard dan daftar Pesanan/Riwayat enam kolom: ID Pesanan, Nama/Sumber, Progres, Metode Pembayaran, Total, Status. Hapus Waktu Masuk, Durasi, Aksi dari tabel; tanggal heading tanpa WIB, waktu di detail tetap WIB.
+- Klik ID membuka modal Detail Pesanan sesuai pola Homestay, tombol progres dan pembayaran yang sudah ada pindah ke detail; cetak, bukti dan riwayat tidak dihapus.
+- ID resmi dari snapshot tiket/receipt melalui RPC read-only yang sudah ada, bukan UUID atau dibuat di client. Backend 0051 baru menetapkan service_number saat RECEIVED; pesanan sebelum diterima atau dibatalkan tanpa nomor menampilkan Belum bernomor (tetap bisa dibuka). Tidak mengubah sequence, transaksi, SQL, role, printer, payment.
+- Status source: menunggu CI dan uji visual. Tidak ada izin publish LIVE.

@@ -49,5 +49,15 @@
 .fnb-stage-card[aria-pressed=true]{outline:2px solid #b4934f;background:var(--premium-highlight)}
 .fnb-stage-card svg{color:#b4934f;flex:none}
 .fnb-stage-card span{flex:1;text-align:left}
-.fnb-order-table{min-width:1150px}
+.fnb-order-table{min-width:780px}
 .fnb-order-table .fnb-buka{padding:6px 10px;min-height:34px;font-size:12px}
+
+.fnb-activity-heading{margin-top:22px!important}
+.fnb-order-table .fnb-flow{min-width:205px;max-width:330px}
+.fnb-detail-link{cursor:pointer;white-space:nowrap;text-decoration:none;font-weight:600}
+.fnb-detail-link:hover:not(:disabled){text-decoration:underline;color:#98712e}
+.fnb-row-status{font-weight:600;color:#15803d;white-space:nowrap}
+.fnb-row-status[data-status=WAITING_PAYMENT],.fnb-row-status[data-status=RECEIVED]{color:#986216}
+.fnb-row-status[data-status=CANCELLED]{color:#b64b40}
+.fnb-detail-popup .fnb-detail-body{padding:14px;display:grid;gap:12px;background:var(--success-surface);color:var(--premium-ink);color-scheme:light}
+.fnb-detail-popup .fnb-detail-body > article{border:0;padding:0;}

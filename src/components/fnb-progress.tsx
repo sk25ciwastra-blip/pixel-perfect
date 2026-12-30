@@ -1,4 +1,4 @@
-import {ClipboardCheck,CookingPot,ConciergeBell,CircleCheck} from 'lucide-react';
+import {ClipboardCheck,CookingPot,ConciergeBell,CircleCheck,Check} from 'lucide-react';
 import type {GuestStatus} from '@/lib/fnb-guest';
 import '@/components/fnb-progress.css';
 
@@ -17,6 +17,6 @@ export function FnbProgress({status,guest=false}:{status:GuestStatus;guest?:bool
  const index=fnbStages.indexOf(stage);
  return <div className={'fnb-flow'+(guest?' fnb-flow-guest':'')} role="group" aria-label={'Progres pesanan: '+stageLabels[stage]}>
   {guest&&<div className="fnb-chef-card"><div aria-hidden="true" className="fnb-chef-sprite" data-stage={stage}/><strong>{guestMessages[stage]}</strong></div>}
-  <ol className="fnb-flow-steps">{fnbStages.map((step,i)=>{const Icon=stageIcons[step];return <li key={step} data-state={i===index?(stage==='complete'?'complete':'current'):i<index?'passed':'pending'} data-line={i<index?'passed':'pending'} aria-current={i===index?'step':undefined}><span className="fnb-flow-icon"><Icon aria-hidden="true"/></span><span className="fnb-flow-label">{stageLabels[step]}</span></li>;})}</ol>
+  <ol className="fnb-flow-steps">{fnbStages.slice(0,3).map((step,i)=>{const passed=i<index;const Icon=passed?Check:stageIcons[step];return <li key={step} data-state={passed?'passed':i===index?'current':'pending'} data-line={i<index?'passed':'pending'} aria-current={i===index?'step':undefined}><span className="fnb-flow-icon"><Icon aria-hidden="true" strokeWidth={passed?3:2}/></span><span className="fnb-flow-label">{stageLabels[step]}</span></li>;})}</ol>
  </div>;
 }
