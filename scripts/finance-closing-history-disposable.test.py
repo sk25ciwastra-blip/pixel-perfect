@@ -93,6 +93,8 @@ scalar("SELECT count(*) FROM public.finance_commission_retro_adjustments",15)
 scalar("SELECT sum(commission_delta) FROM public.finance_commission_retro_adjustments","18650.00")
 scalar(actor(B)+"SELECT count(*) FROM public.finance_closing_corrections",0)
 scalar(actor(A)+f"SELECT public.get_finance_session_summary('{S}')->'snapshot'->>'wajib_setor_cash'",637000)
+sql(actor(B)+f"SELECT public.get_finance_session_summary('{S}');", 'Akses sesi ditolak')
+sql(f"SELECT public.get_finance_session_summary('{S}');", 'Akses sesi ditolak')
 # Original payment amounts and recorded commission still intact.
 scalar(f"SELECT sum(commission_amount) FROM public.payments WHERE cash_session_id='{S}'",130550)
 # Rejected pending deposit can be resubmitted at corrected amount only.

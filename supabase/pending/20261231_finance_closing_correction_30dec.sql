@@ -128,7 +128,7 @@ BEGIN
  END IF;
  RETURN result_id;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.get_finance_session_summary(_session_id uuid)
  RETURNS jsonb
@@ -140,6 +140,9 @@ DECLARE
   s public.finance_cash_sessions;
   result jsonb;
 BEGIN
+  IF auth.uid() IS NULL OR NOT public.b25_account_not_disabled() THEN
+    RAISE EXCEPTION 'Akses sesi ditolak' USING ERRCODE='42501';
+  END IF;
   IF public.finance_training_is_restricted(auth.uid())
      AND NOT public.finance_training_context_matches_session(auth.uid(), _session_id) THEN
     RAISE EXCEPTION 'Peserta Training hanya dapat melihat sesi kas penanggung jawab';
