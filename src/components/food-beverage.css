@@ -56,8 +56,13 @@
 .fnb-order-table .fnb-flow{min-width:205px;max-width:330px}
 .fnb-detail-link{cursor:pointer;white-space:nowrap;text-decoration:none;font-weight:600}
 .fnb-detail-link:hover:not(:disabled){text-decoration:underline;color:#98712e}
-.fnb-row-status{font-weight:600;color:#15803d;white-space:nowrap}
-.fnb-row-status[data-status=WAITING_PAYMENT],.fnb-row-status[data-status=RECEIVED]{color:#986216}
-.fnb-row-status[data-status=CANCELLED]{color:#b64b40}
+.fnb-order-table .fnb-method-label{font-weight:400}
+.fnb-order-table .fnb-payment-unconfirmed{font-size:11px;font-weight:400;color:#946019}
+.fnb-order-table .fnb-row-status{display:inline-block;white-space:nowrap;font-size:11px;font-weight:800;letter-spacing:.035em;text-transform:uppercase;line-height:1.15;color:#9a6714;border:3px double currentColor;border-radius:3px;padding:3px 5px;transform:rotate(-7deg)}
+.fnb-order-table .fnb-row-status[data-status=COMPLETE]{color:#167046}
+.fnb-order-table .fnb-row-status[data-status=CANCELLED]{color:#b64b40}
+.fnb-activity-heading .fnb-view-all{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;border:0;background:transparent;box-shadow:none;padding:4px 0;color:var(--premium-ink);cursor:pointer}
+.fnb-view-all:hover{text-decoration:underline}
+.fnb-view-all:focus-visible{outline:2px solid var(--gold-krem);outline-offset:3px}
 .fnb-detail-popup .fnb-detail-body{padding:14px;display:grid;gap:12px;background:var(--success-surface);color:var(--premium-ink);color-scheme:light}
 .fnb-detail-popup .fnb-detail-body > article{border:0;padding:0;}

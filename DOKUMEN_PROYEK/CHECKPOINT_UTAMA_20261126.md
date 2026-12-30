@@ -764,3 +764,9 @@ Owner melaporkan setelah menekan pemindaian ulang Lovable: peringatan `Whoever s
 - Klik ID membuka modal Detail Pesanan sesuai pola Homestay, tombol progres dan pembayaran yang sudah ada pindah ke detail; cetak, bukti dan riwayat tidak dihapus.
 - ID resmi dari snapshot tiket/receipt melalui RPC read-only yang sudah ada, bukan UUID atau dibuat di client. Backend 0051 baru menetapkan service_number saat RECEIVED; pesanan sebelum diterima atau dibatalkan tanpa nomor menampilkan Belum bernomor (tetap bisa dibuka). Tidak mengubah sequence, transaksi, SQL, role, printer, payment.
 - Status source: menunggu CI dan uji visual. Tidak ada izin publish LIVE.
+
+
+### 30 Desember 2026 — F&B 4.1 polish visual lanjutan
+- Progres tiga tahap: ikon aktif dan centang hijau terang, garis solid berjeda dari lingkaran, tahap belum tercapai abu; label tetap. Tabel memakai nama depan saja tanpa mengubah data/detail, metode normal tanpa label Lunas, nominal tebal. Pembayaran belum terverifikasi tetap diberi tanda Belum dibayar. Status cap CSS SELESAI hijau, PROSES amber, DIBATALKAN merah; Lihat Semua teks dan panah tanpa bingkai.
+- Tombol Muat ulang administrasi dihapus; polling read-only tetap berjalan pada Dashboard/Pesanan/Dapur/Katalog, ditambahkan ke laporan/pengeluaran/rekening/QR settings; input pengaturan tidak ditimpa polling. Tetap pertahankan tindakan pemulihan cetak/transaksi dan konfirmasi pembayaran. Tidak mengubah backend, role, data, QR, printer, atau status/saldo.
+- Source menunggu CI dan preview visual; tidak ada izin publish LIVE.

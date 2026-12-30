@@ -16,12 +16,20 @@ const sum=<T,>(rows:T[],pick:(r:T)=>number)=>rows.reduce((a,r)=>a+pick(r),0);
 type ExpenseRequest={_request:string;_description:string;_amount:number;_method:string;_bank:string|null};
 export function FnbFinance({owner,summary=false,section='all'}:{owner:boolean;summary?:boolean;section?:'all'|'expenses'|'report'|'settings'}){
  const confirm=usePremiumConfirmation();
- const [date,setDate]=useState(today),[report,setReport]=useState<Report|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[version,setVersion]=useState(0);
+ const [date,setDate]=useState(today),[report,setReport]=useState<Report|null>(null),[error,setError]=useState(''),[readError,setReadError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[version,setVersion]=useState(0);
  const [description,setDescription]=useState(''),[amount,setAmount]=useState(''),[method,setMethod]=useState(''),[bank,setBank]=useState(''),[bankLabel,setBankLabel]=useState(''),[bankNumber,setBankNumber]=useState(''),[reverseId,setReverseId]=useState(''),[reason,setReason]=useState('');
  const [pending,setPending]=useState<ExpenseRequest|null>(null);
  const lock=useRef(false);
- useEffect(()=>{let active=true;setLoading(true);setReport(null);setError('');void fnbCall<Report>('fnb_finance_day',{_date:date}).then(r=>{if(active)setReport(r);}).catch(e=>{if(active)setError(errorMessage(e));}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[date,version]);
- useEffect(()=>{if(!summary)return;let active=true;let pendingRefresh=false;const timer=window.setInterval(()=>{if(pendingRefresh)return;pendingRefresh=true;const current=today();if(current!==date){setDate(current);pendingRefresh=false;return;}void fnbCall<Report>('fnb_finance_day',{_date:current}).then(r=>{if(active){setReport(r);setError('');}}).catch(e=>{if(active){setReport(null);setError(errorMessage(e));}}).finally(()=>{pendingRefresh=false;});},15000);return()=>{active=false;window.clearInterval(timer);};},[summary,date]);
+ useEffect(()=>{
+  let active=true,pendingRefresh=false;
+  setLoading(true);setReport(null);setReadError('');
+  const refresh=async()=>{if(pendingRefresh||lock.current)return;const current=summary||section==='settings'?today():date;if(current!==date){setDate(current);return;}pendingRefresh=true;
+   try{const r=await fnbCall<Report>('fnb_finance_day',{_date:date});if(active&&!lock.current){setReport(r);setReadError('');}}
+   catch(e){if(active&&!lock.current){setReport(null);setReadError(errorMessage(e));}}
+   finally{pendingRefresh=false;if(active)setLoading(false);}
+  };
+  void refresh();const timer=window.setInterval(()=>void refresh(),15000);return()=>{active=false;window.clearInterval(timer);};
+ },[summary,section,date,version]);
  useEffect(()=>{if(!pending)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[pending]);
  async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await fn();setVersion(v=>v+1);}catch(e){setError(errorMessage(e));}finally{setBusy(false);lock.current=false;}}
  function saveExpense(){
@@ -37,7 +45,8 @@ export function FnbFinance({owner,summary=false,section='all'}:{owner:boolean;su
  const cashBack=report?sum(report.reversals.filter(e=>e.method==='CASH'),e=>e.amount):0;
  const bankBack=report?sum(report.reversals.filter(e=>e.method==='TRANSFER'),e=>e.amount):0;
  return <section className="space-y-4 min-w-0">
-  <div className="flex flex-wrap items-end justify-between gap-3"><div><h3 className="font-semibold">{summary?'Ringkasan hari ini':section==='expenses'?'Pengeluaran F&B':section==='settings'?'Rekening F&B':'Laporan harian F&B'}</h3><p className="text-sm text-muted-foreground">Tanggal pembayaran dan pencatatan WIB · terpisah dari sesi kas Homestay.</p></div>{!summary&&section!=='settings'&&<label className="text-sm">Tanggal<PremiumDateTime type="date" aria-label="Tanggal laporan F&B WIB" className={field} value={date} max={today()} disabled={busy||!!pending} onChange={e=>{if(e.target.value)setDate(e.target.value);}}/></label>}<button className={btn} disabled={busy||loading||!!pending} onClick={()=>setVersion(v=>v+1)}>Muat ulang</button></div>
+  <div className="flex flex-wrap items-end justify-between gap-3"><div><h3 className="font-semibold">{summary?'Ringkasan hari ini':section==='expenses'?'Pengeluaran F&B':section==='settings'?'Rekening F&B':'Laporan harian F&B'}</h3><p className="text-sm text-muted-foreground">Tanggal pembayaran dan pencatatan WIB · terpisah dari sesi kas Homestay.</p></div>{!summary&&section!=='settings'&&<label className="text-sm">Tanggal<PremiumDateTime type="date" aria-label="Tanggal laporan F&B WIB" className={field} value={date} max={today()} disabled={busy||!!pending} onChange={e=>{if(e.target.value)setDate(e.target.value);}}/></label>}</div>
+  {readError&&<p role="alert" className="text-sm">{readError} · Akan mencoba kembali secara otomatis.</p>}
   {error&&<p role="alert" className="rounded-lg border border-red-500/40 p-3 text-sm">{error}</p>}
   {loading?<p role="status">Memuat laporan F&B…</p>:!report?<p>Data belum dapat diverifikasi. Tidak menampilkan angka perkiraan.</p>:<>
    {section!=='settings'&&section!=='expenses'&&<><div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{(summary?[['Omzet hari ini',cash+qris],['Pesanan terbayar',report.sales.length],['Pengeluaran bersih',cashOut+bankOut-cashBack-bankBack],['Penerimaan bersih',cash+qris-cashOut-bankOut+cashBack+bankBack]]:[['Omzet F&B',cash+qris],['CASH diterima',cash],['QRIS diterima',qris],['Pengeluaran cash',cashOut],['Pengeluaran transfer',bankOut],['Pembalik pengeluaran',cashBack+bankBack],['Arus cash bersih tercatat',cash-cashOut+cashBack],['Penerimaan dikurangi pengeluaran tercatat',cash+qris-cashOut-bankOut+cashBack+bankBack]]).map(([label,value])=><div key={label} className="rounded-xl border border-[var(--premium-line)] p-3"><p className="text-xs">{label}</p><strong className="break-words">{label==='Pesanan terbayar'?value:money(Number(value))}</strong></div>)}</div>
