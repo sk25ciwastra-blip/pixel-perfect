@@ -95,6 +95,7 @@ function receiptHarness({ enabled = true, rpcImpl, queryImpl, popupBlocked = fal
     windows.push(popup); return popup;
   } };
   const api = load(read('src/lib/receipt-print.ts'), {
+    './year-end-pricing':load(read('src/lib/year-end-pricing.ts')),
     '../assets/receipt-thermal-logo-monochrome.png?inline': { default: 'data:image/png;base64,' },
     '@/lib/data-live': { rpc }, '@/lib/feature-flags': { featureFlags: { receipt58mm: enabled } },
     '@/integrations/supabase/client': { supabase: { from: queryImpl ?? (() => { throw Error('Unexpected database query'); }) } },

@@ -5,7 +5,10 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const ts = require('typescript');
 const source = fs.readFileSync('src/lib/receipt-print.ts', 'utf8');
+const rateContext={exports:{}};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/year-end-pricing.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,rateContext);
 const context = { exports: {}, require(name) {
+  if (name === './year-end-pricing') return rateContext.exports;
   if (name === '../assets/receipt-thermal-logo-monochrome.png?inline') return {
     default: 'data:image/png;base64,' + fs.readFileSync('src/assets/receipt-thermal-logo-monochrome.png').toString('base64'),
   };
