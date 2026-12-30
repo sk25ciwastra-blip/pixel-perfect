@@ -1,0 +1,26 @@
+.fnb-flow{width:100%;min-width:248px;max-width:420px;margin-inline:auto}
+.fnb-flow-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));list-style:none;padding:0;margin:0;gap:0}
+.fnb-flow-steps li{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;color:#85817b;min-width:0}
+.fnb-flow-steps li:not(:last-child)::after{content:"";height:2px;position:absolute;left:calc(50% + 17px);right:calc(-50% + 17px);top:16px;background:#a3a3a35c}
+.fnb-flow-steps li[data-line=passed]::after{background:#b4934f}
+.fnb-flow-icon{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#99999924;color:#999;flex:none}
+.fnb-flow-icon svg{width:18px;height:18px}
+.fnb-flow-label{font-size:10px;line-height:1.2;max-width:100%;padding-inline:2px}
+.fnb-flow-steps li[data-state=passed]{color:#96712f}
+.fnb-flow-steps li[data-state=passed] .fnb-flow-icon{background:#b4934f;color:white}
+.fnb-flow-steps li[data-state=current]{color:#a66a13;font-weight:700}
+.fnb-flow-steps li[data-state=current] .fnb-flow-icon{background:#e6a027;color:#33230b;box-shadow:0 0 0 3px #e6a02730}
+.fnb-flow-steps li[data-state=complete]{color:#248347;font-weight:700}
+.fnb-flow-steps li[data-state=complete] .fnb-flow-icon{background:#248347;color:white}
+.fnb-flow-cancelled{color:#b64b40;font-weight:600}
+.fnb-flow-guest{min-width:0;max-width:100%;padding:10px 0}
+.fnb-flow-guest .fnb-flow-steps li[data-state=passed]{color:#e5c472}
+.fnb-flow-guest .fnb-flow-steps li[data-state=current]{color:#ffc75b}
+.fnb-flow-guest .fnb-flow-steps li[data-state=complete]{color:#66d492}
+.fnb-flow-guest .fnb-flow-label{font-size:12px}
+.fnb-chef-card{display:flex;flex-direction:column;align-items:center;gap:8px;border-radius:14px;background:#fff5df;color:#39240f;text-align:center;padding:12px;margin-bottom:14px}
+.fnb-chef-sprite{width:min(100%,220px);aspect-ratio:1;background-image:url('/fnb/little-chef-progress.webp');background-size:200% 200%;background-repeat:no-repeat;border-radius:10px}
+.fnb-chef-sprite[data-stage=incoming]{background-position:0 0}
+.fnb-chef-sprite[data-stage=preparing]{background-position:100% 0}
+.fnb-chef-sprite[data-stage=ready]{background-position:0 100%}
+.fnb-chef-sprite[data-stage=complete]{background-position:100% 100%}
