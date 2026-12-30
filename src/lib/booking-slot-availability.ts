@@ -1,3 +1,5 @@
+import { isNewYearPricing } from './year-end-pricing.ts';
+
 /** UI-only availability preview. Final room/package eligibility is always
  * revalidated by the existing booking/check-in SQL RPC at submission.
  * Mirrors public.calculate_package_stay_times() for known official time_modes.
@@ -42,7 +44,7 @@ export function packageStayWindow(pkg:BookablePackage,startMs:number):StayWindow
   const endTime=minuteOfDay(pkg.checkin_end_time);
   const midnight=localMidnight(startMs);
   let endMs=NaN;
-  if(mode==='duration'){
+  if(mode==='duration'||(mode==='duration_midnight_cap'&&[120,240,360].includes(duration)&&isNewYearPricing(startMs))){
     if(!Number.isFinite(duration)||duration<=0)return null;
     endMs=startMs+duration*MINUTE;
   }else if(mode==='duration_midnight_cap'){
