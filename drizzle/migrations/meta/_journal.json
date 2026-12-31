@@ -393,6 +393,13 @@
       "when": 1798671691923,
       "tag": "0055_new_year_revised_rates",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798683629857,
+      "tag": "0056_finance_closing_history_commission",
+      "breakpoints": true
     }
   ]
 }

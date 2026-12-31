@@ -526,6 +526,45 @@ export type Database = {
           },
         ]
       }
+      finance_closing_corrections: {
+        Row: {
+          corrected_by: string
+          corrected_snapshot: NonNullable<Json>
+          created_at: string
+          original_allocation: NonNullable<Json>
+          original_deposit: NonNullable<Json>
+          reason: string
+          session_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          corrected_by: string
+          corrected_snapshot: NonNullable<Json>
+          created_at?: string
+          original_allocation: NonNullable<Json>
+          original_deposit: NonNullable<Json>
+          reason: string
+          session_id: string
+        }
+        Update: {
+          corrected_by?: string
+          corrected_snapshot?: NonNullable<Json>
+          created_at?: string
+          original_allocation?: NonNullable<Json>
+          original_deposit?: NonNullable<Json>
+          reason?: string
+          session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_closing_corrections_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: true
+            referencedRelation: "finance_cash_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       finance_closing_count_audit: {
         Row: {
           actor_id: string
@@ -561,6 +600,36 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "finance_closing_count_audit_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: true
+            referencedRelation: "finance_cash_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_closing_identifiers: {
+        Row: {
+          closing_number: string | null
+          created_at: string
+          serial_no: number
+          session_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          closing_number?: never
+          created_at?: string
+          serial_no?: never
+          session_id: string
+        }
+        Update: {
+          closing_number?: never
+          created_at?: string
+          serial_no?: never
+          session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_closing_identifiers_session_id_fkey"
             columns: ["session_id"]
             isOneToOne: true
             referencedRelation: "finance_cash_sessions"
@@ -1040,6 +1109,34 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      finance_percentage_schedule_20261231: {
+        Row: {
+          activated_at: string
+          activated_by: string
+          original_commission: number
+          original_count: number
+          original_gross: number
+          singleton: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          activated_at?: string
+          activated_by: string
+          original_commission: number
+          original_count: number
+          original_gross: number
+          singleton?: boolean
+        }
+        Update: {
+          activated_at?: string
+          activated_by?: string
+          original_commission?: number
+          original_count?: number
+          original_gross?: number
+          singleton?: boolean
+        }
+        Relationships: []
       }
       finance_refund_allocations: {
         Row: {
@@ -3549,6 +3646,18 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      apply_finance_closing_correction_20261230: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      apply_finance_percentage_schedule_20261231: {
+        Args: {
+          _expected_commission: number
+          _expected_count: number
+          _expected_gross: number
+        }
+        Returns: Json
+      }
       apply_official_package_timing: {
         Args: { _package_id: string; _package_name: string }
         Returns: undefined
@@ -3984,6 +4093,10 @@ export type Database = {
       finance_is_owner_or_supervisor: {
         Args: { _user_id: string }
         Returns: boolean
+      }
+      finance_receipt_config_time: {
+        Args: { _at: string; _day: string }
+        Returns: string
       }
       finance_training_assignment_for: {
         Args: { _user_id: string }

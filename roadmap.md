@@ -364,3 +364,7 @@
 ## Pintasan mode di Dashboard dan judul biru
 - [x] Judul "Dashboard Operasional" kembali memakai gradasi biru di Mode Pagi (gradasi emas di Mode Malam).
 - [x] Pintasan Ganti Mode ditambahkan di baris atas Dashboard (desktop: ikon + label di samping profil; HP: ikon di baris sapaan); kartu Ganti Mode di Pengaturan tetap ada.
+
+## Aktivasi PR #574 — 31 Desember 2026
+- [x] Skema keuangan 0056 aktif dan terverifikasi; belum Publish.
+- [ ] Dua aksi Owner (jadwal komisi 31 Desember, koreksi Closing 30 Desember) menunggu sesi Owner terautentikasi atau persetujuan kontrol sekali pakai.
