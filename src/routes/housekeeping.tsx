@@ -356,7 +356,7 @@ function Halaman() {
             <div><h2 id="hk-v2-status-heading">{statusLabel[selectedSummaryStatus]}</h2>
               <p>{statusRooms.length} kamar</p></div>
             <button type="button" ref={statusDialogCloseRef} aria-label="Tutup daftar kamar"
-              onClick={() => setSelectedSummaryStatus(null)}><X aria-hidden="true" /></button>
+              className="!w-auto !px-3" onClick={() => setSelectedSummaryStatus(null)}>Tutup</button>
           </header>
           <div className="hk-v2-status-list">
             {statusRooms.length ? statusRooms.map(room => (
@@ -384,7 +384,7 @@ function Halaman() {
             <span className="hk-v2-number">{selectedRoom.room_number}</span>
             <div><h2>Kamar {selectedRoom.room_number}</h2><p>{getType(selectedRoom)}</p></div>
             <button type="button" aria-label="Tutup detail" disabled={Boolean(processingId)}
-              onClick={() => setSelectedRoomId(null)}><X /></button>
+              className="!w-auto !px-3" onClick={() => setSelectedRoomId(null)}>Tutup</button>
           </div>
           <div className="hk-v2-sheet-content">
             <div className="hk-v2-sheet-facts">
