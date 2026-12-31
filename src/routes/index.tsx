@@ -684,7 +684,7 @@ function Ringkasan() {
     pemasukanHariIni.filter((p) => p.method.toLowerCase() === m).reduce((t, p) => t + Number(p.amount), 0);
   const komposisi = [
     { label: "QRIS", warna: "var(--v0-info)", nominal: totalMetode("qris") },
-    { label: "Transfer Bank", warna: "var(--gold)", nominal: totalMetode("transfer") },
+    { label: "Transfer Bank", warna: "var(--warna-transfer, var(--gold))", nominal: totalMetode("transfer") },
     { label: "Cash", warna: "var(--v0-success)", nominal: totalMetode("cash") },
   ];
 
@@ -1007,7 +1007,7 @@ function Ringkasan() {
 
   return (
     <Kerangka judul="Ringkasan" penuh>
-      <div className="relative isolate">
+      <div className="db-dashboard-root relative isolate">
         {/* Panorama kota malam selebar layar, menyatu ke latar */}
         <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[440px] overflow-hidden sm:h-[520px]" aria-hidden="true">
           <img data-testid="panorama-dashboard" src={modeTampilan === 'pagi' ? panoramaPagi.url : panorama.url} alt="" fetchPriority="high" width={1672} height={941} className="h-full w-full object-cover object-center" />
