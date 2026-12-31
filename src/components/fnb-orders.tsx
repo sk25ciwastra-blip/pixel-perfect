@@ -12,6 +12,7 @@ import {FnbGuestPhoto} from '@/components/fnb-guest-photo';
 import {rpc} from '@/lib/data-live';
 import {HeaderDetail,kelasPopupDetail} from '@/components/detail-premium';
 import {FnbProgress,fnbStages,stageOf,stageLabels,stageIcons,progressLabel,type FnbStage} from '@/components/fnb-progress';
+import {dashboardFnbStage,fnbWibDate,type DashboardFnbStage} from '@/lib/dashboard-fnb-summary';
 
 type Stay={id:string;room_id:string;room_number:string;guest_name:string;transaction_number:string};
 type Menu={id:string;name:string;category:string;price:number;revision:string};
@@ -34,7 +35,7 @@ async function call<T>(name:string,args?:Record<string,unknown>):Promise<T>{
 }
 function message(e:unknown){return e instanceof Error?e.message:'Tindakan belum dapat diselesaikan.';}
 
-export function FnbOrders({onClose,onOrderChanged,mode='orders',onNewOrder,onViewAll,initialFilter,refreshSignal=0}:{onClose?:()=>void;onOrderChanged?:()=>void;mode?:'orders'|'dashboard'|'kitchen';onNewOrder?:()=>void;onViewAll?:(stage:FnbStage|null)=>void;initialFilter?:FnbStage|null|undefined;refreshSignal?:number}={}){
+export function FnbOrders({onClose,onOrderChanged,mode='orders',onNewOrder,onViewAll,initialFilter,dashboardStage,refreshSignal=0}:{onClose?:()=>void;onOrderChanged?:()=>void;mode?:'orders'|'dashboard'|'kitchen';onNewOrder?:()=>void;onViewAll?:(stage:FnbStage|null)=>void;initialFilter?:FnbStage|null|undefined;dashboardStage?:DashboardFnbStage;refreshSignal?:number}={}){
  const confirm=usePremiumConfirmation();
  const [ctx,setCtx]=useState<Context|null>(null);
  const [guestDetails,setGuestDetails]=useState<GuestStaffDetail[]>([]);
@@ -49,14 +50,14 @@ export function FnbOrders({onClose,onOrderChanged,mode='orders',onNewOrder,onVie
  const [pending,setPending]=useState<Request|null>(null);
  const [payment,setPayment]=useState<{id:string;method:string;amount:string;confirmed:boolean}|null>(null);
  const [createdOrderId,setCreatedOrderId]=useState<string|null>(null);
- const [view,setView]=useState<'new'|'payment'|'kitchen'|'history'|'all'>(initialFilter!==undefined?'all':'new');
+ const [view,setView]=useState<'new'|'payment'|'kitchen'|'history'|'all'>(dashboardStage!==undefined||initialFilter!==undefined?'all':'new');
  const [filter,setFilter]=useState<FnbStage|null>(initialFilter??null);
  const [completion,setCompletion]=useState<{id:string;revision:string;delivered:boolean;cashReceived:boolean}|null>(null);
  const [selectedOrder,setSelectedOrder]=useState<string|null>(null);
  const [numbers,setNumbers]=useState<Record<string,string|null>>({});
  const numberCache=useRef<Record<string,string|null>>({}),numberAttempts=useRef(new Map<string,number>());
  const [now,setNow]=useState(()=>Date.now());
- useEffect(()=>{if(mode!=='dashboard')return;const timer=window.setInterval(()=>setNow(Date.now()),15000);return()=>window.clearInterval(timer);},[mode]);
+ useEffect(()=>{if(mode!=='dashboard'&&!dashboardStage)return;const timer=window.setInterval(()=>setNow(Date.now()),15000);return()=>window.clearInterval(timer);},[mode,dashboardStage]);
  const inFlight=useRef(false), generation=useRef(0), alive=useRef(true);
  const refresh=useCallback(async()=>{
   const sequence=++generation.current;
@@ -75,7 +76,7 @@ export function FnbOrders({onClose,onOrderChanged,mode='orders',onNewOrder,onVie
  const orders=ctx?.orders??[];
  useEffect(()=>{const saved=pending&&ctx?.orders.find(o=>o.own_request_id===pending._request_id);if(saved){setCreatedOrderId(saved.id);setPending(null);setQuantities({});setNote('');setStayId('');setView('payment');setNotice('Pesanan sebelumnya telah tersimpan.');onOrderChanged?.();}},[ctx,pending,onOrderChanged]);
  const guestDetail=(id:string)=>guestDetails.find(g=>g.id===id);
- const displayedOrders=onClose?orders.filter(o=>o.id===createdOrderId||(pending&&o.own_request_id===pending._request_id)):orders;
+ const displayedOrders=dashboardStage?orders.filter(o=>dashboardFnbStage(o,fnbWibDate(now))===dashboardStage):onClose?orders.filter(o=>o.id===createdOrderId||(pending&&o.own_request_id===pending._request_id)):orders;
  const waiting=displayedOrders.filter(o=>o.status==='WAITING_PAYMENT');
  const kitchen=displayedOrders.filter(o=>['RECEIVED','PREPARING','READY'].includes(o.status));
  const history=displayedOrders.filter(o=>['COMPLETE','CANCELLED'].includes(o.status));
@@ -172,7 +173,7 @@ export function FnbOrders({onClose,onOrderChanged,mode='orders',onNewOrder,onVie
    {rows.map(o=><tr key={o.id}><td><button type="button" className="ta-id fnb-detail-link" aria-label={'Detail pesanan '+officialNumber(o)+' '+o.guest_name} disabled={busy} onClick={()=>detail(o)}>{officialNumber(o)}</button></td><td><b>{firstName(o.guest_name)}</b><div>{orderSource(o)}</div></td><td><FnbProgress status={o.status}/></td><td><span className="fnb-method-label">{methodLabel(o)}</span>{!o.paid_at&&o.status!=='CANCELLED'&&<div className="fnb-payment-unconfirmed">Belum dibayar</div>}</td><td><strong>{money(o.total)}</strong></td><td><span className="fnb-row-status" data-status={o.status}>{o.status==='COMPLETE'?'Selesai':o.status==='CANCELLED'?'Dibatalkan':'Proses'}</span></td></tr>)}
    {!rows.length&&<tr><td colSpan={6}>Belum ada pesanan pada bagian ini.</td></tr>}
    </tbody></table></div>;
- const wrap=(content:ReactNode)=>onClose?<Dialog open onOpenChange={()=>{}}><DialogContent hideCloseButton onInteractOutside={e=>e.preventDefault()} onEscapeKeyDown={e=>e.preventDefault()} className="checkin-reference fnb-dashboard-order w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-1.5rem)] overflow-y-auto gap-0 p-0 rounded-xl border border-gold/30"><div className="ci-header"><DialogDescription className="text-white/85">FOOD &amp; BEVERAGE / DAPUR BATURADEN</DialogDescription><div className="ci-header-title"><DialogTitle asChild><h2>Form Order</h2></DialogTitle><span className="ci-header-id">{view==='new'?'Order baru':'Rincian pesanan'}</span></div></div><div className="ci-form">{content}<footer className="ci-footer fnb-dashboard-footer"><p className="ci-reminder">{pending?'Selesaikan pemeriksaan pengiriman sebelum menutup.':view==='new'?'Pastikan kamar, menu dan jumlah pesanan sudah sesuai.':'Pembayaran hanya dicatat setelah benar-benar diterima.'}</p><div className="ci-footer-actions"><button type="button" className={button} disabled={busy||!!pending} onClick={onClose}>{view==='new'?'Batal':'Tutup'}</button>{view==='new'&&ctx&&<button type="button" className="fnb-buka fnb-order-submit" disabled={busy||(!pending&&(!stay||stale||!selected.length||selected.length>50))} onClick={create}>{busy?'Menyimpan…':pending?'Ulangi pengiriman':'Simpan pesanan'}</button>}</div></footer></div></DialogContent></Dialog>:content;
+ const wrap=(content:ReactNode)=>onClose?<Dialog open onOpenChange={()=>{}}><DialogContent hideCloseButton onInteractOutside={e=>e.preventDefault()} onEscapeKeyDown={e=>e.preventDefault()} className="checkin-reference fnb-dashboard-order w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-1.5rem)] overflow-y-auto gap-0 p-0 rounded-xl border border-gold/30"><div className="ci-header"><DialogDescription className="text-white/85">FOOD &amp; BEVERAGE / DAPUR BATURADEN</DialogDescription><div className="ci-header-title"><DialogTitle asChild><h2>{dashboardStage?'Aktivitas Pesanan':'Form Order'}</h2></DialogTitle><span className="ci-header-id">{dashboardStage?(dashboardStage==='complete'?'Selesai Hari Ini':stageLabels[dashboardStage]):view==='new'?'Order baru':'Rincian pesanan'}</span></div></div><div className="ci-form">{content}<footer className="ci-footer fnb-dashboard-footer"><p className="ci-reminder">{pending?'Selesaikan pemeriksaan pengiriman sebelum menutup.':view==='new'?'Pastikan kamar, menu dan jumlah pesanan sudah sesuai.':'Pembayaran hanya dicatat setelah benar-benar diterima.'}</p><div className="ci-footer-actions"><button type="button" className={button} disabled={busy||!!pending} onClick={onClose}>{view==='new'?'Batal':'Tutup'}</button>{view==='new'&&ctx&&<button type="button" className="fnb-buka fnb-order-submit" disabled={busy||(!pending&&(!stay||stale||!selected.length||selected.length>50))} onClick={create}>{busy?'Menyimpan…':pending?'Ulangi pengiriman':'Simpan pesanan'}</button>}</div></footer></div></DialogContent></Dialog>:content;
  if(!ctx)return wrap(<div className="space-y-3"><p role="status">{error?'Pesanan F&B belum dapat diakses. Backend mungkin belum diaktifkan atau koneksi terputus.':'Memuat pesanan F&B…'}</p>{error&&<p role="alert" className="text-sm">{error}</p>}{error&&<p className="text-xs">Akan mencoba kembali secara otomatis.</p>}</div>);
  return wrap(<div className={'space-y-4 min-w-0'+(onClose?' fnb-order-content':'')}>
   {mode==='dashboard'&&<section className="space-y-3">
@@ -222,6 +223,7 @@ export function FnbOrders({onClose,onOrderChanged,mode='orders',onNewOrder,onVie
   </div>:<div className="space-y-3">
    {pending&&<div className="space-y-2"><p className="text-sm">Pengiriman sebelumnya belum terkonfirmasi. Jangan membuat pesanan pengganti.</p><button className={button} onClick={()=>setView('new')}>Kembali ke pengiriman</button></div>}
    {onClose?visibleOrders.map(o=>orderDetail(o)):mode==='orders'?orderTable(visibleOrders):null}
+   {dashboardStage&&!visibleOrders.length&&<p role="status" className="text-sm">Tidak ada pesanan pada bagian ini.</p>}
    {mode==='orders'&&view==='history'&&<p className="text-xs">Menampilkan hingga 100 pesanan selesai atau dibatalkan terbaru.</p>}
   </div>}
   {!onClose&&selectedOrder&&<Dialog open onOpenChange={()=>{}}><DialogContent hideCloseButton onInteractOutside={e=>e.preventDefault()} onEscapeKeyDown={e=>e.preventDefault()} className={kelasPopupDetail+' fnb-detail-popup p-0 gap-0'}><DialogTitle className="sr-only">Detail Pesanan</DialogTitle><DialogDescription className="sr-only">Rincian pesanan, progres, pembayaran dan riwayat petugas.</DialogDescription><HeaderDetail title="Detail Pesanan" nomor={detailOrder?officialNumber(detailOrder):'Tidak tersedia'} onClose={closeDetail} panorama/><div className="fnb-detail-body">{detailOrder?orderDetail(detailOrder):<p>Pesanan tidak lagi tersedia. Tutup dan tunggu pembaruan daftar otomatis.</p>}{error&&<p role="alert" className="text-sm">{error}</p>}{notice&&<p role="status" className="text-sm">{notice}</p>}</div></DialogContent></Dialog>}
