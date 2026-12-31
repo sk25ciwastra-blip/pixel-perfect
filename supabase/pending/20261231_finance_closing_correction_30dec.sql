@@ -26,6 +26,8 @@ BEGIN
  IF actor IS NULL OR NOT public.has_role(actor,'owner'::public.app_role)
  OR public.finance_training_is_restricted(actor) OR public.finance_training_context_valid(actor)
  OR NOT public.b25_account_not_disabled() THEN RAISE EXCEPTION 'Akses Owner diperlukan'; END IF;
+ PERFORM set_config('lock_timeout','5s',true);
+ LOCK TABLE public.payments, public.finance_refund_allocations IN SHARE ROW EXCLUSIVE MODE;
  SELECT * INTO STRICT s FROM public.finance_cash_sessions WHERE id='9a5af75f-f775-409f-9047-9efe67ff8e44' FOR UPDATE;
  IF EXISTS(SELECT 1 FROM public.finance_closing_corrections WHERE session_id=s.id) THEN
   RETURN jsonb_build_object('status','ALREADY_APPLIED','commission',149000,'deposit',637000);
