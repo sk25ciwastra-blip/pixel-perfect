@@ -118,6 +118,7 @@ export function CheckInBerhasil({ transactionNumber, onClose, mode = 'check_in' 
         {featureFlags.receipt58mm ? <ReceiptTransactionButton transactionNumber={transactionNumber} label="Cetak Struk 58 mm" onPrepared={() => setPrintPrepared(true)} /> : <Button type="button" variant="outline" className="cib-print" disabled title="Cetak struk 58 mm belum diaktifkan"><Printer />Cetak Struk 58 mm</Button>}
         <Button type="button" className="cib-digital" disabled={!t || !hook.pdfAvailable || !!busy} onClick={() => void download()}><FileText />{busy === 'pdf' ? 'Menyiapkan…' : 'Unduh PDF A5'}</Button>
       </div>
+      {!hook.pdfAvailable && <p className="cib-status">Bukti PDF tidak tersedia untuk akses atau sesi saat ini.</p>}
       {(!booking || !printPrepared || waOpened) && <Button type="button" variant="outline" className="cib-secondary cib-wide" disabled={!!busy || !downloaded || !hook.pdfAvailable} onClick={() => void openDigitalChat()}><MessageCircle />{busy === 'wa' ? 'Memverifikasi…' : 'Buka WhatsApp'}</Button>}
       {message && <p role="status" className="cib-message cib-status">{message}</p>}
       {draft && <textarea aria-label="Draf WhatsApp" readOnly value={draft} rows={5} className="cib-draft"/>}
