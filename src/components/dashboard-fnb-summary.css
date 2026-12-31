@@ -1,25 +1,68 @@
-/* Only the Homestay dashboard's F&B card; preserve mode and adjacent KPIs. */
-.db-fnb-current .db-fnb-heading{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.db-fnb-current .db-fnb-heading h2{flex:1;min-width:0}
-.db-fnb-current .db-fnb-qr-state{display:inline-flex;gap:4px;align-items:center;font-size:10px;font-weight:700;color:var(--muted-foreground);white-space:nowrap}
-.db-fnb-current .db-fnb-qr-state i{width:7px;height:7px;border-radius:50%;background:currentColor}
-.db-fnb-current .db-fnb-qr-state[data-open="true"]{color:#45d98a}
-.db-fnb-current .db-fnb-qr-state[data-open="false"]{color:#f29b83}
-.db-fnb-current .db-fnb-stages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-.db-fnb-current .db-fnb-stage{min-width:0;display:flex;flex-direction:column;gap:5px;text-align:left;padding:8px 9px;border:1px solid color-mix(in oklab,var(--fnb-tone) 45%,transparent);border-radius:10px;background:color-mix(in oklab,var(--background) 94%,var(--fnb-tone));color:var(--foreground);cursor:pointer}
-.db-fnb-current .db-fnb-stage[data-tone="incoming"]{--fnb-tone:#68c6ef}
-.db-fnb-current .db-fnb-stage[data-tone="preparing"]{--fnb-tone:#e6c365}
-.db-fnb-current .db-fnb-stage[data-tone="ready"]{--fnb-tone:#f69b62}
-.db-fnb-current .db-fnb-stage[data-tone="complete"]{--fnb-tone:#4cd78d}
-.db-fnb-current .db-fnb-stage-top{display:flex;align-items:center;justify-content:space-between;gap:5px;color:var(--fnb-tone)}
-.db-fnb-current .db-fnb-stage-top svg{width:17px;height:17px}
-.db-fnb-current .db-fnb-stage-top strong{font-size:21px;line-height:1.15;color:var(--fnb-tone)}
-.db-fnb-current .db-fnb-stage span{font-size:11px;font-weight:600;overflow-wrap:anywhere;line-height:1.2}
-.db-fnb-current .db-fnb-stage:is([data-tone="incoming"],[data-tone="ready"])[data-active="true"]{box-shadow:inset 0 0 10px color-mix(in oklab,var(--fnb-tone) 14%,transparent)}
-.db-fnb-current .db-fnb-stage:hover,.db-fnb-current .db-fnb-stage:focus-visible{border-color:var(--fnb-tone);outline:2px solid color-mix(in oklab,var(--fnb-tone) 35%,transparent);outline-offset:1px}
-.db-fnb-current .db-fnb-turnover{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid color-mix(in oklab,var(--gold) 35%,transparent);background:color-mix(in oklab,var(--background) 90%,var(--gold))}
-.db-fnb-current .db-fnb-turnover span{display:block;font-size:11px;color:var(--muted-foreground)}
-.db-fnb-current .db-fnb-turnover strong{display:block;font-size:16px;color:var(--foreground);overflow-wrap:anywhere}
-.db-fnb-current .db-fnb-turnover svg{width:19px;height:19px;flex-shrink:0;color:var(--gold)}
-.db-fnb-current .db-fnb-link{display:flex;justify-content:center;align-items:center;gap:5px;color:var(--gold);font-size:12px;font-weight:600;text-align:center;text-decoration:none}
-.db-fnb-current .db-fnb-link svg{width:14px;height:14px}
+/* Compact F&B KPI: fit the shared dashboard row, never impose a fixed height.
+   Mode tokens and existing adjacent panels remain unchanged. */
+.db-dashboard-root .db-fnb-summary.db-fnb-current {
+  display:flex; flex-direction:column; min-width:0; gap:6px;
+  container:db-fnb / inline-size;
+}
+.db-fnb-current .db-fnb-heading { display:flex; align-items:center; gap:5px; flex-wrap:nowrap; min-width:0; }
+.db-fnb-current .db-fnb-heading h2 { flex:1 1 auto; min-width:0; overflow-wrap:normal; }
+.db-fnb-current .db-fnb-heading > svg { width:16px; height:16px; flex-shrink:0; }
+.db-fnb-current .db-fnb-qr-state {
+  display:inline-flex; flex:0 0 auto; gap:3px; align-items:center;
+  margin-inline-start:auto; font-size:10px; font-weight:800; line-height:1.2;
+  color:var(--muted-foreground); white-space:nowrap;
+}
+.db-fnb-current .db-fnb-qr-state i { width:6px; height:6px; border-radius:50%; background:currentColor; }
+.db-fnb-current .db-fnb-qr-state[data-open="true"] { color:#45d98a; }
+.db-fnb-current .db-fnb-qr-state[data-open="false"] { color:#ff8585; }
+.db-fnb-current .db-fnb-stages { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
+.db-fnb-current .db-fnb-stage {
+  min-width:0; min-height:44px; display:grid; grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center; gap:4px; text-align:left; padding:5px;
+  border:1px solid color-mix(in oklab,var(--fnb-tone) 45%,transparent);
+  border-radius:8px; background:color-mix(in oklab,var(--background) 94%,var(--fnb-tone));
+  color:var(--foreground); cursor:pointer;
+}
+.db-fnb-current .db-fnb-stage[data-tone="incoming"] { --fnb-tone:#68c6ef; }
+.db-fnb-current .db-fnb-stage[data-tone="preparing"] { --fnb-tone:#e6c365; }
+.db-fnb-current .db-fnb-stage[data-tone="ready"] { --fnb-tone:#f69b62; }
+.db-fnb-current .db-fnb-stage[data-tone="complete"] { --fnb-tone:#4cd78d; }
+.db-fnb-current .db-fnb-stage > svg { width:13px; height:13px; color:var(--fnb-tone); }
+.db-fnb-current .db-fnb-stage > strong { font-size:17px; line-height:1; color:var(--fnb-tone); text-align:right; }
+.db-fnb-current .db-fnb-stage > span { min-width:0; font-size:11px; font-weight:600; line-height:1.2; overflow-wrap:break-word; }
+.db-fnb-current .db-fnb-stage:is([data-tone="incoming"],[data-tone="ready"])[data-active="true"] { box-shadow:inset 0 0 10px color-mix(in oklab,var(--fnb-tone) 14%,transparent); }
+.db-fnb-current .db-fnb-stage:hover,.db-fnb-current .db-fnb-stage:focus-visible { border-color:var(--fnb-tone); outline:2px solid color-mix(in oklab,var(--fnb-tone) 35%,transparent); outline-offset:1px; }
+.db-fnb-current .db-fnb-turnover {
+  display:flex; align-items:center; justify-content:space-between; gap:5px; margin-top:auto;
+  min-width:0; padding:6px 7px; border-radius:8px;
+  border:1px solid color-mix(in oklab,var(--gold) 35%,transparent);
+  background:color-mix(in oklab,var(--background) 90%,var(--gold));
+}
+.db-fnb-current .db-fnb-turnover-value { flex:1 1 auto; min-width:0; }
+.db-fnb-current .db-fnb-turnover-value > span { display:block; font-size:10px; line-height:1.2; color:var(--muted-foreground); }
+.db-fnb-current .db-fnb-turnover-value > strong { display:block; font-size:15px; line-height:1.22; color:var(--foreground); overflow-wrap:anywhere; }
+.db-fnb-current .db-fnb-link { display:flex; flex:0 1 auto; align-items:center; justify-content:flex-end; gap:2px; min-width:0; max-width:43%; min-height:32px; color:var(--gold); font-size:10px; font-weight:650; text-decoration:none; line-height:1.2; }
+.db-fnb-current .db-fnb-link span { overflow-wrap:break-word; }
+.db-fnb-current .db-fnb-link svg { width:12px; height:12px; flex-shrink:0; }
+.db-fnb-current .db-fnb-link:focus-visible { outline:2px solid var(--gold); outline-offset:2px; border-radius:3px; }
+/* For narrower desktop tiles: compact two-line labels under icon/count, still two by two. */
+@container db-fnb (max-width: 245px) {
+  .db-fnb-current .db-fnb-stage { grid-template-columns:1fr auto; grid-template-rows:auto auto; gap:1px 4px; padding:4px 5px; }
+  .db-fnb-current .db-fnb-stage > svg { grid-area:1/1; }
+  .db-fnb-current .db-fnb-stage > strong { grid-area:1/2; font-size:16px; }
+  .db-fnb-current .db-fnb-stage > span { grid-area:2/1/3/3; }
+}
+/* Small phone half-column: full-width compact rows rather than clipped labels. */
+@container db-fnb (max-width: 164px) {
+  .db-dashboard-root .db-fnb-current .db-fnb-heading { display:grid; grid-template-columns:auto minmax(0,1fr); gap:2px 4px; }
+  .db-fnb-current .db-fnb-heading h2 { grid-column:2; }
+  .db-fnb-current .db-fnb-qr-state { grid-column:2; justify-self:end; }
+  .db-fnb-current .db-fnb-heading > svg { width:12px; height:12px; }
+  .db-fnb-current .db-fnb-qr-state { font-size:9px; gap:2px; }
+  .db-fnb-current .db-fnb-qr-state i { width:5px; height:5px; }
+  .db-fnb-current .db-fnb-stages { grid-template-columns:minmax(0,1fr); gap:4px; }
+  .db-fnb-current .db-fnb-stage { grid-template-columns:auto minmax(0,1fr) auto; grid-template-rows:auto; gap:4px; min-height:36px; }
+  .db-fnb-current .db-fnb-stage > svg,.db-fnb-current .db-fnb-stage > span,.db-fnb-current .db-fnb-stage > strong { grid-area:auto; }
+  .db-fnb-current .db-fnb-turnover { flex-wrap:wrap; gap:2px; }
+  .db-fnb-current .db-fnb-link { max-width:100%; min-height:25px; }
+}
