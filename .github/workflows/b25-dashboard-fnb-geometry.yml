@@ -1,0 +1,25 @@
+name: B25 Compact Dashboard F&B Geometry
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/components/dashboard-fnb-summary.*'
+      - 'src/components/dashboard-stay-kpis.css'
+      - 'scripts/dashboard-fnb-geometry.test.mjs'
+      - '.github/workflows/b25-dashboard-fnb-geometry.yml'
+permissions:
+  contents: read
+jobs:
+  geometry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix node_modules/.dashboard-browser-tools --no-audit --no-fund playwright@1.51.1
+      - run: node node_modules/.dashboard-browser-tools/node_modules/playwright/cli.js install --with-deps chromium
+      - run: node scripts/dashboard-fnb-geometry.test.mjs
