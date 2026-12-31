@@ -30,7 +30,7 @@ assert.ok(kpis.includes("judul === 'Komisi' && !retroReady ? '—' : jumlah"), '
 assert.ok(!kpis.includes('{jumlah} transaksi'), 'Do not mislabel every count as transactions');
 
 const summaryStart = source.indexOf('<Panel judul="Status Setoran Sesi"');
-const summaryEnd = source.indexOf("{tab === 'Sesi Kas' && sessions.rows.some", summaryStart);
+const summaryEnd = source.indexOf("{tab === 'Riwayat' && !isTraining", summaryStart);
 assert.ok(summaryStart>first && summaryEnd>summaryStart,
   'Duplicate daily revenue/expense footer is replaced by distinct session deposit status');
 const summary = source.slice(summaryStart,summaryEnd);

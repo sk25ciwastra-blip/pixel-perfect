@@ -127,8 +127,10 @@ test('actual PeranProvider listener schedules verified-user refresh outside call
       return { maybeSingle: async () => ({ data: { role: 'owner' }, error: null }) };
     } }) };
   } };
-  const effectFn = new Function('supabase','deferredRefresh','setState','NO_TRAINING_CONTEXT','getTrainingContext','labelPosisi', code + '\nreturn effect;')(
-    client, deferredRefresh, (state: any) => states.push(state), {}, () => { throw new Error('Owner must not use staff training'); }, {});
+  const browserWindow = { setInterval: () => 1, clearInterval: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+  const browserDocument = { visibilityState: 'visible', addEventListener: () => {}, removeEventListener: () => {} };
+  const effectFn = new Function('supabase','deferredRefresh','setState','NO_TRAINING_CONTEXT','getTrainingContext','labelPosisi','window','document', code + '\nreturn effect;')(
+    client, deferredRefresh, (state: any) => states.push(state), {}, () => { throw new Error('Owner must not use staff training'); }, {}, browserWindow, browserDocument);
   const cleanup = effectFn(); listener!('SIGNED_IN'); expect(calls).toBe(0);
   await tick(); expect(calls).toBe(1); expect(states[0]?.posisiKode).toBe('owner'); expect(states[0]?.masuk).toBe(true);
   listener!('SIGNED_OUT'); cleanup(); await tick(); expect(calls).toBe(1);

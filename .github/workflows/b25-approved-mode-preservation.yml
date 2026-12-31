@@ -1,0 +1,29 @@
+name: B25 Approved Dashboard and Mode Preservation
+on:
+  pull_request:
+    paths:
+      - 'src/components/mode-tampilan*'
+      - 'src/components/adaptive-header*'
+      - 'src/components/latar-header.tsx'
+      - 'src/components/kerangka.tsx'
+      - 'src/components/dashboard-stay-kpis.css'
+      - 'src/routes/__root.tsx'
+      - 'src/routes/index.tsx'
+      - 'src/routes/pengaturan.tsx'
+      - 'src/routes/keuangan.tsx'
+      - 'src/styles.css'
+      - 'src/assets/*pagi*.asset.json'
+      - 'scripts/dashboard-desktop-kpi-layout-contract.test.mjs'
+      - '.github/workflows/b25-approved-mode-preservation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/dashboard-desktop-kpi-layout-contract.test.mjs

@@ -66,7 +66,7 @@ export function useTable<T extends string>(
         else if (table !== 'finance_settings') query = query.order('created_at', { ascending: true });
         if (scopeColumn && scopeValue) query = query.eq(scopeColumn, scopeValue);
         if (filterArsip) query = query.is('demo_archived_at', null);
-        if (offset !== undefined) query = query.order('id', { ascending: true }).range(offset, offset + 499);
+        if (offset !== undefined) query = query.order(table === 'finance_closing_identifiers' ? 'session_id' : 'id', { ascending: true }).range(offset, offset + 499);
         return query.abortSignal(signal);
       };
       // Opt-in for dashboard expenses: avoid silently truncating the most
@@ -82,7 +82,24 @@ export function useTable<T extends string>(
           if (batch.length < 500) return { data: all, error: null };
         }
       };
-      return pages();
+      return pages().then(async result => {
+        if (table !== 'finance_cash_sessions' || result.error || !result.data?.length) return result;
+        // Overlay only a server-recorded, audited correction; original FINAL
+        // snapshots are never updated. The pending migration may not exist yet.
+        const rows = result.data as unknown as Database['public']['Tables']['finance_cash_sessions']['Row'][];
+        const ids = rows.filter(row=>row.status==='FINAL').map(row=>row.id);
+        const corrected = new Map<string, Database['public']['Tables']['finance_cash_sessions']['Row']['closing_snapshot']>();
+        for (let i=0; i<ids.length; i+=100) {
+          const response = await (supabase.from as unknown as (name:string)=>BarisLonggar)('finance_closing_corrections')
+            .select('session_id,corrected_snapshot').in('session_id',ids.slice(i,i+100)).abortSignal(signal);
+          if (response.error) {
+            if (['42P01','PGRST205'].includes(response.error.code)) return result;
+            return {data:null,error:response.error};
+          }
+          for (const record of response.data ?? []) corrected.set(record.session_id,record.corrected_snapshot);
+        }
+        return {data: rows.map(row=>corrected.has(row.id)?{...row,closing_snapshot:corrected.get(row.id)!}:row) as unknown as Baris<T>[],error:null};
+      });
     };
     const { data, error: failure } = await boundedRead<Baris<T>[]>(read);
     if (!active.current || id !== generation.current) return;
