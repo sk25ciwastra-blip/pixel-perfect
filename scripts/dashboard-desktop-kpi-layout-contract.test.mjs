@@ -52,7 +52,28 @@ assert.ok(latar.includes("mode === 'pagi' ? fotoPagi[latar.tema] ?? latar.gambar
 assert.ok(read('src/styles.css').includes('@import "./components/mode-tampilan.css"'));
 assert.ok(css.includes(':root[data-mode-tampilan="pagi"] .db-dashboard-root .panel-mewah'));
 assert.ok(css.includes(':root[data-mode-tampilan="pagi"] *::-webkit-scrollbar-thumb'));
-assert.ok(css.includes('scrollbar-color: color-mix(in oklab, var(--gold) 45%, transparent) transparent'));
+assert.ok(css.includes('--mode-scroll-thumb: oklch(0.6 0.135 240)'));
+assert.ok(css.includes('scrollbar-color: var(--mode-scroll-thumb) transparent !important'));
+assert.ok(css.includes('scrollbar-color: var(--mode-scroll-thumb) var(--premium-paper) !important'));
+assert.ok(css.includes('background: var(--mode-scroll-thumb) !important'));
+assert.ok(css.includes('[data-orientation][data-state] > .rounded-full.bg-border'));
+assert.ok(css.includes('--warna-transfer: oklch(0.76 0.115 82)'));
+const scopedAccents = css.slice(css.indexOf('/* Operational accents that formerly'));
+for (const selector of [
+  '.tabel-krem', '.b25-select-option[data-state="checked"]',
+  '.b25-date-calendar .rdp-selected .rdp-day_button', '.bk-card-number .tx-trx-link',
+  '.tx-search > button[type="submit"]', '.fnb-stage-card[aria-pressed=true]',
+  '.mk-room-number', '.owner-accounts-channel button[aria-pressed=true]',
+  '.kf-closing-pending-review', '.kf-allocation-input:focus-within',
+]) assert.ok(scopedAccents.includes(selector), 'Missing audited accent: ' + selector);
+const selectors = scopedAccents.replace(/\/\*[\s\S]*?\*\//g, '').split('}').map(rule => rule.split('{')[0].trim()).filter(Boolean);
+for (const selector of selectors) assert.ok(selector.startsWith(':root[data-mode-tampilan="pagi"]'), 'Unscoped style: ' + selector);
+assert.ok(!scopedAccents.includes('.mk-condition-'));
+assert.ok(!scopedAccents.includes('.tx-payments-'));
+assert.ok(!scopedAccents.includes('.bk-action-transfer'));
+assert.ok(!scopedAccents.includes('[data-provider='));
+assert.ok(!scopedAccents.includes('.fnb-guest'));
+
 assert.ok(css.includes('.db-panorama-top-shade { opacity:0; }'));
 assert.ok(css.includes('hue-rotate(155deg) saturate(1.25)'));
 console.log('PASS: approved desktop/mobile KPI structure, F&B access, day/night mode, local selection, panorama and scroll styling');
