@@ -6,6 +6,9 @@ on:
       - src/components/fnb-finance.tsx
       - src/components/fnb-receipts.tsx
       - src/components/fnb-orders.tsx
+      - src/components/dashboard-fnb-summary.*
+      - src/lib/dashboard-fnb-summary.ts
+      - scripts/dashboard-fnb-summary.test.ts
       - src/components/fnb-service-tickets.tsx
       - src/routes/pesan-dapur.tsx
       - src/lib/fnb-guest.ts
@@ -37,6 +40,7 @@ jobs:
           node-version: '22'
       - run: bun install --frozen-lockfile
       - run: npm install --prefix node_modules/.fnb-test-tools --no-audit --no-fund embedded-postgres@17.12.0-beta.19
+      - run: bun test scripts/dashboard-fnb-summary.test.ts
       - run: node scripts/fnb-finance-pg.test.mjs
       - run: node --experimental-strip-types scripts/fnb-pos58.test.mjs
       - run: bunx tsc --noEmit
