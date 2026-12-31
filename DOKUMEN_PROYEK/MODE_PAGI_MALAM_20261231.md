@@ -13,3 +13,9 @@ Owner meminta panorama Dashboard lebih nyata, sebelas foto header fitur diedit m
 Panorama memakai pointer `panorama-kota-pagi-natural.webp.asset.json`; sebelas pointer `header-*-pagi.webp.asset.json` dipilih oleh `LatarHeader` hanya saat Mode Pagi. Cahaya biru buatan pada foto dan halo Dashboard pagi dihapus. Kartu Ganti Mode serta kedua pilihan memakai gaya kartu Pengaturan existing, tanpa rute atau hak akses baru.
 
 Seluruh gambar hasil edit ditinjau; pemeriksaan build setelah perubahan OK. Pemeriksaan browser akun aktif pada revisi ini BLOCKED: sesi alat pemeriksaan dipulihkan tetapi aplikasi kembali ke `/auth`; tidak mengubah akun atau izin untuk melewatinya. Hasil PASS pada bagian sebelumnya bukan bukti revisi ini sudah diuji ulang. Tidak mengubah Cloud, SQL, transaksi, printer, atau Publish; UAT visual Owner masih diperlukan.
+
+## Revisi panorama cerah dan kontras hitam
+
+Panorama Dashboard Mode Pagi memakai `panorama-kota-pagi-cerah.webp.asset.json`: langit biru dengan awan putih, cahaya pagi alami. Judul Dashboard putih bersih; lapisan gelap atas dihapus hanya untuk Mode Pagi. Panel/sidebar menjadi hitam netral, garis biru lebih tipis dan pendar tombol lebih lembut. Mode Malam, logo HP, login dan data tetap.
+
+Build OK; foto termuat dan warna judul diperiksa pada pratinjau terpisah komputer/HP. Dashboard akun aktif belum terverifikasi: sesi kembali ke login setelah pemuatan. Tidak membuat akun/izin untuk melewatinya; UAT visual Owner masih diperlukan. Foto hasil edit ilustratif, tidak Publish.

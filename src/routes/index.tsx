@@ -47,7 +47,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { bacaTargetOmzet, KUNCI_TARGET_TAHAPAN, progresOmzetBonus, validasiTargetOmzet, zonaTargetOmzet, type TargetOmzetTahapan } from "@/lib/target-omzet";
 import { readSharedTurnover, saveSharedTurnover } from "@/lib/dashboard-turnover-shared";
 import panorama from "@/assets/panorama-kota-malam.png.asset.json";
-import panoramaPagi from "@/assets/panorama-kota-pagi-natural.webp.asset.json";
+import panoramaPagi from "@/assets/panorama-kota-pagi-cerah.webp.asset.json";
 import { useModeTampilan } from "@/components/mode-tampilan";
 import { FormulirPemesanan } from "@/components/formulir-pemesanan";
 import { OfferQueue } from "@/components/reservation-offer-queue";
@@ -1013,7 +1013,7 @@ function Ringkasan() {
           <img data-testid="panorama-dashboard" src={modeTampilan === 'pagi' ? panoramaPagi.url : panorama.url} alt="" fetchPriority="high" width={1672} height={941} className="h-full w-full object-cover object-center" />
           <div className="db-panorama-text-overlay absolute inset-0" />
           <div className="db-panorama-halo absolute inset-0 mix-blend-screen" />
-          <div className="absolute inset-0 bg-gradient-to-b from-background/30 via-transparent to-transparent" />
+          <div className="db-panorama-top-shade absolute inset-0 bg-gradient-to-b from-background/30 via-transparent to-transparent" />
           <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-b from-transparent via-background/70 to-background" />
         </div>
 
@@ -1040,7 +1040,7 @@ function Ringkasan() {
           <header className="mt-3 max-w-3xl sm:mt-10">
             <p className="mt-2 hidden text-base text-foreground/90 sm:block sm:text-lg">{salamWaktu(jamSekarang)}, <span className="font-semibold text-gold-light">{posisi || "Pengguna"}</span></p>
             <h1 className="mt-1 font-serif text-[2.1rem] font-bold leading-[1.05] tracking-tight sm:text-5xl 2xl:text-[3.6rem]">
-              <span className="bg-gradient-to-b from-gold-light to-gold bg-clip-text text-transparent">Dashboard Operasional</span>
+              <span className="db-dashboard-title bg-gradient-to-b from-gold-light to-gold bg-clip-text text-transparent">Dashboard Operasional</span>
             </h1>
             <p className="db-dashboard-subtitle mt-3 text-sm font-medium leading-relaxed sm:text-base">Pantau kamar, kedatangan tamu, dan aktivitas operasional hari ini dalam satu tampilan.</p>
           </header>

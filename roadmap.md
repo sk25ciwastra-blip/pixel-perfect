@@ -355,3 +355,7 @@
 - [x] Perbaiki panorama Dashboard agar natural dan edit sebelas foto header menjadi suasana pagi; seluruh foto diperiksa, build OK.
 - [x] Samakan kartu Ganti Mode dengan kartu Pengaturan; pilihan Mode Malam/Mode Pagi dibuka dari kartu tersebut.
 - [ ] Pemeriksaan ulang halaman dengan akun aktif komputer/HP menunggu sesi pemeriksaan yang sesuai: sesi tersedia kembali ke login. Tidak mengubah akun/izin untuk pengujian.
+
+## Mode Pagi — panorama cerah dan hitam netral
+- [x] Ganti panorama Dashboard menjadi pagi cerah, judul putih, panel/sidebar hitam netral dan pendar biru lebih lembut; Mode Malam tetap.
+- [x] Foto termuat dan judul putih lulus pada pratinjau terpisah komputer/HP; build OK. Pemeriksaan Dashboard dengan akun aktif terhalang sesi kembali ke login; perlu pemeriksaan visual Owner. Tanpa perubahan data atau publikasi.
