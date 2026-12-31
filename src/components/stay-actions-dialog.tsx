@@ -1,7 +1,8 @@
 import { newYearExtendAllowed } from '@/lib/year-end-pricing';
 import '@/components/check-in-reference.css';
 import { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, FileText, BedDouble, Info } from 'lucide-react';
+import { FileText, BedDouble, Info, Layers } from 'lucide-react';
+import { PopupResultHeader } from '@/components/popup-result-layout';
 import { ReceiptPaymentsButton } from '@/components/receipt-actions';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -126,28 +127,29 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
   const proofIds=saved?.payment_ids.filter((id):id is string=>typeof id==='string'&&/^[0-9a-f-]{36}$/i.test(id))??[];
   const locked=Boolean(attempt)||busy;
   return <Dialog open onOpenChange={open=>{if(!open&&!busy&&!attempt)onClose();}}>
-    <DialogContent hideCloseButton onInteractOutside={event=>event.preventDefault()} onEscapeKeyDown={event=>event.preventDefault()} className={saved?"max-w-2xl max-h-[90dvh] overflow-y-auto":"checkin-reference ci-uppercase stay-actions-reference !max-w-[780px] max-h-[90dvh] overflow-y-auto gap-0 w-[calc(100%_-_1.5rem)]"}>
-      {saved?<DialogHeader><DialogTitle>Penyesuaian Layanan Berhasil</DialogTitle><DialogDescription>{stay.transaction_number} · {guestName} · {roomName}</DialogDescription></DialogHeader>:<DialogHeader className="ci-header text-left !gap-0 !space-y-0"><div className="ci-header-top"><p>OPERASIONAL / TRANSAKSI LANJUTAN</p></div><div className="ci-header-title"><DialogTitle>Penyesuaian Layanan</DialogTitle><span className="ci-header-id">{stay.transaction_number}</span></div><DialogDescription className="sr-only">Sesuaikan kebutuhan menginap tamu.</DialogDescription></DialogHeader>}
-      {saved?<div className="space-y-3">
-        <CheckCircle2 className="mx-auto size-12 text-green-600" aria-hidden="true"/>
-        {roomId&&<p>Pindah kamar: {roomName} → {rooms.find(r=>r.id===roomId)?.room_number??'Kamar tujuan'} · {rupiah(saved.move_fee)}</p>}
-        {packageId&&<p>Extend: {packages.find(p=>p.id===packageId)?.name} · {rupiah(saved.extend_fee)}</p>}
-        {Number(added)>0&&<p>Tambah tamu: {added} · {rupiah(saved.guest_fee)}</p>}
-        <p>Check-out sebelumnya: {tanggalWaktuKamarWib(saved.old_deadline)}</p>
-        <p>Check-out terbaru: {tanggalWaktuKamarWib(saved.new_deadline)}</p>
-        <p className="font-semibold">Total tambahan: {rupiah(saved.total)}</p>
-        {saved.total>0&&(second
-          ? <div><p>Pembayaran dua metode:</p><p>{first}: {rupiah(Number(split))}</p><p>{second}: {rupiah(saved.total-Number(split))}</p></div>
-          : <p>Metode pembayaran: {first} · {rupiah(saved.total)}</p>)}
-        {saved.total>0&&<div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={proofBusy} onClick={()=>void downloadProof()}><FileText className="size-4"/>{proofBusy?'Menyiapkan…':'Unduh PDF A5'}</Button>
+    <DialogContent hideCloseButton onInteractOutside={event=>event.preventDefault()} onEscapeKeyDown={event=>event.preventDefault()} className={saved?"cib-popup cib-radix-result":"checkin-reference ci-uppercase stay-actions-reference !max-w-[780px] max-h-[90dvh] overflow-y-auto gap-0 w-[calc(100%_-_1.5rem)]"}>
+      {saved?<PopupResultHeader title="Penyesuaian Layanan Berhasil" subtitle={guestName+' · Kamar '+roomName} number={stay.transaction_number} heading={<DialogTitle>Penyesuaian Layanan Berhasil!</DialogTitle>} description={<DialogDescription className="cib-subtitle">{guestName} · Kamar {roomName}</DialogDescription>}/>:<DialogHeader className="ci-header text-left !gap-0 !space-y-0"><div className="ci-header-top"><p>OPERASIONAL / TRANSAKSI LANJUTAN</p></div><div className="ci-header-title"><DialogTitle>Penyesuaian Layanan</DialogTitle><span className="ci-header-id">{stay.transaction_number}</span></div><DialogDescription className="sr-only">Sesuaikan kebutuhan menginap tamu.</DialogDescription></DialogHeader>}
+      {saved?<div className="cib-result-body">
+        <dl className="cib-details cib-summary">
+          {roomId&&<div><dt>Pindah kamar</dt><dd>{roomName} → {rooms.find(r=>r.id===roomId)?.room_number??'Kamar tujuan'} · {rupiah(saved.move_fee)}</dd></div>}
+          {packageId&&<div><dt>Extend</dt><dd>{packages.find(p=>p.id===packageId)?.name} · {rupiah(saved.extend_fee)}</dd></div>}
+          {Number(added)>0&&<div><dt>Tambah tamu</dt><dd>{added} · {rupiah(saved.guest_fee)}</dd></div>}
+          <div><dt>Check-out sebelumnya</dt><dd>{tanggalWaktuKamarWib(saved.old_deadline)}</dd></div>
+          <div><dt>Check-out terbaru</dt><dd>{tanggalWaktuKamarWib(saved.new_deadline)}</dd></div>
+          {saved.total>0&&(second
+            ? <><div><dt>{first}</dt><dd>{rupiah(Number(split))}</dd></div><div><dt>{second}</dt><dd>{rupiah(saved.total-Number(split))}</dd></div></>
+            : <div><dt>Metode pembayaran</dt><dd>{first} · {rupiah(saved.total)}</dd></div>)}
+        </dl>
+        <div className="cib-total"><Layers/><span>Total tambahan</span><strong>{rupiah(saved.total)}</strong></div>
+        {saved.total>0&&<div className="cib-proof-grid">
           {proofIds.length>0&&proofIds.length===saved.payment_ids.length
             ? <ReceiptPaymentsButton paymentIds={proofIds} label="Cetak Struk 58 mm" oneReceipt/>
-            : <p className="text-sm">Referensi pembayaran belum lengkap. Periksa Detail Transaksi; jangan ulangi pembayaran.</p>}
+            : <p role="alert" className="cib-status">Referensi pembayaran belum lengkap. Periksa Detail Transaksi; jangan ulangi pembayaran.</p>}
+          <Button className="cib-digital" disabled={proofBusy} onClick={()=>void downloadProof()}><FileText className="size-4"/>{proofBusy?'Menyiapkan…':'Unduh PDF A5'}</Button>
         </div>}
-        {saved.total===0&&<p className="text-sm">Tidak ada pembayaran tambahan baru.</p>}
-        {proofMessage&&<p role="status" className="text-sm">{proofMessage}</p>}
-        <DialogFooter><Button variant="outline" onClick={onDetail}>Lihat Detail</Button><Button onClick={onClose}>Selesai</Button></DialogFooter>
+        {saved.total===0&&<p className="cib-status">Tidak ada pembayaran tambahan baru.</p>}
+        {proofMessage&&<p role="status" className="cib-status">{proofMessage}</p>}
+        <div className="cib-result-footer"><Button className="cib-digital" onClick={onClose}>Selesai</Button><Button variant="outline" className="cib-secondary" onClick={onDetail}>Lihat Detail</Button></div>
       </div>:<div className="ci-form !p-3 space-y-2 normal-case">
         <div className="grid grid-cols-2 sm:grid-cols-[1fr_0.6fr_1.4fr] gap-2 rounded-lg border border-[#dbc7a8] px-3 py-2 text-sm"><div className="min-w-0"><span className="block text-xs font-bold uppercase">Nama Tamu</span><strong className="break-words">{guestName}</strong></div><div><span className="block text-xs font-bold uppercase">No. Kamar</span><strong>{roomName}</strong></div><div className="col-span-2 sm:col-span-1 min-w-0 rounded-md border border-[#dbc7a8] bg-[#f8e9cd] px-3 py-1.5"><span className="block text-xs font-bold uppercase">Check-out saat ini</span><strong className="break-words">{tanggalWaktuKamarWib(stay.ends_at)}</strong></div></div>
         <div className="ci-grid">
