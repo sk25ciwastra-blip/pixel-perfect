@@ -33,20 +33,40 @@
   --kamar-popup-gold: var(--gold);
   --kamar-popup-gold-deep: var(--gold-dark);
   --kamar-popup-button: linear-gradient(175deg, var(--gold-light), var(--gold));
+  /* Root-resolved accents: nested paper palettes cannot turn these back to gold. */
+  --mode-scroll-thumb: oklch(0.6 0.135 240);
+  --mode-scroll-hover: var(--gold);
+  --mode-accent-ink: var(--gold-krem);
+  --mode-accent-line: color-mix(in oklab, var(--gold-dark) 55%, var(--premium-surface));
+  --mode-accent-soft: color-mix(in oklab, var(--gold) 19%, var(--premium-surface));
+  --mode-accent-selected: color-mix(in oklab, var(--gold) 35%, var(--premium-surface));
+  --mode-accent-metal: var(--success-metal);
+  --mode-accent-dark: linear-gradient(170deg, var(--primary-soft), var(--navy-deep));
+  --success-dark-button: var(--mode-accent-dark);
 }
-/* All operational scroll areas follow the active daytime accent, including
-   the document, sidebar, tables and nested panels. Night rules stay untouched. */
+/* Normal and portal scrollbars, including nested local palettes.
+   Only the thumb changes; keep the local track, sizing and visibility. */
 :root[data-mode-tampilan="pagi"],
 :root[data-mode-tampilan="pagi"] * {
-  scrollbar-color: color-mix(in oklab, var(--gold) 45%, transparent) transparent;
+  scrollbar-color: var(--mode-scroll-thumb) transparent !important;
+}
+:root[data-mode-tampilan="pagi"] :is(.ta-table-scroll, .tx-table-page .tx-table-scroll, .tabel-tamu-premium > div, .kf-closing-confirm-dialog) {
+  scrollbar-color: var(--mode-scroll-thumb) var(--premium-paper) !important;
+}
+:root[data-mode-tampilan="pagi"] .b25-notice-dialog {
+  scrollbar-color: var(--mode-scroll-thumb) #181713 !important;
 }
 :root[data-mode-tampilan="pagi"]::-webkit-scrollbar-thumb,
 :root[data-mode-tampilan="pagi"] *::-webkit-scrollbar-thumb {
-  background: color-mix(in oklab, var(--gold) 45%, transparent);
+  background: var(--mode-scroll-thumb) !important;
 }
-:root[data-mode-tampilan="pagi"]::-webkit-scrollbar-track,
-:root[data-mode-tampilan="pagi"] *::-webkit-scrollbar-track {
-  background: transparent;
+:root[data-mode-tampilan="pagi"]::-webkit-scrollbar-thumb:hover,
+:root[data-mode-tampilan="pagi"] *::-webkit-scrollbar-thumb:hover {
+  background: var(--mode-scroll-hover) !important;
+}
+/* Radix ScrollAreaThumb uses bg-border, including inside light paper panels. */
+:root[data-mode-tampilan="pagi"] [data-orientation][data-state] > .rounded-full.bg-border {
+  background-color: var(--mode-scroll-thumb);
 }
 .mode-tampilan-pilihan {
   cursor:pointer;
@@ -96,3 +116,144 @@
 :root[data-mode-tampilan="pagi"] .db-dashboard-root .panel-mewah :is(.db-kpi-tiles,.db-kpi-heading) { border-color:color-mix(in oklab,var(--gold) 18%,transparent); }
 :root[data-mode-tampilan="pagi"] .db-dashboard-root .panel-mewah :is(.db-fnb-link,.db-room-status-empty,.db-activity-empty,[role="tablist"]) { border-color:var(--garis-panel-pagi); }
 :root[data-mode-tampilan="pagi"] .db-dashboard-root .panel-mewah .db-analytic-ring > svg { filter:none; }
+
+
+/* Operational accents that formerly used fixed gold instead of the mode.
+   Keep paper surfaces, semantic status/payment colours, and provider artwork. */
+:root[data-mode-tampilan="pagi"] .tabel-krem {
+  --gold: var(--gold-dark);
+  --gold-light: var(--mode-accent-ink);
+  --pil-teks: var(--mode-scroll-hover);
+}
+/* Shared dropdown and date/time controls, including portaled content. */
+:root[data-mode-tampilan="pagi"] :is(.b25-select-trigger, .b25-select-content, .b25-date-trigger, .b25-date-panel, .b25-date-year input, .b25-time-fields input, .b25-date-actions button) {
+  border-color: var(--mode-accent-line);
+}
+:root[data-mode-tampilan="pagi"] :is(.b25-select-chevron, .b25-select-indicator, .b25-date-trigger svg, .b25-date-preview) {
+  color: var(--mode-accent-ink);
+}
+:root[data-mode-tampilan="pagi"] :is(.b25-select-trigger, .b25-date-trigger):focus-visible {
+  outline-color: var(--mode-scroll-thumb);
+}
+:root[data-mode-tampilan="pagi"] .b25-select-option[data-highlighted] {
+  background: var(--mode-accent-soft);
+}
+:root[data-mode-tampilan="pagi"] .b25-select-option[data-state="checked"],
+:root[data-mode-tampilan="pagi"] .b25-date-calendar .rdp-selected .rdp-day_button {
+  background: var(--mode-accent-selected);
+  color: var(--mode-accent-ink);
+  border-color: var(--mode-accent-line);
+}
+:root[data-mode-tampilan="pagi"] .b25-date-calendar {
+  --rdp-accent-color: var(--mode-accent-ink);
+  --rdp-accent-background-color: var(--mode-accent-selected);
+}
+:root[data-mode-tampilan="pagi"] .b25-date-actions .b25-date-apply {
+  background: var(--mode-accent-metal);
+  border-color: var(--mode-accent-line);
+  color: var(--premium-ink);
+}
+:root[data-mode-tampilan="pagi"] :is(.b25-notice-dialog a, .bk-table-page .bk-actions button.bk-action, .dtx .dtx-refresh):focus-visible {
+  outline-color: var(--mode-scroll-thumb);
+}
+/* Booking and transaction navigation; payment/status action colours are distinct. */
+:root[data-mode-tampilan="pagi"] .bk-table-page :is(.bk-filter-field svg, .bk-date-heading svg),
+:root[data-mode-tampilan="pagi"] .tx-luxury-3d :is(.tx-period-icon svg, .tx-compact-nav details summary) {
+  color: var(--mode-accent-ink);
+}
+:root[data-mode-tampilan="pagi"] .bk-table-page .bk-filter-field:focus-within {
+  outline-color: var(--mode-scroll-thumb);
+}
+:root[data-mode-tampilan="pagi"] .bk-table-page .bk-card-number .tx-trx-link {
+  background: var(--mode-accent-soft);
+  border-color: var(--mode-accent-line);
+  color: var(--mode-accent-ink);
+}
+:root[data-mode-tampilan="pagi"] .bk-table-page .bk-card-number .tx-trx-link:is(:hover, :focus-visible) {
+  border-color: var(--mode-accent-ink);
+  color: var(--mode-accent-ink);
+  outline-color: var(--mode-scroll-thumb);
+}
+:root[data-mode-tampilan="pagi"] .tx-luxury-3d .tx-filter :is([role="combobox"], .tx-search):focus-within {
+  border-color: var(--mode-scroll-thumb);
+  box-shadow: var(--finance-field-inset), 0 0 0 3px var(--mode-accent-selected);
+}
+:root[data-mode-tampilan="pagi"] .tx-luxury-3d .tx-search > button[type="submit"] {
+  background: var(--mode-accent-metal);
+  border-color: var(--mode-accent-line);
+  color: var(--premium-ink);
+  box-shadow: var(--finance-metal-relief);
+}
+:root[data-mode-tampilan="pagi"] .tx-luxury-3d .tx-period-icon {
+  background: var(--mode-accent-soft);
+  border-color: var(--mode-accent-line);
+}
+:root[data-mode-tampilan="pagi"] .fnb-stage-card[aria-pressed=true] {
+  outline-color: var(--mode-scroll-thumb);
+  background: var(--mode-accent-soft);
+}
+/* Owner room-management controls; do not recolor condition/activation chips. */
+:root[data-mode-tampilan="pagi"] .mk-page {
+  --mk-gold: var(--mode-scroll-thumb);
+  --mk-border: var(--mode-accent-line);
+}
+:root[data-mode-tampilan="pagi"] .mk-page .mk-hero::after {
+  border-color: color-mix(in oklab, var(--mode-scroll-hover) 9%, transparent);
+}
+:root[data-mode-tampilan="pagi"] .mk-page :is(.mk-eyebrow, .mk-stat-heading svg, .mk-section-kicker) {
+  color: var(--mode-accent-ink);
+}
+:root[data-mode-tampilan="pagi"] .mk-page :is(.mk-add-button, .mk-room-number),
+:root[data-mode-tampilan="pagi"] .co-time-choices button.co-owner-access {
+  color: var(--gold-light);
+  border-color: var(--mode-scroll-thumb);
+  background: var(--mode-accent-dark);
+}
+:root[data-mode-tampilan="pagi"] .mk-page .mk-add-button:hover {
+  background: var(--primary-soft);
+}
+:root[data-mode-tampilan="pagi"] .mk-page .mk-actions button:hover {
+  background: var(--mode-accent-soft);
+  border-color: var(--mode-accent-line);
+}
+:root[data-mode-tampilan="pagi"] .mk-page :is(button, input, select):focus-visible {
+  outline-color: var(--mode-scroll-thumb);
+}
+/* Owner account navigation only, never bank/e-wallet provider colours. */
+:root[data-mode-tampilan="pagi"] .owner-accounts-intro {
+  border-color: var(--mode-scroll-thumb);
+  background: var(--mode-accent-dark);
+}
+:root[data-mode-tampilan="pagi"] .owner-accounts-intro p {
+  color: var(--gold-light);
+}
+:root[data-mode-tampilan="pagi"] :is(.owner-accounts-heading-icon, .owner-accounts-channel button[aria-pressed=true]) {
+  background: var(--mode-accent-metal);
+  border-color: var(--mode-accent-line);
+  color: var(--premium-ink);
+  box-shadow: var(--finance-metal-relief);
+}
+:root[data-mode-tampilan="pagi"] .owner-accounts-count {
+  background: var(--mode-accent-dark);
+  color: var(--gold-light);
+}
+/* Closing controls only; retain pending/approved/rejected stamps and amounts. */
+:root[data-mode-tampilan="pagi"] .kf-halaman :is(.kf-owner-pending-banner-action, .kf-closing-pending-review) {
+  background: var(--mode-accent-metal);
+  border-color: var(--mode-accent-line);
+  color: var(--premium-ink);
+}
+:root[data-mode-tampilan="pagi"] .kf-halaman :is(.kf-owner-pending-banner-action, .kf-closing-pending-review):not(:disabled):hover {
+  background: var(--mode-accent-selected);
+  border-color: var(--mode-scroll-thumb);
+}
+:root[data-mode-tampilan="pagi"] .kf-halaman :is(.kf-owner-pending-banner-action, .kf-closing-pending-review):focus-visible,
+:root[data-mode-tampilan="pagi"] .kf-closing-confirm-dialog :is(.kf-allocation-choice, .kf-owner-review-choice):focus-visible,
+:root[data-mode-tampilan="pagi"] .owner-account-card:focus-within,
+:root[data-mode-tampilan="pagi"] .owner-account-card-actions button:focus-visible {
+  outline-color: var(--mode-scroll-thumb);
+}
+:root[data-mode-tampilan="pagi"] .kf-closing-confirm-dialog .kf-allocation-input:focus-within {
+  border-color: var(--mode-scroll-thumb);
+  box-shadow: var(--finance-field-inset), 0 0 0 2px var(--mode-accent-selected);
+}
