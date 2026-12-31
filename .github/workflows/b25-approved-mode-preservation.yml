@@ -14,6 +14,7 @@ on:
       - 'src/styles.css'
       - 'src/assets/*pagi*.asset.json'
       - 'scripts/dashboard-desktop-kpi-layout-contract.test.mjs'
+      - 'scripts/morning-blue-browser-contract.test.mjs'
       - '.github/workflows/b25-approved-mode-preservation.yml'
   workflow_dispatch:
 permissions:
@@ -27,3 +28,4 @@ jobs:
         with:
           node-version: '24'
       - run: node scripts/dashboard-desktop-kpi-layout-contract.test.mjs
+      - run: node scripts/morning-blue-browser-contract.test.mjs
