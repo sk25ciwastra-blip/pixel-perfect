@@ -5,7 +5,7 @@ const at=s=>Date.parse(s);
 const pkg=(minutes,mode='duration_midnight_cap',start='06:00',end='21:30',checkout=null)=>({id:String(minutes),name:'Fixture',active:true,time_mode:mode,duration_minutes:minutes,checkin_start_time:start,checkin_end_time:end,checkout_time:checkout});
 for(const minutes of [120,240,360])test('full duration during special season only: '+minutes,()=>{
  const p=pkg(minutes);
- for(const time of ['2026-12-31T00:00:00+07:00','2026-12-31T02:15:00+07:00','2026-12-31T23:59:00+07:00','2027-01-01T00:01:00+07:00','2027-01-01T23:59:59+07:00']){
+ for(const time of minutes===120?['2026-12-31T00:00:00+07:00','2026-12-31T23:59:00+07:00','2027-01-01T23:59:59+07:00']:minutes===240?['2026-12-31T04:00:00+07:00','2027-01-01T21:00:00+07:00']:['2026-12-31T05:00:00+07:00','2027-01-01T19:00:00+07:00']){
   const startMs=at(time);assert.deepEqual(packageStayWindow(p,startMs),{startMs,endMs:startMs+minutes*60000});
  }
  for(const time of ['2026-12-30T02:00:00+07:00','2026-12-30T23:59:59+07:00','2027-01-02T00:00:00+07:00','2027-12-31T00:00:00+07:00'])assert.equal(packageStayWindow(p,at(time)),null);
@@ -30,4 +30,8 @@ test('room conflict remains enforced across the holiday boundary',()=>{
  assert.equal(isRoomAvailableForSlot(room,slot,blocks,false),false);
  assert.equal(isRoomAvailableForSlot({...room,active:false},slot,[],false),false);
  assert.equal(isRoomAvailableForSlot(room,slot,[],false),true);
+});
+
+test('revised short package windows reject out-of-hours starts',()=>{
+ for(const [minutes,early,late] of [[240,'03:59','21:01'],[360,'04:59','19:01']]) for(const day of ['2026-12-31','2027-01-01']) for(const time of [early,late]) assert.equal(packageStayWindow(pkg(minutes),at(day+'T'+time+':00+07:00')),null);
 });

@@ -379,6 +379,20 @@
       "when": 1798659864541,
       "tag": "0053_year_end_24h_hours",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798671670354,
+      "tag": "0054_new_year_revised_hours",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1798671691923,
+      "tag": "0055_new_year_revised_rates",
+      "breakpoints": true
     }
   ]
 }

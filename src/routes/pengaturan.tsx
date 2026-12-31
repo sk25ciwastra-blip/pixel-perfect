@@ -6,6 +6,7 @@ import { usePeran } from "@/lib/peran";
 import { meta } from "@/lib/meta";
 import { Pos58DemoDownload } from "@/components/pos58-demo-download";
 import { Pos58OwnerConfirmation } from "@/components/pos58-owner-confirmation";
+import { PemilihModeTampilan } from "@/components/mode-tampilan";
 
 export const Route = createFileRoute("/pengaturan")({
   head: () => meta("Pengaturan", "Kelola konfigurasi Baturaden 25 Homestay."),
@@ -78,6 +79,7 @@ function HalamanPengaturan() {
     <Kerangka judul="Pengaturan" keterangan="Kelola konfigurasi Baturaden 25 Homestay.">
       <style>{gaya}</style>
       <div className="space-y-8">
+        <PemilihModeTampilan />
         {kelompokTampil.map((k) => (
           <section key={k.judul} aria-labelledby={`grup-${k.judul}`}>
             <h2 id={`grup-${k.judul}`} className="font-serif text-2xl text-gold-light">{k.judul}</h2>

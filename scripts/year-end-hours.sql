@@ -84,6 +84,34 @@ BEGIN
   END LOOP;
  END LOOP;
 END $test$;
+\i supabase/pending/20261231_new_year_revised_rates_REVIEW_ONLY.sql
+\i supabase/pending/20261231_new_year_revised_hours_REVIEW_ONLY.sql
+DO $revised$
+DECLARE p record; d date; m integer; e timestamptz; s timestamptz; denied boolean; g text; expected integer; i integer;
+BEGIN
+ FOR p IN SELECT * FROM packages WHERE duration_minutes IN (240,360) LOOP
+  FOR d IN SELECT generate_series(date '2026-12-31',date '2027-01-01',interval '1 day')::date LOOP
+   FOREACH m IN ARRAY CASE WHEN p.duration_minutes=240 THEN ARRAY[240,1260] ELSE ARRAY[300,1140] END LOOP
+    s:=(d::timestamp+m*interval '1 minute') AT TIME ZONE 'Asia/Jakarta';
+    SELECT ends_at INTO e FROM public.calculate_package_stay_times(p.id,s);
+    IF e IS DISTINCT FROM s+p.duration_minutes*interval '1 minute' THEN RAISE EXCEPTION 'Revised duration failed'; END IF;
+   END LOOP;
+   FOREACH m IN ARRAY CASE WHEN p.duration_minutes=240 THEN ARRAY[239,1261] ELSE ARRAY[299,1141] END LOOP
+    s:=(d::timestamp+m*interval '1 minute') AT TIME ZONE 'Asia/Jakarta';
+    denied:=false;
+    BEGIN PERFORM * FROM public.calculate_package_stay_times(p.id,s); EXCEPTION WHEN raise_exception THEN denied:=true; END;
+    IF NOT denied THEN RAISE EXCEPTION 'Revised hour guard failed'; END IF;
+   END LOOP;
+  END LOOP;
+  i:=0;
+  FOREACH g IN ARRAY ARRAY['standard','superior','deluxe'] LOOP
+   expected:=CASE WHEN p.duration_minutes=240 THEN 140000 ELSE 180000 END+i*10000;
+   IF reservation_offer_private.year_end_room_price(p.duration_minutes,g,'2026-12-31 10:00+07',1) IS DISTINCT FROM expected::numeric THEN RAISE EXCEPTION 'Revised price failed'; END IF;
+   i:=i+1;
+  END LOOP;
+ END LOOP;
+END $revised$;
+
 -- Clock override only on disposable fixture AFTER exact migration hashes are validated.
 DO $clock$
 DECLARE d text;
@@ -106,3 +134,49 @@ BEGIN
  IF NOT denied THEN RAISE EXCEPTION 'Unpaid booking passed'; END IF;
  IF NOT EXISTS (SELECT 1 FROM transactions WHERE transaction_number='FIXTURE-UNPAID' AND status='booking') THEN RAISE EXCEPTION 'Unpaid booking changed'; END IF;
 END $check$;
+
+-- Existing paid holiday bookings must remain usable after the revised cutoff.
+INSERT INTO public.rooms VALUES
+ ('10000000-0000-0000-0000-000000000004',true,'ready'),
+ ('10000000-0000-0000-0000-000000000006',true,'ready');
+INSERT INTO public.transactions VALUES
+ ('20000000-0000-0000-0000-000000000004','FIXTURE-OLD-P4','30000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-000000000004','booking',120000,'weekend','2026-12-31 22:00+07','2027-01-01 02:00+07',NULL,NULL),
+ ('20000000-0000-0000-0000-000000000006','FIXTURE-OLD-P6','30000000-0000-0000-0000-000000000006','10000000-0000-0000-0000-000000000006','00000000-0000-0000-0000-000000000006','booking',140000,'weekend','2026-12-31 20:00+07','2027-01-01 02:00+07',NULL,NULL);
+INSERT INTO public.payments VALUES
+ ('20000000-0000-0000-0000-000000000004',120000),
+ ('20000000-0000-0000-0000-000000000006',140000);
+SELECT set_config('test.booking_clock','2026-12-31 22:05+07',false);
+SELECT public.check_in_booking('20000000-0000-0000-0000-000000000004');
+SELECT set_config('test.booking_clock','2026-12-31 20:05+07',false);
+SELECT public.check_in_booking('20000000-0000-0000-0000-000000000006');
+DO $legacy$
+BEGIN
+ IF (SELECT count(*) FROM transactions WHERE transaction_number IN ('FIXTURE-OLD-P4','FIXTURE-OLD-P6') AND status='check_in' AND ends_at='2027-01-01 02:00+07' AND price_snapshot=CASE WHEN transaction_number='FIXTURE-OLD-P4' THEN 120000 ELSE 140000 END)<>2 THEN RAISE EXCEPTION 'Existing P4/P6 booking compatibility failed'; END IF;
+END $legacy$;
+
+-- Execute the exact new Extend predicates from all four audited RPC bodies.
+DO $extend_windows$
+DECLARE r record; guard text; d date; m integer; duration integer; s timestamptz; denied boolean; expected boolean;
+BEGIN
+ FOR r IN SELECT * FROM (VALUES
+ ('public.quote_stay_time_action(uuid,text,uuid)','priced','stay.ends_at'),
+ ('public.resolve_stay_time_action(uuid,text,uuid,numeric,jsonb,uuid,uuid)','package_record','stay.ends_at'),
+ ('stay_actions_private.extend_stay(uuid,text,uuid,numeric,jsonb,uuid,uuid)','package_record','stay.ends_at'),
+ ('stay_actions_private.quote(uuid,uuid,uuid,integer)','p','t.ends_at')
+ ) AS v(signature,pkg,starts) LOOP
+ SELECT split_part(split_part(prosrc,'IF '||r.starts||' >= timestamptz ''2026-12-31 00:00:00+07''',2),' THEN RAISE EXCEPTION ''Extend di luar jam paket New Year Edition''',1) INTO guard FROM pg_proc WHERE oid=to_regprocedure(r.signature);
+ IF guard IS NULL OR guard='' THEN RAISE EXCEPTION 'Extend window guard missing: %',r.signature; END IF;
+ guard:=r.starts||' >= timestamptz ''2026-12-31 00:00:00+07'''||guard;
+ guard:=replace(replace(guard,r.pkg||'.duration_minutes','$1'),r.starts,'$2');
+ FOREACH duration IN ARRAY ARRAY[120,240,360] LOOP
+ FOR d IN SELECT generate_series(date '2026-12-30',date '2027-01-02',interval '1 day')::date LOOP
+ FOREACH m IN ARRAY ARRAY[0,239,240,299,300,1140,1141,1260,1261,1439] LOOP
+ s:=(d::timestamp+m*interval '1 minute') AT TIME ZONE 'Asia/Jakarta';
+ expected:=d BETWEEN date '2026-12-31' AND date '2027-01-01' AND ((duration=240 AND m NOT BETWEEN 240 AND 1260) OR (duration=360 AND m NOT BETWEEN 300 AND 1140));
+ EXECUTE 'SELECT '||guard INTO denied USING duration,s;
+ IF denied IS DISTINCT FROM expected THEN RAISE EXCEPTION 'Extend window mismatch: %, %, %',r.signature,duration,s; END IF;
+ END LOOP;
+ END LOOP;
+ END LOOP;
+ END LOOP;
+END $extend_windows$;

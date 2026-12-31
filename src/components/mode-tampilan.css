@@ -1,0 +1,98 @@
+/* Only the daytime opt-in changes tokens. Nighttime remains the approved original. */
+:root[data-mode-tampilan="pagi"] {
+  --gold: oklch(0.76 0.135 230);
+  --gold-light: oklch(0.88 0.095 225);
+  --gold-dark: oklch(0.52 0.12 240);
+  --gold-krem: oklch(0.42 0.1 240);
+  --primary: oklch(0.76 0.135 230);
+  --primary-foreground: oklch(0.15 0.018 240);
+  --primary-soft: oklch(0.27 0.045 240);
+  --accent: oklch(0.24 0.025 240);
+  --accent-foreground: oklch(0.97 0.007 240);
+  --foreground: oklch(0.96 0.006 240);
+  --muted-foreground: oklch(0.74 0.012 240);
+  --border: oklch(0.6 0.095 235 / 0.35);
+  --input: oklch(0.6 0.095 235 / 0.5);
+  --ring: oklch(0.88 0.095 225);
+  --emas-isi: linear-gradient(135deg, oklch(0.84 0.09 230), var(--gold) 45%, oklch(0.6 0.135 240));
+  --shadow-emas-val: inset 0 0 0 1px color-mix(in oklab,var(--gold-light) 28%,transparent), 0 4px 12px -7px color-mix(in oklab,var(--gold) 25%,transparent);
+  --permukaan-mewah: linear-gradient(160deg, oklch(0.2 0 0), oklch(0.155 0 0) 55%, oklch(0.13 0 0));
+  --sidebar-mewah: linear-gradient(180deg, oklch(0.17 0 0), oklch(0.12 0 0) 45%, oklch(0.1 0 0));
+  --sidebar-primary: var(--gold);
+  --sidebar-border: oklch(0.6 0.095 235 / 0.3);
+  --sidebar-ring: var(--gold-light);
+  --warna-transfer: oklch(0.76 0.115 82); /* Tetap emas agar beda dari QRIS yang biru. */
+  --chart-1: var(--gold);
+  --chart-4: var(--gold-light);
+  --header-photo-veil: linear-gradient(90deg, color-mix(in oklab, var(--background) 87%, transparent), color-mix(in oklab, var(--background) 62%, transparent) 42%, color-mix(in oklab, var(--primary-soft) 30%, transparent)), linear-gradient(0deg, var(--background), transparent 55%);
+  --checkin-gold: oklch(0.5 0.12 240);
+  --checkin-button: linear-gradient(180deg, var(--gold-light), var(--gold));
+  --success-gold: var(--gold);
+  --success-gold-deep: var(--gold-dark);
+  --success-gold-light: var(--gold-light);
+  --kamar-popup-gold: var(--gold);
+  --kamar-popup-gold-deep: var(--gold-dark);
+  --kamar-popup-button: linear-gradient(175deg, var(--gold-light), var(--gold));
+}
+/* All operational scroll areas follow the active daytime accent, including
+   the document, sidebar, tables and nested panels. Night rules stay untouched. */
+:root[data-mode-tampilan="pagi"],
+:root[data-mode-tampilan="pagi"] * {
+  scrollbar-color: color-mix(in oklab, var(--gold) 45%, transparent) transparent;
+}
+:root[data-mode-tampilan="pagi"]::-webkit-scrollbar-thumb,
+:root[data-mode-tampilan="pagi"] *::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--gold) 45%, transparent);
+}
+:root[data-mode-tampilan="pagi"]::-webkit-scrollbar-track,
+:root[data-mode-tampilan="pagi"] *::-webkit-scrollbar-track {
+  background: transparent;
+}
+.mode-tampilan-pilihan {
+  cursor:pointer;
+}
+.mode-tampilan-pilihan[aria-pressed="true"] { border-color:var(--gold-krem); box-shadow:var(--finance-paper-relief),inset 0 0 0 1px var(--gold-krem); }
+.mode-tampilan-pilihan:focus-visible,.mode-tampilan-buka:focus-visible { outline:2px solid var(--ring); outline-offset:3px; }
+.mode-tampilan-buka { cursor:pointer; }
+.mode-tampilan-pilihan:disabled { opacity:.6; }
+.mode-tampilan-pintasan { cursor:pointer; }
+.mode-tampilan-pintasan:focus-visible { outline:2px solid var(--ring); outline-offset:3px; }
+:root[data-mode-tampilan="pagi"] .panel-mewah { border-color:color-mix(in oklab,var(--gold) 24%,transparent); }
+:root[data-mode-tampilan="pagi"] .ikon-bulat { border-color:color-mix(in oklab,var(--gold) 45%,transparent); background:radial-gradient(circle at 30% 25%,var(--primary-soft),var(--navy-deep) 70%); box-shadow:0 0 22px -6px color-mix(in oklab,var(--gold) 45%,transparent),inset 0 1px 0 color-mix(in oklab,var(--foreground) 8%,transparent); }
+:root[data-mode-tampilan="pagi"] .menu-aktif { background:linear-gradient(90deg,color-mix(in oklab,var(--gold) 16%,transparent),color-mix(in oklab,var(--gold) 3%,transparent) 85%); box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--gold) 22%,transparent); }
+.db-panorama-halo { background:radial-gradient(ellipse 60% 55% at 72% 62%,oklch(0.76 0.115 82 / .22),transparent 70%); }
+:root[data-mode-tampilan="pagi"] .db-panorama-halo { background:none; }
+:root[data-mode-tampilan="pagi"] .db-panorama-text-overlay { background:linear-gradient(90deg,color-mix(in oklab,var(--background) 58%,transparent),color-mix(in oklab,var(--background) 15%,transparent) 36%,transparent 65%); }
+/* Recolor only approved operational wordmarks; dimensions and source assets stay intact. */
+:root[data-mode-tampilan="pagi"] .b25-sidebar-brand img,
+:root[data-mode-tampilan="pagi"] .b25-header-brand-img > img { filter:hue-rotate(155deg) saturate(1.25); }
+@media(max-width:639px) {
+  :root[data-mode-tampilan="pagi"] .db-panorama-text-overlay { background:linear-gradient(180deg,color-mix(in oklab,var(--background) 65%,transparent),color-mix(in oklab,var(--background) 35%,transparent) 42%,transparent 85%); }
+}
+/* Daytime keeps neutral black surfaces; blue remains an accent, never a wash. */
+:root[data-mode-tampilan="pagi"] .db-panorama-top-shade { opacity:0; }
+:root[data-mode-tampilan="pagi"] .db-quick-action:not(.emas-isi) { background:oklch(0.13 0 0); border-color:color-mix(in oklab,var(--gold) 24%,transparent); }
+/* Every Dashboard panel shares one neutral black surface, thin line and soft relief.
+   Tokens are scoped to the panels so forms, popups and other pages stay unchanged. */
+:root[data-mode-tampilan="pagi"] .db-dashboard-root .panel-mewah {
+  --card:oklch(0.165 0 0);
+  --background:oklch(0.13 0 0);
+  --navy-deep:oklch(0.12 0 0);
+  --secondary:oklch(0.22 0 0);
+  --garis-panel-pagi:color-mix(in oklab,var(--gold) 24%,transparent);
+  background:var(--permukaan-mewah);
+  border-color:var(--garis-panel-pagi);
+  box-shadow:inset 0 1px 0 oklch(1 0 0 / .05),0 16px 30px -20px oklch(0 0 0 / .9);
+}
+:root[data-mode-tampilan="pagi"] .db-dashboard-root .panel-mewah .ikon-bulat {
+  background:oklch(0.13 0 0);
+  border-color:color-mix(in oklab,var(--gold) 34%,transparent);
+  box-shadow:inset 0 1px 0 oklch(1 0 0 / .06);
+}
+:root[data-mode-tampilan="pagi"] .db-dashboard-root .panel-mewah :is(.db-kpi-tiles > button:not(:enabled:hover),.db-kpi-tiles > div,.db-fnb-stage:not([data-active="true"])) {
+  background:oklch(0.13 0 0);
+  border-color:var(--garis-panel-pagi);
+}
+:root[data-mode-tampilan="pagi"] .db-dashboard-root .panel-mewah :is(.db-kpi-tiles,.db-kpi-heading) { border-color:color-mix(in oklab,var(--gold) 18%,transparent); }
+:root[data-mode-tampilan="pagi"] .db-dashboard-root .panel-mewah :is(.db-fnb-link,.db-room-status-empty,.db-activity-empty,[role="tablist"]) { border-color:var(--garis-panel-pagi); }
+:root[data-mode-tampilan="pagi"] .db-dashboard-root .panel-mewah .db-analytic-ring > svg { filter:none; }

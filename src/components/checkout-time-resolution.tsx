@@ -1,3 +1,4 @@
+import { newYearExtendAllowed } from '@/lib/year-end-pricing';
 import { PremiumSelect } from '@/components/premium-select';
 import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, ClockAlert, CreditCard, FileText } from 'lucide-react';
@@ -81,7 +82,7 @@ export function CheckoutTimeResolution({
   const submitted = useRef(false);
   const available = packages.filter(p => p.active
     && p.duration_minutes > 0
-    && ['duration','duration_midnight_cap'].includes(p.time_mode ?? ''));
+    && ['duration','duration_midnight_cap'].includes(p.time_mode ?? '') && newYearExtendAllowed(p.duration_minutes,endsAt));
 
   function resetRequest() {
     setRequestKey(crypto.randomUUID());

@@ -1,3 +1,4 @@
+import { newYearExtendAllowed } from '@/lib/year-end-pricing';
 import '@/components/check-in-reference.css';
 import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, FileText, BedDouble, Info } from 'lucide-react';
@@ -154,7 +155,7 @@ export function StayActionsDialog({stay,guestName,roomName,rooms,roomTypes,packa
             <h3><BedDouble/>Rincian Menginap</h3>
             <label className="!grid !grid-cols-1 !gap-1 text-sm font-semibold"><span className="uppercase">Extend</span>
               <PremiumSelect aria-label="Extend" value={packageId} disabled={locked||unavailable} onChange={e=>setPackageId(e.target.value)}>
-                <option value="">Pilih paket Extend</option>{packages.filter(p=>p.active&&p.duration_minutes>0&&['duration','duration_midnight_cap'].includes(p.time_mode??'')).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+                <option value="">Pilih paket Extend</option>{packages.filter(p=>p.active&&p.duration_minutes>0&&['duration','duration_midnight_cap'].includes(p.time_mode??'')&&newYearExtendAllowed(p.duration_minutes,stay.ends_at)).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
               </PremiumSelect>
             </label>
             <label className="!grid !grid-cols-1 !gap-1 text-sm font-semibold"><span className="uppercase">Tipe kamar tujuan</span>

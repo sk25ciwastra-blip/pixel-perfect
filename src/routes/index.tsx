@@ -47,6 +47,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { bacaTargetOmzet, KUNCI_TARGET_TAHAPAN, progresOmzetBonus, validasiTargetOmzet, zonaTargetOmzet, type TargetOmzetTahapan } from "@/lib/target-omzet";
 import { readSharedTurnover, saveSharedTurnover } from "@/lib/dashboard-turnover-shared";
 import panorama from "@/assets/panorama-kota-malam.png.asset.json";
+import panoramaPagi from "@/assets/panorama-kota-pagi-cerah.webp.asset.json";
+import { PintasanModeTampilan, useModeTampilan } from "@/components/mode-tampilan";
 import { FormulirPemesanan } from "@/components/formulir-pemesanan";
 import { OfferQueue } from "@/components/reservation-offer-queue";
 import { canPreviewBookingQuote } from "@/lib/booking-quote";
@@ -682,7 +684,7 @@ function Ringkasan() {
     pemasukanHariIni.filter((p) => p.method.toLowerCase() === m).reduce((t, p) => t + Number(p.amount), 0);
   const komposisi = [
     { label: "QRIS", warna: "var(--v0-info)", nominal: totalMetode("qris") },
-    { label: "Transfer Bank", warna: "var(--gold)", nominal: totalMetode("transfer") },
+    { label: "Transfer Bank", warna: "var(--warna-transfer, var(--gold))", nominal: totalMetode("transfer") },
     { label: "Cash", warna: "var(--v0-success)", nominal: totalMetode("cash") },
   ];
 
@@ -994,6 +996,7 @@ function Ringkasan() {
     .formatToParts(new Date(sekarang))
     .map((bagian) => bagian.type === "month" ? bulanSingkat[Number(bagian.value) - 1] : bagian.value.replaceAll("/", " "))
     .join("");
+  const { mode: modeTampilan } = useModeTampilan();
   const cari = kataCari.trim().toLowerCase();
   const hasilTransaksi = cari ? transaksi.filter((t) => {
     const tamu = guests.rows.find((g) => g.id === t.guest_id);
@@ -1004,13 +1007,13 @@ function Ringkasan() {
 
   return (
     <Kerangka judul="Ringkasan" penuh>
-      <div className="relative isolate">
+      <div className="db-dashboard-root relative isolate">
         {/* Panorama kota malam selebar layar, menyatu ke latar */}
         <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[440px] overflow-hidden sm:h-[520px]" aria-hidden="true">
-          <img src={panorama.url} alt="" width={1672} height={941} className="h-full w-full object-cover object-center" />
+          <img data-testid="panorama-dashboard" src={modeTampilan === 'pagi' ? panoramaPagi.url : panorama.url} alt="" fetchPriority="high" width={1672} height={941} className="h-full w-full object-cover object-center" />
           <div className="db-panorama-text-overlay absolute inset-0" />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_55%_at_72%_62%,oklch(0.76_0.115_82/0.22),transparent_70%)] mix-blend-screen" />
-          <div className="absolute inset-0 bg-gradient-to-b from-background/30 via-transparent to-transparent" />
+          <div className="db-panorama-halo absolute inset-0 mix-blend-screen" />
+          <div className="db-panorama-top-shade absolute inset-0 bg-gradient-to-b from-background/30 via-transparent to-transparent" />
           <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-b from-transparent via-background/70 to-background" />
         </div>
 
@@ -1025,7 +1028,10 @@ function Ringkasan() {
                 <span className="h-4 w-px bg-gold/30" aria-hidden="true" />
                 <span className="font-semibold tabular-nums text-gold-light">{jamSekarang} WIB</span>
               </div>
-              <div className="hidden lg:block"><MenuProfil /></div>
+              <div className="flex shrink-0 items-center gap-2">
+                <PintasanModeTampilan />
+                <div className="hidden lg:block"><MenuProfil /></div>
+              </div>
             </div>
             <form onSubmit={(e) => { e.preventDefault(); setKataCari(pencarian); }} className="hidden sm:flex w-full min-w-0 items-center gap-2 rounded-full border border-gold/25 bg-background/65 py-1.5 pl-4 pr-1.5 backdrop-blur-md sm:max-w-[26.5rem]">
               <Search className="size-4 shrink-0 text-foreground/90" aria-hidden="true" />
@@ -1037,7 +1043,7 @@ function Ringkasan() {
           <header className="mt-3 max-w-3xl sm:mt-10">
             <p className="mt-2 hidden text-base text-foreground/90 sm:block sm:text-lg">{salamWaktu(jamSekarang)}, <span className="font-semibold text-gold-light">{posisi || "Pengguna"}</span></p>
             <h1 className="mt-1 font-serif text-[2.1rem] font-bold leading-[1.05] tracking-tight sm:text-5xl 2xl:text-[3.6rem]">
-              <span className="bg-gradient-to-b from-gold-light to-gold bg-clip-text text-transparent">Dashboard Operasional</span>
+              <span className="db-dashboard-title bg-gradient-to-b from-gold-light to-gold bg-clip-text text-transparent">Dashboard Operasional</span>
             </h1>
             <p className="db-dashboard-subtitle mt-3 text-sm font-medium leading-relaxed sm:text-base">Pantau kamar, kedatangan tamu, dan aktivitas operasional hari ini dalam satu tampilan.</p>
           </header>

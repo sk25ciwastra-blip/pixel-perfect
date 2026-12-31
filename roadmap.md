@@ -346,3 +346,21 @@
 ## Food & Beverage — tampilan Tim & Akses, 26 Desember 2026
 - [x] Panel warm white–emas berelief, teks/kolom lebih jelas, sisi konten mengikuti Kerangka tanpa pembatas lebar tambahan; hanya tampilan F&B.
 - [x] Browser sesi Owner: Ringkasan dan Daftar Menu terbuka, desktop 1280×1800 serta HP 393/320 tanpa luber; build OK. Tidak menyimpan katalog, mengubah Cloud atau Publish.
+
+## Mode Pagi dan Malam — 31 Desember 2026
+- [x] Tema manual seluruh halaman operasional, pemilih hanya di Pengaturan; login/QR publik tidak diubah. Dua gambar pagi ringan, header fitur memakai foto lama bernuansa biru; Mode Malam dan susunan logo HP tetap.
+- [x] Browser Owner desktop 1280×1800/HP 390×844: pilih Pagi/Malam, panorama termuat, reload mempertahankan pilihan, navigasi Kamar/Booking/Keuangan dan HP tanpa luber PASS; build OK. Angka operasional masih menunjukkan keadaan pemuatan pada tangkapan layar; validasi data tidak termasuk perubahan tema. Tidak menyimpan transaksi, mengubah Cloud atau Publish.
+
+## Revisi foto Mode Pagi dan Ganti Mode
+- [x] Perbaiki panorama Dashboard agar natural dan edit sebelas foto header menjadi suasana pagi; seluruh foto diperiksa, build OK.
+- [x] Samakan kartu Ganti Mode dengan kartu Pengaturan; pilihan Mode Malam/Mode Pagi dibuka dari kartu tersebut.
+- [ ] Pemeriksaan ulang halaman dengan akun aktif komputer/HP menunggu sesi pemeriksaan yang sesuai: sesi tersedia kembali ke login. Tidak mengubah akun/izin untuk pengujian.
+
+## Mode Pagi — panorama cerah dan hitam netral
+- [x] Ganti panorama Dashboard menjadi pagi cerah, judul putih, panel/sidebar hitam netral dan pendar biru lebih lembut; Mode Malam tetap.
+- [x] Foto termuat dan judul putih lulus pada pratinjau terpisah komputer/HP; build OK. Pemeriksaan Dashboard dengan akun aktif terhalang sesi kembali ke login; perlu pemeriksaan visual Owner. Tanpa perubahan data atau publikasi.
+- [x] Seragamkan seluruh sembilan panel Dashboard Mode Pagi: hitam netral, garis tipis dan pendar lembut. Komputer/HP PASS memakai data contoh terpisah; Mode Malam tetap. Kembali ke login disebabkan akun pemeriksa tidak memiliki peran aplikasi; izin tidak diubah.
+
+## Pintasan mode di Dashboard dan judul biru
+- [x] Judul "Dashboard Operasional" kembali memakai gradasi biru di Mode Pagi (gradasi emas di Mode Malam).
+- [x] Pintasan Ganti Mode ditambahkan di baris atas Dashboard (desktop: ikon + label di samping profil; HP: ikon di baris sapaan); kartu Ganti Mode di Pengaturan tetap ada.

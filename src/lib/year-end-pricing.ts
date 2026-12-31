@@ -3,8 +3,8 @@ export const NY_START = Date.parse('2026-12-31T00:00:00+07:00');
 export const NY_END = Date.parse('2027-01-02T00:00:00+07:00');
 const rates: Record<number, readonly [number, number, number]> = {
   120: [100000, 110000, 120000],
-  240: [120000, 130000, 140000],
-  360: [140000, 150000, 160000],
+  240: [140000, 150000, 160000],
+  360: [180000, 190000, 200000],
   720: [340000, 350000, 360000],
   1440: [440000, 450000, 460000],
   600: [290000, 300000, 310000],
@@ -70,7 +70,9 @@ export function recordedSeasonCode(input: {mode: unknown; start: unknown; record
   const duration = newYearPackageDuration(input.packageName);
   const group = roomPricingGroup(input.roomType);
   const expected = yearEndRoomPrice(duration, group, start, -1);
-  return Number.isSafeInteger(input.basePrice) && expected > 0 && input.basePrice === expected ? 'new_year' : fallback;
+  const legacyIndex = group === 'standard' ? 0 : group === 'superior' ? 1 : group === 'deluxe' ? 2 : -1;
+  const legacy = duration === 240 ? [120000,130000,140000][legacyIndex] : duration === 360 ? [140000,150000,160000][legacyIndex] : undefined;
+  return Number.isSafeInteger(input.basePrice) && expected > 0 && (input.basePrice === expected || input.basePrice === legacy) ? 'new_year' : fallback;
 }
 export function receiptSeasonCode(s: Record<string,unknown>) {
   const read = (raw: unknown) => raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string,unknown> : {};
@@ -92,4 +94,13 @@ export function receiptSeasonCode(s: Record<string,unknown>) {
   }
   return recordedSeasonCode({mode:s['day_mode']??s['season'],start:s['transaction_type']==='BOOKING'?s['scheduled_check_in']:s['actual_check_in'],
     recordedAt:timestamps[0],packageName:s['package'],roomType:read(s['room'])['type'],basePrice});
+}
+
+/** Extend starts at the previous checkout deadline, not the current clock. */
+export function newYearExtendAllowed(minutes: number, deadline: string | null): boolean {
+  if (!deadline || !Number.isFinite(Date.parse(deadline))) return false;
+  if (!isNewYearPricing(deadline)) return true;
+  const wib = new Date(Date.parse(deadline) + 7 * 3600000);
+  const minute = wib.getUTCHours() * 60 + wib.getUTCMinutes();
+  return minutes === 240 ? minute >= 240 && minute <= 1260 : minutes === 360 ? minute >= 300 && minute <= 1140 : true;
 }
