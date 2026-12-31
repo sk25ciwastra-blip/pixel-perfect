@@ -360,3 +360,7 @@
 - [x] Ganti panorama Dashboard menjadi pagi cerah, judul putih, panel/sidebar hitam netral dan pendar biru lebih lembut; Mode Malam tetap.
 - [x] Foto termuat dan judul putih lulus pada pratinjau terpisah komputer/HP; build OK. Pemeriksaan Dashboard dengan akun aktif terhalang sesi kembali ke login; perlu pemeriksaan visual Owner. Tanpa perubahan data atau publikasi.
 - [x] Seragamkan seluruh sembilan panel Dashboard Mode Pagi: hitam netral, garis tipis dan pendar lembut. Komputer/HP PASS memakai data contoh terpisah; Mode Malam tetap. Kembali ke login disebabkan akun pemeriksa tidak memiliki peran aplikasi; izin tidak diubah.
+
+## Pintasan mode di Dashboard dan judul biru
+- [x] Judul "Dashboard Operasional" kembali memakai gradasi biru di Mode Pagi (gradasi emas di Mode Malam).
+- [x] Pintasan Ganti Mode ditambahkan di baris atas Dashboard (desktop: ikon + label di samping profil; HP: ikon di baris sapaan); kartu Ganti Mode di Pengaturan tetap ada.

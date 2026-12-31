@@ -48,7 +48,7 @@ import { bacaTargetOmzet, KUNCI_TARGET_TAHAPAN, progresOmzetBonus, validasiTarge
 import { readSharedTurnover, saveSharedTurnover } from "@/lib/dashboard-turnover-shared";
 import panorama from "@/assets/panorama-kota-malam.png.asset.json";
 import panoramaPagi from "@/assets/panorama-kota-pagi-cerah.webp.asset.json";
-import { useModeTampilan } from "@/components/mode-tampilan";
+import { PintasanModeTampilan, useModeTampilan } from "@/components/mode-tampilan";
 import { FormulirPemesanan } from "@/components/formulir-pemesanan";
 import { OfferQueue } from "@/components/reservation-offer-queue";
 import { canPreviewBookingQuote } from "@/lib/booking-quote";
@@ -1028,7 +1028,10 @@ function Ringkasan() {
                 <span className="h-4 w-px bg-gold/30" aria-hidden="true" />
                 <span className="font-semibold tabular-nums text-gold-light">{jamSekarang} WIB</span>
               </div>
-              <div className="hidden lg:block"><MenuProfil /></div>
+              <div className="flex shrink-0 items-center gap-2">
+                <PintasanModeTampilan />
+                <div className="hidden lg:block"><MenuProfil /></div>
+              </div>
             </div>
             <form onSubmit={(e) => { e.preventDefault(); setKataCari(pencarian); }} className="hidden sm:flex w-full min-w-0 items-center gap-2 rounded-full border border-gold/25 bg-background/65 py-1.5 pl-4 pr-1.5 backdrop-blur-md sm:max-w-[26.5rem]">
               <Search className="size-4 shrink-0 text-foreground/90" aria-hidden="true" />

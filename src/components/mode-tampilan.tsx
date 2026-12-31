@@ -59,3 +59,22 @@ export function PemilihModeTampilan() {
     </div>
   </section>;
 }
+
+/** Quick access to the same manual choice; the Pengaturan selector stays untouched. */
+export function PintasanModeTampilan({ ringkas = false }: { ringkas?: boolean }) {
+  const { mode, pilih, siap } = useModeTampilan();
+  const kePagi = mode !== 'pagi';
+  const Ikon = kePagi ? Sun : Moon;
+  const judul = kePagi ? 'Mode Pagi' : 'Mode Malam';
+  return <button
+    type="button"
+    disabled={!siap}
+    onClick={() => pilih(kePagi ? 'pagi' : 'malam')}
+    aria-label={`Ganti ke ${judul}`}
+    title={`Ganti ke ${judul}`}
+    className={`mode-tampilan-pintasan inline-flex shrink-0 items-center justify-center gap-2 rounded-full border border-gold/25 bg-background/55 text-xs font-medium text-foreground backdrop-blur-md transition-colors hover:border-gold/50 hover:text-gold-light disabled:opacity-60 ${ringkas ? 'size-9 px-0' : 'px-3 py-2'}`}
+  >
+    <Ikon className="size-4 shrink-0 text-gold" aria-hidden="true" />
+    {!ringkas && <span className="hidden sm:inline">{judul}</span>}
+  </button>;
+}

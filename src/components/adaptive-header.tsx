@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react';
 import { Bell, BellRing, ChevronDown } from 'lucide-react';
 import logoHp from '@/assets/logo-baturaden-25.png.asset.json';
+import { PintasanModeTampilan } from './mode-tampilan';
 import './adaptive-header.css';
 
 /** Presentation only. All session, role and notification state stays with existing callers. */
@@ -55,5 +56,6 @@ export function MobileDashboardGreeting({greeting,role,date,time}:{greeting:stri
       <span className="h-4 w-px bg-gold/30" aria-hidden="true"/>
       <span className="whitespace-nowrap font-semibold tabular-nums text-gold-light">{time} WIB</span>
     </div>
+    <PintasanModeTampilan ringkas />
   </div>;
 }
