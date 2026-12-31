@@ -40,3 +40,33 @@
 .cib-format-pdf > svg:first-child { color: var(--premium-danger); } .cib-format-jpg > svg:first-child { color: var(--premium-success); }
 @media(max-width: 480px) { .cib-popup { padding: 17px 14px; } .cib-row { grid-template-columns: 18px minmax(100px, 1fr) 5px minmax(0,1.2fr); gap: 4px; font-size: 12px; } .cib-details { padding: 8px 10px; } .cib-total { gap: 7px; } .cib-total span { font-size: 12px; } .cib-total strong { font-size: 18px; } .cib-actions button { gap: 6px; padding: 7px; } .cib-actions b { font-size: 12px; } }
 @media(prefers-reduced-motion:reduce) { .cib-actions button { transition: none; } .cib-actions button:not(:disabled):hover { transform: none; } }
+/* Transaction results: keep receipt status on its own readable surface. */
+.cib-popup .cib-proof-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; align-items:start; }
+.cib-proof-grid > span { display:contents; }
+.cib-proof-grid > span > button, .cib-proof-grid > button, .cib-result-footer > button, .cib-wide, .cib-secondary-action > button { min-height:44px; height:auto; width:100%; white-space:normal; line-height:1.3; padding:10px 8px; border:1px solid var(--premium-line); border-radius:11px; gap:7px; font-size:13px; font-weight:700; }
+.cib-proof-grid > span > button, .cib-proof-grid > .cib-print { grid-row:1; grid-column:1; background:var(--success-dark-button); color:var(--success-gold-light); }
+.cib-proof-grid > .cib-digital { grid-row:1; grid-column:2; background:var(--success-metal); color:var(--premium-ink); }
+.cib-proof-grid > span > [role="status"], .cib-proof-grid > span > [role="alert"], .cib-proof-grid > p { grid-column:1/-1; }
+.cib-popup .cib-status, .cib-proof-grid > span > [role="status"], .cib-proof-grid > span > [role="alert"] { display:block; margin:6px 0; padding:9px 11px; border:1px solid var(--premium-line); border-radius:9px; background:var(--success-paper); color:var(--premium-ink); font-size:12px; line-height:1.55; overflow-wrap:anywhere; }
+.cib-popup .cib-status[role="alert"], .cib-proof-grid > span > [role="alert"] { color:var(--premium-danger); border-color:var(--premium-danger); }
+.cib-popup .cib-secondary { background:var(--success-paper); color:var(--success-ink); border:1px solid var(--premium-line); }
+.cib-popup .cib-wide { margin-top:9px; }
+.cib-secondary-action { margin:0 0 9px; }
+.cib-secondary-action:empty, .cib-secondary-action:not(:has(button)) { display:none; }
+.cib-popup .cib-result-footer { display:grid; gap:8px; margin-top:12px; }
+.cib-popup button:disabled { opacity:.55; cursor:not-allowed; }
+.cib-popup .cib-draft { width:100%; border:1px solid var(--premium-line); border-radius:9px; padding:9px; font-size:12px; background:var(--success-paper); color:var(--success-ink); margin-top:8px; }
+.cib-popup .cib-summary > div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); gap:9px; padding:5px 0; font-size:13px; line-height:1.5; }
+.cib-summary dd { margin:0; font-weight:700; overflow-wrap:anywhere; }
+.cib-popup.cib-radix-result { position:fixed; display:block; width:min(450px,calc(100% - 32px)); max-width:450px; }
+.cib-result-compact { border-color:var(--success-gold); color:var(--success-ink); background-color:var(--success-paper); background-image:linear-gradient(135deg,var(--success-paper),var(--premium-surface),var(--premium-highlight)); }
+.cib-result-compact .cib-digital { background:var(--success-metal); color:var(--premium-ink); }
+@media(max-width:360px) { .cib-popup .cib-proof-grid { grid-template-columns:minmax(0,1fr); } .cib-proof-grid > span > button,.cib-proof-grid > .cib-print,.cib-proof-grid > .cib-digital { grid-column:1; grid-row:auto; } }
+
+/* Harmonize existing premium stay-time and room-transfer proof slots, without changing their handlers. */
+.cib-popup .co-proof-buttons > button { min-height:44px; height:auto; white-space:normal; line-height:1.3; }
+.cib-popup .co-proof-buttons > button:first-child { background:var(--success-metal); color:var(--premium-ink); }
+.cib-popup .co-proof-buttons > button:nth-child(2) { background:var(--success-dark-button); color:var(--success-gold-light); }
+.cib-popup .co-proof-info[role="status"],.cib-popup .co-proof-info[role="alert"] { padding:9px 11px; border:1px solid var(--premium-line); border-radius:9px; background:var(--success-paper); color:var(--premium-ink); }
+.cib-popup .co-proof-info[role="alert"] { color:var(--premium-danger); border-color:var(--premium-danger); }
+@media(max-width:360px) { .cib-popup .co-proof-buttons { grid-template-columns:minmax(0,1fr); } }

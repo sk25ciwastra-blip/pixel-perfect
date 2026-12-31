@@ -205,7 +205,7 @@ export function PapanInformasi() {
         </div>}
       </div>
       {owner && <Dialog open={manage} onOpenChange={setManage}>
-        <DialogContent className="max-h-[90svh] overflow-y-auto border-gold/30 sm:max-w-2xl">
+        <DialogContent hideCloseButton className="max-h-[90svh] overflow-y-auto border-gold/30 sm:max-w-2xl">
           <DialogHeader><DialogTitle className="font-serif text-gold">Kelola Pengumuman</DialogTitle><DialogDescription>Pengumuman Baturaden 25 Homestay</DialogDescription></DialogHeader>
           <form onSubmit={save} className="space-y-3">
             <label htmlFor="isi-pengumuman" className="text-sm">{editing ? 'Edit pengumuman' : 'Pengumuman baru'}</label>
@@ -226,6 +226,7 @@ export function PapanInformasi() {
               </li>)}
             </ol>
           </div>
+          <Button type="button" variant="outline" disabled={busy} onClick={()=>setManage(false)}>Tutup</Button>
         </DialogContent>
       </Dialog>}
       {owner && <ActionResultDialog result={actionResult} onClose={() => setActionResult(null)} />}

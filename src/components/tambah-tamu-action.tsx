@@ -1,9 +1,10 @@
+import { PopupResultHeader } from '@/components/popup-result-layout';
 import { useRef, useState } from 'react';
 import type { ConfirmationDocument } from '@/lib/payment-confirmation-actions';
 import { SupplementalProofWhatsApp } from './supplemental-proof-whatsapp';
 import { createPortal } from 'react-dom';
 import '@/components/tambah-tamu-reference.css';
-import { CheckCircle2, CreditCard, FileText, Printer, UserRoundPlus } from 'lucide-react';
+import { CreditCard, FileText, Printer, UserRoundPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RupiahInput } from '@/components/rupiah-input';
 import { rpc } from '@/lib/data-live';
@@ -234,47 +235,46 @@ export function TambahTamuAction({
         </Button>}
     {open && typeof document !== 'undefined' && createPortal(<div className="fixed inset-0 z-[200] grid place-items-center bg-[#0e0d0b]/85 p-3 backdrop-blur-sm">
       <section role="dialog" aria-modal="true" aria-label={success ? 'Tambah Tamu Berhasil' : 'Tambah Tamu'}
-        className="extra-guest-reference w-full max-w-md space-y-4 overflow-y-auto rounded-2xl border p-5 shadow-2xl"
+        className={success ? "cib-popup" : "extra-guest-reference w-full max-w-md space-y-4 overflow-y-auto rounded-2xl border p-5 shadow-2xl"}
         style={{maxHeight:'90dvh'}}>
-        <header className="flex items-start justify-between gap-3">
+        {!success && <header className="flex items-start justify-between gap-3">
           <div>
             <h2 className="extra-guest-heading">{success ? 'Tambah Tamu Berhasil!' : 'Tambah Tamu'}</h2>
             <p className="extra-guest-subtitle">{transactionNumber} · {status === 'booking' ? 'Booking' : 'Sedang Menginap'}</p>
           </div>
           
-        </header>
+        </header>}
         {success
-          ? <div className="extra-guest-success space-y-3">
-              <div className="extra-guest-success-mark" aria-hidden="true"><CheckCircle2 className="size-11"/></div>
-              <p className="extra-guest-success-title" role="status">Penambahan tamu berhasil!</p>
-              <p className="extra-guest-success-detail">{success}</p>
-              <dl className="extra-guest-success-summary">
+          ? <div className="cib-result-body">
+              <PopupResultHeader title="Tambah Tamu Berhasil!" subtitle={success} number={transactionNumber}/>
+              <dl className="cib-details cib-summary">
                 <div><dt>Tamu ditambahkan</dt><dd>{paidGuestCount} orang</dd></div>
                 <div><dt>Jumlah tamu sekarang</dt><dd>{finalGuestCount} orang</dd></div>
-                <div><dt>Pembayaran tambahan</dt><dd>{rupiah(confirmedCharge)}</dd></div>
               </dl>
-              {receiptStatus === 'deferred' && <p className="extra-guest-success-note" role="status">Struk diterbitkan saat tombol Cetak Struk Ringkas ditekan.</p>}
-              {receiptStatus === 'issuing' && <p className="extra-guest-success-note" role="status">Sedang menerbitkan struk resmi…</p>}
-              {receiptStatus === 'ready' && <p className="extra-guest-success-note" role="status">Struk pembayaran resmi telah diterbitkan.</p>}
-              {receiptStatus === 'failed' && <p className="extra-guest-success-warning" role="alert">
+              <div className="cib-total"><span>Pembayaran tambahan</span><strong>{rupiah(confirmedCharge)}</strong></div>
+              {receiptStatus === 'deferred' && <p className="cib-status" role="status">Struk diterbitkan saat tombol Cetak Struk Ringkas ditekan.</p>}
+              {receiptStatus === 'issuing' && <p className="cib-status" role="status">Sedang menerbitkan struk resmi…</p>}
+              {receiptStatus === 'ready' && <p className="cib-status" role="status">Struk pembayaran resmi telah diterbitkan.</p>}
+              {receiptStatus === 'failed' && <p className="cib-status" role="alert">
                 Pembayaran sudah tercatat, tetapi struk belum berhasil diterbitkan: {receiptError}
                 {' '}Gunakan tombol Cetak Struk untuk mencoba lagi. Jangan ulangi pembayaran.
               </p>}
-              {receiptStatus === 'not_required' && <p className="extra-guest-success-note">Tidak ada biaya tambahan, sehingga tidak ada struk pembayaran baru.</p>}
-              <div className="extra-guest-success-actions">
-                <Button type="button" variant="outline" className="extra-guest-success-pdf" disabled={Boolean(actionBusy) || confirmedCharge <= 0 || !newPaymentIds.length || !digitalProof.pdfAvailable} onClick={() => void downloadPdf()}>
-                  <FileText className="size-5"/>{actionBusy === 'pdf' ? 'Mengunduh…' : 'Unduh PDF A5'}
-                </Button>
-                <Button type="button" variant="outline" className="extra-guest-success-print"
+              {receiptStatus === 'not_required' && <p className="cib-status">Tidak ada biaya tambahan, sehingga tidak ada struk pembayaran baru.</p>}
+              {confirmedCharge>0&&<div className="cib-proof-grid">
+                <Button type="button" variant="outline" className="cib-print"
                   disabled={Boolean(actionBusy) || busy || confirmedCharge === 0 || !newPaymentIds.length}
                   onClick={() => void printReceipt()}>
                   <Printer className="size-5"/>{actionBusy === 'print' ? 'Menyiapkan…' : 'Cetak Struk Ringkas'}
                 </Button>
-              </div>
+                <Button type="button" variant="outline" className="cib-digital" disabled={Boolean(actionBusy) || confirmedCharge <= 0 || !newPaymentIds.length || !digitalProof.pdfAvailable} onClick={() => void downloadPdf()}>
+                  <FileText className="size-5"/>{actionBusy === 'pdf' ? 'Mengunduh…' : 'Unduh PDF A5'}
+                </Button>
+              </div>}
+              {confirmedCharge>0&&newPaymentIds.length===0&&<p className="cib-status" role="alert">Referensi pembayaran belum tersedia. Periksa Detail Transaksi; jangan ulangi pembayaran.</p>}
               {confirmedCharge>0&&newPaymentIds.length>0&&<SupplementalProofWhatsApp proof={{transactionId,transactionNumber,paymentIds:newPaymentIds,kind:'extra_guest',chargeTotal:confirmedCharge}} saved={saved} disabled={Boolean(actionBusy)||busy}/>}
-              {!digitalProof.pdfAvailable && <p className="extra-guest-success-note">Bukti Digital PDF hanya tersedia bagi operator yang memiliki akses dan bukan Training.</p>}
-              {actionMessage && <p role="status" className="extra-guest-success-note">{actionMessage}</p>}
-              <Button type="button" className="extra-guest-primary w-full" disabled={busy || Boolean(actionBusy)} onClick={close}>Selesai</Button>
+              {!digitalProof.pdfAvailable && <p className="cib-status">Bukti Digital PDF hanya tersedia bagi operator yang memiliki akses dan bukan Training.</p>}
+              {actionMessage && <p role="status" className="cib-status">{actionMessage}</p>}
+              <Button type="button" className="cib-digital cib-wide" disabled={busy || Boolean(actionBusy)} onClick={close}>Selesai</Button>
             </div>
           : <>
             <label className="extra-guest-field-label">

@@ -26,9 +26,10 @@ export function PengumumanSidebar() {
       {terbaru && <p className="mt-2 text-[0.7rem] text-muted-foreground">{tanggal(terbaru.created_at)}</p>}
       <button type="button" onClick={() => setBuka(true)} className="ml-auto mt-1 flex items-center gap-0.5 text-xs font-semibold text-gold hover:text-gold-light">Lihat <ChevronRight className="size-3.5" /></button>
       <Dialog open={buka} onOpenChange={setBuka}>
-        <DialogContent className="max-w-3xl">
+        <DialogContent hideCloseButton className="max-w-3xl">
           <DialogHeader><DialogTitle>Papan Informasi</DialogTitle><DialogDescription>Informasi dan pengumuman operasional</DialogDescription></DialogHeader>
           <PapanInformasi />
+          <button type="button" className="rounded-lg border border-current px-4 py-2 text-gold" onClick={()=>setBuka(false)}>Tutup</button>
         </DialogContent>
       </Dialog>
     </div>

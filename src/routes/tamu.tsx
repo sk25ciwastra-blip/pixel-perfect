@@ -1,7 +1,7 @@
 import { usePremiumConfirmation } from '@/components/premium-confirmation';
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
-import { Eye, Search, Plus, ArrowDownUp, UserRound, NotebookPen, CalendarDays, Users, BedDouble, FileText, X, Clock, Layers, CircleCheck, Info, ReceiptText, Save, Star, TriangleAlert, Pin, Check, PenLine } from 'lucide-react';
+import { Eye, Search, Plus, ArrowDownUp, UserRound, NotebookPen, CalendarDays, Users, BedDouble, FileText, Clock, Layers, CircleCheck, Info, ReceiptText, Save, Star, TriangleAlert, Pin, Check, PenLine } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Kerangka } from '@/components/kerangka';
 import { Button } from '@/components/ui/button';
@@ -259,7 +259,7 @@ function HalamanTamu() {
             {open && catatanSaja ? <header className="ct-header">
               <span className="ct-ikon-header" aria-hidden="true"><NotebookPen /></span>
               <div className="ct-judul"><Dialog.Title asChild><h2>Catatan Tamu</h2></Dialog.Title><p>Catat informasi penting terkait tamu ini.</p></div>
-              {(readOnly || !detail) && <Dialog.Close asChild><button type="button" disabled={saving} className="ct-silang" aria-label="Tutup catatan tamu"><X /></button></Dialog.Close>}
+              {(readOnly || !detail) && <Dialog.Close asChild><button type="button" disabled={saving} className="ct-silang !w-auto !px-3" aria-label="Tutup catatan tamu">Tutup</button></Dialog.Close>}
             </header> : open ? <header className="relative isolate overflow-hidden border-b border-gold/20 bg-navy-deep px-5 py-4 sm:px-7 sm:py-5">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0"><p className="text-[10px] font-semibold text-gold">BATURADEN 25 HOMESTAY</p>

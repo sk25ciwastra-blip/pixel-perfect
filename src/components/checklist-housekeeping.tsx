@@ -1,6 +1,6 @@
 import { usePremiumConfirmation } from '@/components/premium-confirmation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Clock3, Layers, LockKeyhole, X } from 'lucide-react';
+import { CheckCircle2, Clock3, Layers, LockKeyhole } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { rpc, useTable } from '@/lib/data-live';
 import { supabase } from '@/integrations/supabase/client';
@@ -366,9 +366,6 @@ export function ChecklistHousekeeping({
             </p>
             <h2 className="text-lg font-bold">Kamar {roomNumber}</h2>
           </div>
-          <Button type="button" variant="ghost" size="icon" disabled={saving} onClick={attemptClose}>
-            <X className="h-4 w-4" />
-          </Button>
         </div>
 
         <section className="hk-v3-linen-check" aria-label="Tahap 1 pemeriksaan sprei">

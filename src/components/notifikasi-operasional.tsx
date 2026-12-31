@@ -165,10 +165,10 @@ export function OperationalNotificationProvider({ children }: { children: ReactN
   return <NoticeContext.Provider value={{ notices, read, markRead, markAllRead, error, loading }}>
     {children}
     <Dialog open={Boolean(depositModal)} onOpenChange={open => { if (!open && depositModal) markRead(depositModal.id); }}>
-      <DialogContent className="max-w-md rounded-xl border border-[#d6ba7a]/60 bg-[#171714] p-6 text-[#f6efe0]">
+      <DialogContent hideCloseButton className="max-w-md rounded-xl border border-[#d6ba7a]/60 bg-[#171714] p-6 text-[#f6efe0]">
         <DialogTitle className="font-serif text-xl">{depositModal?.id.startsWith('deposit-confirmed:') ? 'Pengajuan Setoran Disetujui' : depositModal?.id.startsWith('deposit-not-received:') ? 'Pengajuan Setoran Perlu Ditindaklanjuti' : 'Pengajuan Setoran Baru'}</DialogTitle>
         <DialogDescription className="text-[#decba7]">{depositModal?.body}</DialogDescription>
-        <Button className="mt-3 w-full" onClick={() => { if (depositModal) markRead(depositModal.id); }}>Mengerti</Button>
+        <Button className="mt-3 w-full" onClick={() => { if (depositModal) markRead(depositModal.id); }}>Tutup</Button>
       </DialogContent>
     </Dialog>
   </NoticeContext.Provider>;
@@ -221,7 +221,7 @@ export function LoncengNotifikasi() {
   return <>
     <HeaderNotificationButton unread={unread} onClick={() => setOpen(true)} />
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="b25-notice-dialog max-h-[90dvh] w-[calc(100%-1rem)] max-w-lg overflow-y-auto rounded-[22px] border border-[#d6ba7a]/60 bg-[#171714] p-0 text-[#f6efe0] shadow-[0_25px_80px_rgba(0,0,0,.75)]">
+      <DialogContent hideCloseButton className="b25-notice-dialog max-h-[90dvh] w-[calc(100%-1rem)] max-w-lg overflow-y-auto rounded-[22px] border border-[#d6ba7a]/60 bg-[#171714] p-0 text-[#f6efe0] shadow-[0_25px_80px_rgba(0,0,0,.75)]">
         <div className="bg-gradient-to-br from-[#39301f] via-[#201c16] to-[#151512] px-5 pb-4 pt-5">
           <div className="flex items-center gap-2 text-[#e7be78]"><BellRing className="size-5" /><span className="text-[10px] font-semibold tracking-[.18em]">BATURADEN 25 HOMESTAY</span></div>
           <DialogTitle className="mt-2 font-serif text-2xl">Pusat Notifikasi</DialogTitle>
@@ -255,6 +255,7 @@ export function LoncengNotifikasi() {
               </div>
             : <Button type="button" size="sm" variant="outline" className="mt-3 border-[#be9b61] text-[#f4e2c3]" onClick={() => void enableDeviceNotifications()}><Info className="mr-1 size-4" /> Aktifkan Notifikasi Perangkat</Button>}
           <p className="mt-2 text-[10px] text-[#a99a82]">Status dibaca hanya tersimpan pada perangkat ini. Tidak ada WhatsApp atau biaya otomatis.</p>
+          <Button type="button" className="mt-4 w-full" onClick={()=>setOpen(false)}>Tutup</Button>
         </div>
       </DialogContent>
     </Dialog>

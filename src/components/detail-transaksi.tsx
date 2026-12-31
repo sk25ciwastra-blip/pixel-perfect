@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { listReceiptPaymentGroups } from '@/lib/receipt-payment-groups.functions';
 import {
   UserRound, NotebookPen, BedDouble, DoorOpen, CalendarDays, ReceiptText,
-  CircleDollarSign, History, CreditCard, Flag, Download, ChevronDown, Printer, X, Clock, SquarePlus, AlertTriangle, RefreshCw, type LucideIcon,
+  CircleDollarSign, History, CreditCard, Flag, Download, ChevronDown, Printer, Clock, SquarePlus, AlertTriangle, RefreshCw, type LucideIcon,
 } from 'lucide-react';
 import { HeaderDetail, BagianDetail, NilaiDetail, kelasPopupDetail } from '@/components/detail-premium';
 import { TombolHapusDemo } from '@/components/hapus-data-demo';
@@ -432,7 +432,7 @@ export function DetailTransaksi({
               <section className="dtx-panel dtx-catatan">
                 <div className="dtx-catatan-kepala"><h3><NotebookPen /><span>Catatan</span></h3>{catatan.length > 0 && <button type="button" className="dtx-lihat" aria-expanded={lihatCatatan} onClick={() => setLihatCatatan(v => !v)}>Lihat semua ({catatan.length})</button>}</div>
                 <p className="dtx-catatan-isi">{catatan[0]?.body || guest?.notes || 'Tidak ada catatan.'}</p>
-                {lihatCatatan && <div className="dtx-semua" role="dialog" aria-label="Semua catatan"><div className="dtx-semua-kepala"><strong>Semua Catatan</strong><button type="button" aria-label="Tutup catatan" onClick={() => setLihatCatatan(false)}><X /></button></div>
+                {lihatCatatan && <div className="dtx-semua" role="dialog" aria-label="Semua catatan"><div className="dtx-semua-kepala"><strong>Semua Catatan</strong><button type="button" aria-label="Tutup catatan" className="!w-auto !px-3" onClick={() => setLihatCatatan(false)}>Tutup</button></div>
                   {catatan.map(n => <div key={n.id} className="dtx-semua-item"><p>{n.created_at ? waktuWib(n.created_at) : 'Waktu tidak diketahui'} · {n.author_name ?? 'Penulis tidak diketahui'}{n.author_role ? ` (${n.author_role})` : ''}</p><strong>{n.body}</strong></div>)}</div>}
               </section>
             </div>
