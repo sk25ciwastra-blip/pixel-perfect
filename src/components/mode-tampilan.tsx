@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useLocation } from '@tanstack/react-router';
-import { Moon, Sun } from 'lucide-react';
+import { ChevronRight, Moon, Sun, Palette } from 'lucide-react';
 
 type Mode = 'pagi' | 'malam';
 const kunci = 'b25-mode-tampilan';
@@ -35,16 +35,27 @@ export const useModeTampilan = () => useContext(ModeContext);
 
 export function PemilihModeTampilan() {
   const { mode, pilih, siap } = useModeTampilan();
-  return <section aria-labelledby="judul-mode-tampilan" className="panel-mewah p-5 sm:p-6">
-    <h2 id="judul-mode-tampilan" className="font-serif text-2xl text-gold-light">Mode Tampilan</h2>
-    <p className="mb-4 mt-2 text-sm text-muted-foreground">Pilih suasana aplikasi secara manual. Pilihan berlaku pada perangkat ini; tampilan login tetap seperti semula.</p>
-    <div role="group" aria-label="Pilihan mode tampilan" className="grid gap-3 sm:grid-cols-2">
-      {([{ nilai: 'pagi', judul: 'Mode Pagi', keterangan: 'Panorama pagi dan aksen biru langit.', Ikon: Sun }, { nilai: 'malam', judul: 'Mode Malam', keterangan: 'Panorama malam dan aksen emas champagne.', Ikon: Moon }] as const).map(({ nilai, judul, keterangan, Ikon }) =>
-        <button key={nilai} type="button" aria-pressed={mode === nilai} disabled={!siap} onClick={() => pilih(nilai)} className="mode-tampilan-pilihan">
-          <Ikon className="size-6 shrink-0 text-gold" aria-hidden="true" />
-          <span className="min-w-0 flex-1 text-left"><span className="block text-sm font-semibold">{judul}</span><span className="mt-1 block text-xs text-muted-foreground">{keterangan}</span></span>
-          {mode === nilai && <span className="text-xs font-semibold text-gold-light">Aktif</span>}
+  const [buka, setBuka] = useState(false);
+  return <section aria-labelledby="judul-mode-tampilan">
+    <h2 id="judul-mode-tampilan" className="font-serif text-2xl text-gold-light">Tampilan</h2>
+    <div className="mb-4 mt-2 h-px w-20 bg-gold" />
+    <div className="atur-grid">
+      <button type="button" className="atur-kartu mode-tampilan-buka text-left" aria-expanded={buka} aria-controls="pilihan-mode-tampilan" onClick={() => setBuka(!buka)}>
+        <span className="atur-medali"><Palette className="size-5" aria-hidden="true" /></span>
+        <span className="min-w-0 flex-1"><span className="atur-judul block">Ganti Mode</span><span className="atur-ket block">{mode === 'pagi' ? 'Mode Pagi' : 'Mode Malam'} · Pilih suasana aplikasi.</span></span>
+        <ChevronRight className={`size-5 shrink-0 text-gold-krem ${buka ? 'rotate-90' : ''}`} aria-hidden="true" />
+      </button>
+    </div>
+    <div id="pilihan-mode-tampilan" hidden={!buka}>
+      <p className="mb-3 mt-4 text-sm text-muted-foreground">Pilihan berlaku pada perangkat ini. Tampilan login tetap seperti semula.</p>
+      <div role="group" aria-label="Pilihan mode tampilan" className="atur-grid">
+      {([{ nilai: 'malam', judul: 'Mode Malam', keterangan: 'Panorama malam dan aksen emas champagne.', Ikon: Moon }, { nilai: 'pagi', judul: 'Mode Pagi', keterangan: 'Panorama pagi dan aksen biru langit.', Ikon: Sun }] as const).map(({ nilai, judul, keterangan, Ikon }) =>
+        <button key={nilai} type="button" aria-pressed={mode === nilai} disabled={!siap} onClick={() => pilih(nilai)} className="atur-kartu mode-tampilan-pilihan text-left">
+          <span className="atur-medali"><Ikon className="size-5" aria-hidden="true" /></span>
+          <span className="min-w-0 flex-1"><span className="atur-judul block">{judul}</span><span className="atur-ket block">{keterangan}</span></span>
+          {mode === nilai && <span className="atur-lencana">Aktif</span>}
         </button>)}
+      </div>
     </div>
   </section>;
 }

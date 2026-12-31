@@ -350,3 +350,8 @@
 ## Mode Pagi dan Malam — 31 Desember 2026
 - [x] Tema manual seluruh halaman operasional, pemilih hanya di Pengaturan; login/QR publik tidak diubah. Dua gambar pagi ringan, header fitur memakai foto lama bernuansa biru; Mode Malam dan susunan logo HP tetap.
 - [x] Browser Owner desktop 1280×1800/HP 390×844: pilih Pagi/Malam, panorama termuat, reload mempertahankan pilihan, navigasi Kamar/Booking/Keuangan dan HP tanpa luber PASS; build OK. Angka operasional masih menunjukkan keadaan pemuatan pada tangkapan layar; validasi data tidak termasuk perubahan tema. Tidak menyimpan transaksi, mengubah Cloud atau Publish.
+
+## Revisi foto Mode Pagi dan Ganti Mode
+- [x] Perbaiki panorama Dashboard agar natural dan edit sebelas foto header menjadi suasana pagi; seluruh foto diperiksa, build OK.
+- [x] Samakan kartu Ganti Mode dengan kartu Pengaturan; pilihan Mode Malam/Mode Pagi dibuka dari kartu tersebut.
+- [ ] Pemeriksaan ulang halaman dengan akun aktif komputer/HP menunggu sesi pemeriksaan yang sesuai: sesi tersedia kembali ke login. Tidak mengubah akun/izin untuk pengujian.

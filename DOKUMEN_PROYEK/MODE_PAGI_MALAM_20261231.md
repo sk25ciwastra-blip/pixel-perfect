@@ -5,3 +5,11 @@ Keputusan Owner: versi hemat; Pagi biru/cyan, Malam hitam–emas existing. Selur
 Implementasi: `src/components/mode-tampilan.tsx`, `mode-tampilan.css`, provider di root, pemilih Pengaturan, sumber foto kondisional Dashboard/Kerangka, dua pointer aset pagi. Preferensi visual lokal perangkat, bukan sumber identitas/hak akses/data bisnis. Login/recovery dan QR tamu tetap tema lama. Aturan lintas PR ditambahkan ke AGENTS.md: mulai dari main tersinkron dan pertahankan tampilan yang disetujui.
 
 Verifikasi: build OK; browser Owner 1280×1800 dan 390×844, pemilih kedua mode, gambar, navigasi dan reload PASS; HP tanpa luapan horizontal. Data operasional masih tampak memuat pada tangkapan layar; tidak menyatakan validasi data atau UAT transaksi. Tidak mengubah SQL, transaksi, tarif, printer atau Publish. Publikasi dan persetujuan visual Owner belum dilakukan. Commit pekerjaan tersimpan pada riwayat Git; jangan menganggap sudah merged/published dari dokumen ini saja.
+
+## Revisi Owner berikutnya — foto natural dan Ganti Mode
+
+Owner meminta panorama Dashboard lebih nyata, sebelas foto header fitur diedit menjadi pagi (menggantikan lapisan biru saja), dan alur Pengaturan → Ganti Mode → Mode Malam / Mode Pagi. Foto pagi baru tetap ilustrasi hasil penyuntingan, bukan dokumentasi bangunan nyata. Foto malam, susunan halaman, logo HP, login, izin dan data tetap.
+
+Panorama memakai pointer `panorama-kota-pagi-natural.webp.asset.json`; sebelas pointer `header-*-pagi.webp.asset.json` dipilih oleh `LatarHeader` hanya saat Mode Pagi. Cahaya biru buatan pada foto dan halo Dashboard pagi dihapus. Kartu Ganti Mode serta kedua pilihan memakai gaya kartu Pengaturan existing, tanpa rute atau hak akses baru.
+
+Seluruh gambar hasil edit ditinjau; pemeriksaan build setelah perubahan OK. Pemeriksaan browser akun aktif pada revisi ini BLOCKED: sesi alat pemeriksaan dipulihkan tetapi aplikasi kembali ke `/auth`; tidak mengubah akun atau izin untuk melewatinya. Hasil PASS pada bagian sebelumnya bukan bukti revisi ini sudah diuji ulang. Tidak mengubah Cloud, SQL, transaksi, printer, atau Publish; UAT visual Owner masih diperlukan.

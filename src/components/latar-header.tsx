@@ -9,6 +9,18 @@ import laporan from '@/assets/header-laporan-analisis.jpg';
 import tim from '@/assets/header-tim.jpg';
 import kinerja from '@/assets/header-kinerja-karyawan.jpg';
 import pengaturan from '@/assets/header-pengaturan-meeting.jpg';
+import bookingPagi from '@/assets/header-booking-pagi.webp.asset.json';
+import tamuPagi from '@/assets/header-tamu-pagi.webp.asset.json';
+import kamarPagi from '@/assets/header-kamar-pagi.webp.asset.json';
+import transaksiPagi from '@/assets/header-transaksi-pagi.webp.asset.json';
+import keuanganPagi from '@/assets/header-keuangan-pagi.webp.asset.json';
+import housekeepingPagi from '@/assets/header-housekeeping-pagi.webp.asset.json';
+import laporanPagi from '@/assets/header-laporan-pagi.webp.asset.json';
+import foodBeveragePagi from '@/assets/header-food-beverage-pagi.webp.asset.json';
+import timPagi from '@/assets/header-tim-pagi.webp.asset.json';
+import kinerjaPagi from '@/assets/header-kinerja-pagi.webp.asset.json';
+import pengaturanPagi from '@/assets/header-pengaturan-pagi.webp.asset.json';
+import { useModeTampilan } from './mode-tampilan';
 
 // Illustrative scenery and materials, never photographs of the actual business.
 // Dashboard intentionally stays outside this mapping and keeps its own panorama.
@@ -36,11 +48,19 @@ const temaHeader: Record<string, { tema: string; gambar: string; posisi: string 
   '/pengaturan-metode-pembayaran': { tema: 'pendopo', gambar: pengaturan, posisi: 'object-[60%_45%] lg:object-[50%_45%]' },
 };
 
+const fotoPagi: Record<string, string> = {
+  braga: bookingPagi.url, anyaman: tamuPagi.url, kayu: kamarPagi.url,
+  geometris: transaksiPagi.url, 'art-deco': keuanganPagi.url, linen: housekeepingPagi.url,
+  priangan: laporanPagi.url, kuliner: foodBeveragePagi.url, ukiran: timPagi.url,
+  'kinerja-tim': kinerjaPagi.url, pendopo: pengaturanPagi.url,
+};
+
 export function LatarHeader({ path }: { path: string; dashboard?: boolean }) {
+  const { mode } = useModeTampilan();
   const latar = temaHeader[path];
   if (!latar) return null;
   return <div aria-hidden="true" data-header-tema={latar.tema} className="latar-priangan latar-priangan-foto pointer-events-none absolute inset-0 overflow-hidden">
-    <img src={latar.gambar} alt="" width={1536} height={512} className={`absolute inset-0 h-full w-full object-cover ${latar.posisi}`} />
+    <img src={mode === 'pagi' ? fotoPagi[latar.tema] ?? latar.gambar : latar.gambar} alt="" fetchPriority="high" width={1536} height={512} className={`absolute inset-0 h-full w-full object-cover ${latar.posisi}`} />
     <div className="selubung-priangan absolute inset-0" />
   </div>;
 }
