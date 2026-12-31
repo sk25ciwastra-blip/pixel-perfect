@@ -121,6 +121,7 @@ Write-Host 'PASS: staff precedes complete long note on both variants'
 $data.total=24000
 foreach($kind in @('PAYMENT','KITCHEN')){
  $data.kind=$kind
+ $data.note=if($kind -eq 'KITCHEN'){'Tanpa cabai'}else{''}
  Assert-OfficialPreview $data -Physical
  $lines=@(Get-MasterReceiptLines $data)
  if($lines[0] -cne '@FNB2'){throw "Wrong brand marker: $kind"}
