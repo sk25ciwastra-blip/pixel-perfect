@@ -1,6 +1,6 @@
 import { PremiumSelect } from '@/components/premium-select';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, ChevronRight, Clock3, Fan, Info, Layers, ShieldAlert, Wrench, X } from 'lucide-react';
+import { CheckCircle2, ChevronRight, Clock3, Fan, Info, Layers, ShieldAlert, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { rpc, useTable } from '@/lib/data-live';
@@ -228,7 +228,7 @@ export function PerawatanBerkala({
         className="hk-v3-maintenance-sheet">
         <header className="hk-v3-maintenance-sheet-head">
           <div><h2>{maintenanceNames[task.workType]}</h2><p>{task.label.replace(maintenanceNames[task.workType]+' · ','')}</p></div>
-          <button type="button" aria-label="Tutup detail perawatan" disabled={busy} onClick={close}><X /></button>
+          <button type="button" aria-label="Tutup detail perawatan" className="!w-auto !px-3" disabled={busy} onClick={close}>Tutup</button>
         </header>
         <div className="hk-v3-maintenance-sheet-body">
           <div className="hk-v3-maintenance-facts">
