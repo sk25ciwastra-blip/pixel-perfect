@@ -1,0 +1,21 @@
+name: B25 PR574 Owner Activation Control
+on:
+  pull_request:
+    paths:
+      - 'src/components/finance-pr574-activation.tsx'
+      - 'src/lib/finance-pr574-activation.ts'
+      - 'src/routes/pengaturan-keuangan.tsx'
+      - 'scripts/finance-pr574-activation.test.mjs'
+      - '.github/workflows/b25-pr574-owner-activation.yml'
+  workflow_dispatch:
+jobs:
+  activation-contract:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test scripts/finance-pr574-activation.test.mjs
