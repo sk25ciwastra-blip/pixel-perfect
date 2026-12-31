@@ -76,7 +76,7 @@ function StaffPerformanceDialog({staff,rows,periodLabel,open,onClose}:{staff:Sta
   const totals=previewTotals(rows,staff.id),m=previewActivity(rows,staff.id),hk=staff.id==='c';
   return <Dialog open={open} onOpenChange={v=>{if(!v)onClose()}}>
     <DialogContent className="kk-detail-dialog" hideCloseButton>
-      <header className="kk-detail-header"><div><DialogTitle>Detail Kinerja Karyawan</DialogTitle><DialogDescription>{periodLabel} · {rows.length?('sampai '+labelDate(rows[rows.length-1]!.date)):'Belum ada data'} · Data contoh</DialogDescription></div><DialogClose asChild><button type="button" aria-label="Tutup detail" className="kk-close">✕</button></DialogClose></header>
+      <header className="kk-detail-header"><div><DialogTitle>Detail Kinerja Karyawan</DialogTitle><DialogDescription>{periodLabel} · {rows.length?('sampai '+labelDate(rows[rows.length-1]!.date)):'Belum ada data'} · Data contoh</DialogDescription></div></header>
       <div className="kk-detail-body">
         <div className="kk-detail-identity"><StaffIdentity staff={staff}/><span className="kk-tag">SIMULASI</span></div>
         <div className="kk-detail-kpis">
