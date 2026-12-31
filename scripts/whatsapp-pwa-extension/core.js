@@ -33,12 +33,12 @@ export async function navigateExisting(api,expected,phone,draft) {
     throw new Error('Jendela WhatsApp berubah atau tidak tunggal. Tidak ada jendela ditutup.');
   const current=await api.tabs.get(expected.id);
   if(!isWhatsApp(current)||current.windowId!==expected.windowId)throw new Error('Tab tujuan tidak dapat diverifikasi.');
-  const url=new URL(WA_ORIGIN+'/send');
-  url.searchParams.set('phone',n);
-  if(draft)url.searchParams.set('text',draft);
+  // Use the same percent-encoded text as the Management click-to-chat URL.
+  // URLSearchParams serializes spaces as +; keep explicit %20 and preserve literal +.
+  const url=WA_ORIGIN+'/send?phone='+n+(draft?'&text='+encodeURIComponent(draft):'');
   // Same existing tab only. No create, remove, scripting, read chat or auto-send.
-  await api.tabs.update(expected.id,{url:url.href,active:true});
-  return {windowId:expected.windowId};
+  await api.tabs.update(expected.id,{url,active:true});
+  return {windowId:expected.windowId,draftIncluded:Boolean(draft)};
 }
 export function makeExternalHandler(api) {
   let busy=false;
@@ -51,8 +51,8 @@ export function makeExternalHandler(api) {
       const matches=await inspect(api);
       if(matches.length!==1)return {ok:false,reason:matches.length?'MULTIPLE_WINDOWS':'NO_WINDOW'};
       const result=await navigateExisting(api,matches[0],input.phone,input.draft);
-      try{await api.windows.update(result.windowId,{focused:true});return {ok:true,focused:true};}
-      catch{return {ok:true,focused:false};}
+      try{await api.windows.update(result.windowId,{focused:true});return {ok:true,focused:true,draftIncluded:result.draftIncluded};}
+      catch{return {ok:true,focused:false,draftIncluded:result.draftIncluded};}
     }catch{return {ok:false,reason:'NAVIGATION_FAILED'};}
     finally{busy=false;}
   };

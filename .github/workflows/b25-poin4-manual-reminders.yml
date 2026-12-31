@@ -21,6 +21,13 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Timed reminder pure and UI contracts
         run: bun test scripts/poin4-manual-reminder-contract.test.ts scripts/smart-whatsapp-template.test.ts scripts/owner-four-wa-settings-contract.test.ts scripts/whatsapp-template-settings-ui.test.ts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Smart WhatsApp draft transport regression
+        run: |
+          node scripts/whatsapp-pwa-extension/test.mjs
+          node scripts/whatsapp-pwa-draft-regression.test.mjs
       - name: Build app
         run: bun run build
       - name: TypeScript

@@ -27,7 +27,7 @@ type PwaRuntime = {
   lastError?: { message?: string };
   sendMessage: (extensionId: string, request: { type: string; phone: string; draft?: string }, callback: (reply: unknown) => void) => void;
 };
-type PwaResult = 'focused' | 'navigated' | 'unavailable' | 'unconfirmed';
+type PwaResult = 'focused' | 'navigated' | 'draft-unconfirmed' | 'unavailable' | 'unconfirmed';
 function getPwaRuntime(): PwaRuntime | undefined {
   if (typeof window === 'undefined' || window.location.origin !== PWA_ORIGIN) return undefined;
   const runtime = (globalThis as typeof globalThis & { chrome?: { runtime?: PwaRuntime } }).chrome?.runtime;
@@ -46,8 +46,11 @@ export function requestWhatsAppPwa(phone: string, draft?: string, runtime = getP
     try {
       runtime.sendMessage(WHATSAPP_PWA_EXTENSION_ID, { type: 'B25_OPEN_WHATSAPP_CHAT_V1', phone: number, ...(draft ? { draft } : {}) }, reply => {
         if (runtime.lastError) { finish('unavailable'); return; }
-        const result = reply as { ok?: unknown; focused?: unknown } | null;
-        if (result?.ok === true) finish(result.focused === true ? 'focused' : 'navigated');
+        const result = reply as { ok?: unknown; focused?: unknown; draftIncluded?: unknown } | null;
+        // Older pendamping versions may return success for the recipient alone.
+        // Even a positive acknowledgement only confirms navigation, not the WA composer.
+        if (result?.ok === true && draft && result.draftIncluded !== true) finish('draft-unconfirmed');
+        else if (result?.ok === true) finish(result.focused === true ? 'focused' : 'navigated');
         else finish('unavailable');
       });
     } catch { finish('unavailable'); }
@@ -68,7 +71,7 @@ function openWindowsWhatsAppFallback(target: NonNullable<ReturnType<typeof whats
 }
 let contactGeneration = 0;
 export function openWhatsApp(phone: string, message?: string) {
-  const target = whatsAppTargetLinks(phone);
+  const target = whatsAppTargetLinks(phone, message);
   if (!target) return;
   if (isWindowsWhatsApp()) {
     const generation = ++contactGeneration;
@@ -76,8 +79,12 @@ export function openWhatsApp(phone: string, message?: string) {
     if (!runtime) { openWindowsWhatsAppFallback(target, message); return; }
     // Extension changes only one existing WhatsApp tab; on failure leave the explicit HTTPS recovery.
     void requestWhatsAppPwa(target.number,message,runtime).then(result => {
-      if (generation !== contactGeneration || result === 'focused') return;
-      const notice = result === 'navigated' ? 'PWA sudah diarahkan. Pilih jendela WhatsApp secara manual dan periksa nomor sebelum mengulangi.'
+      if (generation !== contactGeneration || (result === 'focused' && !message)) return;
+      // Keep a copyable, exact draft in Management even after a successful handoff.
+      // WhatsApp is cross-origin; a tab navigation reply cannot prove composer content.
+      const notice = result === 'focused' ? 'PWA sudah diarahkan dengan draf. Periksa nomor dan isi pesan di WhatsApp; jika kosong, salin draf di bawah.'
+        : result === 'draft-unconfirmed' ? 'Nomor sudah diarahkan, tetapi pendamping belum mengonfirmasi draf. Periksa WhatsApp; perbarui pendamping atau salin draf di bawah.'
+        : result === 'navigated' ? 'PWA sudah diarahkan. Pilih jendela WhatsApp secara manual dan periksa nomor sebelum mengulangi.'
         : result === 'unconfirmed' ? 'Respons PWA belum terkonfirmasi. Periksa jendela WhatsApp dahulu; tidak ada percobaan otomatis ulang.'
         : 'Pendamping PWA belum tersedia atau jendela WhatsApp tidak tunggal. Gunakan jalur cadangan atau periksa ekstensi.';
       openWindowsWhatsAppFallback(target,message,notice);
@@ -184,14 +191,14 @@ export function isWindowsWhatsApp(userAgent = typeof navigator !== 'undefined' ?
 /** Each HTTPS alternative retains the same validated recipient. Windows
  * native protocol is deliberately retired: Owner confirmed wa.me opens the
  * intended chat, while whatsapp:// opened the wrong surface or failed.
- * Keep links short and the contextual draft available for manual copying. */
-export function whatsAppTargetLinks(phone: string) {
+ * Preserve the complete encoded draft if one was prepared; plain contacts stay number-only. */
+export function whatsAppTargetLinks(phone: string, message?: string) {
   const number = whatsAppReservationRecipient(phone);
   if (!number) return undefined;
   return {
     number,
-    web: `https://web.whatsapp.com/send?phone=${number}`,
-    official: `https://wa.me/${number}`,
+    web: whatsAppReservationWebUrl(number, message)!,
+    official: whatsAppReservationChatUrl(number, message)!,
   };
 }
 
@@ -229,8 +236,7 @@ export function renderWhatsAppTarget(root: HTMLElement, target: NonNullable<Retu
 
   const status = doc.createElement('p');
   status.setAttribute('role','status'); status.style.margin='0';
-  // Official confirmation/reminder flows keep explicit choice and manual copy
-  // after their existing authorization. Never send an official draft automatically.
+  // Preserve the authorized draft across explicit fallback choices. Never send automatically.
   if (getPwaRuntime()) {
     const pwa = doc.createElement('button');
     pwa.type='button'; pwa.textContent='Buka WhatsApp PWA';
@@ -238,8 +244,9 @@ export function renderWhatsAppTarget(root: HTMLElement, target: NonNullable<Retu
     pwa.addEventListener('click',async()=>{
       pwa.disabled=true;
       try {
-        const result=await requestWhatsAppPwa(target.number);
-        status.textContent=result==='focused'?'PWA diarahkan. Periksa nomor tujuan; salin pesan jika diperlukan.'
+        const result=await requestWhatsAppPwa(target.number,message);
+        status.textContent=result==='focused'?'PWA diarahkan. Periksa nomor dan isi pesan; salin draf jika diperlukan.'
+          :result==='draft-unconfirmed'?'Nomor diarahkan, tetapi draf belum terkonfirmasi. Perbarui pendamping atau salin draf.'
           :result==='navigated'?'PWA diarahkan; pilih jendela secara manual.'
           :result==='unconfirmed'?'Respons belum terkonfirmasi. Periksa PWA sebelum mencoba lagi.'
           :'PWA belum tersedia atau jendela tidak tunggal. Gunakan jalur cadangan.';
@@ -247,8 +254,9 @@ export function renderWhatsAppTarget(root: HTMLElement, target: NonNullable<Retu
     });
     panel.appendChild(pwa);
   }
-  makeLink('Buka WhatsApp Desktop (wa.me)',target.official,true);
-  makeLink('Buka chat di WhatsApp Web',target.web);
+  const links = whatsAppTargetLinks(target.number, message) ?? target;
+  makeLink('Buka WhatsApp Desktop (wa.me)',links.official,true);
+  makeLink('Buka chat di WhatsApp Web',links.web);
   const copyButton = (label: string, field: HTMLInputElement | HTMLTextAreaElement) => {
     const button = doc.createElement('button');
     button.type='button'; button.textContent=label;

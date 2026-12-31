@@ -24,7 +24,7 @@ export function reserveConfirmationWhatsAppWindow(): ConfirmationWhatsAppWindow 
       const recipient = whatsAppReservationRecipient(phone);
       if (!recipient) throw new Error('Nomor WhatsApp belum valid.');
       if (isWindowsWhatsApp()) {
-        const target = whatsAppTargetLinks(recipient);
+        const target = whatsAppTargetLinks(recipient, message);
         if (!target) throw new Error('Nomor WhatsApp belum valid.');
         // The asynchronous ledger check consumed the original gesture.
         // Provide real clickable links instead of an auto-launch that Windows
@@ -34,8 +34,7 @@ export function reserveConfirmationWhatsAppWindow(): ConfirmationWhatsAppWindow 
         renderWhatsAppTarget(popup.document.body, target, message, close);
         return;
       }
-      const mobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-      const url = whatsAppContactUrl(recipient, mobile ? message : undefined);
+      const url = whatsAppContactUrl(recipient, message);
       if (!url) throw new Error('Nomor WhatsApp belum valid.');
       popup.location.replace(url);
     },

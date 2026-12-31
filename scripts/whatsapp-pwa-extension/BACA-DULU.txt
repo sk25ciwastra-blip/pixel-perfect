@@ -1,6 +1,11 @@
-BATURADEN 25 - WHATSAPP PWA v1.0.0
+BATURADEN 25 - WHATSAPP PWA v1.0.1
 
-Versi integrasi menggantikan ekstensi uji 0.1.0. PWA reload sebelum
+Versi 1.0.1 memperbaiki penerusan draf dan mengonfirmasi bahwa draf
+ikut dalam URL (bukan bukti bahwa kolom chat sudah terisi).
+Untuk v1.0.0 yang sudah terpasang: tutup aktivitas WA yang sedang berjalan,
+timpa isi folder ekstensi lama dengan isi ZIP baru, lalu klik Muat ulang
+pada edge://extensions. ID dan izin tidak berubah; tidak perlu memasang ulang PWA.
+Untuk instalasi pertama, ikuti langkah di bawah. PWA reload sebelum
 membuka nomor tujuan adalah perilaku yang sudah disetujui Owner.
 Tidak memakai prototipe PowerShell, tidak menutup atau membuat tab WA.
 
@@ -26,7 +31,7 @@ Izin hanya domain web.whatsapp.com dan pesan eksternal dari
 https://app.baturaden25.com. Tidak ada akses semua situs, content script,
 server eksternal, logging nomor, penyimpanan, pembacaan isi chat,
 auto-send, perubahan registry, Cloud atau POS58.
-Nomor/draf biasa (maks 1500 karakter) diteruskan sebagai URL WhatsApp;
+Nomor/draf terverifikasi (maks 1500 karakter) diteruskan sebagai URL WhatsApp;
 seperti click-to-chat, navigasi bisa memuat ulang dan meninggalkan draf
 sebelumnya. Jangan klik kontak lain sebelum draf lama aman.
 
