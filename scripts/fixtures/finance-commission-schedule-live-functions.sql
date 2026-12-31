@@ -138,7 +138,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.create_finance_refund(_idempotency_key uuid, _transaction_id uuid, _amount numeric, _refund_method text, _source_type text, _source_session_id uuid, _reason text)
  RETURNS uuid
@@ -337,7 +337,7 @@ BEGIN
   IF remaining > 0 THEN RAISE EXCEPTION 'Alokasi refund tidak lengkap'; END IF;
   RETURN refund_id;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.read_finance_retro_commission(_session_id uuid)
  RETURNS jsonb
@@ -410,7 +410,7 @@ begin
     'rounding_scope','SESSION_PERCENTAGE_TOTAL_FLOOR_RP1000'
   );
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.finance_commission_at(_at timestamp with time zone)
  RETURNS TABLE(mode text, rate numeric, per_room_amount numeric, rounding_rule text)
@@ -423,4 +423,4 @@ AS $function$
   WHERE c.effective_from <= _at AND public.b25_account_not_disabled()
   ORDER BY c.effective_from DESC, c.created_at DESC
   LIMIT 1;
-$function$
+$function$;
