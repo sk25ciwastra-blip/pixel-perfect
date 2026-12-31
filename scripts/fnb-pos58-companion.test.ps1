@@ -18,11 +18,11 @@ $id=[guid]::NewGuid().ToString('D')
 $data=[pscustomobject]@{schema='pos58-official-print-v1';layout='fnb_order';terminal_id=$terminalId;receipt_id=$id;payment_id=$id;actor_id=[guid]::NewGuid().ToString('D');print_request_id=[guid]::NewGuid().ToString('D');print_no=1;kind='PAYMENT';transaction_number='BTRDFNB-000001';room='09';paid_at='2026-12-26T10:00:00Z';paid_by_name='Petugas fixture';method='QRIS';items=@([pscustomobject]@{name='Nasi Goreng';price=12000;quantity=2});total=24000;note='';expires_at_ms=123456}
 Assert-OfficialPreview $data -Physical
 $lines=@(Get-MasterReceiptLines $data)
-if(($lines -join ' ') -notmatch 'TOTAL DIBAYAR' -or ($lines -join ' ') -notmatch 'QRIS'){throw 'Payment layout missing'}
+if($lines[0] -cne '@FNB2' -or ($lines -join ' ') -notmatch 'TOTAL DIBAYAR' -or ($lines -join ' ') -notmatch 'QRIS'){throw 'Payment layout missing'}
 $data.kind='KITCHEN';$data.note='Tanpa cabai'
 Assert-OfficialPreview $data -Physical
 $lines=@(Get-MasterReceiptLines $data)
-if(($lines -join ' ') -notmatch 'TIKET DAPUR' -or ($lines -join ' ') -notmatch 'Tanpa cabai' -or ($lines -join ' ') -match 'TOTAL DIBAYAR|QRIS'){throw 'Kitchen layout invalid'}
+if($lines[0] -cne '@FNB2' -or ($lines -join ' ') -notmatch 'TIKET DAPUR' -or ($lines -join ' ') -notmatch 'Tanpa cabai' -or ($lines -join ' ') -match 'TOTAL DIBAYAR|QRIS'){throw 'Kitchen layout invalid'}
 $data.total=1;$failed=$false
 try{Assert-OfficialPreview $data -Physical}catch{$failed=$true}
 if(-not $failed){throw 'Invalid amount accepted'}
@@ -116,3 +116,19 @@ foreach($kind in @('KITCHEN','DELIVERY')){
  try{[Pos58GdiDemo]::RenderMasterPhysicalLayoutImage('unused-for-fnb',$png,[string[]]$lines,'')}finally{Remove-Item -LiteralPath $png -ErrorAction SilentlyContinue}
 }
 Write-Host 'PASS: staff precedes complete long note on both variants'
+
+# Legacy manual reprint from the quick-order paid view must not load the Homestay logo.
+$data.total=24000
+foreach($kind in @('PAYMENT','KITCHEN')){
+ $data.kind=$kind
+ $data.note=if($kind -eq 'KITCHEN'){'Tanpa cabai'}else{''}
+ Assert-OfficialPreview $data -Physical
+ $lines=@(Get-MasterReceiptLines $data)
+ if($lines[0] -cne '@FNB2'){throw "Wrong brand marker: $kind"}
+ $png=Join-Path ([IO.Path]::GetTempPath()) ('fnb-legacy-brand-'+[guid]::NewGuid()+'.png')
+ try{
+   [Pos58GdiDemo]::RenderMasterPhysicalLayoutImage('nonexistent-homestay-logo',$png,[string[]]$lines,'')
+   if(-not (Test-Path -LiteralPath $png)){throw 'F&B embedded logo render failed'}
+ }finally{Remove-Item -LiteralPath $png -ErrorAction SilentlyContinue}
+}
+Write-Host 'PASS: manual F&B payment and kitchen proof render with embedded Dapur logo; no printer called'

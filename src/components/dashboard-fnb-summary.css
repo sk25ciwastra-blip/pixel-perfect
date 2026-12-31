@@ -1,0 +1,25 @@
+/* Only the Homestay dashboard's F&B card; preserve mode and adjacent KPIs. */
+.db-fnb-current .db-fnb-heading{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.db-fnb-current .db-fnb-heading h2{flex:1;min-width:0}
+.db-fnb-current .db-fnb-qr-state{display:inline-flex;gap:4px;align-items:center;font-size:10px;font-weight:700;color:var(--muted-foreground);white-space:nowrap}
+.db-fnb-current .db-fnb-qr-state i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.db-fnb-current .db-fnb-qr-state[data-open="true"]{color:#45d98a}
+.db-fnb-current .db-fnb-qr-state[data-open="false"]{color:#f29b83}
+.db-fnb-current .db-fnb-stages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.db-fnb-current .db-fnb-stage{min-width:0;display:flex;flex-direction:column;gap:5px;text-align:left;padding:8px 9px;border:1px solid color-mix(in oklab,var(--fnb-tone) 45%,transparent);border-radius:10px;background:color-mix(in oklab,var(--background) 94%,var(--fnb-tone));color:var(--foreground);cursor:pointer}
+.db-fnb-current .db-fnb-stage[data-tone="incoming"]{--fnb-tone:#68c6ef}
+.db-fnb-current .db-fnb-stage[data-tone="preparing"]{--fnb-tone:#e6c365}
+.db-fnb-current .db-fnb-stage[data-tone="ready"]{--fnb-tone:#f69b62}
+.db-fnb-current .db-fnb-stage[data-tone="complete"]{--fnb-tone:#4cd78d}
+.db-fnb-current .db-fnb-stage-top{display:flex;align-items:center;justify-content:space-between;gap:5px;color:var(--fnb-tone)}
+.db-fnb-current .db-fnb-stage-top svg{width:17px;height:17px}
+.db-fnb-current .db-fnb-stage-top strong{font-size:21px;line-height:1.15;color:var(--fnb-tone)}
+.db-fnb-current .db-fnb-stage span{font-size:11px;font-weight:600;overflow-wrap:anywhere;line-height:1.2}
+.db-fnb-current .db-fnb-stage:is([data-tone="incoming"],[data-tone="ready"])[data-active="true"]{box-shadow:inset 0 0 10px color-mix(in oklab,var(--fnb-tone) 14%,transparent)}
+.db-fnb-current .db-fnb-stage:hover,.db-fnb-current .db-fnb-stage:focus-visible{border-color:var(--fnb-tone);outline:2px solid color-mix(in oklab,var(--fnb-tone) 35%,transparent);outline-offset:1px}
+.db-fnb-current .db-fnb-turnover{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid color-mix(in oklab,var(--gold) 35%,transparent);background:color-mix(in oklab,var(--background) 90%,var(--gold))}
+.db-fnb-current .db-fnb-turnover span{display:block;font-size:11px;color:var(--muted-foreground)}
+.db-fnb-current .db-fnb-turnover strong{display:block;font-size:16px;color:var(--foreground);overflow-wrap:anywhere}
+.db-fnb-current .db-fnb-turnover svg{width:19px;height:19px;flex-shrink:0;color:var(--gold)}
+.db-fnb-current .db-fnb-link{display:flex;justify-content:center;align-items:center;gap:5px;color:var(--gold);font-size:12px;font-weight:600;text-align:center;text-decoration:none}
+.db-fnb-current .db-fnb-link svg{width:14px;height:14px}
