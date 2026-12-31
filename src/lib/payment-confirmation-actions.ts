@@ -209,8 +209,8 @@ export function createPaymentConfirmationActions(deps: ConfirmationDependencies)
       if (generation !== current || digital !== saved || fingerprint(latest) !== fingerprint(data)) {
         throw new Error('Data atau sesi berubah; unduh bukti digital kembali.');
       }
-      // Desktop uses the known working recipient-only URL. The caller shows
-      // a copyable draft; mobile may prefill the same text in click-to-chat.
+      // All routes preserve the validated draft; the caller retains a copyable
+      // draft if WhatsApp does not prefill. Sending and attachments remain manual.
       if (usePrepared) {
         if (!booking) throw Error('Jalur otomatis hanya untuk Booking.');
         deps.openPreparedWhatsApp!(phone,message);

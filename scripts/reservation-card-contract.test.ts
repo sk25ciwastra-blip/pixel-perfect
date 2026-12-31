@@ -198,8 +198,8 @@ test('Windows contact modal uses the owner-confirmed HTTPS link first; never aut
   const source=readFileSync('src/lib/whatsapp.ts','utf8');
   expect(source).not.toContain('window.location.assign(target.native)');
   expect(source).not.toContain('whatsapp://send?phone=');
-  expect(source).toContain("makeLink('Buka WhatsApp Desktop (wa.me)',target.official,true)");
-  expect(source).toContain("makeLink('Buka chat di WhatsApp Web',target.web)");
+  expect(source).toContain("makeLink('Buka WhatsApp Desktop (wa.me)',links.official,true)");
+  expect(source).toContain("makeLink('Buka chat di WhatsApp Web',links.web)");
   expect(source).toContain("link.target = '_blank'; link.rel = 'noopener noreferrer'");
   expect(source).toContain("copyButton('Salin nomor tujuan',number)");
   expect(source).toContain("copyButton('Salin pesan sesuai transaksi',draft)");
@@ -237,8 +237,8 @@ test('Windows recovery renders only exact HTTPS destinations, retains draft and 
   const nodes=root.children[0]!.children;
   const links=nodes.filter(node=>node.tag==='a');
   expect(links.map(link=>[link.href,link.target,link.rel])).toEqual([
-    ['https://wa.me/6281234567890','_blank','noopener noreferrer'],
-    ['https://web.whatsapp.com/send?phone=6281234567890','_blank','noopener noreferrer'],
+    ['https://wa.me/6281234567890?text=Halo%20%26%20uji%20transaksi','_blank','noopener noreferrer'],
+    ['https://web.whatsapp.com/send?phone=6281234567890&text=Halo%20%26%20uji%20transaksi','_blank','noopener noreferrer'],
   ]);
   expect(nodes.find(node=>node.tag==='input')?.value).toBe('+6281234567890');
   expect(nodes.find(node=>node.tag==='textarea')?.value).toBe('Halo & uji transaksi');
@@ -260,13 +260,14 @@ test('Windows recovery renders only exact HTTPS destinations, retains draft and 
 test('Windows PWA bridge sends only exact normalized recipient, bounded draft and fixed extension ID',async()=>{
   const calls: unknown[][]=[];
   const runtime={sendMessage:(...args: Parameters<NonNullable<Parameters<typeof requestWhatsAppPwa>[2]>['sendMessage']>) => {
-    calls.push(args.slice(0,2)); args[2]({ok:true,focused:true});
+    calls.push(args.slice(0,2)); args[2]({ok:true,focused:true,draftIncluded:true});
   }};
   expect(await requestWhatsAppPwa('081234567890','Halo & uji',runtime)).toBe('focused');
   expect(calls).toEqual([[WHATSAPP_PWA_EXTENSION_ID,{type:'B25_OPEN_WHATSAPP_CHAT_V1',phone:'6281234567890',draft:'Halo & uji'}]]);
   expect(await requestWhatsAppPwa('0812',undefined,runtime)).toBe('unavailable');
   expect(await requestWhatsAppPwa('081234567890','a'.repeat(1501),runtime)).toBe('unavailable');
   expect(calls.length).toBe(1);
+  expect(await requestWhatsAppPwa('081234567890','Draf',{sendMessage:(_id,_req,cb)=>cb({ok:true,focused:true})})).toBe('draft-unconfirmed');
   expect(await requestWhatsAppPwa('081234567890',undefined,{sendMessage:(_id,_req,cb)=>cb({ok:true,focused:false})})).toBe('navigated');
   expect(await requestWhatsAppPwa('081234567890',undefined,{sendMessage:(_id,_req,cb)=>cb({ok:false})})).toBe('unavailable');
   expect(await requestWhatsAppPwa('081234567890',undefined,{sendMessage:()=>{}},5)).toBe('unconfirmed');

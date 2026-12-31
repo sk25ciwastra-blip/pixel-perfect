@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Baturaden 25 WhatsApp PWA",
   "description": "Membuka chat tamu pada jendela WhatsApp Web yang sudah berjalan.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyFMq4jJhYNVXtfs5aiRST3OEgfbHG1XotIN5WvSk2V/Cr+HaqDXBItbEevYjb2uh+wZ9ZzDpT2b4eKVdByL8KyDrqWGXu1Do8rVQ8iLfPExMWn0/T5QOlfgzGwh+MrYGgBnm0zrv/Sldin3p5v6SZA2FJfFheuVqLs4Mvn0WSaE6WbiuMZQ4xz4zCteYfqVWP3hFr3ZsAdWBfNfgtX1u+ZAkfCjO9mn6LW24yDP+SkK8dSoT4vX21ae0DlrakfVYqr9bIYWvVq7iTEBdADmjxxMbksDPFVUmsB2Q2CP0q1FwwXXE2PjHU2vODL9IvwXKixHPPvwbxXdHTeHDi1c/jwIDAQAB",
   "host_permissions": [
     "https://web.whatsapp.com/*"
