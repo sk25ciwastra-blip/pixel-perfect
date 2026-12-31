@@ -250,8 +250,8 @@ export function TambahTamuAction({
               <dl className="cib-details cib-summary">
                 <div><dt>Tamu ditambahkan</dt><dd>{paidGuestCount} orang</dd></div>
                 <div><dt>Jumlah tamu sekarang</dt><dd>{finalGuestCount} orang</dd></div>
-                <div><dt>Pembayaran tambahan</dt><dd>{rupiah(confirmedCharge)}</dd></div>
               </dl>
+              <div className="cib-total"><span>Pembayaran tambahan</span><strong>{rupiah(confirmedCharge)}</strong></div>
               {receiptStatus === 'deferred' && <p className="cib-status" role="status">Struk diterbitkan saat tombol Cetak Struk Ringkas ditekan.</p>}
               {receiptStatus === 'issuing' && <p className="cib-status" role="status">Sedang menerbitkan struk resmi…</p>}
               {receiptStatus === 'ready' && <p className="cib-status" role="status">Struk pembayaran resmi telah diterbitkan.</p>}
@@ -270,6 +270,7 @@ export function TambahTamuAction({
                   <FileText className="size-5"/>{actionBusy === 'pdf' ? 'Mengunduh…' : 'Unduh PDF A5'}
                 </Button>
               </div>}
+              {confirmedCharge>0&&newPaymentIds.length===0&&<p className="cib-status" role="alert">Referensi pembayaran belum tersedia. Periksa Detail Transaksi; jangan ulangi pembayaran.</p>}
               {confirmedCharge>0&&newPaymentIds.length>0&&<SupplementalProofWhatsApp proof={{transactionId,transactionNumber,paymentIds:newPaymentIds,kind:'extra_guest',chargeTotal:confirmedCharge}} saved={saved} disabled={Boolean(actionBusy)||busy}/>}
               {!digitalProof.pdfAvailable && <p className="cib-status">Bukti Digital PDF hanya tersedia bagi operator yang memiliki akses dan bukan Training.</p>}
               {actionMessage && <p role="status" className="cib-status">{actionMessage}</p>}
