@@ -42,6 +42,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: node scripts/popup-result-standardization.test.cjs
       - run: node scripts/ui-26-02-action-result-dialog.test.cjs
       - uses: oven-sh/setup-bun@v2
       - run: bun scripts/ui-26-02-bank-readback.test.ts
