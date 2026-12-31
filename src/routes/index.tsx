@@ -67,6 +67,7 @@ import { StayActionsDialog } from "@/components/stay-actions-dialog";
 import { usePeran } from "@/lib/peran";
 import {canChangeFnbStock} from "@/lib/fnb-placeholder-access";
 import {FnbOrders} from "@/components/fnb-orders";
+import {DashboardFnbSummary} from "@/components/dashboard-fnb-summary";
 import { useSmartRoomSchedule } from "@/lib/use-smart-room-schedule";
 import { roomGapBeforeNextBooking } from "@/lib/smart-room-allocation";
 import { rupiah } from "@/lib/data-contoh";
@@ -1772,7 +1773,7 @@ function Ringkasan() {
           onClose={() => setCheckoutSuccess(null)}
         />
       )}
-      {modal === "order" && bolehAksiTransaksi && canChangeFnbStock(peran,posisiKode,training.is_training) && <FnbOrders onClose={() => setModal(null)} onOrderChanged={() => { void targetClient.invalidateQueries({queryKey:["dashboard-fnb-summary"]}); }} />}
+      {modal === "order" && bolehAksiTransaksi && canChangeFnbStock(peran,posisiKode,training.is_training) && <FnbOrders onClose={() => setModal(null)} onOrderChanged={() => { void targetClient.invalidateQueries({queryKey:["dashboard-fnb-summary"]}); void targetClient.invalidateQueries({queryKey:["dashboard-fnb-turnover"]}); }} />}
       {modal === "check_in" && <FormulirPemesanan mode="check_in" onClose={() => setModal(null)} onSaved={refreshSemua} />}
       {canQuote && dashboardKpiEnabled && <Dialog open={roomSlotType !== null} onOpenChange={open => {if(!open)setRoomSlotType(null);}}>
         <DialogContent hideCloseButton className="db-kpi-popup max-w-md">
@@ -2332,35 +2333,4 @@ function salamWaktu(jam: string) {
   if (j >= 11 && j < 15) return "Selamat siang";
   if (j >= 15 && j < 18) return "Selamat sore";
   return "Selamat malam";
-}
-
-function DashboardFnbSummary() {
-  const summary = useQuery({
-    queryKey: ["dashboard-fnb-summary"],
-    queryFn: async () => {
-      const {data,error} = await rpc("fnb_order_context");
-      if(error || !data || !Array.isArray((data as {orders?: unknown}).orders)) throw new Error("Pesanan belum tersedia");
-      const orders = (data as {orders: {status: string}[]}).orders;
-      return ["WAITING_PAYMENT","RECEIVED","PREPARING","READY"].map(status => orders.filter(order => order.status === status).length);
-    },
-    refetchInterval: 15000,
-    retry: false,
-  });
-  const stages = [
-    {label:"Menunggu bayar", icon:CreditCard, tone:"waiting"},
-    {label:"Diterima dapur", icon:ReceiptText, tone:"received"},
-    {label:"Sedang disiapkan", icon:UtensilsCrossed, tone:"preparing"},
-    {label:"Siap diantar", icon:BellRing, tone:"ready"},
-  ] as const;
-  return <article className="panel-mewah db-fnb-summary" aria-label="Dapur Baturaden">
-    <header className="db-fnb-heading db-kpi-heading"><UtensilsCrossed aria-hidden="true"/><h2>Dapur Baturaden</h2></header>
-    <div className="db-fnb-stages">
-      {stages.map(({label,icon:Icon,tone},i)=>{
-        const count=summary.isError?undefined:summary.data?.[i];
-        return <div key={tone} className="db-fnb-stage" data-tone={tone} data-active={typeof count==="number"&&count>0}><div className="db-fnb-stage-top"><Icon aria-hidden="true"/><strong className="tabular-nums">{count??"—"}</strong></div><span>{label}</span></div>;
-      })}
-    </div>
-    {summary.isError && <p role="status" className="text-xs text-muted-foreground">Data belum tersedia.</p>}
-    <Link to="/food-beverage" search={{order:1}} className="db-fnb-link">Lihat Pesanan <ChevronRight aria-hidden="true"/></Link>
-  </article>;
 }
