@@ -1,3 +1,4 @@
+import { FinancePr574Activation } from '@/components/finance-pr574-activation';
 import { PremiumSelect } from '@/components/premium-select';
 import { RupiahInput } from '@/components/rupiah-input';
 import { createFileRoute } from '@tanstack/react-router';
@@ -95,6 +96,7 @@ function HalamanPengaturanKeuangan() {
   return (
     <Kerangka judul="Minimum DP & Komisi" keterangan="Pengaturan keuangan Owner Baturaden 25 Homestay.">
       <SubPengaturan>
+        <FinancePr574Activation onActivated={() => commissionConfigs.refresh({ throwOnError: true })} />
         <section className="panel-mewah mx-auto max-w-2xl p-5 sm:p-7" aria-labelledby="judul-minimum-dp">
           <div className="mb-5 flex items-start gap-3">
             <span className="ikon-bulat flex size-11 shrink-0 items-center justify-center text-gold"><Settings2 size={22} aria-hidden="true" /></span>
