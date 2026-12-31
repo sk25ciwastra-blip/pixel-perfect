@@ -34,6 +34,20 @@
   --kamar-popup-gold-deep: var(--gold-dark);
   --kamar-popup-button: linear-gradient(175deg, var(--gold-light), var(--gold));
 }
+/* All operational scroll areas follow the active daytime accent, including
+   the document, sidebar, tables and nested panels. Night rules stay untouched. */
+:root[data-mode-tampilan="pagi"],
+:root[data-mode-tampilan="pagi"] * {
+  scrollbar-color: color-mix(in oklab, var(--gold) 45%, transparent) transparent;
+}
+:root[data-mode-tampilan="pagi"]::-webkit-scrollbar-thumb,
+:root[data-mode-tampilan="pagi"] *::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--gold) 45%, transparent);
+}
+:root[data-mode-tampilan="pagi"]::-webkit-scrollbar-track,
+:root[data-mode-tampilan="pagi"] *::-webkit-scrollbar-track {
+  background: transparent;
+}
 .mode-tampilan-pilihan {
   cursor:pointer;
 }
