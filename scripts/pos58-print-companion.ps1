@@ -638,7 +638,8 @@ function Get-StayReceiptLines($data) {
 function Get-FnbReceiptLines($data) {
     $kitchen=$data.kind -ceq 'KITCHEN'
     $title=if($kitchen){'TIKET DAPUR - BUKAN STRUK'}else{'BUKTI PEMBAYARAN'}
-    $lines=@('@MASTER1',(Master-Token C 'DAPUR BATURADEN'),(Master-Token C $title),(Master-Token C $data.transaction_number),(Master-Token H (Master-Time $data.paid_at)),'S')
+    # Legacy paid-order snapshots must select the embedded Dapur logo too; keep all signed financial fields.
+    $lines=@('@FNB2',(Master-Token X $title),(Master-Token C $data.transaction_number),(Master-Token H (Master-Time $data.paid_at)),'S')
     $lines+=Master-Row 'No. Kamar saat bayar' $data.room
     $lines+=Master-Token B 'RINCIAN PESANAN'
     foreach($item in $data.items){
